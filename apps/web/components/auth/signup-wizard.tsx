@@ -28,6 +28,7 @@ import {
   RoleOption,
 } from "@freight/ui";
 import { Link, useRouter } from "@freight/ui/navigation";
+import { useRouter as useAppRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -68,6 +69,7 @@ function post(path: string, data: unknown, signal?: AbortSignal) {
 export function SignupWizard({ locale }: { locale: Locale }) {
   const t = messages[locale].auth;
   const router = useRouter();
+  const appRouter = useAppRouter();
   const [step, setStep] = useState<Step>("email");
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
   const [telegramPending, setTelegramPending] = useState(false);
@@ -131,8 +133,8 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     initialized.current = true;
     const hash = window.location.hash;
     if (!hash) return;
-    // Let the App Router synchronize its canonical URL without the proof.
-    window.history.replaceState(null, "", window.location.pathname);
+    // Remove the proof from the App Router canonical URL, not only history.
+    appRouter.replace(window.location.pathname, { scroll: false });
     const parsed = registrationEmailRead.safeParse({
       token: /^#token=[A-Za-z0-9_-]{43}$/.test(hash) ? hash.slice(7) : null,
     });
@@ -143,7 +145,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     } else {
       setFailure("invalidLink");
     }
-  }, []);
+  }, [appRouter]);
 
   useEffect(() => {
     // A mail link can navigate the already open signup page by fragment only.

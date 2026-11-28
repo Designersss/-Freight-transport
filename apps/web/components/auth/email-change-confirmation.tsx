@@ -7,6 +7,7 @@ import {
 import { type AuthFeedback, type Locale, messages } from "@freight/i18n";
 import { Alert, AlertDescription, Button, Skeleton } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AuthPanel } from "./auth-panel";
 
@@ -14,6 +15,7 @@ type State = "loading" | "ready" | "invalid" | "new-sent" | "completed";
 
 export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
   const t = messages[locale].auth;
+  const router = useRouter();
   const token = useRef("");
   const initialized = useRef(false);
   const operation = useRef<AbortController | null>(null);
@@ -29,7 +31,8 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
       const parsed = emailChangeTokenInput.safeParse({
         token: new URLSearchParams(window.location.hash.slice(1)).get("token"),
       });
-      window.history.replaceState(null, "", window.location.pathname);
+      if (window.location.hash)
+        router.replace(window.location.pathname, { scroll: false });
       if (parsed.success) {
         token.current = parsed.data.token;
         setState("ready");
@@ -38,7 +41,7 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
       }
     }
     return () => operation.current?.abort();
-  }, []);
+  }, [router]);
 
   async function confirm() {
     if (operation.current || state !== "ready" || !token.current) return;

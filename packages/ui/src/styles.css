@@ -157,7 +157,8 @@ body {
   font-size: var(--font-small);
   font-weight: 700;
   border-radius: 7px;
-  color: var(--muted-foreground);
+  background: var(--muted);
+  color: var(--foreground);
 }
 
 .movaro-language button:disabled {
@@ -307,7 +308,11 @@ body {
       color var(--motion-control) ease;
   }
 
-  .movaro-language button,
+  /* Switch foreground and background together to preserve contrast. */
+  .movaro-language button {
+    transition: scale var(--motion-press) ease-out;
+  }
+
   .movaro-sidebar-link,
   .movaro-choice-option {
     transition-duration: var(--motion-option);
