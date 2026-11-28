@@ -181,7 +181,9 @@ test("real signup, email ownership, login and session revocation", async ({
   await page.getByRole("link", { name: "EN", exact: true }).click();
   await expect(page).toHaveURL("/en/cabinet/driver");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  expect(await (await page.request.get("/api/auth/profile/locale")).json()).toEqual({ locale: "en" });
+  expect(
+    await (await page.request.get("/api/auth/profile/locale")).json(),
+  ).toEqual({ locale: "en" });
   const secondDevice = await browser.newContext({
     extraHTTPHeaders: ingressHeaders("198.51.100.40"),
   });
@@ -194,10 +196,13 @@ test("real signup, email ownership, login and session revocation", async ({
     await expect(other).toHaveURL("http://127.0.0.1:3110/en/cabinet/driver");
     await expect(other.locator("html")).toHaveAttribute("lang", "en");
     // Do not leave an additional session for subsequent revocation assertions.
-    const signedOut = await other.request.post("http://127.0.0.1:3110/api/auth/sign-out", {
-      headers: { origin: "http://127.0.0.1:3110" },
-      data: {},
-    });
+    const signedOut = await other.request.post(
+      "http://127.0.0.1:3110/api/auth/sign-out",
+      {
+        headers: { origin: "http://127.0.0.1:3110" },
+        data: {},
+      },
+    );
     expect(signedOut.status()).toBe(200);
   } finally {
     await secondDevice.close();

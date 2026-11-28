@@ -24,9 +24,10 @@ export default async function proxy(request: NextRequest) {
         const url = request.nextUrl.clone();
         const [, prefix] = url.pathname.split("/");
         if (prefix !== preferred) {
-          const path = prefix && isLocale(prefix)
-            ? url.pathname.slice(prefix.length + 1)
-            : url.pathname;
+          const path =
+            prefix && isLocale(prefix)
+              ? url.pathname.slice(prefix.length + 1)
+              : url.pathname;
           url.pathname = `/${preferred}${path === "/" ? "" : path}`;
           const response = NextResponse.redirect(url);
           response.headers.set("cache-control", "private, no-store");
