@@ -3,7 +3,8 @@
 import { publicProfile, publicSession } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
 import { Button, Skeleton } from "@freight/ui";
-import { Link, useRouter } from "@freight/ui/navigation";
+import { Link } from "@freight/ui/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { cabinetPaths } from "../../lib/cabinet-paths";
@@ -50,7 +51,7 @@ export function Account({
         const data: unknown = await response.json();
         if (controller.signal.aborted) return;
         if (data === null) {
-          router.replace("/login", { locale });
+          router.replace("/login");
           return;
         }
         const current = publicSession.parse(data);
@@ -64,7 +65,7 @@ export function Account({
         if (controller.signal.aborted) return;
         if (result.status === 401) {
           setSession(null);
-          router.replace("/login", { locale });
+          router.replace("/login");
           return;
         }
         if (!result.ok) throw new Error("Profile unavailable");
@@ -80,7 +81,7 @@ export function Account({
     }
     void load();
     return () => controller.abort();
-  }, [locale, router]);
+  }, [router]);
   async function logout() {
     setBusy(true);
     setError(false);
@@ -94,7 +95,7 @@ export function Account({
       setSession(null);
       setProfile(null);
       setProfileLoaded(false);
-      router.replace("/login", { locale });
+      router.replace("/login");
     } catch {
       setError(true);
     } finally {
@@ -142,7 +143,7 @@ export function Account({
           )}
           {profileLoaded && profile && (
             <ProfileSettings
-              key={`${session.user.id}:${locale}`}
+              key={session.user.id}
               locale={locale}
               profile={profile}
               onSaved={setProfile}
@@ -176,7 +177,7 @@ export function Account({
                   setProfile(null);
                   setProfileLoaded(false);
                   setDeactivated(success);
-                  if (!success) router.replace("/login", { locale });
+                  if (!success) router.replace("/login");
                 }}
               />
             </>

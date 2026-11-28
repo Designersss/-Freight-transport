@@ -9,8 +9,14 @@ import {
   FieldGroup,
   FieldLabel,
   Input,
-  parseDateInput,
 } from "@freight/ui";
+import {
+  type DateDraft,
+  dateDraftFromInput,
+  dateDraftIso,
+  dateDraftLocale,
+  dateDraftText,
+} from "@freight/ui/lib/date-input";
 import { Controller, type UseFormReturn, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
@@ -19,7 +25,7 @@ export type ProfileValues = {
   firstName: string;
   lastName: string;
   role: Profile["role"] | "";
-  birthDate: string;
+  birthDate: DateDraft;
   companyName: string;
 };
 
@@ -44,7 +50,7 @@ export function validateProfile(
     firstName: values.firstName,
     lastName: values.lastName,
     role: values.role,
-    birthDate: parseDateInput(values.birthDate, locale) ?? "",
+    birthDate: dateDraftIso(values.birthDate),
     ...(values.role === "COMPANY_OWNER"
       ? { companyName: values.companyName }
       : {}),
@@ -145,6 +151,13 @@ export function PersonalFields({ form, locale, disabled }: ProfileFieldsProps) {
               {...field}
               id="birthDate"
               locale={locale}
+              inputLocale={dateDraftLocale(field.value, locale)}
+              value={dateDraftText(field.value, locale)}
+              onChange={(value) =>
+                field.onChange(
+                  dateDraftFromInput(value, dateDraftLocale(field.value, locale)),
+                )
+              }
               autoComplete="bday"
               min="0001-01-01"
               max={new Date().toISOString().slice(0, 10)}

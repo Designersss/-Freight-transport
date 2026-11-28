@@ -38,6 +38,10 @@ test("login form validates locally and supports both languages and themes", asyn
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
+  await expect(page.getByLabel("Email address")).toHaveValue("user@example.test");
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue(
+    "12345",
+  );
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page).toHaveTitle("MOVARO");

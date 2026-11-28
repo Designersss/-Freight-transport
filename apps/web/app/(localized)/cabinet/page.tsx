@@ -1,15 +1,12 @@
 import { isLocale } from "@freight/i18n";
 import { notFound, redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import { CabinetFailure } from "../../../components/cabinet/cabinet-view";
 import { readCabinetAccess } from "../../../lib/cabinet-access";
 import { cabinetPaths } from "../../../lib/cabinet-paths";
 
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
-  const { locale } = await params;
+export default async function Page() {
+  const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   const access = await readCabinetAccess();
   if (access.kind === "anonymous") redirect("/login");

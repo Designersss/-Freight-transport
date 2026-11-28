@@ -73,12 +73,27 @@ test("registration wizard preserves profile after conflict and network failure",
   await email.fill("user@example.test");
   await expect(password).toBeVisible();
   await password.fill("test-password");
+  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(page.getByLabel("Электронная почта")).toHaveValue(
+    "user@example.test",
+  );
+  await expect(page.getByLabel("Пароль", { exact: true })).toHaveValue(
+    "test-password",
+  );
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
   await next.click();
   await expect(heading).toHaveText("Confirm your email");
   await expect(page.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
   await gotoLocalized(page, "/login", "en");
   await gotoLocalized(page, `/signup#token=${token}`, "en");
+  await expect(page.getByRole("button", { name: "Confirm email" })).toBeVisible();
+  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.getByRole("button", { name: "Confirm email" }).click();
   await expect(heading).toHaveText("Choose your role");
   await expect(page.getByText("Step 1 of 3", { exact: true })).toBeVisible();
@@ -105,6 +120,15 @@ test("registration wizard preserves profile after conflict and network failure",
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
   await expect(page.getByLabel("Date of birth")).toHaveValue("05/15/1998");
   await page.getByLabel("Company name").fill("Test Company");
+  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(page.locator("#firstName")).toHaveValue("Test");
+  await expect(page.locator("#lastName")).toHaveValue("User");
+  await expect(page.locator("#companyName")).toHaveValue("Test Company");
+  await expect(page.locator("#birthDate")).toHaveValue("15.05.1998");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByLabel("Date of birth")).toHaveValue("05/15/1998");
   await next.click();
   await expect(heading).toHaveText("Choose a username");
   await expect(page.getByText("Step 3 of 3", { exact: true })).toBeVisible();
@@ -123,6 +147,11 @@ test("registration wizard preserves profile after conflict and network failure",
   );
   await expect(username).toHaveValue("test_user");
   await username.fill("test_user2");
+  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(username).toHaveValue("test_user2");
   await submit.click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Authentication is unavailable. Try again later.",

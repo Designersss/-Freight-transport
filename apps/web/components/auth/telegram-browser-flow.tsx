@@ -4,7 +4,8 @@ import { readAccountLocale } from "@freight/auth/browser-locale";
 import { type Locale, messages } from "@freight/i18n";
 import { writeLocaleCookie } from "@freight/i18n/routing";
 import { Alert, AlertDescription, Button } from "@freight/ui";
-import { Link, useRouter } from "@freight/ui/navigation";
+import { Link } from "@freight/ui/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
@@ -105,13 +106,13 @@ export function TelegramReturn({ locale }: { locale: Locale }) {
       if (destination) {
         forgetTelegramWait();
         if (destination === "/cabinet") window.location.replace(destination);
-        else router.replace(destination, { locale });
+        else router.replace(destination);
       } else setFailed(true);
     });
     return () => {
       active = false;
     };
-  }, [locale, router]);
+  }, [router]);
 
   return (
     <AuthPanel title={t.telegramBotTitle} description={t.telegramBotReturn}>
@@ -180,7 +181,7 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
             forgetTelegramWait();
             if (destination === "/cabinet")
               window.location.replace(destination);
-            else router.replace(destination, { locale });
+            else router.replace(destination);
           } else stop(status === "consumed" ? "consumed" : "error");
           return;
         }
@@ -205,7 +206,7 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
       clearTimeout(timer);
       if (polling.current === controller) polling.current = null;
     };
-  }, [wait, state, cancelling, locale, router]);
+  }, [wait, state, cancelling, router]);
 
   async function cancel() {
     if (!wait || cancelling) return;

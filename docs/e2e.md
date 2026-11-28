@@ -89,3 +89,7 @@ pnpm --filter @freight/e2e exec playwright test --list
 В полном CI оба browser-capable jobs устанавливают только Chromium headless shell с системными зависимостями (playwright install --with-deps --only-shell chromium). Текущие Playwright configs используют default headless Chromium, не custom channel. Локальная установка и ручной headed запуск не изменены. Admin real E2E использует next dev; повторный production build Admin в integration исключён, полный build и production Admin gate остаются в browser job. Фактический результат нового CI ещё открыт.
 
 Real browser auth: Testcontainers создаёт новый синтетический ingress secret на каждый запуск. Только loopback API/Web/Admin используют AUTH_PROXY_SECRET; Playwright моделирует доверенные отдельные клиенты с RFC 5737 IP, причём оба сеанса одного пользователя остаются на одном IP. Mailpit API вызывается в отдельном request context без assertion headers. Не переносить этот fixture в production, не использовать реальные секреты, не добавлять внешние URL в эти контексты. Отдельный integration test проверяет spoofing и настоящий rate limit. Новый полный CI должен подтвердить конфигурацию.
+
+## RD-04 — регрессия смены языка
+
+Переключение RU/EN без перезагрузки документа: сохраняются незавершённые credentials, proof в памяти, шаг регистрации, профиль, дата и username. Публичный URL и query не меняются. Корректная дата хранится как ISO; незавершённый ввод сохраняет исходную локаль. Проверки добавлены в существующие auth browser tests и date-only unit tests; результат нового quality ещё не подтверждён.

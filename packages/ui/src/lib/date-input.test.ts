@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  dateDraftFromInput,
+  dateDraftIso,
+  dateDraftLocale,
+  dateDraftText,
   formatDateInput,
   formatDateTyping,
   parseDateInput,
@@ -44,5 +48,17 @@ describe("date-only input", () => {
     }
     expect(parseDateInput("29/02/2000", "en")).toBeNull();
     expect(parseDateInput("02/29/2000", "ru")).toBeNull();
+  });
+
+  it("preserves complete and unfinished dates across locale changes", () => {
+    const complete = dateDraftFromInput("03.04.2000", "ru");
+    expect(dateDraftText(complete, "en")).toBe("04/03/2000");
+    expect(dateDraftIso(complete)).toBe("2000-04-03");
+
+    const partial = dateDraftFromInput("03.04", "ru");
+    expect(dateDraftText(partial, "en")).toBe("03.04");
+    expect(dateDraftLocale(partial, "en")).toBe("ru");
+    expect(dateDraftIso(partial)).toBe("");
+    expect(dateDraftFromInput("", "ru")).toBe("");
   });
 });

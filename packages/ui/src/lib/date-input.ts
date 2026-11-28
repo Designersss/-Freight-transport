@@ -43,3 +43,25 @@ export function formatDateTyping(value: string, locale: Locale): string {
     .filter(Boolean)
     .join(separator);
 }
+
+// A valid date is stored as ISO; unfinished input retains its original
+// ordering until it is completed or cleared, even if the UI language changes.
+export type DateDraft = string | { text: string; locale: Locale };
+
+export function dateDraftLocale(value: DateDraft, locale: Locale): Locale {
+  return typeof value === "string" ? locale : value.locale;
+}
+
+export function dateDraftText(value: DateDraft, locale: Locale): string {
+  if (typeof value !== "string") return value.text;
+  return value ? formatDateInput(value, locale) : "";
+}
+
+export function dateDraftFromInput(text: string, locale: Locale): DateDraft {
+  if (!text) return "";
+  return parseDateInput(text, locale) ?? { text, locale };
+}
+
+export function dateDraftIso(value: DateDraft): string {
+  return typeof value === "string" ? value : "";
+}

@@ -6,6 +6,7 @@ import { parseTheme, SkipLink, themeCookie, UiProvider } from "@freight/ui";
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
@@ -16,12 +17,11 @@ export const metadata: Metadata = {
 
 interface LayoutProps {
   children: ReactNode;
-  params: Promise<{ locale: string }>;
 }
 
-export default async function RootLayout({ children, params }: LayoutProps) {
+export default async function RootLayout({ children }: LayoutProps) {
   if (!adminPreviewAllowed(await headers(), process.env)) notFound();
-  const { locale } = await params;
+  const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   const theme = parseTheme((await cookies()).get(themeCookie)?.value);
 

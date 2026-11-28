@@ -3,8 +3,9 @@
 import { type Locale, locales } from "@freight/i18n";
 import { writeLocaleCookie } from "@freight/i18n/routing";
 import { Moon, Sun } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Button } from "./components/button";
 import { Link } from "./navigation";
 import { type Theme, themeCookie, toggleTheme } from "./theme";
@@ -23,12 +24,14 @@ export function Header({
   saveLocale,
 }: HeaderProps) {
   const t = useTranslations("common");
+  const router = useRouter();
+  const [refreshingLocale, startTransition] = useTransition();
   const [theme, setTheme] = useState(initialTheme);
   const [savingLocale, setSavingLocale] = useState(false);
   const [localeError, setLocaleError] = useState(false);
 
   async function changeLocale(language: Locale) {
-    if (savingLocale || language === locale) return;
+    if (savingLocale || refreshingLocale || language === locale) return;
     setSavingLocale(true);
     setLocaleError(false);
     try {
@@ -37,7 +40,7 @@ export function Header({
         return;
       }
       writeLocaleCookie(language);
-      window.location.reload();
+      startTransition(() => router.refresh());
     } catch {
       setLocaleError(true);
     } finally {
@@ -71,7 +74,7 @@ export function Header({
               key={language}
               lang={language}
               aria-pressed={language === locale}
-              disabled={savingLocale}
+              disabled={savingLocale || refreshingLocale}
               variant="ghost"
               size="sm"
               type="button"

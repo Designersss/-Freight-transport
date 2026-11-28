@@ -1,5 +1,6 @@
 import { isLocale } from "@freight/i18n";
 import { notFound, redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import {
   CabinetFailure,
   CabinetView,
@@ -10,9 +11,10 @@ import { roleFromCabinet } from "../../../../lib/cabinet-paths";
 export default async function Page({
   params,
 }: {
-  params: Promise<{ locale: string; role: string }>;
+  params: Promise<{ role: string }>;
 }) {
-  const { locale, role } = await params;
+  const { role } = await params;
+  const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   const required = roleFromCabinet(role);
   if (!required) notFound();

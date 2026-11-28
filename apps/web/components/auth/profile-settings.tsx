@@ -2,14 +2,8 @@
 
 import { profileSettingsInput, publicProfile } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
-import {
-  Alert,
-  AlertDescription,
-  Button,
-  formatDateInput,
-  parseDateInput,
-  Separator,
-} from "@freight/ui";
+import { Alert, AlertDescription, Button, Separator } from "@freight/ui";
+import { dateDraftIso } from "@freight/ui/lib/date-input";
 import { useRouter } from "@freight/ui/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -19,11 +13,11 @@ import {
   type ProfileValues,
 } from "./profile-fields";
 
-function formValues(profile: Profile, locale: Locale): ProfileValues {
+function formValues(profile: Profile): ProfileValues {
   return {
     ...profile,
     companyName: profile.companyName ?? "",
-    birthDate: formatDateInput(profile.birthDate, locale),
+    birthDate: profile.birthDate,
   };
 }
 
@@ -42,7 +36,7 @@ export function ProfileSettings({
   const [failure, setFailure] = useState("");
   const [saved, setSaved] = useState(false);
   const form = useForm<ProfileValues>({
-    defaultValues: formValues(profile, locale),
+    defaultValues: formValues(profile),
   });
   const {
     handleSubmit,
@@ -62,7 +56,7 @@ export function ProfileSettings({
     const parsed = profileSettingsInput.safeParse({
       firstName: values.firstName,
       lastName: values.lastName,
-      birthDate: parseDateInput(values.birthDate, locale) ?? "",
+      birthDate: dateDraftIso(values.birthDate),
     });
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
@@ -105,7 +99,7 @@ export function ProfileSettings({
       const updated = publicProfile.parse(await response.json());
       if (controller.signal.aborted) return;
       onSaved(updated);
-      reset(formValues(updated, locale));
+      reset(formValues(updated));
       setSaved(true);
     } catch {
       if (!controller.signal.aborted) setFailure(t.unavailable);
@@ -143,7 +137,7 @@ export function ProfileSettings({
             variant="outline"
             disabled={!isDirty || isSubmitting}
             onClick={() => {
-              reset(formValues(profile, locale));
+              reset(formValues(profile));
               setFailure("");
               setSaved(false);
             }}

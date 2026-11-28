@@ -5,6 +5,7 @@ import { parseTheme, SkipLink, themeCookie, UiProvider } from "@freight/ui";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { WebHeader } from "../../components/web-header";
 import { hasPublicSessionCookie } from "../../lib/session-cookie";
@@ -27,11 +28,10 @@ export const metadata: Metadata = {
 
 interface LayoutProps {
   children: ReactNode;
-  params: Promise<{ locale: string }>;
 }
 
-export default async function RootLayout({ children, params }: LayoutProps) {
-  const { locale } = await params;
+export default async function RootLayout({ children }: LayoutProps) {
+  const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   const browserCookies = await cookies();
   const theme = parseTheme(browserCookies.get(themeCookie)?.value);

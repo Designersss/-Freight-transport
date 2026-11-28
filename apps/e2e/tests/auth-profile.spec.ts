@@ -92,6 +92,22 @@ for (const variant of [
         json: { code: "AUTH_REQUEST_FAILED" },
       });
     });
+    const alternate = variant.locale === "ru" ? "en" : "ru";
+    const savedLocales: string[] = [];
+    await page.context().addCookies([
+      {
+        name: "better-auth.session_token",
+        value: "synthetic-session",
+        domain: "127.0.0.1",
+        path: "/",
+        httpOnly: true,
+      },
+    ]);
+    await page.route("**/api/auth/profile/locale", (route) => {
+      const { locale } = route.request().postDataJSON();
+      savedLocales.push(locale);
+      return route.fulfill({ json: { locale } });
+    });
     await gotoLocalized(page, `/account`, variant.locale);
     if (variant.theme === "light")
       await page.getByRole("button", { name: "Light theme" }).click();
@@ -144,6 +160,21 @@ for (const variant of [
       .getByRole("button", { name: /16 мая 1998|May 16, 1998/ })
       .click();
     await expect(calendar).toHaveCount(0);
+    await expect(birthDate).toHaveValue(variant.pickedDate);
+    await page
+      .getByRole("button", { name: alternate.toUpperCase(), exact: true })
+      .click();
+    await expect(page.locator("html")).toHaveAttribute("lang", alternate);
+    await expect(page.locator("#firstName")).toHaveValue("Updated");
+    await expect(page.locator("#lastName")).toHaveValue("Driver");
+    await expect(page.locator("#birthDate")).toHaveValue(
+      alternate === "ru" ? "16.05.1998" : "05/16/1998",
+    );
+    await page
+      .getByRole("button", { name: variant.locale.toUpperCase(), exact: true })
+      .click();
+    await expect(page.locator("html")).toHaveAttribute("lang", variant.locale);
+    expect(savedLocales).toEqual([alternate, variant.locale]);
     await expect(birthDate).toHaveValue(variant.pickedDate);
     await submit.click();
     await expect(settings.getByRole("alert")).toBeVisible();

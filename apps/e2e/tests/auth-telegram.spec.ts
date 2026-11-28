@@ -195,6 +195,11 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
   await page.getByRole("button", { name: "Register with Telegram" }).click();
   await expect(page).toHaveURL(/\/telegram\/wait$/);
   await expect(page.getByText("123456", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(page.getByText("123456", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(
     page.getByRole("link", { name: "Open Telegram" }),
   ).toHaveAttribute(

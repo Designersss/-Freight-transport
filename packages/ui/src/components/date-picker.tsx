@@ -26,6 +26,7 @@ type DatePickerProps = Omit<
   "type" | "value" | "defaultValue" | "onChange" | "min" | "max"
 > & {
   locale: Locale;
+  inputLocale?: Locale;
   value: string;
   onChange: (value: string) => void;
   min: string;
@@ -38,6 +39,7 @@ function calendarDate(iso: string): Date {
 
 function DatePicker({
   locale,
+  inputLocale = locale,
   value,
   onChange,
   min,
@@ -49,7 +51,7 @@ function DatePicker({
   const t = messages[locale].datePicker;
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState<Date>(() => calendarDate(max));
-  const iso = parseDateInput(value, locale);
+  const iso = parseDateInput(value, inputLocale);
   const selected =
     iso && iso >= min && iso <= max ? calendarDate(iso) : undefined;
   const dateLabel = new Intl.DateTimeFormat(
@@ -71,14 +73,15 @@ function DatePicker({
             type="text"
             value={value}
             disabled={disabled}
-            placeholder={t.placeholder}
+            lang={inputLocale}
+            placeholder={messages[inputLocale].datePicker.placeholder}
             inputMode="numeric"
             maxLength={10}
             className={cn("pr-10", className)}
             onChange={(event) => {
               const input = event.currentTarget;
               const raw = input.value;
-              const next = formatDateTyping(raw, locale);
+              const next = formatDateTyping(raw, inputLocale);
               if (next !== raw) {
                 const digitsBefore = raw
                   .slice(0, input.selectionStart ?? raw.length)
@@ -93,7 +96,7 @@ function DatePicker({
                 input.setSelectionRange(position, position);
               }
               onChange(next);
-              const parsed = parseDateInput(next, locale);
+              const parsed = parseDateInput(next, inputLocale);
               if (parsed && parsed >= min && parsed <= max) {
                 setMonth(calendarDate(parsed));
               }
@@ -147,7 +150,7 @@ function DatePicker({
           onSelect={(date) => {
             const next = date.toISOString().slice(0, 10);
             if (next < min || next > max) return;
-            onChange(formatDateInput(next, locale));
+            onChange(formatDateInput(next, inputLocale));
             setOpen(false);
           }}
         />

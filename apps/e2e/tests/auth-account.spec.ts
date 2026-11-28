@@ -28,6 +28,13 @@ test("email change requires an explicit confirmation for each link", async ({
   await expect(confirm).toBeVisible();
   await expect(page).toHaveURL(/\/email-change-confirmation$/);
   expect(confirmations).toBe(0);
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Confirm email change" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await expect(confirm).toBeVisible();
+  expect(confirmations).toBe(0);
   await expectAccessible(page);
   await confirm.click();
   await expect(page.getByRole("status")).toContainText("Проверьте новую почту");

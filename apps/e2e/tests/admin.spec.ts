@@ -16,9 +16,15 @@ test("anonymous admin only sees localized sign-in without protected navigation",
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page.getByText("Введите корректный email.")).toBeVisible();
   await expectNoHorizontalOverflow(page);
+  await page.getByLabel("Электронная почта").fill("admin@example.test");
+  await page.getByLabel("Пароль", { exact: true }).fill("test-password");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Administrator sign in",
+  );
+  await expect(page.getByLabel("Email address")).toHaveValue("admin@example.test");
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue(
+    "test-password",
   );
   await expect(page.getByRole("link", { name: "Sign up" })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);

@@ -2,7 +2,7 @@
 
 import { type Locale, messages } from "@freight/i18n";
 import { NextIntlClientProvider } from "next-intl";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 
 interface UiProviderProps {
   children: ReactNode;
@@ -10,6 +10,10 @@ interface UiProviderProps {
 }
 
 export function UiProvider({ children, locale }: UiProviderProps) {
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
   return (
     <NextIntlClientProvider
       locale={locale}

@@ -17,7 +17,7 @@ import {
   Separator,
   Skeleton,
 } from "@freight/ui";
-import { useRouter } from "@freight/ui/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -34,7 +34,9 @@ export function UsernameSettings({ locale }: { locale: Locale }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [loading, setLoading] = useState(true);
   const [request, setRequest] = useState(() => new AbortController());
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<
+    "" | "error" | "profileDenied" | "limited" | "unavailable"
+  >("");
   const [saved, setSaved] = useState(false);
   const inFlight = useRef(false);
   const {
@@ -58,16 +60,16 @@ export function UsernameSettings({ locale }: { locale: Locale }) {
         });
         if (controller.signal.aborted) return;
         if (response.status === 401) {
-          router.replace("/login", { locale });
+          router.replace("/login");
           return;
         }
         if (!response.ok) {
           setFailure(
             response.status === 403
-              ? t.profileDenied
+              ? "profileDenied"
               : response.status === 429
-                ? t.limited
-                : t.unavailable,
+                ? "limited"
+                : "unavailable",
           );
           return;
         }
@@ -76,7 +78,7 @@ export function UsernameSettings({ locale }: { locale: Locale }) {
         setSettings(data);
         reset({ username: data.username ?? "" });
       } catch {
-        if (!controller.signal.aborted) setFailure(t.unavailable);
+        if (!controller.signal.aborted) setFailure("unavailable");
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -86,7 +88,7 @@ export function UsernameSettings({ locale }: { locale: Locale }) {
       request.signal.removeEventListener("abort", cancel);
       controller.abort();
     };
-  }, [locale, request, reset, router, t]);
+  }, [request, reset, router]);
 
   function refresh() {
     setSettings(null);
@@ -125,7 +127,7 @@ export function UsernameSettings({ locale }: { locale: Locale }) {
         body: JSON.stringify(parsed.data),
       });
       if (response.status === 401) {
-        router.replace("/login", { locale });
+        router.replace("/login");
         return;
       }
       const raw: unknown = await response.json().catch(() => null);
@@ -147,12 +149,12 @@ export function UsernameSettings({ locale }: { locale: Locale }) {
       if (!response.ok) {
         setFailure(
           response.status === 403
-            ? t.profileDenied
+            ? "profileDenied"
             : response.status === 429
-              ? t.limited
+              ? "limited"
               : response.status >= 500
-                ? t.unavailable
-                : t.error,
+                ? "unavailable"
+                : "error",
         );
         return;
       }
@@ -161,7 +163,7 @@ export function UsernameSettings({ locale }: { locale: Locale }) {
       reset({ username: updated.username ?? "" });
       setSaved(true);
     } catch {
-      setFailure(t.unavailable);
+      setFailure("unavailable");
     } finally {
       inFlight.current = false;
     }
@@ -188,7 +190,7 @@ export function UsernameSettings({ locale }: { locale: Locale }) {
       {loading && <Skeleton className="h-24 w-full" />}
       {failure && (
         <Alert variant="destructive">
-          <AlertDescription>{failure}</AlertDescription>
+          <AlertDescription>{t[failure]}</AlertDescription>
         </Alert>
       )}
       {!loading && !settings && (

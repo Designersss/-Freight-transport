@@ -12,17 +12,14 @@ import {
 import { LayoutDashboard } from "lucide-react";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import { AdminHeader } from "../../components/admin-header";
 import { AdminLogout } from "../../components/admin-logout";
 import { readAdminSession } from "../../lib/admin-session";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export default async function Page({ params }: PageProps) {
+export default async function Page() {
   if (!adminPreviewAllowed(await headers(), process.env)) notFound();
-  const { locale } = await params;
+  const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   const session = await readAdminSession();
   if (session.kind !== "authenticated") redirect("/login");

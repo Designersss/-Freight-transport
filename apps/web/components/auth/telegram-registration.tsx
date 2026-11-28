@@ -9,7 +9,6 @@ import {
   Field,
   FieldError,
   FieldLabel,
-  formatDateInput,
   Input,
   RoleOption,
 } from "@freight/ui";
@@ -229,9 +228,7 @@ function TelegramDraftForm({
       role: draft.role ?? "",
       firstName: draft.firstName ?? "",
       lastName: draft.lastName ?? "",
-      birthDate: draft.birthDate
-        ? formatDateInput(draft.birthDate, locale)
-        : "",
+      birthDate: draft.birthDate ?? "",
       companyName: draft.companyName ?? "",
     },
   });
