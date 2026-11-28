@@ -34,6 +34,7 @@ export const authMigrations = [
   "20261128130000_telegram_registration_completion",
   "20261128140000_telegram_browser_return_proof",
   "20261128150000_telegram_registration_recovery",
+  "20261128160000_registration_browser_password",
 ] as const;
 
 const columns = {
@@ -64,6 +65,7 @@ const columns = {
     "linkSessionId",
     "linkRevision",
     "registrationProofHash",
+    "registrationBrowserHash",
     "registrationProfile",
     "rotationUserId",
     "rotationEmail",
@@ -123,7 +125,13 @@ const columns = {
     "locale",
     "expires_at",
   ],
-  registration_email_proofs: ["token_hash", "email", "expires_at"],
+  registration_email_proofs: [
+    "token_hash",
+    "email",
+    "browser_hash",
+    "password_hash",
+    "expires_at",
+  ],
   telegram_bot_requests: [
     "id",
     "browser_hash",
@@ -225,6 +233,7 @@ const uniqueIndexes = [
 
 const constraints = [
   ["account", "account_registration_proof_ephemeral"],
+  ["registration_email_proofs", "registration_email_proofs_browser_check"],
   ["account", "account_rotation_proof_consumed"],
   ["account", "account_telegram_proof_consumed"],
   ["session", "session_email_login_proof_consumed"],
@@ -341,7 +350,7 @@ export async function checkAuthSchema(pool: Pool): Promise<void> {
                AND c.conname = expected.item->>1 AND c.convalidated
            )
          )
-         AND to_regprocedure('public.consume_registration_email_proof(text,text)') IS NOT NULL
+         AND to_regprocedure('public.consume_registration_email_proof(text,text,text)') IS NOT NULL
          AS ready`,
       [
         JSON.stringify(columns),

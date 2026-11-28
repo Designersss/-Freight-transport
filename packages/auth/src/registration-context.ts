@@ -5,6 +5,7 @@ import type { registrationInput } from "./contracts.js";
 interface RegistrationContext {
   email: string;
   proofHash: string;
+  browserHash: string;
   registration: z.infer<typeof registrationInput>;
 }
 

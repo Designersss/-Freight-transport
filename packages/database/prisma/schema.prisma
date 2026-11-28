@@ -84,6 +84,7 @@ model Account {
   linkSessionId         String?
   linkRevision          Int?
   registrationProofHash String?
+  registrationBrowserHash String?
   registrationProfile   String?
   rotationUserId        String?
   rotationEmail         String?
@@ -142,10 +143,13 @@ model PendingEmailChange {
 
 // Proof of mailbox ownership before any credential account is created.
 model RegistrationEmailProof {
-  tokenHash String   @id @map("token_hash")
-  email     String
-  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  tokenHash    String   @id @map("token_hash")
+  email        String
+  browserHash  String   @map("browser_hash")
+  passwordHash String   @map("password_hash")
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
 
+  @@index([browserHash, email], map: "registration_email_proofs_browser_idx")
   @@index([expiresAt], map: "registration_email_proofs_expiry_idx")
   @@map("registration_email_proofs")
 }

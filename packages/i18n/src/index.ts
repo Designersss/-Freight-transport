@@ -56,9 +56,6 @@ const ru = {
     registrationLinkDescription:
       "Подтвердите адрес, чтобы установить пароль и создать аккаунт.",
     registrationConfirmAction: "Подтвердить почту",
-    registrationPasswordTitle: "Придумайте пароль",
-    registrationPasswordDescription:
-      "Почта подтверждена. Установите пароль для входа.",
     registrationExisting:
       "Аккаунт с этой почтой уже существует. Войдите или восстановите пароль.",
     continue: "Продолжить",
@@ -130,8 +127,6 @@ const ru = {
     passwordHint: "От 6 до 128 символов",
     showPassword: "Показать пароль",
     hidePassword: "Скрыть пароль",
-    registrationPasswordAgain:
-      "От 6 до 128 символов. После подтверждения почты введите пароль повторно.",
     loginAction: "Войти",
     telegramOr: "или",
     telegramLogin: "Войти через Telegram",
@@ -323,9 +318,6 @@ const en: typeof ru = {
     registrationLinkDescription:
       "Confirm your address to set a password and create your account.",
     registrationConfirmAction: "Confirm email",
-    registrationPasswordTitle: "Choose a password",
-    registrationPasswordDescription:
-      "Your email is confirmed. Set a password to sign in.",
     registrationExisting:
       "An account with this email already exists. Sign in or reset your password.",
     continue: "Continue",
@@ -397,8 +389,6 @@ const en: typeof ru = {
     passwordHint: "6–128 characters",
     showPassword: "Show password",
     hidePassword: "Hide password",
-    registrationPasswordAgain:
-      "6–128 characters. Enter your password again after confirming your email.",
     loginAction: "Sign in",
     telegramOr: "or",
     telegramLogin: "Sign in with Telegram",

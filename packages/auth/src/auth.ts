@@ -149,6 +149,7 @@ export function createAuthOptions(
               return {
                 data: {
                   registrationProofHash: proof.proofHash,
+                  registrationBrowserHash: proof.browserHash,
                   registrationProfile: JSON.stringify(
                     proof.registration.profile,
                   ),
@@ -220,6 +221,12 @@ export function createAuthOptions(
     account: {
       additionalFields: {
         registrationProofHash: {
+          type: "string",
+          required: false,
+          input: false,
+          returned: false,
+        },
+        registrationBrowserHash: {
           type: "string",
           required: false,
           input: false,

@@ -148,12 +148,14 @@ export const registrationInput = z.strictObject({
   username: usernameInput,
 });
 
-export const registrationEmailStart = z.strictObject({ email, locale });
+export const registrationEmailStart = z.union([
+  z.strictObject({ email, locale, password }),
+  z.strictObject({ email, locale, resend: z.literal(true) }),
+]);
 export const registrationEmailRead = z.strictObject({
   token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
 });
 export const registrationEmailComplete = registrationEmailRead.extend({
-  password,
   registration: registrationInput,
 });
 export const registrationEmailAddress = z.object({ email });

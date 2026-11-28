@@ -17,9 +17,15 @@ import { usernameOwner } from "./registration.js";
 import { registrationContext } from "./registration-context.js";
 import {
   issueRegistrationEmailProof,
+  readRegistrationBrowser,
   readRegistrationEmailProof,
+  registrationBrowserCookie,
+  resendRegistrationEmailProof,
 } from "./registration-email-proof.js";
-import { registrationEmailProofHash } from "./registration-email-token.js";
+import {
+  createRegistrationEmailToken,
+  registrationEmailProofHash,
+} from "./registration-email-token.js";
 
 async function emailOwner(pool: Pool, email: string) {
   const result = await pool.query<{ id: string }>(
@@ -74,7 +80,21 @@ export async function handleEmailRegistration(
       if (retry !== null) return limited(String(retry));
       // Send the same proof to any deliverable address. Account existence is
       // disclosed only to a caller who possesses the mailbox proof.
-      const token = await issueRegistrationEmailProof(pool, email);
+      const browser =
+        "password" in parsed.data
+          ? createRegistrationEmailToken().token
+          : readRegistrationBrowser(request.headers, config.AUTH_WEB_ORIGIN);
+      if (!browser) return fail(400, "INVALID_REQUEST");
+      const token =
+        "password" in parsed.data
+          ? await issueRegistrationEmailProof(
+              pool,
+              email,
+              browser,
+              parsed.data.password,
+            )
+          : await resendRegistrationEmailProof(pool, email, browser);
+      if (!token) return fail(400, "INVALID_REQUEST");
       const link = new URL(`/${locale}/signup`, config.AUTH_WEB_ORIGIN);
       link.hash = `token=${token}`;
       try {
@@ -87,8 +107,16 @@ export async function handleEmailRegistration(
         );
         return fail(503, "AUTH_REQUEST_FAILED");
       }
+      headers.append(
+        "set-cookie",
+        registrationBrowserCookie(config.AUTH_WEB_ORIGIN, browser),
+      );
       return success();
     }
+    const browser = readRegistrationBrowser(
+      request.headers,
+      config.AUTH_WEB_ORIGIN,
+    );
     if (path === "/registration/email/read") {
       const parsed = registrationEmailRead.safeParse(raw);
       if (!parsed.success) return fail(400, "INVALID_REQUEST");
@@ -99,7 +127,11 @@ export async function handleEmailRegistration(
         request.headers.get("x-movaro-client-ip"),
       );
       if (retry !== null) return limited(String(retry));
-      const email = await readRegistrationEmailProof(pool, parsed.data.token);
+      const email = await readRegistrationEmailProof(
+        pool,
+        parsed.data.token,
+        browser,
+      );
       if (!email) return fail(400, "INVALID_REQUEST");
       if (await emailOwner(pool, email))
         return fail(409, "AUTH_REQUEST_FAILED");
@@ -117,10 +149,12 @@ export async function handleEmailRegistration(
       request.headers.get("x-movaro-client-ip"),
     );
     if (retry !== null) return limited(String(retry));
-    const { token, password, registration } = parsed.data;
+    const { token, registration } = parsed.data;
     const proofHash = registrationEmailProofHash(token);
-    const email = await readRegistrationEmailProof(pool, token);
-    if (!proofHash || !email) return fail(400, "INVALID_REQUEST");
+    const browserHash = registrationEmailProofHash(browser);
+    const email = await readRegistrationEmailProof(pool, token, browser);
+    if (!proofHash || !browserHash || !email)
+      return fail(400, "INVALID_REQUEST");
     if (await emailOwner(pool, email)) return fail(409, "AUTH_REQUEST_FAILED");
     if (await usernameOwner(pool, registration.username))
       return fail(409, "USERNAME_TAKEN");
@@ -130,7 +164,7 @@ export async function handleEmailRegistration(
     // No browser session is needed to create an email account.
     upstreamHeaders.delete("cookie");
     const response = await registrationContext.run(
-      { email, proofHash, registration },
+      { email, proofHash, browserHash, registration },
       () =>
         auth.handler(
           new Request(new URL(`${AUTH_BASE_PATH}/sign-up/email`, url.origin), {
@@ -138,7 +172,10 @@ export async function handleEmailRegistration(
             headers: upstreamHeaders,
             body: JSON.stringify({
               email,
-              password,
+              // Better Auth requires an internal signup password. The SQL
+              // finalization trigger atomically replaces this random placeholder
+              // hash with the initiating browser's stored credential hash.
+              password: createRegistrationEmailToken().token,
               name: `${registration.profile.firstName} ${registration.profile.lastName}`,
             }),
           }),
@@ -155,7 +192,7 @@ export async function handleEmailRegistration(
         return fail(409, "USERNAME_TAKEN");
       if (await emailOwner(pool, email))
         return fail(409, "AUTH_REQUEST_FAILED");
-      if (!(await readRegistrationEmailProof(pool, token)))
+      if (!(await readRegistrationEmailProof(pool, token, browser)))
         return fail(400, "INVALID_REQUEST");
       return fail(response.status, "AUTH_REQUEST_FAILED");
     }

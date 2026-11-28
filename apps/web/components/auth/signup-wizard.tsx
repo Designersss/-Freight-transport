@@ -17,7 +17,6 @@ import {
   Button,
   Field,
   FieldError,
-  FieldGroup,
   FieldLabel,
   Input,
   PasswordInput,
@@ -42,14 +41,8 @@ import { UsernameAvailability } from "./username-availability";
 
 type Credentials = { email: string; password: string };
 type UsernameValues = { username: string };
-type Step =
-  | "email"
-  | "confirmation"
-  | "credentials"
-  | "role"
-  | "profile"
-  | "username";
-const emailSteps: Step[] = ["credentials", "role", "profile", "username"];
+type Step = "email" | "confirmation" | "role" | "profile" | "username";
+const emailSteps: Step[] = ["role", "profile", "username"];
 const registrationOrder: Step[] = ["email", "confirmation", ...emailSteps];
 const suggestionResponse = z.object({ username: usernameInput });
 const successResponse = z.object({ success: z.literal(true) });
@@ -111,7 +104,6 @@ export function SignupWizard({ locale }: { locale: Locale }) {
   const title = {
     email: t.signupTitle,
     confirmation: t.verificationTitle,
-    credentials: t.registrationPasswordTitle,
     role: t.roleTitle,
     profile: t.signupProfileTitle,
     username: t.usernameTitle,
@@ -121,7 +113,6 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     confirmation: linkReady
       ? t.registrationLinkDescription
       : t.registrationEmailSent,
-    credentials: t.registrationPasswordDescription,
     role: t.roleDescription,
     profile: t.signupProfileDescription,
     username: t.usernameDescription,
@@ -195,10 +186,11 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     setFailure("");
     if (step === "email" && !validateCredentials(values)) return;
     credentials.clearErrors();
-    const parsed = registrationEmailStart.safeParse({
-      email: values.email,
-      locale,
-    });
+    const parsed = registrationEmailStart.safeParse(
+      step === "email"
+        ? { email: values.email, locale, password: values.password }
+        : { email: values.email, locale, resend: true },
+    );
     if (!parsed.success) {
       credentials.setError(
         "email",
@@ -212,6 +204,11 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       const response = await post("registration/email/start", parsed.data);
       const data: unknown = await response.json().catch(() => null);
       if (!response.ok || !successResponse.safeParse(data).success) {
+        if (response.status === 400 && step === "confirmation") {
+          restartEmail();
+          setFailure(t.invalidLink);
+          return;
+        }
         setFailure(response.status === 429 ? t.limited : t.unavailable);
         return;
       }
@@ -254,17 +251,13 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       const result = registrationEmailAddress.parse(await response.json());
       credentials.setValue("email", result.email);
       confirmed.current = true;
-      go("credentials");
+      go("role");
     } catch {
       setFailure(t.unavailable);
     } finally {
       inFlight.current = false;
       setConfirmationBusy(false);
     }
-  }
-
-  function advanceCredentials(values: Credentials) {
-    if (confirmed.current && validateCredentials(values)) go("role");
   }
 
   function restartEmail() {
@@ -330,14 +323,8 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       return;
     }
     const registration = { profile: details, username: name.data };
-    const account = validateCredentials(credentials.getValues());
-    if (!account) {
-      go("credentials");
-      return;
-    }
     const payload = registrationEmailComplete.safeParse({
       token: confirmed.current ? proof.current : "",
-      password: account.password,
       registration,
     });
     if (!payload.success) {
@@ -396,8 +383,8 @@ export function SignupWizard({ locale }: { locale: Locale }) {
   function back() {
     if (step === "username") go("profile");
     else if (step === "profile") go("role");
-    else if (step === "role") go("credentials");
-    else if (step === "confirmation" || step === "credentials") restartEmail();
+    else if (step === "role") go("confirmation");
+    else if (step === "confirmation") restartEmail();
   }
 
   return (
@@ -454,11 +441,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
                 required
                 disabled={busy}
                 aria-invalid={Boolean(credentials.formState.errors.password)}
-                aria-describedby={
-                  credentials.formState.errors.password
-                    ? "password-error"
-                    : "password-hint"
-                }
+                aria-describedby="password-error"
                 showLabel={t.showPassword}
                 hideLabel={t.hidePassword}
                 {...credentials.register("password")}
@@ -466,9 +449,6 @@ export function SignupWizard({ locale }: { locale: Locale }) {
               <FieldError id="password-error">
                 {credentials.formState.errors.password?.message}
               </FieldError>
-              <p id="password-hint" className="text-xs text-muted-foreground">
-                {t.registrationPasswordAgain}
-              </p>
             </Field>
             <Button type="submit" size="lg" disabled={busy}>
               {busy ? t.submitting : t.continue}
@@ -509,61 +489,6 @@ export function SignupWizard({ locale }: { locale: Locale }) {
               </>
             )}
           </div>
-        )}
-        {step === "credentials" && (
-          <form
-            noValidate
-            className="flex flex-col gap-5"
-            onSubmit={credentials.handleSubmit(advanceCredentials)}
-          >
-            <FieldGroup>
-              {(["email", "password"] as const).map((field) => {
-                const error = credentials.formState.errors[field];
-                return (
-                  <Field key={field} data-invalid={Boolean(error)}>
-                    <FieldLabel htmlFor={field}>{t[field]}</FieldLabel>
-                    <Input
-                      id={field}
-                      type={field === "email" ? "email" : "password"}
-                      autoComplete={
-                        field === "email" ? "email" : "new-password"
-                      }
-                      maxLength={field === "email" ? 254 : PASSWORD_MAX_LENGTH}
-                      minLength={
-                        field === "password" ? PASSWORD_MIN_LENGTH : undefined
-                      }
-                      required
-                      aria-invalid={Boolean(error)}
-                      aria-describedby={
-                        error
-                          ? `${field}-error`
-                          : field === "password"
-                            ? "password-hint"
-                            : undefined
-                      }
-                      disabled={busy}
-                      readOnly={field === "email"}
-                      {...credentials.register(field)}
-                    />
-                    <FieldError id={`${field}-error`}>
-                      {error?.message}
-                    </FieldError>
-                    {field === "password" && (
-                      <p
-                        id="password-hint"
-                        className="text-xs text-muted-foreground"
-                      >
-                        {t.passwordHint}
-                      </p>
-                    )}
-                  </Field>
-                );
-              })}
-            </FieldGroup>
-            <Button type="submit" size="lg" disabled={busy}>
-              {t.continue}
-            </Button>
-          </form>
         )}
         {step === "role" && (
           <div className="flex flex-col gap-3">
