@@ -297,9 +297,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
         lastName: parsed.lastName,
       });
       if (!response.ok) {
-        setFailure(
-          response.status === 429 ? "limited" : "usernameUnavailable",
-        );
+        setFailure(response.status === 429 ? "limited" : "usernameUnavailable");
         return;
       }
       const result = suggestionResponse.parse(await response.json());

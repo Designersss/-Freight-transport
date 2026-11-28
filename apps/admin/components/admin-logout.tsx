@@ -44,7 +44,9 @@ export function AdminLogout({ locale }: { locale: Locale }) {
       {failure && (
         <Alert variant="destructive">
           <AlertDescription>
-            {failure === "logoutFailed" ? t.admin.logoutFailed : t.auth[failure]}
+            {failure === "logoutFailed"
+              ? t.admin.logoutFailed
+              : t.auth[failure]}
           </AlertDescription>
         </Alert>
       )}
