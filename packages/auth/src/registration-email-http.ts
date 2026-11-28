@@ -69,7 +69,7 @@ export async function handleEmailRegistration(
     if (path === "/registration/email/start") {
       const parsed = registrationEmailStart.safeParse(raw);
       if (!parsed.success) return fail(400, "INVALID_REQUEST");
-      const { email, locale } = parsed.data;
+      const { email } = parsed.data;
       const retry = await reserveMailRequest(
         pool,
         config.AUTH_SECRET,
@@ -92,9 +92,8 @@ export async function handleEmailRegistration(
               email,
               browser,
               parsed.data.password,
-              locale,
             )
-          : await resendRegistrationEmailProof(pool, email, browser, locale);
+          : await resendRegistrationEmailProof(pool, email, browser);
       if (!token) return fail(400, "INVALID_REQUEST");
       const link = new URL("/signup", config.AUTH_WEB_ORIGIN);
       link.hash = `token=${token}`;
@@ -150,7 +149,7 @@ export async function handleEmailRegistration(
       request.headers.get("x-movaro-client-ip"),
     );
     if (retry !== null) return limited(String(retry));
-    const { token, registration } = parsed.data;
+    const { token, registration, locale } = parsed.data;
     const proofHash = registrationEmailProofHash(token);
     const browserHash = registrationEmailProofHash(browser);
     const email = await readRegistrationEmailProof(pool, token, browser);
@@ -165,7 +164,7 @@ export async function handleEmailRegistration(
     // No browser session is needed to create an email account.
     upstreamHeaders.delete("cookie");
     const response = await registrationContext.run(
-      { email, proofHash, browserHash, registration },
+      { email, proofHash, browserHash, registration, locale },
       () =>
         auth.handler(
           new Request(new URL(`${AUTH_BASE_PATH}/sign-up/email`, url.origin), {

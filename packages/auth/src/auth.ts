@@ -150,9 +150,10 @@ export function createAuthOptions(
                 data: {
                   registrationProofHash: proof.proofHash,
                   registrationBrowserHash: proof.browserHash,
-                  registrationProfile: JSON.stringify(
-                    proof.registration.profile,
-                  ),
+                  registrationProfile: JSON.stringify({
+                    ...proof.registration.profile,
+                    locale: proof.locale,
+                  }),
                 },
               };
             }

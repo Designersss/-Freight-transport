@@ -36,6 +36,7 @@ export const authMigrations = [
   "20261128150000_telegram_registration_recovery",
   "20261128160000_registration_browser_password",
   "20261128170000_profile_locale",
+  "20261128180000_registration_final_locale",
 ] as const;
 
 const columns = {
@@ -132,7 +133,6 @@ const columns = {
     "email",
     "browser_hash",
     "password_hash",
-    "locale",
     "expires_at",
   ],
   telegram_bot_requests: [
@@ -237,7 +237,6 @@ const uniqueIndexes = [
 const constraints = [
   ["account", "account_registration_proof_ephemeral"],
   ["registration_email_proofs", "registration_email_proofs_browser_check"],
-  ["registration_email_proofs", "registration_email_proofs_locale_check"],
   ["user_profiles", "user_profiles_locale_check"],
   ["account", "account_rotation_proof_consumed"],
   ["account", "account_telegram_proof_consumed"],

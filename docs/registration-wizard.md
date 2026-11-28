@@ -20,7 +20,7 @@ Telegram использует согласованные три шага role �
 
 ## Технические границы
 
-- Публичные POST endpoints: registration/email/start, read, complete. Start принимает email/locale/password либо email/locale/resend=true для существующего browser-bound proof; Complete принимает token/registration без email и пароля. Ссылка доставляется через SMTP, token в БД только в виде SHA-256 digest.
+- Публичные POST endpoints: registration/email/start, read, complete. Start принимает email/password либо email/resend=true для существующего browser-bound proof; Complete принимает token/registration/locale (ru/en) без email и пароля. Язык берётся из интерфейса в момент завершения и сохраняется атомарно вместе с профилем, не в proof. Ссылка доставляется через SMTP, token в БД только в виде SHA-256 digest.
 - Start ограничен отдельной квотой verification, read и complete — собственными квотами. Существующий email не раскрывается до доказательства владения почтой. Существующие аккаунты не заменяются. При откате транзакции proof остаётся доступен; повтор после commit не создаёт дубликат.
 - Нет прежнего email-черновика регистрации и публичных signup/verify/resend endpoints. Telegram использует отдельный общий черновик. Миграция удаляет старое поле без переписывания истории и останавливается, если в БД есть непустые старые черновики. Реальные БД автоматически не сбрасываются.
 - Компания как домен и членство — RD-05; название пока данные профиля владельца, не фиктивная компания.

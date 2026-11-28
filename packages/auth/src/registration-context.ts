@@ -6,6 +6,7 @@ interface RegistrationContext {
   email: string;
   proofHash: string;
   browserHash: string;
+  locale: "ru" | "en";
   registration: z.infer<typeof registrationInput>;
 }
 

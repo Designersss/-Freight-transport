@@ -77,6 +77,7 @@ test("registration creates only the mailbox owner account", async () => {
         await call("registration/email/complete", {
           token: "a".repeat(43),
           registration,
+          locale: "en",
         })
       ).status,
       400,
@@ -103,7 +104,7 @@ test("registration creates only the mailbox owner account", async () => {
       (
         await call(
           "registration/email/complete",
-          { token, registration },
+          { token, registration, locale: "en" },
           "192.0.2.91",
           otherBrowser,
         )
@@ -116,10 +117,19 @@ test("registration creates only the mailbox owner account", async () => {
           token,
           password: untrustedPassword,
           registration,
+          locale: "en",
         })
       ).status,
       400,
     );
+    for (const locale of [undefined, "de", null]) {
+      const invalid = await call("registration/email/complete", {
+        token,
+        registration,
+        locale,
+      });
+      assert.equal(invalid.status, 400);
+    }
     const read = await call("registration/email/read", { token });
     assert.equal(read.status, 200);
     assert.deepEqual(await read.json(), { email });
@@ -129,10 +139,10 @@ test("registration creates only the mailbox owner account", async () => {
     ]);
     assert.equal(before.rowCount, 0);
     const competing = await Promise.all([
-      call("registration/email/complete", { token, registration }),
+      call("registration/email/complete", { token, registration, locale: "en" }),
       call(
         "registration/email/complete",
-        { token, registration },
+        { token, registration, locale: "en" },
         "192.0.2.91",
       ),
     ]);
@@ -148,7 +158,7 @@ test("registration creates only the mailbox owner account", async () => {
     assert.deepEqual(await result.json(), { success: true });
     const after = await pool.query(
       `SELECT u."emailVerified", u.username, p.role,
-         p.first_name, a."registrationProofHash", a."registrationProfile"
+         p.first_name, p.locale, a."registrationProofHash", a."registrationProfile"
        FROM "user" u JOIN user_profiles p ON p.user_id = u.id
        JOIN "account" a ON a."userId" = u.id AND a."providerId" = 'credential'
        WHERE u.email = $1`,
@@ -160,6 +170,7 @@ test("registration creates only the mailbox owner account", async () => {
         username: registration.username,
         role: "DRIVER",
         first_name: "Mailbox",
+        locale: "en",
         registrationProofHash: null,
         registrationProfile: null,
       },
@@ -174,6 +185,7 @@ test("registration creates only the mailbox owner account", async () => {
           token,
           password: untrustedPassword,
           registration,
+          locale: "en",
         })
       ).status,
       400,
@@ -195,6 +207,7 @@ test("registration creates only the mailbox owner account", async () => {
     );
     const duplicate = await call("registration/email/complete", {
       token: duplicateProof,
+      locale: "ru",
       registration: {
         ...registration,
         username: `other_${randomBytes(8).toString("hex")}`,
@@ -213,21 +226,21 @@ test("registration creates only the mailbox owner account", async () => {
     for (let i = 0; i < 10; i++) {
       const attempt = await call(
         "registration/email/complete",
-        { token: "b".repeat(43), registration },
+        { token: "b".repeat(43), registration, locale: "en" },
         "192.0.2.93",
       );
       assert.equal(attempt.status, 400);
     }
     const limited = await call(
       "registration/email/complete",
-      { token: "b".repeat(43), registration },
+      { token: "b".repeat(43), registration, locale: "en" },
       "::ffff:192.0.2.93",
     );
     assert.equal(limited.status, 429);
     assert.ok(Number(limited.headers.get("retry-after")) > 0);
     const otherSource = await call(
       "registration/email/complete",
-      { token: "b".repeat(43), registration },
+      { token: "b".repeat(43), registration, locale: "en" },
       "192.0.2.94",
     );
     assert.equal(otherSource.status, 400);
@@ -256,7 +269,7 @@ test("registration creates only the mailbox owner account", async () => {
       accounts.map(({ token, registration }, index) =>
         call(
           "registration/email/complete",
-          { token, registration },
+          { token, registration, locale: "en" },
           `192.0.2.${95 + index}`,
         ),
       ),
@@ -334,7 +347,7 @@ test("registration creates only the mailbox owner account", async () => {
       (
         await call(
           "registration/email/complete",
-          { token: "c".repeat(43), registration },
+          { token: "c".repeat(43), registration, locale: "en" },
           reader,
         )
       ).status,
@@ -387,7 +400,7 @@ test("failed registration mail preserves earlier proof", async () => {
           "content-type": "application/json",
           "x-movaro-client-ip": "192.0.2.100",
         },
-        body: JSON.stringify({ email, locale: "en", password }),
+        body: JSON.stringify({ email, password }),
       }),
       config,
       auth,

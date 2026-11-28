@@ -103,6 +103,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     };
     const signup = {
       token: "a".repeat(43),
+      locale: "en",
       registration: {
         profile,
         username: `driver_${randomBytes(8).toString("hex")}`,
@@ -344,7 +345,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     const localePath = `${base}/profile/locale`;
     assert.equal((await get(localePath)).statusCode, 401);
     assert.equal((await get(localePath, cookie)).statusCode, 200);
-    assert.deepEqual((await get(localePath, cookie)).json(), { locale: "ru" });
+    assert.deepEqual((await get(localePath, cookie)).json(), { locale: "en" });
     assert.equal(
       (await post("/profile/locale", { locale: "en" })).statusCode,
       401,
@@ -375,12 +376,12 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     );
     const changedLocale = await post(
       "/profile/locale",
-      { locale: "en" },
+      { locale: "ru" },
       { cookie },
     );
     assert.equal(changedLocale.statusCode, 200);
-    assert.deepEqual(changedLocale.json(), { locale: "en" });
-    assert.deepEqual((await get(localePath, cookie)).json(), { locale: "en" });
+    assert.deepEqual(changedLocale.json(), { locale: "ru" });
+    assert.deepEqual((await get(localePath, cookie)).json(), { locale: "ru" });
     const profilePath = `${base}/profile`;
     assert.equal((await get(profilePath)).statusCode, 401);
     const obsolete = await post("/profile", profile);

@@ -21,7 +21,8 @@ describe("Auth OpenAPI contract", () => {
       content: {
         "application/json": {
           schema: {
-            required: ["token", "registration"],
+            required: ["token", "registration", "locale"],
+            properties: { locale: { type: "string", enum: ["ru", "en"] } },
             additionalProperties: false,
           },
         },

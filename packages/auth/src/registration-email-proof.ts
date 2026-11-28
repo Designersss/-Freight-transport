@@ -39,7 +39,6 @@ async function storeProof(
   email: string,
   browser: string,
   passwordHash: string,
-  locale: "ru" | "en",
 ) {
   const normalized = email.trim().toLowerCase();
   const browserHash = registrationEmailProofHash(browser);
@@ -48,14 +47,13 @@ async function storeProof(
   const { token, hash } = createRegistrationEmailToken();
   await pool.query(
     `INSERT INTO registration_email_proofs
-       (token_hash, email, browser_hash, password_hash, locale, expires_at)
-     VALUES ($1, $2, $3, $4, $5, clock_timestamp() + $6 * interval '1 second')`,
+       (token_hash, email, browser_hash, password_hash, expires_at)
+     VALUES ($1, $2, $3, $4, clock_timestamp() + $5 * interval '1 second')`,
     [
       hash,
       normalized,
       browserHash,
       passwordHash,
-      locale,
       REGISTRATION_EMAIL_TTL_SECONDS,
     ],
   );
@@ -69,9 +67,8 @@ export async function issueRegistrationEmailProof(
   email: string,
   browser: string,
   password: string,
-  locale: "ru" | "en" = "ru",
 ) {
-  return storeProof(pool, email, browser, await hashPassword(password), locale);
+  return storeProof(pool, email, browser, await hashPassword(password));
 }
 
 // Re-send only an unexpired draft belonging to this browser and address.
@@ -80,7 +77,6 @@ export async function resendRegistrationEmailProof(
   pool: Pool,
   email: string,
   browser: string,
-  locale: "ru" | "en",
 ) {
   const browserHash = registrationEmailProofHash(browser);
   if (!browserHash) return null;
@@ -92,7 +88,7 @@ export async function resendRegistrationEmailProof(
   );
   const passwordHash = result.rows[0]?.password_hash;
   return passwordHash
-    ? storeProof(pool, email, browser, passwordHash, locale)
+    ? storeProof(pool, email, browser, passwordHash)
     : null;
 }
 

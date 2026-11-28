@@ -21,6 +21,8 @@ test("verified registration atomically claims one username", async () => {
   const email = `${randomBytes(12).toString("hex")}@example.test`;
   const otherEmail = `${randomBytes(12).toString("hex")}@example.test`;
   const password = randomBytes(24).toString("hex");
+  const browser = randomBytes(32).toString("base64url");
+  const browserCookie = `movaro-registration-browser=${browser}`;
   const username = `test_${randomBytes(8).toString("hex")}`;
   const profile = {
     firstName: "Test",
@@ -41,7 +43,12 @@ test("verified registration atomically claims one username", async () => {
   });
   const runtime = createAuthHttpRuntime(config, databaseUrl);
   const pool = new pg.Pool({ connectionString: databaseUrl });
-  const call = (path, body, cookie, ip = "192.0.2.50") =>
+  const call = (
+    path,
+    body,
+    cookie = path.startsWith("/registration/email/") ? browserCookie : undefined,
+    ip = "192.0.2.50",
+  ) =>
     runtime.handle(
       new Request(`${origin}${base}${path}`, {
         method: body === undefined ? "GET" : "POST",
@@ -56,9 +63,14 @@ test("verified registration atomically claims one username", async () => {
     );
   const registration = { profile, username };
   try {
-    const token = await issueRegistrationEmailProof(pool, email);
-    const otherToken = await issueRegistrationEmailProof(pool, otherEmail);
-    const signup = { token, password, registration };
+    const token = await issueRegistrationEmailProof(pool, email, browser, password);
+    const otherToken = await issueRegistrationEmailProof(
+      pool,
+      otherEmail,
+      browser,
+      password,
+    );
+    const signup = { token, registration, locale: "ru" };
     for (const invalid of [
       { ...registration, username: "admin" },
       { ...registration, username: "@bad" },
@@ -197,7 +209,12 @@ test("verified registration atomically claims one username", async () => {
       400,
     );
     const duplicateName = `other_${randomBytes(8).toString("hex")}`;
-    const duplicateProof = await issueRegistrationEmailProof(pool, winner);
+    const duplicateProof = await issueRegistrationEmailProof(
+      pool,
+      winner,
+      browser,
+      password,
+    );
     const duplicate = await call(
       "/registration/email/complete",
       {

@@ -188,8 +188,8 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     credentials.clearErrors();
     const parsed = registrationEmailStart.safeParse(
       step === "email"
-        ? { email: values.email, locale, password: values.password }
-        : { email: values.email, locale, resend: true },
+        ? { email: values.email, password: values.password }
+        : { email: values.email, resend: true },
     );
     if (!parsed.success) {
       credentials.setError(
@@ -326,6 +326,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     const payload = registrationEmailComplete.safeParse({
       token: confirmed.current ? proof.current : "",
       registration,
+      locale,
     });
     if (!payload.success) {
       setFailure(t.error);

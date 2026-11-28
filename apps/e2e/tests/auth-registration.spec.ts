@@ -22,7 +22,6 @@ test("registration wizard preserves profile after conflict and network failure",
   await page.route("**/api/auth/registration/email/start", (route) => {
     expect(route.request().postDataJSON()).toEqual({
       email: "user@example.test",
-      locale: "en",
       password: "test-password",
     });
     return route.fulfill({ json: { success: true } });
@@ -39,6 +38,7 @@ test("registration wizard preserves profile after conflict and network failure",
     expect(data).not.toHaveProperty("email");
     expect(data).not.toHaveProperty("password");
     expect(data.token).toBe(token);
+    expect(data.locale).toBe("en");
     expect(Object.keys(data.registration).sort()).toEqual([
       "profile",
       "username",

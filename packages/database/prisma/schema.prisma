@@ -147,7 +147,6 @@ model RegistrationEmailProof {
   email        String
   browserHash  String   @map("browser_hash")
   passwordHash String   @map("password_hash")
-  locale       String   @default("ru")
   expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
 
   @@index([browserHash, email], map: "registration_email_proofs_browser_idx")
