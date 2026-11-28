@@ -251,6 +251,7 @@ const ru = {
   common: {
     theme: "Светлая тема",
     language: "Язык",
+    languageSaveFailed: "Не удалось сохранить язык.",
     navigation: "Основная навигация",
     skip: "Перейти к содержимому",
   },
@@ -512,6 +513,7 @@ const en: typeof ru = {
   common: {
     theme: "Light theme",
     language: "Language",
+    languageSaveFailed: "Could not save your language.",
     navigation: "Main navigation",
     skip: "Skip to content",
   },

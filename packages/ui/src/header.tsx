@@ -6,22 +6,27 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "./components/button";
-import { Link, usePathname } from "./navigation";
+import { Link, usePathname, useRouter } from "./navigation";
 import { type Theme, themeCookie, toggleTheme } from "./theme";
 
 interface HeaderProps {
   locale: Locale;
   initialTheme: Theme;
   showBrand?: boolean;
+  saveLocale?: (locale: Locale) => Promise<boolean>;
 }
 
 export function Header({
   locale,
   initialTheme,
   showBrand = true,
+  saveLocale,
 }: HeaderProps) {
   const t = useTranslations("common");
   const [theme, setTheme] = useState(initialTheme);
+  const [savingLocale, setSavingLocale] = useState(false);
+  const [localeError, setLocaleError] = useState(false);
+  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const query = Object.fromEntries(
@@ -30,6 +35,24 @@ export function Header({
       searchParams.getAll(key),
     ]),
   );
+
+  async function changeLocale(language: Locale) {
+    if (!saveLocale || savingLocale || language === locale) return;
+    setSavingLocale(true);
+    setLocaleError(false);
+    try {
+      if (!(await saveLocale(language))) {
+        setLocaleError(true);
+        return;
+      }
+      router.replace({ pathname, query }, { locale: language });
+      router.refresh();
+    } catch {
+      setLocaleError(true);
+    } finally {
+      setSavingLocale(false);
+    }
+  }
 
   function changeTheme() {
     const next = toggleTheme(theme);
@@ -58,11 +81,22 @@ export function Header({
               key={language}
               lang={language}
               locale={language}
+              aria-disabled={savingLocale || undefined}
+              onClick={(event) => {
+                if (!saveLocale) return;
+                event.preventDefault();
+                void changeLocale(language);
+              }}
             >
               {language.toUpperCase()}
             </Link>
           ))}
         </nav>
+        {localeError && (
+          <span role="alert" className="text-xs text-destructive">
+            {t("languageSaveFailed")}
+          </span>
+        )}
         <Button
           aria-label={t("theme")}
           aria-pressed={theme === "light"}

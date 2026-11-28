@@ -2,7 +2,6 @@ import "../globals.css";
 
 import { isLocale, messages } from "@freight/i18n";
 import {
-  Header,
   parseTheme,
   SkipLink,
   themeCookie,
@@ -12,6 +11,8 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { WebHeader } from "../../components/web-header";
+import { hasPublicSessionCookie } from "../../lib/session-cookie";
 
 export const metadata: Metadata = {
   title: "MOVARO",
@@ -37,14 +38,19 @@ interface LayoutProps {
 export default async function RootLayout({ children, params }: LayoutProps) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const theme = parseTheme((await cookies()).get(themeCookie)?.value);
+  const browserCookies = await cookies();
+  const theme = parseTheme(browserCookies.get(themeCookie)?.value);
 
   return (
     <html data-theme={theme} lang={locale}>
       <body>
         <UiProvider locale={locale}>
           <SkipLink label={messages[locale].common.skip} />
-          <Header initialTheme={theme} locale={locale} />
+          <WebHeader
+            initialTheme={theme}
+            locale={locale}
+            hasSessionCookie={hasPublicSessionCookie(browserCookies)}
+          />
           {children}
         </UiProvider>
       </body>
