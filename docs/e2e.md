@@ -1,5 +1,11 @@
 # MOVARO — браузерные проверки RD-03/RD-04
 
+## Актуальное состояние RD-04
+
+[Полный CI 46184556431](https://github.com/Designersss/-Freight-transport/actions/runs/46184556431) на 2422395: controlled Chromium 74/74, compatibility 41/41, real browser 2/2; все пять jobs PASS. После него исправлены открытие второй email-change ссылки в той же вкладке и reset mail URL через публичный Web bridge; обновлены регрессионные сценарии. [Quick Checks 46193503296](https://github.com/Designersss/-Freight-transport/actions/runs/46193503296) на dc5f033 — PASS. Новые browser/integration assertions требуют полного CI на новом head. Реальный клиент Telegram, PWA на телефонах, HTTPS staging и ручная матрица остаются открытыми. [План ручной приёмки](rd04-manual-acceptance.md).
+
+Ниже — исторические срезы по датам разработки; описания старых OAuth, прежних форм и статусы отдельных старых прогонов не являются текущим контрактом. Актуальный Telegram — собственный бот, а не OAuth; актуальная регистрация — email/password до подтверждения и три шага после него.
+
 Отдельный private workspace apps/e2e, Playwright Test 1.60.0 (Apache-2.0), axe-core 4.14.1 (MPL-2.0, ранее проверенная точная версия для разработки/CI). Никаких новых production-зависимостей. Проверки используют собранный Web, собранную защищённую Admin, dev Admin и статическую сборку Storybook; портами 3100/3101/3102/6106 не занимаем обычные локальные 3000/3001/6006. Запущенные чужие процессы не переиспользуем.
 
 Локально:

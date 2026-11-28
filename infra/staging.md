@@ -1,6 +1,6 @@
 # Защищённый staging RD-04
 
-Статус: подготовка к проверке. Не production. Синтетические данные, один выделенный Linux VPS, отдельные HTTPS origins Web и Admin, приватный API и Mailpit. Production API auth gate остаётся закрытым. API работает в development runtime с явным staging-флагом, только loopback и обязательным proxy secret. Web/Admin запускаются через next start. Admin production build доступен исключительно при валидном staging-конфиге и доверенном ingress assertion; обычный production без флага возвращает 404.
+Статус: подготовка к повторной проверке на актуальном head. До согласованного обновления стенда выполнить gates [матрицы RD-04](../docs/rd04-manual-acceptance.md). Не production. Синтетические данные, один выделенный Linux VPS, отдельные HTTPS origins Web и Admin, приватный API и Mailpit. Production API auth gate остаётся закрытым. API работает в development runtime с явным staging-флагом, только loopback и обязательным proxy secret. Web/Admin запускаются через next start. Admin production build доступен исключительно при валидном staging-конфиге и доверенном ingress assertion; обычный production без флага возвращает 404.
 
 ## Запуск
 
@@ -53,7 +53,7 @@ dc ps
 dc logs --tail=30 bot
 ```
 
-Не выполнять up до успешного db:status или согласованного db:deploy. У bot нет HTTP listener и отдельного readiness endpoint; running не доказывает работоспособность. Проверить лог начала polling без ошибок, реальную команду /start и весь вход/регистрацию в закрытом staging. Restart policy восстанавливает завершившийся процесс, но не гарантирует доставку Telegram updates. При повторных 401/409 остановить bot, проверить токен или второй poller, не запускать дополнительные экземпляры.
+Не выполнять up до успешного db:status после согласованного db:deploy, если были pending migrations. Если checksum или целевая БД не совпадают, остановиться, не использовать reset. У bot нет HTTP listener и отдельного readiness endpoint; running не доказывает работоспособность. Проверить лог начала polling без ошибок, реальную команду /start и весь вход/регистрацию в закрытом staging. Restart policy восстанавливает завершившийся процесс, но не гарантирует доставку Telegram updates. При повторных 401/409 остановить bot, проверить токен или второй poller, не запускать дополнительные экземпляры.
 
 ### Smoke, изоляция и отключение
 
@@ -65,7 +65,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' \
 ss -ltn
 ```
 
-Прямой локальный запрос без Bearer должен быть отклонён (403); порты 3000/3001/4000, БД/S3/Mailpit не слушают внешние интерфейсы. На Web и Admin через Basic Auth повторить POST к /internal/telegram-bot и проверить 404 Nginx (включая /internal/ и нормализованный вариант); без Basic Auth также не должно быть доступа. Проверить публичный Web /api/auth/telegram/status через доверенный ingress, затем реальные /start, contact, approve/reject, возврат, новый login и синхронизацию в обоих направлениях. Проверить остановку/рестарт bot и восстановление черновика, отсутствие повторной выдачи сессии, отсутствие секретов в логах. Не передавать bearer через внешний ingress даже для smoke.
+Прямой локальный запрос без Bearer должен быть отклонён (403); порты 3000/3001/4000, БД/S3/Mailpit не слушают внешние интерфейсы. На Web и Admin через Basic Auth повторить POST к /internal/telegram-bot и проверить 404 Nginx (включая /internal/ и нормализованный вариант); без Basic Auth также не должно быть доступа. Проверить публичный Web /api/auth/telegram/status через доверенный ingress, затем реальные /start, contact, approve/reject, возврат, новый login и синхронизацию в обоих направлениях. Проверить реальное SMTP письмо восстановления на HTTPS Web origin, отсутствие доступа к API напрямую, смену пароля и отказ повторного token. Проверить остановку/рестарт bot и восстановление черновика, отсутствие повторной выдачи сессии, отсутствие секретов в логах. Не передавать bearer через внешний ingress даже для smoke.
 
 Для отключения Telegram сначала `dc stop bot`, затем `dc rm -f bot`, пересоздать API без Telegram overlay с прежним project name и тремя базовыми Compose files (`up -d --no-build --no-deps --force-recreate --wait api`), проверить disabled status и отказ внутреннего маршрута. Файлы секретов хранить вне checkout в защищённом месте; не удалять volumes и не откатывать БД автоматически. Остальные сервисы продолжают работать. При rollback образа проверить совместимость схемы и восстановление, не применять destructive reset.
 

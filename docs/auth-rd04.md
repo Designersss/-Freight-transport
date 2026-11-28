@@ -1,5 +1,9 @@
 # RD-04 — авторизация и границы доступа MOVARO
 
+## Актуальная контрольная точка перед приёмкой
+
+[CI 46184556431](https://github.com/Designersss/-Freight-transport/actions/runs/46184556431) на 2422395: static/security/browser/integration/quality PASS, controlled browser 74/74, compatibility 41/41, real browser 2/2. Затем исправлены повторное открытие email-change proof в той же вкладке (6dd5f76) и ссылка восстановления пароля через Web вместо loopback API (8de9504, dc5f033). Quick Checks на dc5f033 зелёный. Новый полный quality, итоговое ревью всего PR, staging и ручная приёмка остаются открытыми. Исторические записи ниже сохраняются как журнал, а не актуальные требования. Текущий контракт: [регистрация](registration-wizard.md), [Telegram](adr-telegram-bot-auth.md), [DESIGN.md](../DESIGN.md), [приёмка](rd04-manual-acceptance.md).
+
 > Исторический журнал реализации RD-04. Прежние срезы Telegram OAuth/OIDC и session-based onboarding заменены решением [ADR Telegram Bot](adr-telegram-bot-auth.md); их описания ниже не являются действующей инструкцией запуска.
 
 Задача #5, родитель #1. Основание: решения владельца 26.11.2026 и принятый RD-03 (#22). Ниже — историческая последовательность проектирования, реализации и ревью. Ранние срезы отражают состояние на момент написания, не текущий контракт. Для действующего сценария и запуска см. [registration-wizard.md](registration-wizard.md), [auth-local.md](auth-local.md), [e2e.md](e2e.md) и [infra/README.md](../infra/README.md). Реализация остаётся preview dev/test до полного quality, ручной приёмки и отдельного открытия production gate.
