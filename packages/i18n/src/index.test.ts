@@ -24,6 +24,8 @@ describe("locales", () => {
     );
     expect(getAuthMessage("en", undefined)).toBeUndefined();
     expect(getAuthMessage("en", "constructor")).toBeUndefined();
+    expect(getAuthMessage("ru", "roles")).toBeUndefined();
+    expect(getAuthMessage("en", "roles")).toBeUndefined();
   });
 
   it("provides the same message keys in both locales", () => {

@@ -534,12 +534,19 @@ const en: typeof ru = {
 
 export const messages = { ru, en } satisfies Record<Locale, typeof ru>;
 
-export type AuthFeedback = keyof typeof ru.auth | "";
+type AuthMessages = typeof ru.auth;
+type AuthMessageKey = {
+  [Key in keyof AuthMessages]: AuthMessages[Key] extends string ? Key : never;
+}[keyof AuthMessages];
 
-function isAuthMessageKey(key: string): key is keyof typeof ru.auth {
+export type AuthFeedback = AuthMessageKey | "";
+
+function isAuthMessageKey(key: string): key is keyof AuthMessages {
   return Object.hasOwn(ru.auth, key);
 }
 
 export function getAuthMessage(locale: Locale, key: string | undefined) {
-  return key && isAuthMessageKey(key) ? messages[locale].auth[key] : undefined;
+  if (!key || !isAuthMessageKey(key)) return undefined;
+  const value = messages[locale].auth[key];
+  return typeof value === "string" ? value : undefined;
 }
