@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { gotoLocalized } from "../locale";
 import { registerAuthFixtures } from "./auth-fixtures";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
@@ -60,7 +61,7 @@ test("registration wizard preserves profile after conflict and network failure",
       await route.abort();
     }
   });
-  await page.goto("/en/signup");
+  await gotoLocalized(page, "/signup", "en");
   await expect(page.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
   await page.getByRole("button", { name: "Light theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -76,8 +77,8 @@ test("registration wizard preserves profile after conflict and network failure",
   await next.click();
   await expect(heading).toHaveText("Confirm your email");
   await expect(page.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
-  await page.goto("/en/login");
-  await page.goto(`/en/signup#token=${token}`);
+  await gotoLocalized(page, "/login", "en");
+  await gotoLocalized(page, `/signup#token=${token}`, "en");
   await page.getByRole("button", { name: "Confirm email" }).click();
   await expect(heading).toHaveText("Choose your role");
   await expect(page.getByText("Step 1 of 3", { exact: true })).toBeVisible();
@@ -135,7 +136,7 @@ test("registration wizard preserves profile after conflict and network failure",
   await next.click();
   await expect(username).toHaveValue("test_user2");
   expect(attempts).toBe(2);
-  await expect(page).toHaveURL(/\/en\/signup$/);
+  await expect(page).toHaveURL(/\/signup$/);
   await expect(page).toHaveTitle("MOVARO");
 });
 
@@ -146,7 +147,7 @@ test("direct registration respects reduced motion and keyboard", async ({
     route.fulfill({ json: { success: true } }),
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/en/signup");
+  await gotoLocalized(page, "/signup", "en");
   const step = page.locator(".movaro-signup-step");
   const email = page.getByLabel("Email address");
   const password = page.getByLabel("Password", { exact: true });

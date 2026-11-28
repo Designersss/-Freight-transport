@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { gotoLocalized } from "../locale";
 import { registerAuthFixtures } from "./auth-fixtures";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
@@ -7,7 +8,7 @@ registerAuthFixtures();
 test("login form validates locally and supports both languages and themes", async ({
   page,
 }) => {
-  await page.goto("/ru");
+  await gotoLocalized(page, "/", "ru");
   await page.getByRole("link", { name: "Вход", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Вход");
   await expect(
@@ -35,9 +36,9 @@ test("login form validates locally and supports both languages and themes", asyn
   await expectAccessible(page);
   await page.getByRole("button", { name: "Светлая тема" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.getByRole("link", { name: "EN", exact: true }).click();
+  await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
-  await expect(page).toHaveURL(/\/en\/login$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page).toHaveTitle("MOVARO");
   await expectAccessible(page);
@@ -46,7 +47,7 @@ test("login form validates locally and supports both languages and themes", asyn
 test("registration, recovery and invalid reset link are navigable", async ({
   page,
 }) => {
-  await page.goto("/en/signup");
+  await gotoLocalized(page, "/signup", "en");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Create an account",
   );
@@ -57,7 +58,7 @@ test("registration, recovery and invalid reset link are navigable", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Reset your password",
   );
-  await page.goto("/en/reset-password");
+  await gotoLocalized(page, "/reset-password", "en");
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "The link is invalid or expired. Request a new one.",
   );
@@ -102,9 +103,9 @@ for (const language of [
             : { json: { success: true } },
         );
       });
-      const login = `/${language.locale}/login`;
-      const reset = `/${language.locale}/reset-password?token=test-reset-token`;
-      await page.goto(login);
+      const login = "/login";
+      const reset = "/reset-password?token=test-reset-token";
+      await gotoLocalized(page, login, language.locale);
       await expect(page.getByText(language.done, { exact: true })).toHaveCount(
         0,
       );
@@ -155,7 +156,7 @@ test("login preserves email and clears password after invalid credentials", asyn
   await page.route("**/api/auth/sign-in/email", (route) =>
     route.fulfill({ status: 401, json: { code: "INVALID_CREDENTIALS" } }),
   );
-  await page.goto("/ru/login");
+  await gotoLocalized(page, "/login", "ru");
   const email = page.getByLabel("Электронная почта");
   const password = page.getByLabel("Пароль", { exact: true });
   const submit = page.getByRole("button", { name: "Войти", exact: true });
@@ -168,7 +169,7 @@ test("login preserves email and clears password after invalid credentials", asyn
   await expect(email).toHaveValue("user@example.test");
   await expect(password).toHaveValue("");
   await expect(submit).toBeEnabled();
-  await expect(page).toHaveURL(/\/ru\/login$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page).toHaveTitle("MOVARO");
   await expectNoHorizontalOverflow(page);
   await expectAccessible(page);
@@ -196,7 +197,7 @@ for (const language of [
     await page.route("**/api/auth/sign-in/email", (route) =>
       route.fulfill({ status: 401, json: { code: "INVALID_CREDENTIALS" } }),
     );
-    await page.goto(`/${language.locale}/login`);
+    await gotoLocalized(page, `/login`, language.locale);
     await page.getByLabel(language.email).fill("user@example.test");
     await page
       .getByLabel(language.password, { exact: true })
@@ -204,7 +205,7 @@ for (const language of [
     await page
       .getByRole("button", { name: language.submit, exact: true })
       .click();
-    await expect(page).toHaveURL(`/${language.locale}/login`);
+    await expect(page).toHaveURL("/login");
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(
       language.error,
     );
@@ -218,7 +219,7 @@ for (const language of [
 test("password visibility does not submit or change the value", async ({
   page,
 }) => {
-  await page.goto("/en/login");
+  await gotoLocalized(page, "/login", "en");
   const password = page.getByLabel("Password", { exact: true });
   await password.fill("test-password");
   await expect(password).toHaveAttribute("type", "password");
@@ -228,7 +229,7 @@ test("password visibility does not submit or change the value", async ({
   await page.getByRole("button", { name: "Hide password" }).click();
   await expect(password).toHaveAttribute("type", "password");
   await expect(password).toHaveValue("test-password");
-  await expect(page).toHaveURL("/en/login");
+  await expect(page).toHaveURL("/login");
   await expectAccessible(page);
 });
 
@@ -237,7 +238,7 @@ test("initial auth forms fit the viewport", async ({ page }) => {
     route.fulfill({ json: { enabled: true } }),
   );
   for (const route of ["login", "signup"]) {
-    await page.goto(`/en/${route}`);
+    await gotoLocalized(page, `/${route}`, "en");
     await expect(
       page.getByRole("button", { name: /with Telegram$/ }),
     ).toBeEnabled();

@@ -234,7 +234,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     );
     const verification = await mailLink(mailOrigin, email, "/signup#token=");
     assert.equal(verification.origin, webOrigin);
-    assert.equal(verification.pathname, "/ru/signup");
+    assert.equal(verification.pathname, "/signup");
     assert.equal(verification.search, "");
     const proof = new URLSearchParams(verification.hash.slice(1)).get("token");
     assert.ok(proof);

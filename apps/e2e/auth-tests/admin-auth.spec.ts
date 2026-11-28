@@ -29,12 +29,12 @@ test("administrator uses the isolated admin application and can sign out", async
     stdio: ["pipe", "ignore", "ignore"],
     timeout: 15_000,
   });
-  await page.goto(`${origin}/ru`);
-  await expect(page).toHaveURL(`${origin}/ru/login`);
+  await page.goto(`${origin}/`);
+  await expect(page).toHaveURL(`${origin}/login`);
   await page.getByLabel("Электронная почта").fill(email);
   await page.getByLabel("Пароль").fill(password);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
-  await expect(page).toHaveURL(`${origin}/ru`);
+  await expect(page).toHaveURL(`${origin}/`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Администрирование",
   );
@@ -55,11 +55,11 @@ test("administrator uses the isolated admin application and can sign out", async
   await page.reload();
   await expect(page.getByText("Test Administrator")).toBeVisible();
   await page.getByRole("button", { name: "Выйти", exact: true }).click();
-  await expect(page).toHaveURL(`${origin}/ru/login`);
+  await expect(page).toHaveURL(`${origin}/login`);
   const revoked = await request.get(`${origin}/api/auth/get-session`, {
     headers: { cookie: header },
   });
   expect(await revoked.json()).toBeNull();
-  await page.goto(`${origin}/ru`);
-  await expect(page).toHaveURL(`${origin}/ru/login`);
+  await page.goto(`${origin}/`);
+  await expect(page).toHaveURL(`${origin}/login`);
 });

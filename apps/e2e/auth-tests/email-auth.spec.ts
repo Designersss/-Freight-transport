@@ -48,7 +48,7 @@ async function verificationLink(request: APIRequestContext, email: string) {
         const url = new URL(link);
         if (
           url.origin !== "http://127.0.0.1:3110" ||
-          url.pathname !== "/ru/signup" ||
+          url.pathname !== "/signup" ||
           url.username ||
           url.password ||
           url.search ||
@@ -74,7 +74,7 @@ test("real signup, email ownership, login and session revocation", async ({
   const email = `${randomBytes(12).toString("hex")}@example.test`;
   const password = randomBytes(24).toString("hex");
 
-  await page.goto("/ru/signup");
+  await page.goto("/signup");
   const suggestion = await page.request.post("/api/auth/username", {
     headers: { origin: new URL(page.url()).origin },
     data: { action: "suggest", firstName: "Иван", lastName: "Петров" },
@@ -128,13 +128,13 @@ test("real signup, email ownership, login and session revocation", async ({
   } finally {
     await stranger.close();
   }
-  await page.goto("/ru/login");
+  await page.goto("/login");
   try {
     await page.goto(link.href);
   } catch {
     throw new Error("Verification navigation failed");
   }
-  await expect(page).toHaveURL("/ru/signup");
+  await expect(page).toHaveURL("/signup");
   await page.getByRole("button", { name: "Подтвердить почту" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Выберите роль",
@@ -163,7 +163,7 @@ test("real signup, email ownership, login and session revocation", async ({
     page.getByRole("button", { name: "Создать аккаунт" }).click(),
   ]);
   expect(signup.status()).toBe(200);
-  await expect(page).toHaveURL("/ru/login?verified=done");
+  await expect(page).toHaveURL("/login?verified=done");
   await expect(page.getByRole("main").getByRole("status")).toHaveText(
     "Аккаунт создан. Теперь вы можете войти.",
   );
@@ -174,12 +174,12 @@ test("real signup, email ownership, login and session revocation", async ({
   await page.getByLabel("Электронная почта").fill(email);
   await page.getByLabel("Пароль", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
-  await expect(page).toHaveURL("/ru/cabinet/driver");
+  await expect(page).toHaveURL("/cabinet/driver");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Кабинет водителя",
   );
-  await page.getByRole("link", { name: "EN", exact: true }).click();
-  await expect(page).toHaveURL("/en/cabinet/driver");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page).toHaveURL("/cabinet/driver");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   expect(
     await (await page.request.get("/api/auth/profile/locale")).json(),
@@ -189,11 +189,11 @@ test("real signup, email ownership, login and session revocation", async ({
   });
   try {
     const other = await secondDevice.newPage();
-    await other.goto("http://127.0.0.1:3110/ru/login");
+    await other.goto("http://127.0.0.1:3110/login");
     await other.getByLabel("Электронная почта").fill(email);
     await other.getByLabel("Пароль", { exact: true }).fill(password);
     await other.getByRole("button", { name: "Войти", exact: true }).click();
-    await expect(other).toHaveURL("http://127.0.0.1:3110/en/cabinet/driver");
+    await expect(other).toHaveURL("http://127.0.0.1:3110/cabinet/driver");
     await expect(other.locator("html")).toHaveAttribute("lang", "en");
     // Do not leave an additional session for subsequent revocation assertions.
     const signedOut = await other.request.post(
@@ -207,8 +207,9 @@ test("real signup, email ownership, login and session revocation", async ({
   } finally {
     await secondDevice.close();
   }
-  await page.getByRole("link", { name: "RU", exact: true }).click();
-  await expect(page).toHaveURL("/ru/cabinet/driver");
+  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(page).toHaveURL("/cabinet/driver");
   for (const guest of [
     "login",
     "signup",
@@ -216,11 +217,11 @@ test("real signup, email ownership, login and session revocation", async ({
     "reset-password",
     "telegram/registration",
   ]) {
-    await page.goto(`/ru/${guest}`);
-    await expect(page).toHaveURL("/ru/cabinet/driver");
+    await page.goto(`/${guest}`);
+    await expect(page).toHaveURL("/cabinet/driver");
   }
   for (const other of ["company-owner", "dispatcher"]) {
-    await page.goto(`/ru/cabinet/${other}`);
+    await page.goto(`/cabinet/${other}`);
     await expect(page.getByRole("main").getByRole("alert")).toContainText(
       "У вас нет доступа к этому кабинету.",
     );
@@ -228,10 +229,10 @@ test("real signup, email ownership, login and session revocation", async ({
       "Личный кабинет",
     );
   }
-  await page.goto("/ru/cabinet");
-  await expect(page).toHaveURL("/ru/cabinet/driver");
+  await page.goto("/cabinet");
+  await expect(page).toHaveURL("/cabinet/driver");
   await page.getByRole("link", { name: "Настройки аккаунта" }).click();
-  await expect(page).toHaveURL("/ru/account");
+  await expect(page).toHaveURL("/account");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Ваш аккаунт",
   );
@@ -405,14 +406,14 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(sessions.getByRole("listitem")).toHaveCount(1);
   const rotatedCookie = `${rotated.name}=${rotated.value}`;
   await page.getByRole("button", { name: "Выйти", exact: true }).click();
-  await expect(page).toHaveURL("/ru/login");
+  await expect(page).toHaveURL("/login");
   const revoked = await request.get("/api/auth/get-session", {
     headers: { cookie: rotatedCookie },
   });
   expect(revoked.status()).toBe(200);
   expect((await revoked.json()) === null).toBe(true);
-  await page.goto("/ru/account");
-  await expect(page).toHaveURL("/ru/login");
-  await page.goto("/ru/cabinet/driver");
-  await expect(page).toHaveURL("/ru/login");
+  await page.goto("/account");
+  await expect(page).toHaveURL("/login");
+  await page.goto("/cabinet/driver");
+  await expect(page).toHaveURL("/login");
 });

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { gotoLocalized } from "../locale";
 import { registerAuthFixtures } from "./auth-fixtures";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
@@ -20,19 +21,19 @@ test("email change requires an explicit confirmation for each link", async ({
       json: { stage: confirmations === 1 ? "new-sent" : "completed" },
     });
   });
-  await page.goto(`/ru/email-change-confirmation#token=${token}`);
+  await gotoLocalized(page, `/email-change-confirmation#token=${token}`, "ru");
   const confirm = page.getByRole("button", {
     name: "Подтвердить смену почты",
   });
   await expect(confirm).toBeVisible();
-  await expect(page).toHaveURL(/\/ru\/email-change-confirmation$/);
+  await expect(page).toHaveURL(/\/email-change-confirmation$/);
   expect(confirmations).toBe(0);
   await expectAccessible(page);
   await confirm.click();
   await expect(page.getByRole("status")).toContainText("Проверьте новую почту");
   expect(confirmations).toBe(1);
-  await page.goto(`/en/email-change-confirmation#token=${secondToken}`);
-  await expect(page).toHaveURL(/\/en\/email-change-confirmation$/);
+  await gotoLocalized(page, `/email-change-confirmation#token=${secondToken}`, "en");
+  await expect(page).toHaveURL(/\/email-change-confirmation$/);
   await expect(
     page.getByRole("button", { name: "Confirm email change" }),
   ).toBeVisible();
@@ -42,8 +43,8 @@ test("email change requires an explicit confirmation for each link", async ({
   await expectNoHorizontalOverflow(page);
   await expectAccessible(page);
   await page.getByRole("link", { name: "Back to sign in" }).click();
-  await expect(page).toHaveURL(/\/en\/login$/);
-  await page.goto("/en/email-change-confirmation");
+  await expect(page).toHaveURL(/\/login$/);
+  await gotoLocalized(page, "/email-change-confirmation", "en");
   await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "invalid or expired",
   );
@@ -100,7 +101,7 @@ test("email settings validate the address and retain current email until confirm
         })
       : route.fulfill({ json: { stage: "old-sent" } });
   });
-  await page.goto("/en/account");
+  await gotoLocalized(page, "/account", "en");
   const settings = page.getByRole("region", { name: "Change email address" });
   const input = settings.getByLabel("New email address");
   const action = settings.getByRole("button", { name: "Change email" });
@@ -189,7 +190,7 @@ test("account deactivation requires confirmation and handles stale sessions", as
     return route.fulfill({ json: { success: true } });
   });
 
-  await page.goto("/en/account");
+  await gotoLocalized(page, "/account", "en");
   const section = page.getByRole("region", { name: "Account deactivation" });
   const action = section.getByRole("button", { name: "Deactivate account" });
   const confirm = section.getByRole("button", {
@@ -210,7 +211,7 @@ test("account deactivation requires confirmation and handles stale sessions", as
   await expect(section.getByRole("alert")).toContainText(
     "Sign out and sign in again",
   );
-  await expect(page).toHaveURL(/\/en\/account$/);
+  await expect(page).toHaveURL(/\/account$/);
   await expectNoHorizontalOverflow(page);
   await expectAccessible(page);
   await confirm.click();
@@ -220,7 +221,7 @@ test("account deactivation requires confirmation and handles stale sessions", as
   await expect(section).toHaveCount(0);
   expect(attempts).toBe(2);
   await page.getByRole("link", { name: "Back to sign in" }).click();
-  await expect(page).toHaveURL(/\/en\/login$/);
-  await page.goto("/en/account");
-  await expect(page).toHaveURL(/\/en\/login$/);
+  await expect(page).toHaveURL(/\/login$/);
+  await gotoLocalized(page, "/account", "en");
+  await expect(page).toHaveURL(/\/login$/);
 });

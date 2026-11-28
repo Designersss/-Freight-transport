@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { gotoLocalized } from "../locale";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
 test("anonymous admin only sees localized sign-in without protected navigation", async ({
   page,
 }) => {
-  await page.goto("http://127.0.0.1:3101/ru");
-  await expect(page).toHaveURL(/\/ru\/login$/);
+  await gotoLocalized(page, "http://127.0.0.1:3101/", "ru");
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Вход в администрирование",
   );
@@ -15,7 +16,7 @@ test("anonymous admin only sees localized sign-in without protected navigation",
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page.getByText("Введите корректный email.")).toBeVisible();
   await expectNoHorizontalOverflow(page);
-  await page.getByRole("link", { name: "EN", exact: true }).click();
+  await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Administrator sign in",
   );
@@ -30,7 +31,8 @@ test("production admin remains unavailable until authorization", async ({
   for (const locale of ["ru", "en"]) {
     for (const path of ["", "/login"]) {
       const response = await request.get(
-        `http://127.0.0.1:3102/${locale}${path}`,
+        `http://127.0.0.1:3102${path || "/"}`,
+        { headers: { cookie: `NEXT_LOCALE=${locale}` } },
       );
       expect(response.status()).toBe(404);
     }

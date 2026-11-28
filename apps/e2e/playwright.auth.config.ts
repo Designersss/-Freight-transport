@@ -66,7 +66,7 @@ export default defineConfig({
       command:
         "pnpm --filter @freight/web exec next start --hostname 127.0.0.1 --port 3110",
       cwd: root,
-      url: `${web}/ru/login`,
+      url: `${web}/login`,
       reuseExistingServer: false,
       timeout: 60_000,
       env: {
@@ -80,7 +80,7 @@ export default defineConfig({
       command:
         "pnpm --filter @freight/admin exec next dev --hostname 127.0.0.1 --port 3111",
       cwd: root,
-      url: `${admin}/ru/login`,
+      url: `${admin}/login`,
       reuseExistingServer: false,
       timeout: 60_000,
       env: {

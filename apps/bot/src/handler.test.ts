@@ -119,7 +119,7 @@ describe("Telegram private chat handler", () => {
     if (!link || !("url" in link)) throw new Error("Expected return URL");
     const url = new URL(link.url);
     expect(url.origin).toBe(config.AUTH_WEB_ORIGIN);
-    expect(url.pathname).toBe("/en/telegram/return");
+    expect(url.pathname).toBe("/telegram/return");
     expect(url.search).toBe("");
     expect(new URLSearchParams(url.hash.slice(1)).get("proof")).toBe(proof);
   });

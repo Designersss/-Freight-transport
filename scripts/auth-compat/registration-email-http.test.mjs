@@ -411,7 +411,7 @@ test("failed registration mail preserves earlier proof", async () => {
     assert.equal(message.recipient, email);
     const link = new URL(message.url);
     assert.equal(link.origin, config.AUTH_WEB_ORIGIN);
-    assert.equal(link.pathname, "/en/signup");
+    assert.equal(link.pathname, "/signup");
     assert.equal(link.search, "");
     const failedToken = new URLSearchParams(link.hash.slice(1)).get("token");
     assert.ok(failedToken);

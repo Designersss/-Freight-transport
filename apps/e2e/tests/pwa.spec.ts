@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { gotoLocalized } from "../locale";
 
 test("web exposes install metadata and valid icons in both locales", async ({
   page,
 }) => {
   for (const locale of ["ru", "en"]) {
-    await page.goto(`/${locale}/login`);
+    await gotoLocalized(page, `/login`, locale);
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
       "href",
       "/manifest.webmanifest",
@@ -66,5 +67,6 @@ test("web exposes install metadata and valid icons in both locales", async ({
   }
 
   await page.goto("/");
-  await expect(page).toHaveURL(/\/ru$/);
+  await expect(page).toHaveURL("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });

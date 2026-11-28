@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { gotoLocalized } from "../locale";
 import { registerAuthFixtures } from "./auth-fixtures";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
@@ -11,7 +12,7 @@ test("Telegram controls use server capability and reject untrusted redirects", a
   await page.route("**/api/auth/telegram/status", (route) =>
     route.fulfill({ json: { enabled } }),
   );
-  await page.goto("/en/login");
+  await gotoLocalized(page, "/login", "en");
   await expect(
     page.getByRole("button", { name: "Sign in with Telegram" }),
   ).toBeDisabled();
@@ -32,8 +33,8 @@ test("Telegram controls use server capability and reject untrusted redirects", a
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Unable to sign in with Telegram. Try again.",
   );
-  await expect(page).toHaveURL(/\/en\/login$/);
-  await page.goto("/ru/signup");
+  await expect(page).toHaveURL(/\/login$/);
+  await gotoLocalized(page, "/signup", "ru");
   await expect(
     page.getByRole("button", { name: "Регистрация через Telegram" }),
   ).toBeEnabled();
@@ -99,7 +100,7 @@ test("Telegram settings allow one permanent connection", async ({ page }) => {
     });
     return route.fulfill({ json: { url: "https://untrusted.invalid/auth" } });
   });
-  await page.goto("/en/account?telegram=link-error");
+  await gotoLocalized(page, "/account?telegram=link-error", "en");
   await page.getByRole("button", { name: "Light theme" }).click();
   const settings = page.getByRole("region", { name: "Telegram", exact: true });
   const connect = settings.getByRole("button", { name: "Connect Telegram" });
@@ -110,7 +111,7 @@ test("Telegram settings allow one permanent connection", async ({ page }) => {
   await expect(connect).toBeEnabled();
   await connect.click();
   await expect(settings.getByRole("alert")).toBeVisible();
-  await expect(page).toHaveURL(/\/en\/account/);
+  await expect(page).toHaveURL(/\/account/);
   linked = true;
   await settings.getByRole("button", { name: "Refresh status" }).click();
   await expect(
@@ -190,9 +191,9 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
     }
     return route.fulfill({ status: 400, json: { code: "INVALID_REQUEST" } });
   });
-  await page.goto("/en/signup");
+  await gotoLocalized(page, "/signup", "en");
   await page.getByRole("button", { name: "Register with Telegram" }).click();
-  await expect(page).toHaveURL(/\/en\/telegram\/wait$/);
+  await expect(page).toHaveURL(/\/telegram\/wait$/);
   await expect(page.getByText("123456", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Open Telegram" }),
@@ -202,8 +203,8 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
   );
   await expectAccessible(page);
   await expectNoHorizontalOverflow(page);
-  await page.goto(`/en/telegram/return#requestId=${requestId}&proof=${proof}`);
-  await expect(page).toHaveURL(/\/en\/telegram\/registration$/);
+  await gotoLocalized(page, `/telegram/return#requestId=${requestId}&proof=${proof}`, "en");
+  await expect(page).toHaveURL(/\/telegram\/registration$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Choose your role",
   );
@@ -245,7 +246,7 @@ test("Telegram registration reports completion only after a verified receipt", a
     }
     return route.fulfill({ status: 400, json: { code: "INVALID_REQUEST" } });
   });
-  await page.goto("/en/telegram/registration");
+  await gotoLocalized(page, "/telegram/registration", "en");
   await expect(
     page.getByRole("button", { name: "Continue on the website" }),
   ).toBeVisible();
@@ -311,8 +312,8 @@ test("Telegram return recovers a consumed request for an existing draft", async 
     }
     return route.fulfill({ status: 400, json: { code: "INVALID_REQUEST" } });
   });
-  await page.goto(`/en/telegram/return#requestId=${requestId}&proof=${proof}`);
-  await expect(page).toHaveURL(/\/en\/telegram\/registration$/);
+  await gotoLocalized(page, `/telegram/return#requestId=${requestId}&proof=${proof}`, "en");
+  await expect(page).toHaveURL(/\/telegram\/registration$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Choose your role",
   );
@@ -329,7 +330,7 @@ test("Telegram capability loading does not add a visible caption", async ({
     await response;
     await route.fulfill({ json: { enabled: true } });
   });
-  await page.goto("/en/login");
+  await gotoLocalized(page, "/login", "en");
   const button = page.getByRole("button", { name: "Sign in with Telegram" });
   try {
     await expect(button).toBeDisabled();

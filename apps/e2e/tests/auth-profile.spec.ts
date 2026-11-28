@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { gotoLocalized } from "../locale";
 import { registerAuthFixtures } from "./auth-fixtures";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
@@ -91,7 +92,7 @@ for (const variant of [
         json: { code: "AUTH_REQUEST_FAILED" },
       });
     });
-    await page.goto(`/${variant.locale}/account`);
+    await gotoLocalized(page, `/account`, variant.locale);
     if (variant.theme === "light")
       await page.getByRole("button", { name: "Light theme" }).click();
     await expect(page.locator("html")).toHaveAttribute(
@@ -181,7 +182,7 @@ test("missing email profile never opens obsolete onboarding", async ({
         json: status === 403 ? { code: "AUTH_REQUEST_FAILED" } : null,
       });
     });
-    await page.goto("/en/account");
+    await gotoLocalized(page, "/account", "en");
     await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
     await expect(page.getByLabel("First name")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Driver / })).toHaveCount(0);
@@ -297,7 +298,7 @@ test("username settings handle validation, conflicts and server cooldown", async
     activeSessions = [currentSession];
     return route.fulfill({ json: { success: true } });
   });
-  await page.goto("/en/account");
+  await gotoLocalized(page, "/account", "en");
   await page.getByRole("button", { name: "Light theme" }).click();
   const personal = page.getByRole("region", { name: "Personal details" });
   const firstName = personal.getByLabel("First name");
@@ -496,7 +497,7 @@ for (const variant of [
       }
       return route.fulfill({ json: { success: true } });
     });
-    await page.goto(`/${variant.locale}/account`);
+    await gotoLocalized(page, `/account`, variant.locale);
     if (variant.theme === "light")
       await page.getByRole("button", { name: "Light theme" }).click();
     const settings = page.getByRole("region", { name: variant.title });
