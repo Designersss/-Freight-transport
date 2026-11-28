@@ -7,17 +7,16 @@ import {
 import { type AuthFeedback, type Locale, messages } from "@freight/i18n";
 import { Alert, AlertDescription, Button, Skeleton } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AuthPanel } from "./auth-panel";
+import { useProofFragment } from "./use-proof-fragment";
 
 type State = "loading" | "ready" | "invalid" | "new-sent" | "completed";
 
 export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
   const t = messages[locale].auth;
-  const router = useRouter();
+  const captureFragment = useProofFragment();
   const token = useRef("");
-  const initialized = useRef(false);
   const operation = useRef<AbortController | null>(null);
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
@@ -26,13 +25,11 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
   useEffect(() => {
     // Capture once, including under React Strict Mode effect replay.
     // The secret stays in memory and is never part of a navigation URL.
-    if (!initialized.current) {
-      initialized.current = true;
+    const hash = captureFragment();
+    if (hash !== null) {
       const parsed = emailChangeTokenInput.safeParse({
-        token: new URLSearchParams(window.location.hash.slice(1)).get("token"),
+        token: new URLSearchParams(hash.slice(1)).get("token"),
       });
-      if (window.location.hash)
-        router.replace(window.location.pathname, { scroll: false });
       if (parsed.success) {
         token.current = parsed.data.token;
         setState("ready");
@@ -41,7 +38,7 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
       }
     }
     return () => operation.current?.abort();
-  }, [router]);
+  }, [captureFragment]);
 
   async function confirm() {
     if (operation.current || state !== "ready" || !token.current) return;

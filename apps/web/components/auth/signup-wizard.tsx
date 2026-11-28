@@ -28,7 +28,6 @@ import {
   RoleOption,
 } from "@freight/ui";
 import { Link, useRouter } from "@freight/ui/navigation";
-import { useRouter as useAppRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -42,6 +41,7 @@ import {
 } from "./profile-fields";
 
 import { TelegramButton } from "./telegram-button";
+import { useProofFragment } from "./use-proof-fragment";
 import { useUsernameAvailability } from "./use-username-availability";
 import { UsernameAvailability } from "./username-availability";
 
@@ -69,14 +69,13 @@ function post(path: string, data: unknown, signal?: AbortSignal) {
 export function SignupWizard({ locale }: { locale: Locale }) {
   const t = messages[locale].auth;
   const router = useRouter();
-  const appRouter = useAppRouter();
+  const captureFragment = useProofFragment();
   const [step, setStep] = useState<Step>("email");
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
   const [telegramPending, setTelegramPending] = useState(false);
   const [confirmationBusy, setConfirmationBusy] = useState(false);
   const [linkReady, setLinkReady] = useState(false);
   const proof = useRef("");
-  const initialized = useRef(false);
   const confirmed = useRef(false);
   const steps = emailSteps;
   const [failure, setFailure] = useState<AuthFeedback>("");
@@ -129,12 +128,8 @@ export function SignupWizard({ locale }: { locale: Locale }) {
   }[step];
 
   useEffect(() => {
-    if (initialized.current) return;
-    initialized.current = true;
-    const hash = window.location.hash;
+    const hash = captureFragment();
     if (!hash) return;
-    // Remove the proof from the App Router canonical URL, not only history.
-    appRouter.replace(window.location.pathname, { scroll: false });
     const parsed = registrationEmailRead.safeParse({
       token: /^#token=[A-Za-z0-9_-]{43}$/.test(hash) ? hash.slice(7) : null,
     });
@@ -145,7 +140,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     } else {
       setFailure("invalidLink");
     }
-  }, [appRouter]);
+  }, [captureFragment]);
 
   useEffect(() => {
     // A mail link can navigate the already open signup page by fragment only.

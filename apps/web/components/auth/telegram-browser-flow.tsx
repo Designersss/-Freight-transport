@@ -19,6 +19,7 @@ import {
   telegramStatusResponse,
 } from "../../lib/telegram-browser";
 import { AuthPanel } from "./auth-panel";
+import { useProofFragment } from "./use-proof-fragment";
 
 type Destination = "/cabinet" | "/account" | "/telegram/registration";
 const success = z.strictObject({ success: z.literal(true) });
@@ -68,15 +69,14 @@ async function recover(requestId: string): Promise<Destination | null> {
 export function TelegramReturn({ locale }: { locale: Locale }) {
   const t = messages[locale].auth;
   const router = useRouter();
+  const captureFragment = useProofFragment();
   const work = useRef<Promise<Destination | null> | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     if (!work.current) {
-      const proof = parseTelegramReturn(window.location.hash);
-      if (window.location.hash)
-        router.replace(window.location.pathname, { scroll: false });
+      const proof = parseTelegramReturn(captureFragment() ?? "");
       work.current = (async () => {
         if (!proof) return null;
         try {
@@ -109,7 +109,7 @@ export function TelegramReturn({ locale }: { locale: Locale }) {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [captureFragment, router]);
 
   return (
     <AuthPanel title={t.telegramBotTitle} description={t.telegramBotReturn}>

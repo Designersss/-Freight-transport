@@ -135,6 +135,12 @@ test("real signup, email ownership, login and session revocation", async ({
     throw new Error("Verification navigation failed");
   }
   await expect(page).toHaveURL("/signup");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page).toHaveURL("/signup");
+  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(page).toHaveURL("/signup");
   await page.getByRole("button", { name: "Подтвердить почту" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Выберите роль",
