@@ -32,8 +32,10 @@ test("email change requires an explicit confirmation for each link", async ({
   await expect(
     page.getByRole("button", { name: "Confirm email change" }),
   ).toBeVisible();
+  await expect(page).toHaveURL(/\/email-change-confirmation$/);
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(confirm).toBeVisible();
+  await expect(page).toHaveURL(/\/email-change-confirmation$/);
   expect(confirmations).toBe(0);
   await expectAccessible(page);
   await confirm.click();

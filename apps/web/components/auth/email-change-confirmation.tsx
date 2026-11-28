@@ -29,11 +29,7 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
       const parsed = emailChangeTokenInput.safeParse({
         token: new URLSearchParams(window.location.hash.slice(1)).get("token"),
       });
-      window.history.replaceState(
-        window.history.state,
-        "",
-        window.location.pathname,
-      );
+      window.history.replaceState(null, "", window.location.pathname);
       if (parsed.success) {
         token.current = parsed.data.token;
         setState("ready");

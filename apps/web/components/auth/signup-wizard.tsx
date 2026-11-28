@@ -131,11 +131,8 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     initialized.current = true;
     const hash = window.location.hash;
     if (!hash) return;
-    window.history.replaceState(
-      window.history.state,
-      "",
-      window.location.pathname,
-    );
+    // Let the App Router synchronize its canonical URL without the proof.
+    window.history.replaceState(null, "", window.location.pathname);
     const parsed = registrationEmailRead.safeParse({
       token: /^#token=[A-Za-z0-9_-]{43}$/.test(hash) ? hash.slice(7) : null,
     });

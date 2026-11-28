@@ -75,11 +75,7 @@ export function TelegramReturn({ locale }: { locale: Locale }) {
     let active = true;
     if (!work.current) {
       const proof = parseTelegramReturn(window.location.hash);
-      window.history.replaceState(
-        window.history.state,
-        "",
-        window.location.pathname,
-      );
+      window.history.replaceState(null, "", window.location.pathname);
       work.current = (async () => {
         if (!proof) return null;
         try {

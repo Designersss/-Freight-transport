@@ -67,7 +67,10 @@ export function Header({
         <span aria-hidden="true" />
       )}
       <div className="movaro-controls">
-        <fieldset className="movaro-language">
+        <fieldset
+          className="movaro-language"
+          aria-busy={savingLocale || refreshingLocale}
+        >
           <legend className="sr-only">{t("language")}</legend>
           {locales.map((language) => (
             <Button

@@ -33,13 +33,13 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
       const change = kind === "email-change-old" || kind === "email-change-new";
       const changeLink =
         link.origin === config.AUTH_WEB_ORIGIN &&
-        /^\/(ru|en)\/email-change-confirmation$/.test(link.pathname) &&
+        link.pathname === "/email-change-confirmation" &&
         !link.search &&
         /^#token=[A-Za-z0-9_-]{43}$/.test(link.hash);
       const registration = kind === "registration-email";
       const registrationLink =
         link.origin === config.AUTH_WEB_ORIGIN &&
-        /^\/(ru|en)\/signup$/.test(link.pathname) &&
+        link.pathname === "/signup" &&
         !link.search &&
         /^#token=[A-Za-z0-9_-]{43}$/.test(link.hash);
       const resetLink =

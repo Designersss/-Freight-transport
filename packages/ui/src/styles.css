@@ -160,6 +160,10 @@ body {
   color: var(--muted-foreground);
 }
 
+.movaro-language button:disabled {
+  opacity: 1;
+}
+
 .movaro-language button[aria-pressed="true"] {
   background: var(--card);
   color: var(--foreground);
