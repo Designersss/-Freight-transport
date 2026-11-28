@@ -48,6 +48,8 @@ describe("OpenAPI contract", () => {
         "POST /registration/email/complete",
         "GET /profile",
         "POST /profile/settings",
+        "GET /profile/locale",
+        "POST /profile/locale",
         "GET /profile/photo",
         "POST /profile/photo",
         "DELETE /profile/photo",

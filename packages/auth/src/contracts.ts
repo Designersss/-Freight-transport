@@ -8,7 +8,9 @@ const email = z
 export const PASSWORD_MIN_LENGTH = 6;
 export const PASSWORD_MAX_LENGTH = 128;
 const password = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
-const locale = z.enum(["ru", "en"]).default("ru");
+export const profileLocale = z.enum(["ru", "en"]);
+export const profileLocaleInput = z.strictObject({ locale: profileLocale });
+const locale = profileLocale.default("ru");
 
 export const publicSession = z.object({
   user: z.object({

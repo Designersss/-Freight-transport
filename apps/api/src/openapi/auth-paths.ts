@@ -6,6 +6,7 @@ import {
   emailChangeInput,
   emailChangeResponse,
   emailChangeTokenInput,
+  profileLocaleInput,
   profileSettingsInput,
   publicActiveSessions,
   publicCabinet,
@@ -309,6 +310,25 @@ export function addAuthPaths(document: OpenAPIObject): void {
       output: publicProfile,
       access: "public",
       statuses: [400, 401, 403, 500],
+    }),
+  );
+  add(
+    "/profile/locale",
+    "get",
+    operation("getProfileLocale", "Read preferred language", {
+      output: profileLocaleInput,
+      access: "public",
+      statuses: [400, 401, 403, 429, 500, 503],
+    }),
+  );
+  add(
+    "/profile/locale",
+    "post",
+    operation("updateProfileLocale", "Update preferred language", {
+      body: profileLocaleInput,
+      output: profileLocaleInput,
+      access: "public",
+      statuses: [400, 401, 403, 429, 500, 503],
     }),
   );
   const photo = operation("getProfilePhoto", "Read private profile photo", {

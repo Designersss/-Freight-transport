@@ -278,6 +278,18 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     assert.equal(session.statusCode, 200);
     assert.equal(session.json().user.emailVerified, true);
     assert.equal(session.json().session.token, undefined);
+    const localePath = `${base}/profile/locale`;
+    assert.equal((await get(localePath)).statusCode, 401);
+    assert.equal((await get(localePath, cookie)).statusCode, 200);
+    assert.deepEqual((await get(localePath, cookie)).json(), { locale: "ru" });
+    assert.equal((await post("/profile/locale", { locale: "en" })).statusCode, 401);
+    assert.equal((await post("/profile/locale", { locale: "de" }, { cookie })).statusCode, 400);
+    assert.equal((await post("/profile/locale", { locale: "en", userId: "other" }, { cookie })).statusCode, 400);
+    assert.equal((await post("/profile/locale", { locale: "en" }, { cookie, origin: "https://untrusted.invalid" })).statusCode, 403);
+    const changedLocale = await post("/profile/locale", { locale: "en" }, { cookie });
+    assert.equal(changedLocale.statusCode, 200);
+    assert.deepEqual(changedLocale.json(), { locale: "en" });
+    assert.deepEqual((await get(localePath, cookie)).json(), { locale: "en" });
     const profilePath = `${base}/profile`;
     assert.equal((await get(profilePath)).statusCode, 401);
     const obsolete = await post("/profile", profile);

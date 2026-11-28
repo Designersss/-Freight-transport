@@ -18,6 +18,7 @@ const paths = new Set([
   "email/change",
   "email/change/confirm",
   "profile/settings",
+  "profile/locale",
   "telegram-bot/browser",
   "username",
   "username/settings",
@@ -80,6 +81,7 @@ export async function forwardAuth(
         [
           "get-session",
           "profile",
+          "profile/locale",
           "username/settings",
           "sessions",
           "telegram/status",

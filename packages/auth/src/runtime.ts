@@ -10,6 +10,7 @@ import { handleDeactivation } from "./deactivation-http.js";
 import { handleEmailChange } from "./email-change-http.js";
 import { reserveMailRequest } from "./mail-rate-limit.js";
 import { handleProfile, handleProfileSettings } from "./profile.js";
+import { handleProfileLocale } from "./profile-locale.js";
 import { handleProfilePhoto } from "./profile-photo.js";
 import { protectedStagingConfigured } from "./proxy-ip.js";
 import { handleEmailRegistration } from "./registration-email-http.js";
@@ -112,6 +113,8 @@ export function createAuthHttpRuntime(
           ? handleProfilePhoto(request, config, auth, pool, storage)
           : failure(503, "AUTH_REQUEST_FAILED");
       }
+      if (path === "/profile/locale")
+        return handleProfileLocale(request, config, auth, pool);
       if (path === "/profile/settings")
         return handleProfileSettings(request, config, auth, pool);
       if (path === "/profile")

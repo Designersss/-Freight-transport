@@ -528,8 +528,8 @@ export async function completeTelegramRegistrationDraft(
     await client.query(
       `INSERT INTO user_profiles (
          user_id, first_name, last_name, role, birth_date, company_name,
-         telegram_phone_number
-       ) VALUES ($1, $2, $3, $4, $5::date, $6, $7)`,
+         telegram_phone_number, locale
+       ) VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8)`,
       [
         userId,
         profile.firstName,
@@ -538,6 +538,7 @@ export async function completeTelegramRegistrationDraft(
         profile.birthDate,
         profile.companyName ?? null,
         row.phone_number,
+        row.locale,
       ],
     );
     // The browser may be waiting while the bot completes the form. Publish

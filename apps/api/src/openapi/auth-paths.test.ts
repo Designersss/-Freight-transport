@@ -21,7 +21,7 @@ describe("Auth OpenAPI contract", () => {
       content: {
         "application/json": {
           schema: {
-            required: ["token", "password", "registration"],
+            required: ["token", "registration"],
             additionalProperties: false,
           },
         },
@@ -30,6 +30,8 @@ describe("Auth OpenAPI contract", () => {
     const text = JSON.stringify(paths);
     for (const hidden of [
       "registrationProofHash",
+      "registrationBrowserHash",
+      "passwordHash",
       "registrationDraft",
       "rotationRevision",
       "credentialRevision",

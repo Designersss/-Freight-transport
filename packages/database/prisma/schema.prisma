@@ -147,6 +147,7 @@ model RegistrationEmailProof {
   email        String
   browserHash  String   @map("browser_hash")
   passwordHash String   @map("password_hash")
+  locale       String   @default("ru")
   expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
 
   @@index([browserHash, email], map: "registration_email_proofs_browser_idx")
@@ -209,6 +210,7 @@ model UserProfile {
   lastName    String     @map("last_name")
   role        UserRole
   status      UserStatus @default(ACTIVE)
+  locale      String     @default("ru")
   birthDate   DateTime   @map("birth_date") @db.Date
   companyName String?    @map("company_name")
   telegramPhoneNumber String? @map("telegram_phone_number")
