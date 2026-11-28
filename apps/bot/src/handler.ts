@@ -226,7 +226,8 @@ export function createBotHandler(
     );
   }
 
-  async function showDraft(actor: Actor, draft: Draft): Promise<void> {
+  async function showDraft(actor: Actor, source: Draft): Promise<void> {
+    const draft: Draft = { ...source, locale: "ru" };
     const m = messages[draft.locale];
     if (draft.channel === "web") {
       await buttons(actor, m.webActive, [
@@ -347,7 +348,6 @@ export function createBotHandler(
           actor,
           contact,
           names: namesFrom(message),
-          locale,
         },
         draftIdResult,
       );
@@ -592,9 +592,9 @@ export function createBotHandler(
     }
     const incoming = privateMessage(update.message);
     if (!incoming) return;
-    const { actor, user, message } = incoming;
+    const { actor, message } = incoming;
     if (message.date * 1000 < Date.now() - ttl) return;
-    const locale: Locale = user.language_code?.startsWith("ru") ? "ru" : "en";
+    const locale: Locale = "ru";
     const text = message.text;
     const start = /^\/start(?: ([A-Za-z0-9_-]{43}))?$/.exec(text ?? "");
     if (

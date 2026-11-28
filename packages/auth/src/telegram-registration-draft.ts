@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { z } from "zod";
 import {
+  profileLocale,
   type publicRole,
   registrationInput,
   telegramDraftChannel,
@@ -186,11 +187,9 @@ export async function beginBotOnlyRegistrationDraft(
   actor: TelegramBotActor,
   contact: TelegramBotContact,
   names: { firstName?: unknown; lastName?: unknown },
-  locale: unknown,
 ): Promise<string | null> {
-  const language = z.enum(["ru", "en"]).safeParse(locale);
   const phone = verifiedTelegramContact(actor, contact);
-  if (!language.success || !phone) return null;
+  if (!phone) return null;
   await removeExpiredDraftConflicts(pool, actor.userId);
   const result = await pool.query<{ id: string }>(
     `INSERT INTO telegram_registration_drafts (
@@ -208,7 +207,7 @@ export async function beginBotOnlyRegistrationDraft(
     [
       randomUUID(),
       actor.userId,
-      language.data,
+      "ru",
       phone,
       telegramName(names.firstName),
       telegramName(names.lastName),
@@ -471,15 +470,19 @@ export async function completeTelegramRegistrationDraft(
   id: string,
   access: DraftAccess,
   revision: unknown,
+  webLocale?: unknown,
 ): Promise<TelegramDraftCompletion> {
   const owner = ownership(access);
+  const language = profileLocale.safeParse(
+    access.channel === "bot" ? "ru" : webLocale,
+  );
   const version = z
     .number()
     .int()
     .min(0)
     .max(2_147_483_646)
     .safeParse(revision);
-  if (!owner || !version.success) return "denied";
+  if (!owner || !version.success || !language.success) return "denied";
   const client = await pool.connect();
   let failed = true;
   try {
@@ -538,7 +541,7 @@ export async function completeTelegramRegistrationDraft(
         profile.birthDate,
         profile.companyName ?? null,
         row.phone_number,
-        row.locale,
+        language.data,
       ],
     );
     // The browser may be waiting while the bot completes the form. Publish

@@ -73,7 +73,6 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
     actor,
     contact,
     names,
-    locale: z.enum(["ru", "en"]),
   }),
   z.strictObject({
     action: z.literal("draft-resume-browser"),
@@ -171,7 +170,6 @@ async function execute(
         command.actor,
         command.contact,
         command.names,
-        command.locale,
       );
     case "draft-resume-browser":
       return resumeTelegramRegistrationInBrowser(

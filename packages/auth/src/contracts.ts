@@ -225,7 +225,12 @@ export const telegramBrowserCommandInput = z.discriminatedUnion("action", [
     mutation: telegramDraftMutationInput,
   }),
   z.strictObject({ action: z.literal("draft-suggest-username"), draftId }),
-  z.strictObject({ action: z.literal("draft-complete"), draftId, revision }),
+  z.strictObject({
+    action: z.literal("draft-complete"),
+    draftId,
+    revision,
+    locale: profileLocale,
+  }),
   z.strictObject({ action: z.literal("draft-cancel"), draftId, revision }),
   z.strictObject({ action: z.literal("draft-completion"), draftId }),
 ]);

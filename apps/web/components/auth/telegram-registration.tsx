@@ -357,6 +357,7 @@ function TelegramDraftForm({
         action: "draft-complete",
         draftId: draft.id,
         revision: next.revision,
+        locale,
       },
       completionResponse,
     );

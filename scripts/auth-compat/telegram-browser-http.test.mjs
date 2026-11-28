@@ -273,7 +273,12 @@ test("Telegram Web runtime requires both proofs and completes registration befor
     assert.equal(waiting.completed, false);
     assert.deepEqual(
       await (
-        await expectWeb({ action: "draft-complete", draftId, revision: 4 })
+        await expectWeb({
+          action: "draft-complete",
+          draftId,
+          revision: 4,
+          locale: "en",
+        })
       ).json(),
       { outcome: "denied" },
     );

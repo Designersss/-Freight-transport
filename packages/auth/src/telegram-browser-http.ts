@@ -332,6 +332,7 @@ export async function handleTelegramBrowser(
             command.draftId,
             access,
             command.revision,
+            command.locale,
           ),
         });
       case "draft-cancel":

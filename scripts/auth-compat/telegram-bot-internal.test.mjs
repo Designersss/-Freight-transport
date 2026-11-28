@@ -358,9 +358,12 @@ test("Real bot /start crosses the authenticated HTTP route and PostgreSQL", asyn
     assert.equal(sent[0].chatId, actor.chatId);
     assert.equal(
       sent[0].text,
-      "Welcome to MOVARO. Register or sign in on the website.",
+      "Добро пожаловать в MOVARO. Зарегистрируйтесь или войдите на сайте.",
     );
-    assert.equal(sent[0].markup.inline_keyboard[0][0].text, "Register");
+    assert.equal(
+      sent[0].markup.inline_keyboard[0][0].text,
+      "Зарегистрироваться",
+    );
     assert.equal(
       sent[1].markup.inline_keyboard[0][0].url,
       config.AUTH_WEB_ORIGIN,

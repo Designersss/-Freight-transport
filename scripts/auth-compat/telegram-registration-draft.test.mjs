@@ -159,7 +159,7 @@ test("Both registration channels finalize one account or roll back the draft", a
       const inactive = channel === "web" ? bot : web;
       const request = await startTelegramBotRequest(pool, browser, {
         intent: "register",
-        locale: "en",
+        locale: channel === "web" ? "ru" : "en",
       });
       const { id } = request;
       await claimTelegramBotRequest(pool, request.deepLink, actor, {
@@ -185,7 +185,15 @@ test("Both registration channels finalize one account or roll back the draft", a
         id,
       );
       const finish = (owner, revision) =>
-        completeTelegramRegistrationDraft(pool, id, owner, revision);
+        completeTelegramRegistrationDraft(pool, id, owner, revision, "en");
+      if (channel === "web") {
+        for (const locale of [undefined, "de", null]) {
+          assert.equal(
+            await completeTelegramRegistrationDraft(pool, id, access, 0, locale),
+            "denied",
+          );
+        }
+      }
       assert.equal(await finish(access, 0), "invalid");
       assert.equal(
         await readTelegramRegistrationCompletion(pool, id, browser),
@@ -249,7 +257,7 @@ test("Both registration channels finalize one account or roll back the draft", a
       assert.equal(await readTelegramRegistrationDraft(pool, id, access), null);
       const rows = await pool.query(
         `SELECT u.username, u."emailVerified", p.role, p.company_name,
-           p.telegram_phone_number,
+           p.telegram_phone_number, p.locale,
            (SELECT count(*)::int FROM "session" s WHERE s."userId" = u.id) AS sessions
          FROM "account" a JOIN "user" u ON u.id = a."userId"
          JOIN user_profiles p ON p.user_id = u.id
@@ -263,6 +271,7 @@ test("Both registration channels finalize one account or roll back the draft", a
           role: "COMPANY_OWNER",
           company_name: "Synthetic Company",
           telegram_phone_number: "+12025550123",
+          locale: channel === "web" ? "en" : "ru",
           sessions: 0,
         },
       ]);
@@ -307,7 +316,7 @@ test("Bot-first draft can attach a freshly approved browser and revoke the old o
   const names = { firstName: "Synthetic", lastName: "Driver" };
   try {
     const begin = (value) =>
-      beginBotOnlyRegistrationDraft(pool, actor, value, names, "ru");
+      beginBotOnlyRegistrationDraft(pool, actor, value, names);
     assert.equal(await begin({ ...contact, forwarded: true }), null);
     assert.equal(await begin({ ...contact, userId: "999" }), null);
     const starts = await Promise.all([begin(contact), begin(contact)]);
@@ -551,7 +560,7 @@ test("Expired draft conflicts do not block a new registration or browser attachm
 
   try {
     const begin = () =>
-      beginBotOnlyRegistrationDraft(pool, actor, contact(actor), names, "ru");
+      beginBotOnlyRegistrationDraft(pool, actor, contact(actor), names);
     const initial = await begin();
     assert.ok(initial);
     assert.ok(
