@@ -33,6 +33,7 @@ export {
   FieldSet,
   FieldTitle,
 } from "./components/field";
+export { FieldStatus } from "./components/field-status";
 export { Input } from "./components/input";
 export { Label } from "./components/label";
 export { PasswordInput } from "./components/password-input";

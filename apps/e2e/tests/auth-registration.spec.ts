@@ -112,6 +112,10 @@ test("registration wizard preserves profile after conflict and network failure",
   await expect(page.getByText("Step 4 of 4", { exact: true })).toBeVisible();
   const username = page.getByLabel("Username", { exact: true });
   await expect(username).toHaveValue("test_user");
+  await expect(page.locator("#username-status")).toHaveText(
+    "This name is available.",
+  );
+  await expect(page.locator("#username-status svg")).toBeVisible();
   await expectAccessible(page);
   await expectNoHorizontalOverflow(page);
   const submit = page.getByRole("button", { name: "Create account" });

@@ -15,7 +15,7 @@ import {
 } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import {
   readTelegramDraftId,
@@ -32,6 +32,8 @@ import {
   roles,
   validateProfile,
 } from "./profile-fields";
+import { useUsernameAvailability } from "./use-username-availability";
+import { UsernameAvailability } from "./username-availability";
 
 type Draft = z.infer<typeof telegramDraftSchema>;
 type Step = "role" | "profile" | "username";
@@ -237,6 +239,12 @@ function TelegramDraftForm({
     defaultValues: { username: draft.username ?? "" },
   });
   const manuallyEdited = useRef(false);
+  const username = useWatch({ control: names.control, name: "username" });
+  const usernameError = names.formState.errors.username?.message;
+  const { status } = useUsernameAvailability(
+    username,
+    step === "username" && draft.channel === "web" && !busy && !usernameError,
+  );
 
   const title =
     step === "role"
@@ -464,7 +472,14 @@ function TelegramDraftForm({
             )}
           >
             <Field data-invalid={Boolean(names.formState.errors.username)}>
-              <FieldLabel htmlFor="username">{t.username}</FieldLabel>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <FieldLabel htmlFor="username">{t.username}</FieldLabel>
+                <UsernameAvailability
+                  locale={locale}
+                  status={status}
+                  error={usernameError}
+                />
+              </div>
               <Input
                 id="username"
                 autoComplete="username"
@@ -474,7 +489,7 @@ function TelegramDraftForm({
                 required
                 disabled={busy}
                 aria-invalid={Boolean(names.formState.errors.username)}
-                aria-describedby="username-hint username-error"
+                aria-describedby="username-hint username-status username-error"
                 {...names.register("username", {
                   onChange: () => {
                     manuallyEdited.current = true;

@@ -15,6 +15,7 @@
   --color-accent-foreground: var(--foreground);
   --color-secondary: var(--muted);
   --color-secondary-foreground: var(--foreground);
+  --color-success: var(--success);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
 }
@@ -30,6 +31,7 @@
   --primary: #829aff;
   --primary-foreground: #101725;
   --ring: #93a8ff;
+  --success: #86efac;
   --destructive: #ff9a9f;
   --destructive-foreground: #341018;
   --radius: 12px;
@@ -56,6 +58,7 @@
   --primary: #3159d7;
   --primary-foreground: #ffffff;
   --ring: #3159d7;
+  --success: #166534;
   --destructive: #ac2438;
   --destructive-foreground: #ffffff;
 }

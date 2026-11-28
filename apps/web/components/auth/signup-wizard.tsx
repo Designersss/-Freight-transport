@@ -37,6 +37,8 @@ import {
 } from "./profile-fields";
 
 import { TelegramButton } from "./telegram-button";
+import { useUsernameAvailability } from "./use-username-availability";
+import { UsernameAvailability } from "./username-availability";
 
 type Credentials = { email: string; password: string };
 type UsernameValues = { username: string };
@@ -47,15 +49,9 @@ type Step =
   | "role"
   | "profile"
   | "username";
-type Availability = {
-  username: string;
-  status: "available" | "taken" | "error";
-};
-
 const emailSteps: Step[] = ["credentials", "role", "profile", "username"];
 const registrationOrder: Step[] = ["email", "confirmation", ...emailSteps];
 const suggestionResponse = z.object({ username: usernameInput });
-const availabilityResponse = z.object({ available: z.boolean() });
 const successResponse = z.object({ success: z.literal(true) });
 const errorResponse = z.object({ code: z.string() });
 
@@ -84,7 +80,6 @@ export function SignupWizard({ locale }: { locale: Locale }) {
   const confirmed = useRef(false);
   const steps = emailSteps;
   const [failure, setFailure] = useState("");
-  const [availability, setAvailability] = useState<Availability | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const inFlight = useRef(false);
   const manuallyEdited = useRef(false);
@@ -101,8 +96,6 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     shouldUnregister: false,
   });
   const username = useWatch({ control: names.control, name: "username" });
-  const parsedUsername = usernameInput.safeParse(username);
-  const canonical = parsedUsername.success ? parsedUsername.data : null;
   const usernameError = names.formState.errors.username?.message;
   const busy =
     credentials.formState.isSubmitting ||
@@ -110,12 +103,10 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     names.formState.isSubmitting ||
     telegramPending ||
     confirmationBusy;
-  const status =
-    canonical && availability?.username === canonical
-      ? availability.status
-      : canonical
-        ? "checking"
-        : "invalid";
+  const { status, setAvailability } = useUsernameAvailability(
+    username,
+    step === "username" && !busy && !usernameError,
+  );
   const stepIndex = steps.indexOf(step) + 1;
   const title = {
     email: t.signupTitle,
@@ -172,34 +163,6 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     const element = heading.current;
     if (element?.textContent === title) element.focus();
   }, [title]);
-
-  useEffect(() => {
-    if (step !== "username" || !canonical || busy || usernameError) return;
-    const controller = new AbortController();
-    const timeout = setTimeout(async () => {
-      try {
-        const response = await post(
-          "username",
-          { action: "check", username: canonical },
-          controller.signal,
-        );
-        if (!response.ok) throw new Error("Availability unavailable");
-        const result = availabilityResponse.parse(await response.json());
-        if (!controller.signal.aborted)
-          setAvailability({
-            username: canonical,
-            status: result.available ? "available" : "taken",
-          });
-      } catch {
-        if (!controller.signal.aborted)
-          setAvailability({ username: canonical, status: "error" });
-      }
-    }, 350);
-    return () => {
-      clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [step, canonical, busy, usernameError]);
 
   function go(next: Step) {
     setFailure("");
@@ -639,7 +602,14 @@ export function SignupWizard({ locale }: { locale: Locale }) {
             onSubmit={names.handleSubmit(submit)}
           >
             <Field data-invalid={Boolean(usernameError)}>
-              <FieldLabel htmlFor="username">{t.username}</FieldLabel>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <FieldLabel htmlFor="username">{t.username}</FieldLabel>
+                <UsernameAvailability
+                  locale={locale}
+                  status={status}
+                  error={usernameError}
+                />
+              </div>
               <div className="relative">
                 <span
                   aria-hidden="true"
@@ -668,18 +638,6 @@ export function SignupWizard({ locale }: { locale: Locale }) {
               </div>
               <p id="username-hint" className="text-xs text-muted-foreground">
                 {t.usernameHint}
-              </p>
-              <p id="username-status" role="status" className="text-xs">
-                {!usernameError &&
-                  (status === "checking"
-                    ? t.usernameChecking
-                    : status === "available"
-                      ? t.usernameAvailable
-                      : status === "taken"
-                        ? t.usernameTaken
-                        : status === "error"
-                          ? t.usernameUnavailable
-                          : "")}
               </p>
               <FieldError id="username-error">{usernameError}</FieldError>
             </Field>
