@@ -297,18 +297,20 @@ export type ResetPassword500 = {
   nextChangeAt?: string;
 };
 
-export type StartEmailRegistrationBodyLocale = typeof StartEmailRegistrationBodyLocale[keyof typeof StartEmailRegistrationBodyLocale];
-
-
-export const StartEmailRegistrationBodyLocale = {
-  ru: 'ru',
-  en: 'en',
-} as const;
-
 export type StartEmailRegistrationBody = {
   /** @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
   email: string;
-  locale?: StartEmailRegistrationBodyLocale;
+  locale?: 'ru' | 'en';
+  /**
+     * @minLength 6
+     * @maxLength 128
+     */
+  password: string;
+} | {
+  /** @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
+  email: string;
+  locale?: 'ru' | 'en';
+  resend: true;
 };
 
 export type StartEmailRegistration200 = {
@@ -418,11 +420,6 @@ export type CompleteEmailRegistrationBodyRegistration = {
 export type CompleteEmailRegistrationBody = {
   /** @pattern ^[A-Za-z0-9_-]{43}$ */
   token: string;
-  /**
-     * @minLength 6
-     * @maxLength 128
-     */
-  password: string;
   registration: CompleteEmailRegistrationBodyRegistration;
 };
 

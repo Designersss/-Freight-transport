@@ -52,9 +52,9 @@ const ru = {
     telegramChecking: "Проверяем доступность Telegram…",
     telegramUnavailable: "Вход через Telegram сейчас недоступен.",
     registrationEmailSent:
-      "Откройте ссылку из письма, чтобы продолжить регистрацию. Проверьте входящие и спам.",
+      "Откройте ссылку из письма в этом же браузере. Проверьте входящие и спам.",
     registrationLinkDescription:
-      "Подтвердите адрес, чтобы установить пароль и создать аккаунт.",
+      "Подтвердите адрес, чтобы продолжить регистрацию.",
     registrationConfirmAction: "Подтвердить почту",
     registrationExisting:
       "Аккаунт с этой почтой уже существует. Войдите или восстановите пароль.",
@@ -314,9 +314,9 @@ const en: typeof ru = {
     telegramChecking: "Checking Telegram availability…",
     telegramUnavailable: "Telegram sign-in is currently unavailable.",
     registrationEmailSent:
-      "Open the link in your email to continue registration. Check your inbox and spam folder.",
+      "Open the email link in this same browser. Check your inbox and spam folder.",
     registrationLinkDescription:
-      "Confirm your address to set a password and create your account.",
+      "Confirm your address to continue registration.",
     registrationConfirmAction: "Confirm email",
     registrationExisting:
       "An account with this email already exists. Sign in or reset your password.",
