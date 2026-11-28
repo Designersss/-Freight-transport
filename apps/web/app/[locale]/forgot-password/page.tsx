@@ -12,7 +12,7 @@ export default async function Page({
 }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  await redirectAuthenticatedGuest(locale);
+  await redirectAuthenticatedGuest();
   const query = await searchParams;
   return (
     <AuthForm mode="forgot" locale={locale} invalid={Boolean(query.error)} />

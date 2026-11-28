@@ -203,7 +203,11 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
   );
   await expectAccessible(page);
   await expectNoHorizontalOverflow(page);
-  await gotoLocalized(page, `/telegram/return#requestId=${requestId}&proof=${proof}`, "en");
+  await gotoLocalized(
+    page,
+    `/telegram/return#requestId=${requestId}&proof=${proof}`,
+    "en",
+  );
   await expect(page).toHaveURL(/\/telegram\/registration$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Choose your role",
@@ -312,7 +316,11 @@ test("Telegram return recovers a consumed request for an existing draft", async 
     }
     return route.fulfill({ status: 400, json: { code: "INVALID_REQUEST" } });
   });
-  await gotoLocalized(page, `/telegram/return#requestId=${requestId}&proof=${proof}`, "en");
+  await gotoLocalized(
+    page,
+    `/telegram/return#requestId=${requestId}&proof=${proof}`,
+    "en",
+  );
   await expect(page).toHaveURL(/\/telegram\/registration$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Choose your role",

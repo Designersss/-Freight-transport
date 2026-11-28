@@ -139,6 +139,9 @@ body {
 }
 
 .movaro-language {
+  min-width: 0;
+  margin: 0;
+  border: 0;
   padding: 3px;
   background: var(--muted);
   border-radius: 9px;

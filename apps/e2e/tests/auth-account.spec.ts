@@ -32,7 +32,11 @@ test("email change requires an explicit confirmation for each link", async ({
   await confirm.click();
   await expect(page.getByRole("status")).toContainText("Проверьте новую почту");
   expect(confirmations).toBe(1);
-  await gotoLocalized(page, `/email-change-confirmation#token=${secondToken}`, "en");
+  await gotoLocalized(
+    page,
+    `/email-change-confirmation#token=${secondToken}`,
+    "en",
+  );
   await expect(page).toHaveURL(/\/email-change-confirmation$/);
   await expect(
     page.getByRole("button", { name: "Confirm email change" }),

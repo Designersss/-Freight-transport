@@ -10,6 +10,6 @@ export default async function Page({
 }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  await redirectAuthenticatedGuest(locale);
+  await redirectAuthenticatedGuest();
   return <TelegramRegistration locale={locale} />;
 }

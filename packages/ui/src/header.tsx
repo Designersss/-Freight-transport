@@ -66,11 +66,8 @@ export function Header({
         <span aria-hidden="true" />
       )}
       <div className="movaro-controls">
-        <div
-          role="group"
-          aria-label={t("language")}
-          className="movaro-language"
-        >
+        <fieldset className="movaro-language">
+          <legend className="sr-only">{t("language")}</legend>
           {locales.map((language) => (
             <Button
               key={language}
@@ -85,7 +82,7 @@ export function Header({
               {language.toUpperCase()}
             </Button>
           ))}
-        </div>
+        </fieldset>
         {localeError && (
           <span role="alert" className="text-xs text-destructive">
             {t("languageSaveFailed")}

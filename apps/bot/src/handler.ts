@@ -423,10 +423,7 @@ export function createBotHandler(
     }
     // Fragment keeps the independent return capability out of HTTP requests.
     // The Web return handler must POST it with the original host-only cookie.
-    const url = new URL(
-      "/telegram/return",
-      config.AUTH_WEB_ORIGIN,
-    );
+    const url = new URL("/telegram/return", config.AUTH_WEB_ORIGIN);
     url.hash = new URLSearchParams({ requestId: claim.id, proof }).toString();
     await telegram.sendMessage(actor.chatId, m.return, {
       inline_keyboard: [[{ text: m.website, url: url.href }]],

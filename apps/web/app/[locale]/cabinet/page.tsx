@@ -13,7 +13,6 @@ export default async function Page({
   if (!isLocale(locale)) notFound();
   const access = await readCabinetAccess();
   if (access.kind === "anonymous") redirect("/login");
-  if (access.kind === "allowed")
-    redirect(cabinetPaths[access.profile.role]);
+  if (access.kind === "allowed") redirect(cabinetPaths[access.profile.role]);
   return <CabinetFailure locale={locale} denied={access.kind === "denied"} />;
 }

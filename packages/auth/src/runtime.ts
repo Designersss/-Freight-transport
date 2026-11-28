@@ -64,10 +64,8 @@ export function createAuthHttpRuntime(
   const auth = createEmailAuth(config, pool, mailer);
   const admin = createAdminAuth(config, pool);
   const storage = storageConfig ? new PrivateStorage(storageConfig) : null;
-  const resetDestination = new URL(
-    "/reset-password",
-    config.AUTH_WEB_ORIGIN,
-  ).href;
+  const resetDestination = new URL("/reset-password", config.AUTH_WEB_ORIGIN)
+    .href;
 
   return {
     handleTelegramBotCommand: (payload) =>
