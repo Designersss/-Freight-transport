@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatDateInput, formatDateTyping, parseDateInput } from "./date-input";
+import {
+  formatDateInput,
+  formatDateTyping,
+  parseDateInput,
+} from "./date-input";
 
 describe("date-only input", () => {
   it("roundtrips localized and ISO dates without a time zone", () => {

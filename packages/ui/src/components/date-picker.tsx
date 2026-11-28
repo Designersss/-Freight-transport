@@ -5,7 +5,11 @@ import { enUS, ru } from "date-fns/locale";
 import { CalendarDays } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 import { TZDate } from "react-day-picker";
-import { formatDateInput, formatDateTyping, parseDateInput } from "../lib/date-input";
+import {
+  formatDateInput,
+  formatDateTyping,
+  parseDateInput,
+} from "../lib/date-input";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { Calendar } from "./calendar";

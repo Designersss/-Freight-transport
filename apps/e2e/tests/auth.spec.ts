@@ -9,9 +9,7 @@ test("login form validates locally and supports both languages and themes", asyn
 }) => {
   await page.goto("/ru");
   await page.getByRole("link", { name: "Вход", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Вход",
-  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Вход");
   await expect(
     page.getByRole("link", { name: "Подтверждение почты", exact: true }),
   ).toHaveCount(0);
@@ -38,9 +36,7 @@ test("login form validates locally and supports both languages and themes", asyn
   await page.getByRole("button", { name: "Светлая тема" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("link", { name: "EN", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Sign in",
-  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
   await expect(page).toHaveURL(/\/en\/login$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page).toHaveTitle("MOVARO");
