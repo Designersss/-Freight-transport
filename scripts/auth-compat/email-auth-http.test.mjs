@@ -186,7 +186,10 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       (await post("/update-user", { role: "PLATFORM_ADMIN" })).statusCode,
       404,
     );
-    const started = await post("/registration/email/start", { email, password });
+    const started = await post("/registration/email/start", {
+      email,
+      password,
+    });
     assert.equal(started.statusCode, 200);
     const registrationCookie = started.cookies.find(
       (value) => value.name === "movaro-registration-browser",
@@ -235,8 +238,15 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     assert.equal(verification.search, "");
     const proof = new URLSearchParams(verification.hash.slice(1)).get("token");
     assert.ok(proof);
-    assert.equal((await post("/registration/email/read", { token: proof })).statusCode, 400);
-    const readProof = await post("/registration/email/read", { token: proof }, { cookie: proofCookie });
+    assert.equal(
+      (await post("/registration/email/read", { token: proof })).statusCode,
+      400,
+    );
+    const readProof = await post(
+      "/registration/email/read",
+      { token: proof },
+      { cookie: proofCookie },
+    );
     assert.equal(readProof.statusCode, 200);
     assert.deepEqual(readProof.json(), { email });
     assert.equal(readProof.headers["set-cookie"], undefined);
@@ -244,10 +254,14 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       email,
     ]);
     assert.equal(pending.rowCount, 0);
-    const complete = await post("/registration/email/complete", {
-      ...signup,
-      token: proof,
-    }, { cookie: proofCookie });
+    const complete = await post(
+      "/registration/email/complete",
+      {
+        ...signup,
+        token: proof,
+      },
+      { cookie: proofCookie },
+    );
     assert.equal(complete.statusCode, 200);
     assert.equal(complete.headers["set-cookie"], undefined);
     assert.equal((await get(`${base}/get-session`)).json(), null);

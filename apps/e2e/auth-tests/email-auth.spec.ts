@@ -98,7 +98,9 @@ test("real signup, email ownership, login and session revocation", async ({
     data: { email, password },
   });
   expect(blocked.status()).toBe(401);
-  expect(await (await page.request.get("/api/auth/get-session")).json()).toBeNull();
+  expect(
+    await (await page.request.get("/api/auth/get-session")).json(),
+  ).toBeNull();
   const mail = await playwright.request.newContext({ extraHTTPHeaders: {} });
   const link = await (async () => {
     try {
@@ -114,8 +116,10 @@ test("real signup, email ownership, login and session revocation", async ({
     const other = await stranger.newPage();
     await other.goto(link.href);
     const [rejected] = await Promise.all([
-      other.waitForResponse((response) =>
-        new URL(response.url()).pathname === "/api/auth/registration/email/read",
+      other.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+          "/api/auth/registration/email/read",
       ),
       other.getByRole("button", { name: "Подтвердить почту" }).click(),
     ]);

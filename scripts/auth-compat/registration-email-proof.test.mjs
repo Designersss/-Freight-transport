@@ -23,15 +23,31 @@ test("registration proof expires and can be consumed only once", async () => {
       [hash, address, binding],
     );
   try {
-    const first = await issueRegistrationEmailProof(pool, email.toUpperCase(), browser, password);
-    const second = await issueRegistrationEmailProof(pool, email, browser, password);
+    const first = await issueRegistrationEmailProof(
+      pool,
+      email.toUpperCase(),
+      browser,
+      password,
+    );
+    const second = await issueRegistrationEmailProof(
+      pool,
+      email,
+      browser,
+      password,
+    );
     const firstHash = registrationEmailProofHash(first);
     const secondHash = registrationEmailProofHash(second);
     assert.notEqual(first, second);
     assert.equal(await readRegistrationEmailProof(pool, first, browser), email);
     assert.equal(await readRegistrationEmailProof(pool, first, browser), email);
-    assert.equal(await readRegistrationEmailProof(pool, second, browser), email);
-    assert.equal(await readRegistrationEmailProof(pool, "invalid", browser), null);
+    assert.equal(
+      await readRegistrationEmailProof(pool, second, browser),
+      email,
+    );
+    assert.equal(
+      await readRegistrationEmailProof(pool, "invalid", browser),
+      null,
+    );
     const records = await pool.query(
       "SELECT token_hash FROM registration_email_proofs WHERE email = $1",
       [email],
@@ -47,7 +63,10 @@ test("registration proof expires and can be consumed only once", async () => {
     const wrong = await consume(pool, firstHash, "other@example.test");
     assert.equal(wrong.rows[0].consumed, false);
     const wrongBrowser = randomBytes(32).toString("base64url");
-    assert.equal(await readRegistrationEmailProof(pool, first, wrongBrowser), null);
+    assert.equal(
+      await readRegistrationEmailProof(pool, first, wrongBrowser),
+      null,
+    );
     const wrongBinding = await consume(
       pool,
       firstHash,
@@ -76,7 +95,10 @@ test("registration proof expires and can be consumed only once", async () => {
     ]);
     assert.deepEqual(race.map((r) => r.rows[0].consumed).sort(), [false, true]);
     assert.equal(await readRegistrationEmailProof(pool, first, browser), null);
-    assert.equal(await readRegistrationEmailProof(pool, second, browser), email);
+    assert.equal(
+      await readRegistrationEmailProof(pool, second, browser),
+      email,
+    );
 
     await pool.query(
       "UPDATE registration_email_proofs SET expires_at = now() - interval '1 second' WHERE token_hash = $1",
@@ -85,7 +107,12 @@ test("registration proof expires and can be consumed only once", async () => {
     assert.equal(await readRegistrationEmailProof(pool, second, browser), null);
     const expired = await consume(pool, secondHash);
     assert.equal(expired.rows[0].consumed, false);
-    const next = await issueRegistrationEmailProof(pool, email, browser, password);
+    const next = await issueRegistrationEmailProof(
+      pool,
+      email,
+      browser,
+      password,
+    );
     assert.equal(await readRegistrationEmailProof(pool, next, browser), email);
     assert.equal(await readRegistrationEmailProof(pool, second, browser), null);
     // Expiration is enforced independently of the background cleanup job.

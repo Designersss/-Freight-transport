@@ -81,18 +81,43 @@ test("registration creates only the mailbox owner account", async () => {
       ).status,
       400,
     );
-    const token = await issueRegistrationEmailProof(pool, email, browser, password);
+    const token = await issueRegistrationEmailProof(
+      pool,
+      email,
+      browser,
+      password,
+    );
     const otherBrowser = `movaro-registration-browser=${randomBytes(32).toString("base64url")}`;
     assert.equal(
-      (await call("registration/email/read", { token }, "192.0.2.91", otherBrowser)).status,
+      (
+        await call(
+          "registration/email/read",
+          { token },
+          "192.0.2.91",
+          otherBrowser,
+        )
+      ).status,
       400,
     );
     assert.equal(
-      (await call("registration/email/complete", { token, registration }, "192.0.2.91", otherBrowser)).status,
+      (
+        await call(
+          "registration/email/complete",
+          { token, registration },
+          "192.0.2.91",
+          otherBrowser,
+        )
+      ).status,
       400,
     );
     assert.equal(
-      (await call("registration/email/complete", { token, password: untrustedPassword, registration })).status,
+      (
+        await call("registration/email/complete", {
+          token,
+          password: untrustedPassword,
+          registration,
+        })
+      ).status,
       400,
     );
     const read = await call("registration/email/read", { token });
@@ -158,7 +183,12 @@ test("registration creates only the mailbox owner account", async () => {
         .status,
       401,
     );
-    const duplicateProof = await issueRegistrationEmailProof(pool, email, browser, untrustedPassword);
+    const duplicateProof = await issueRegistrationEmailProof(
+      pool,
+      email,
+      browser,
+      untrustedPassword,
+    );
     assert.equal(
       (await call("registration/email/read", { token: duplicateProof })).status,
       409,
@@ -204,7 +234,10 @@ test("registration creates only the mailbox owner account", async () => {
 
     // Independent links for the same mailbox must not create two accounts.
     const anotherEmail = `${randomBytes(12).toString("hex")}@example.test`;
-    const passwords = [randomBytes(24).toString("hex"), randomBytes(24).toString("hex")];
+    const passwords = [
+      randomBytes(24).toString("hex"),
+      randomBytes(24).toString("hex"),
+    ];
     const links = await Promise.all(
       passwords.map((value) =>
         issueRegistrationEmailProof(pool, anotherEmail, browser, value),
@@ -221,7 +254,11 @@ test("registration creates only the mailbox owner account", async () => {
     }));
     const outcomes = await Promise.all(
       accounts.map(({ token, registration }, index) =>
-        call("registration/email/complete", { token, registration }, `192.0.2.${95 + index}`),
+        call(
+          "registration/email/complete",
+          { token, registration },
+          `192.0.2.${95 + index}`,
+        ),
       ),
     );
     assert.deepEqual(outcomes.map(({ status }) => status).sort(), [200, 409]);
@@ -358,7 +395,12 @@ test("failed registration mail preserves earlier proof", async () => {
       mailer,
     );
   try {
-    const earlier = await issueRegistrationEmailProof(pool, email, browser, password);
+    const earlier = await issueRegistrationEmailProof(
+      pool,
+      email,
+      browser,
+      password,
+    );
     const failed = await start();
     assert.equal(failed.status, 503);
     assert.deepEqual(await failed.json(), { code: "AUTH_REQUEST_FAILED" });
@@ -378,7 +420,10 @@ test("failed registration mail preserves earlier proof", async () => {
       [createHash("sha256").update(failedToken).digest("hex")],
     );
     assert.equal(failedProof.rowCount, 0);
-    assert.equal(await readRegistrationEmailProof(pool, earlier, browser), email);
+    assert.equal(
+      await readRegistrationEmailProof(pool, earlier, browser),
+      email,
+    );
     const users = await pool.query('SELECT id FROM "user" WHERE email = $1', [
       email,
     ]);

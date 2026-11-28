@@ -49,7 +49,13 @@ async function storeProof(
     `INSERT INTO registration_email_proofs
        (token_hash, email, browser_hash, password_hash, expires_at)
      VALUES ($1, $2, $3, $4, clock_timestamp() + $5 * interval '1 second')`,
-    [hash, normalized, browserHash, passwordHash, REGISTRATION_EMAIL_TTL_SECONDS],
+    [
+      hash,
+      normalized,
+      browserHash,
+      passwordHash,
+      REGISTRATION_EMAIL_TTL_SECONDS,
+    ],
   );
   return token;
 }

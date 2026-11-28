@@ -129,7 +129,13 @@ describe("Transactional outbox and pg-boss", () => {
             passwordHash,
             expiresAt: new Date(1),
           })),
-          { tokenHash: locked, email, browserHash, passwordHash, expiresAt: new Date(0) },
+          {
+            tokenHash: locked,
+            email,
+            browserHash,
+            passwordHash,
+            expiresAt: new Date(0),
+          },
           {
             tokenHash: valid,
             email,
@@ -196,7 +202,13 @@ describe("Transactional outbox and pg-boss", () => {
       for (let run = 0; run < 2; run += 1) {
         const expired = randomBytes(32).toString("hex");
         await database.registrationEmailProof.create({
-          data: { tokenHash: expired, email, browserHash, passwordHash, expiresAt: new Date(0) },
+          data: {
+            tokenHash: expired,
+            email,
+            browserHash,
+            passwordHash,
+            expiresAt: new Date(0),
+          },
         });
         worker = await startWorker(config, storageConfig);
         await vi.waitFor(
