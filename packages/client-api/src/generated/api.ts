@@ -582,6 +582,114 @@ export type UpdateAuthProfile500 = {
   nextChangeAt?: string;
 };
 
+export type GetProfileLocale200Locale = typeof GetProfileLocale200Locale[keyof typeof GetProfileLocale200Locale];
+
+
+export const GetProfileLocale200Locale = {
+  ru: 'ru',
+  en: 'en',
+} as const;
+
+export type GetProfileLocale200 = {
+  locale: GetProfileLocale200Locale;
+};
+
+export type GetProfileLocale400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetProfileLocale401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetProfileLocale403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetProfileLocale429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetProfileLocale500 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetProfileLocale503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateProfileLocaleBodyLocale = typeof UpdateProfileLocaleBodyLocale[keyof typeof UpdateProfileLocaleBodyLocale];
+
+
+export const UpdateProfileLocaleBodyLocale = {
+  ru: 'ru',
+  en: 'en',
+} as const;
+
+export type UpdateProfileLocaleBody = {
+  locale: UpdateProfileLocaleBodyLocale;
+};
+
+export type UpdateProfileLocale200Locale = typeof UpdateProfileLocale200Locale[keyof typeof UpdateProfileLocale200Locale];
+
+
+export const UpdateProfileLocale200Locale = {
+  ru: 'ru',
+  en: 'en',
+} as const;
+
+export type UpdateProfileLocale200 = {
+  locale: UpdateProfileLocale200Locale;
+};
+
+export type UpdateProfileLocale400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateProfileLocale401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateProfileLocale403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateProfileLocale429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateProfileLocale500 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateProfileLocale503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
 export type CheckOrSuggestUsernameBody = {
   action: 'check';
   /** @pattern ^[A-Za-z][A-Za-z0-9_]{2,31}$ */
@@ -2274,6 +2382,180 @@ const res = await (fetchFn ?? fetch)(getUpdateAuthProfileUrl(),
 
   const data: updateAuthProfileResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as updateAuthProfileResponse
+}
+
+
+
+export type getProfileLocaleResponse200 = {
+  data: GetProfileLocale200
+  status: 200
+}
+
+export type getProfileLocaleResponse400 = {
+  data: GetProfileLocale400
+  status: 400
+}
+
+export type getProfileLocaleResponse401 = {
+  data: GetProfileLocale401
+  status: 401
+}
+
+export type getProfileLocaleResponse403 = {
+  data: GetProfileLocale403
+  status: 403
+}
+
+export type getProfileLocaleResponse429 = {
+  data: GetProfileLocale429
+  status: 429
+}
+
+export type getProfileLocaleResponse500 = {
+  data: GetProfileLocale500
+  status: 500
+}
+
+export type getProfileLocaleResponse503 = {
+  data: GetProfileLocale503
+  status: 503
+}
+
+export type getProfileLocaleResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 429 | 500 | 503>
+}
+
+export type getProfileLocaleResponseSuccess = (getProfileLocaleResponse200) & {
+  headers: Headers;
+};
+export type getProfileLocaleResponseError = (getProfileLocaleResponse400 | getProfileLocaleResponse401 | getProfileLocaleResponse403 | getProfileLocaleResponse429 | getProfileLocaleResponse500 | getProfileLocaleResponse503 | getProfileLocaleResponseDefault) & {
+  headers: Headers;
+};
+
+export type getProfileLocaleResponse = (getProfileLocaleResponseSuccess | getProfileLocaleResponseError)
+
+export const getGetProfileLocaleUrl = () => {
+
+
+
+
+  return `/api/v1/auth/profile/locale`
+}
+
+/**
+ * @summary Read preferred language
+ */
+export const getProfileLocale = async ( options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<getProfileLocaleResponse> => {
+
+  const res = await (fetchFn ?? fetch)(getGetProfileLocaleUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getProfileLocaleResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getProfileLocaleResponse
+}
+
+
+
+export type updateProfileLocaleResponse200 = {
+  data: UpdateProfileLocale200
+  status: 200
+}
+
+export type updateProfileLocaleResponse400 = {
+  data: UpdateProfileLocale400
+  status: 400
+}
+
+export type updateProfileLocaleResponse401 = {
+  data: UpdateProfileLocale401
+  status: 401
+}
+
+export type updateProfileLocaleResponse403 = {
+  data: UpdateProfileLocale403
+  status: 403
+}
+
+export type updateProfileLocaleResponse429 = {
+  data: UpdateProfileLocale429
+  status: 429
+}
+
+export type updateProfileLocaleResponse500 = {
+  data: UpdateProfileLocale500
+  status: 500
+}
+
+export type updateProfileLocaleResponse503 = {
+  data: UpdateProfileLocale503
+  status: 503
+}
+
+export type updateProfileLocaleResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 429 | 500 | 503>
+}
+
+export type updateProfileLocaleResponseSuccess = (updateProfileLocaleResponse200) & {
+  headers: Headers;
+};
+export type updateProfileLocaleResponseError = (updateProfileLocaleResponse400 | updateProfileLocaleResponse401 | updateProfileLocaleResponse403 | updateProfileLocaleResponse429 | updateProfileLocaleResponse500 | updateProfileLocaleResponse503 | updateProfileLocaleResponseDefault) & {
+  headers: Headers;
+};
+
+export type updateProfileLocaleResponse = (updateProfileLocaleResponseSuccess | updateProfileLocaleResponseError)
+
+export const getUpdateProfileLocaleUrl = () => {
+
+
+
+
+  return `/api/v1/auth/profile/locale`
+}
+
+/**
+ * @summary Update preferred language
+ */
+export const updateProfileLocale = async (updateProfileLocaleBody: UpdateProfileLocaleBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<updateProfileLocaleResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getUpdateProfileLocaleUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateProfileLocaleBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateProfileLocaleResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as updateProfileLocaleResponse
 }
 
 
