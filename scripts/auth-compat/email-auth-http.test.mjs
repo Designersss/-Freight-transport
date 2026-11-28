@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
@@ -15,7 +15,7 @@ const origin = "http://127.0.0.1:4000";
 const webOrigin = "http://127.0.0.1:3000";
 const base = "/api/v1/auth";
 
-async function mailLink(mailOrigin, email, fragment) {
+async function mailLink(mailOrigin, email, fragment, previousLink) {
   for (let i = 0; i < 50; i++) {
     const list = await fetch(`${mailOrigin}/api/v1/messages`, {
       signal: AbortSignal.timeout(3000),
@@ -33,7 +33,8 @@ async function mailLink(mailOrigin, email, fragment) {
       assert.equal(message.status, 200);
       const { Text } = await message.json();
       const link = Text.match(/https?:\/\/[^\s]+/)?.[0];
-      if (link?.includes(fragment)) return new URL(link);
+      if (link?.includes(fragment) && link !== previousLink)
+        return new URL(link);
     }
     await delay(100);
   }
@@ -52,6 +53,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
   const email = `${randomBytes(12).toString("hex")}@example.test`;
   const password = randomBytes(3).toString("hex");
   const newPassword = randomBytes(24).toString("hex");
+  const secret = randomBytes(32).toString("hex");
   const pool = new pg.Pool({ connectionString: databaseUrl });
   const storageConfig = parseStorageConfig(process.env);
   assert.equal(new URL(storageConfig.S3_ENDPOINT).hostname, "127.0.0.1");
@@ -69,7 +71,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
         NODE_ENV: "test",
         AUTH_BASE_URL: origin,
         AUTH_WEB_ORIGIN: webOrigin,
-        AUTH_SECRET: randomBytes(32).toString("hex"),
+        AUTH_SECRET: secret,
         SMTP_HOST: "127.0.0.1",
         SMTP_PORT: process.env.AUTH_COMPAT_SMTP_PORT,
         SMTP_SECURITY: "local",
@@ -236,8 +238,69 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     assert.equal(verification.origin, webOrigin);
     assert.equal(verification.pathname, "/signup");
     assert.equal(verification.search, "");
-    const proof = new URLSearchParams(verification.hash.slice(1)).get("token");
+    const originalProof = new URLSearchParams(verification.hash.slice(1)).get(
+      "token",
+    );
+    assert.ok(originalProof);
+    const throttledResend = await post(
+      "/registration/email/start",
+      { email, resend: true },
+      { cookie: proofCookie },
+    );
+    assert.equal(throttledResend.statusCode, 429);
+    // Expire only this synthetic recipient's minute bucket instead of waiting.
+    // The hour, source and global mail limits still apply.
+    const recipientDigest = createHmac("sha256", secret)
+      .update(email)
+      .digest("hex");
+    const expired = await pool.query(
+      "UPDATE auth_mail_rate_limits SET expires_at = now() WHERE key = $1",
+      [`recipient:verification:${recipientDigest}:minute`],
+    );
+    assert.equal(expired.rowCount, 1);
+    const resent = await post(
+      "/registration/email/start",
+      { email, resend: true },
+      { cookie: proofCookie },
+    );
+    assert.equal(resent.statusCode, 200);
+    const resentCookie = resent.cookies.find(
+      (value) => value.name === registrationCookie.name,
+    );
+    assert.ok(resentCookie);
+    assert.equal(resentCookie.value, registrationCookie.value);
+    const resentLink = await mailLink(
+      mailOrigin,
+      email,
+      "/signup#token=",
+      verification.href,
+    );
+    const proof = new URLSearchParams(resentLink.hash.slice(1)).get("token");
     assert.ok(proof);
+    assert.notEqual(proof, originalProof);
+    assert.equal(
+      (
+        await post(
+          "/registration/email/read",
+          { token: originalProof },
+          { cookie: proofCookie },
+        )
+      ).statusCode,
+      200,
+    );
+    const otherBrowser = `${registrationCookie.name}=${randomBytes(32).toString("base64url")}`;
+    assert.equal(
+      (
+        await post(
+          "/registration/email/read",
+          { token: proof },
+          { cookie: otherBrowser },
+        )
+      ).statusCode,
+      400,
+    );
+    // The existing completion and login below use the resent link and the
+    // original password, proving resend cannot substitute a credential.
     assert.equal(
       (await post("/registration/email/read", { token: proof })).statusCode,
       400,
