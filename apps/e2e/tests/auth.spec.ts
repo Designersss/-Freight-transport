@@ -23,7 +23,10 @@ test("login form validates locally and supports both languages and themes", asyn
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page.getByText("Введите корректный email.")).toBeVisible();
   await expect(page.getByText("Проверьте длину пароля.")).toBeVisible();
-  await expect(page.getByLabel("Пароль", { exact: true })).toHaveAttribute("maxlength", "128");
+  await expect(page.getByLabel("Пароль", { exact: true })).toHaveAttribute(
+    "maxlength",
+    "128",
+  );
   await page.getByLabel("Электронная почта").fill("user@example.test");
   await page.getByLabel("Пароль", { exact: true }).fill("12345");
   await page.getByRole("button", { name: "Войти", exact: true }).click();

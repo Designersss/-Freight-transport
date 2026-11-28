@@ -53,11 +53,7 @@ type Availability = {
 };
 
 const emailSteps: Step[] = ["credentials", "role", "profile", "username"];
-const registrationOrder: Step[] = [
-  "email",
-  "confirmation",
-  ...emailSteps,
-];
+const registrationOrder: Step[] = ["email", "confirmation", ...emailSteps];
 const suggestionResponse = z.object({ username: usernameInput });
 const availabilityResponse = z.object({ available: z.boolean() });
 const successResponse = z.object({ success: z.literal(true) });
@@ -483,7 +479,9 @@ export function SignupWizard({ locale }: { locale: Locale }) {
                 {credentials.formState.errors.email?.message}
               </FieldError>
             </Field>
-            <Field data-invalid={Boolean(credentials.formState.errors.password)}>
+            <Field
+              data-invalid={Boolean(credentials.formState.errors.password)}
+            >
               <FieldLabel htmlFor="password">{t.password}</FieldLabel>
               <PasswordInput
                 id="password"

@@ -246,20 +246,22 @@ export function AuthForm({
                   />
                 ) : (
                   <Input
-                  id={field.name}
-                  type={field.type}
-                  autoComplete={field.autoComplete}
-                  maxLength={
-                    field.type === "password" ? PASSWORD_MAX_LENGTH : 254
-                  }
-                  minLength={
-                    field.type === "password" ? PASSWORD_MIN_LENGTH : undefined
-                  }
-                  aria-invalid={Boolean(errors[field.name])}
-                  aria-describedby={
-                    errors[field.name] ? `${field.name}-error` : undefined
-                  }
-                  disabled={isSubmitting || telegramPending}
+                    id={field.name}
+                    type={field.type}
+                    autoComplete={field.autoComplete}
+                    maxLength={
+                      field.type === "password" ? PASSWORD_MAX_LENGTH : 254
+                    }
+                    minLength={
+                      field.type === "password"
+                        ? PASSWORD_MIN_LENGTH
+                        : undefined
+                    }
+                    aria-invalid={Boolean(errors[field.name])}
+                    aria-describedby={
+                      errors[field.name] ? `${field.name}-error` : undefined
+                    }
+                    disabled={isSubmitting || telegramPending}
                     {...register(field.name)}
                   />
                 )}
