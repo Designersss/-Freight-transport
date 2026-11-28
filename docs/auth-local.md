@@ -47,7 +47,7 @@ set +a
 pnpm --filter @freight/web exec next dev --hostname 127.0.0.1 --port 3000
 ```
 
-Открыть http://127.0.0.1:3000/ru/login и http://127.0.0.1:8025 для тестовых писем. Не использовать localhost в браузере при приведённой конфигурации.
+Открыть http://127.0.0.1:3000/login и http://127.0.0.1:8025 для тестовых писем. Не использовать localhost в браузере при приведённой конфигурации.
 
 ## Диагностика
 
@@ -85,7 +85,7 @@ Telegram dev/test: API получает AUTH_TELEGRAM_BOT_USERNAME (без @) и
 
 API: дополнительно задать AUTH_ADMIN_ORIGIN=http://127.0.0.1:3001 и независимый AUTH_ADMIN_SECRET (openssl rand -hex 32, хранить только в защищённом env). После сборки auth и применения миграций на проверенной dev/test БД оператор запускает pnpm --filter @freight/auth admin:create. Команда принимает только JSON через stdin из доверенного источника (email, password, firstName, lastName, birthDate в YYYY-MM-DD); пароль от 16 символов, не передавать через argv, историю команд, чат, Git или лог. Оператор подтверждает принадлежность email. Повторный запуск отклоняется, существующего пользователя не повышаем до admin. Не запускать на production или общей БД. Admin UI подключён в dev/test.
 
-После создания первого admin в dev/test и запуска API, в отдельном терминале с теми же AUTH_ADMIN_ORIGIN и AUTH_BASE_URL запустить pnpm --filter @freight/admin exec next dev --hostname 127.0.0.1 --port 3001. Открыть http://127.0.0.1:3001/ru/login. Admin secret нужен только API, не приложению Admin. Без действительной admin session главная перенаправляет на login; обычная Web cookie не даёт доступ. Production остаётся закрыт. MFA/recovery администратора и production ingress/TLS остаются условиями последующей проверки.
+После создания первого admin в dev/test и запуска API, в отдельном терминале с теми же AUTH_ADMIN_ORIGIN и AUTH_BASE_URL запустить pnpm --filter @freight/admin exec next dev --hostname 127.0.0.1 --port 3001. Открыть http://127.0.0.1:3001/login. Admin secret нужен только API, не приложению Admin. Без действительной admin session главная перенаправляет на login; обычная Web cookie не даёт доступ. Production остаётся закрыт. MFA/recovery администратора и production ingress/TLS остаются условиями последующей проверки.
 
 ## Worker и доверенный ingress
 
