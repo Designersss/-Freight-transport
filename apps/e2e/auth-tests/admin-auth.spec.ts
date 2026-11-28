@@ -62,6 +62,16 @@ test("administrator uses the isolated admin application and can sign out", async
   expect(await (await page.request.get(localePath)).json()).toEqual({
     locale: "en",
   });
+  await page.context().addCookies([
+    { name: "NEXT_LOCALE", value: "ru", url: origin },
+  ]);
+  await page.goto(origin);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  expect(await (await page.request.get(localePath)).json()).toEqual({
+    locale: "en",
+  });
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
   const secondDevice = await browser.newContext({
     extraHTTPHeaders: ingressHeaders("198.51.100.41"),
   });

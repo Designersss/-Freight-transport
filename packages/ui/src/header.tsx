@@ -1,7 +1,7 @@
 "use client";
 
 import { type Locale, locales } from "@freight/i18n";
-import { localeCookieMaxAge, localeCookieName } from "@freight/i18n/routing";
+import { writeLocaleCookie } from "@freight/i18n/routing";
 import { Moon, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -36,9 +36,7 @@ export function Header({
         setLocaleError(true);
         return;
       }
-      const secure = window.location.protocol === "https:" ? "; Secure" : "";
-      // biome-ignore lint/suspicious/noDocumentCookie: non-sensitive locale preference; reload preserves the visible URL and its fragment.
-      document.cookie = `${localeCookieName}=${language}; Path=/; Max-Age=${localeCookieMaxAge}; SameSite=Lax${secure}`;
+      writeLocaleCookie(language);
       window.location.reload();
     } catch {
       setLocaleError(true);

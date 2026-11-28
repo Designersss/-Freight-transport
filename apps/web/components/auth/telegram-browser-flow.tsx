@@ -1,6 +1,8 @@
 "use client";
 
+import { readAccountLocale } from "@freight/auth/browser-locale";
 import { type Locale, messages } from "@freight/i18n";
+import { writeLocaleCookie } from "@freight/i18n/routing";
 import { Alert, AlertDescription, Button } from "@freight/ui";
 import { Link, useRouter } from "@freight/ui/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -29,7 +31,10 @@ async function finish(requestId: string): Promise<Destination> {
     rememberTelegramDraftId(result.draftId);
     return "/telegram/registration";
   }
-  return result.outcome === "linked" ? "/account" : "/cabinet";
+  if (result.outcome === "linked") return "/account";
+  const preferred = await readAccountLocale();
+  if (preferred) writeLocaleCookie(preferred);
+  return "/cabinet";
 }
 
 // Another tab may already have consumed the same approval. Only actual
@@ -53,7 +58,10 @@ async function recover(requestId: string): Promise<Destination | null> {
   const parsed = z
     .object({ user: z.object({ id: z.string() }) })
     .safeParse(await session.json());
-  return parsed.success ? "/cabinet" : null;
+  if (!parsed.success) return null;
+  const preferred = await readAccountLocale();
+  if (preferred) writeLocaleCookie(preferred);
+  return "/cabinet";
 }
 
 export function TelegramReturn({ locale }: { locale: Locale }) {
@@ -96,7 +104,8 @@ export function TelegramReturn({ locale }: { locale: Locale }) {
       if (!active) return;
       if (destination) {
         forgetTelegramWait();
-        router.replace(destination, { locale });
+        if (destination === "/cabinet") window.location.replace(destination);
+        else router.replace(destination, { locale });
       } else setFailed(true);
     });
     return () => {
@@ -169,7 +178,9 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
           if (controller.signal.aborted) return;
           if (destination) {
             forgetTelegramWait();
-            router.replace(destination, { locale });
+            if (destination === "/cabinet")
+              window.location.replace(destination);
+            else router.replace(destination, { locale });
           } else stop(status === "consumed" ? "consumed" : "error");
           return;
         }

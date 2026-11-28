@@ -1,7 +1,9 @@
 "use client";
 
+import { readAccountLocale } from "@freight/auth/browser-locale";
 import { adminLoginInput } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
+import { writeLocaleCookie } from "@freight/i18n/routing";
 import {
   Alert,
   AlertDescription,
@@ -14,7 +16,6 @@ import {
   FieldLabel,
   Input,
 } from "@freight/ui";
-import { useRouter } from "@freight/ui/navigation";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -30,7 +31,6 @@ export function AdminLogin({
   initialFailure: string;
 }) {
   const t = messages[locale];
-  const router = useRouter();
   const [failure, setFailure] = useState(initialFailure);
   const inFlight = useRef(false);
   const {
@@ -81,8 +81,9 @@ export function AdminLogin({
       }
       success.parse(await response.json());
       resetField("password");
-      router.replace("/", { locale });
-      router.refresh();
+      const preferred = await readAccountLocale();
+      if (preferred) writeLocaleCookie(preferred);
+      window.location.replace("/");
     } catch {
       setFailure(t.auth.unavailable);
     } finally {

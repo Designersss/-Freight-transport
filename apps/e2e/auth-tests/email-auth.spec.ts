@@ -184,6 +184,22 @@ test("real signup, email ownership, login and session revocation", async ({
   expect(
     await (await page.request.get("/api/auth/profile/locale")).json(),
   ).toEqual({ locale: "en" });
+  // Navigation uses the local preference; only the next login restores
+  // the account preference from the server.
+  await page.context().addCookies([
+    {
+      name: "NEXT_LOCALE",
+      value: "ru",
+      url: "http://127.0.0.1:3110",
+    },
+  ]);
+  await page.goto("/cabinet/driver");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  expect(
+    await (await page.request.get("/api/auth/profile/locale")).json(),
+  ).toEqual({ locale: "en" });
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
   const secondDevice = await browser.newContext({
     extraHTTPHeaders: ingressHeaders("198.51.100.40"),
   });

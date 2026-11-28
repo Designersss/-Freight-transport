@@ -16,6 +16,10 @@
       "types": "./dist/contracts.d.ts",
       "import": "./dist/contracts.js"
     },
+    "./browser-locale": {
+      "types": "./dist/browser-locale.d.ts",
+      "import": "./dist/browser-locale.js"
+    },
     "./proxy-ip": {
       "types": "./dist/proxy-ip.d.ts",
       "import": "./dist/proxy-ip.js"

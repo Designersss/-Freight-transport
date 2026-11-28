@@ -1,11 +1,13 @@
 "use client";
 
+import { readAccountLocale } from "@freight/auth/browser-locale";
 import {
   authBodies,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
+import { writeLocaleCookie } from "@freight/i18n/routing";
 import {
   Alert,
   AlertDescription,
@@ -170,7 +172,9 @@ export function AuthForm({
         return;
       }
       if (mode === "login") {
-        router.replace("/cabinet", { locale });
+        const preferred = await readAccountLocale();
+        if (preferred) writeLocaleCookie(preferred);
+        window.location.replace("/cabinet");
         return;
       }
       if (mode === "reset") {
