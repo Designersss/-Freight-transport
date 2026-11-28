@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { createRequire } from "node:module";
 import { test } from "node:test";
 import pg from "pg";
+import { registerTelegramBotInternalRoute } from "../../apps/api/dist/auth/register-telegram-bot-internal-route.js";
+import { createBotHandler } from "../../apps/bot/dist/handler.js";
+import { createBotInternalApi } from "../../apps/bot/dist/internal-api.js";
 import { handleTelegramBotCommand } from "../../packages/auth/dist/telegram-bot-internal.js";
 import {
   confirmTelegramBotApproval,
@@ -266,5 +270,106 @@ test("Only a claimed private actor may change intent; a bot actor has a bounded 
     assert.match(limited.headers.get("retry-after"), /^[1-9][0-9]*$/);
   } finally {
     await pool.end();
+  }
+});
+
+test("Real bot /start crosses the authenticated HTTP route and PostgreSQL", async () => {
+  const databaseUrl = process.env.AUTH_COMPAT_DATABASE_URL;
+  assert.ok(databaseUrl);
+  const target = new URL(databaseUrl);
+  assert.equal(target.hostname, "127.0.0.1");
+  assert.equal(target.pathname, "/freight_auth_compat");
+  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const secret = randomBytes(32).toString("hex");
+  const rateLimitSecret = randomBytes(32).toString("hex");
+  const userId = randomBytes(6).readUIntBE(0, 6) + 1;
+  const actor = {
+    chatType: "private",
+    chatId: String(userId),
+    userId: String(userId),
+  };
+  const requireApi = createRequire(
+    new URL("../../apps/api/package.json", import.meta.url),
+  );
+  const app = requireApi("fastify")({ logger: false, trustProxy: false });
+  const commands = [];
+  const sent = [];
+  try {
+    registerTelegramBotInternalRoute(
+      app,
+      {
+        handleTelegramBotCommand(payload) {
+          commands.push(payload);
+          return handleTelegramBotCommand(pool, payload, rateLimitSecret);
+        },
+      },
+      secret,
+    );
+    const origin = await app.listen({ host: "127.0.0.1", port: 0 });
+    const blocked = await fetch(new URL("/internal/telegram-bot", origin), {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${secret}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ action: "draft-find", actor }),
+    });
+    assert.equal(blocked.status, 403);
+    await blocked.arrayBuffer();
+    assert.equal(commands.length, 0);
+
+    const config = {
+      NODE_ENV: "test",
+      TELEGRAM_BOT_TOKEN: "123456:synthetic-token-for-tests",
+      AUTH_TELEGRAM_BOT_INTERNAL_SECRET: secret,
+      TELEGRAM_BOT_API_ORIGIN: origin,
+      AUTH_WEB_ORIGIN: "https://movaro.test",
+    };
+    const handler = createBotHandler(config, createBotInternalApi(config), {
+      async getUpdates() {
+        return [];
+      },
+      async answerCallback() {},
+      async sendMessage(chatId, text, markup) {
+        sent.push({ chatId, text, markup });
+        return sent.length;
+      },
+    });
+    await handler({
+      update_id: 1,
+      message: {
+        message_id: 1,
+        date: Math.floor(Date.now() / 1000),
+        chat: { id: userId, type: "private" },
+        from: {
+          id: userId,
+          is_bot: false,
+          first_name: "Synthetic",
+          language_code: "en",
+        },
+        text: "/start",
+      },
+    });
+    assert.deepEqual(commands, [
+      { action: "draft-find", actor },
+      { action: "account-state", actor },
+    ]);
+    assert.equal(sent.length, 2);
+    assert.equal(sent[0].chatId, actor.chatId);
+    assert.equal(
+      sent[0].text,
+      "Welcome to MOVARO. Register or sign in on the website.",
+    );
+    assert.equal(sent[0].markup.inline_keyboard[0][0].text, "Register");
+    assert.equal(
+      sent[1].markup.inline_keyboard[0][0].url,
+      config.AUTH_WEB_ORIGIN,
+    );
+  } finally {
+    try {
+      await app.close();
+    } finally {
+      await pool.end();
+    }
   }
 });

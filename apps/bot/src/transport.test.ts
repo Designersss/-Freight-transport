@@ -1,3 +1,5 @@
+import { once } from "node:events";
+import { createServer, type RequestListener } from "node:http";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { type BotConfig, parseBotConfig } from "./config.js";
@@ -29,39 +31,114 @@ describe("bot config", () => {
   });
 });
 
+async function withServer(
+  handler: RequestListener,
+  run: (config: BotConfig) => Promise<void>,
+): Promise<void> {
+  const server = createServer(handler);
+  server.listen(0, "127.0.0.1");
+  try {
+    await once(server, "listening");
+    const address = server.address();
+    if (!address || typeof address === "string")
+      throw new Error("Expected TCP address");
+    await run({
+      ...env,
+      TELEGRAM_BOT_API_ORIGIN: `http://127.0.0.1:${address.port}`,
+    });
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+      server.closeAllConnections();
+    });
+  }
+}
+
 describe("internal bot client", () => {
   const command = {
     action: "draft-find",
     actor: { chatType: "private", chatId: "123456", userId: "123456" },
   } as const;
 
-  it("sends a secret only to the loopback transport", async () => {
-    const fetcher = vi.fn<typeof fetch>(async () =>
-      Response.json({ result: null }),
+  it("sends a direct local HTTP request without browser headers", async () => {
+    const received: unknown[] = [];
+    await withServer(
+      (request, response) => {
+        let body = "";
+        request.setEncoding("utf8");
+        request.on("data", (chunk: string) => {
+          body += chunk;
+        });
+        request.on("end", () => {
+          received.push({
+            method: request.method,
+            url: request.url,
+            authorization: request.headers.authorization,
+            contentType: request.headers["content-type"],
+            browserHeaders: Object.keys(request.headers).filter(
+              (name) =>
+                name.startsWith("sec-fetch-") ||
+                name === "origin" ||
+                name === "cookie",
+            ),
+            body: JSON.parse(body),
+          });
+          response.setHeader("content-type", "application/json");
+          response.end('{"result":null}');
+        });
+      },
+      async (config) => {
+        expect(
+          await createBotInternalApi(config).send(command, z.null()),
+        ).toBeNull();
+      },
     );
-    const api = createBotInternalApi(env, fetcher);
-    expect(await api.send(command, z.null())).toBeNull();
-    const [url, options] = fetcher.mock.calls[0] ?? [];
-    expect(String(url)).toBe("http://127.0.0.1:4000/internal/telegram-bot");
-    expect(options?.redirect).toBe("error");
-    expect(options?.headers).toEqual({
-      authorization: `Bearer ${env.AUTH_TELEGRAM_BOT_INTERNAL_SECRET}`,
-      "content-type": "application/json",
-    });
-    expect(JSON.parse(String(options?.body))).toEqual(command);
+    expect(received).toEqual([
+      {
+        method: "POST",
+        url: "/internal/telegram-bot",
+        authorization: `Bearer ${env.AUTH_TELEGRAM_BOT_INTERNAL_SECRET}`,
+        contentType: "application/json",
+        browserHeaders: [],
+        body: command,
+      },
+    ]);
   });
 
-  it("sanitizes transport errors and rejects unexpected responses", async () => {
-    for (const fetcher of [
-      vi.fn<typeof fetch>(async () => {
-        throw new Error(env.AUTH_TELEGRAM_BOT_INTERNAL_SECRET);
-      }),
-      vi.fn<typeof fetch>(async () => Response.json({ result: "invalid" })),
-    ]) {
-      await expect(
-        createBotInternalApi(env, fetcher).send(command, z.null()),
-      ).rejects.toThrow("Telegram internal API unavailable");
-    }
+  it.each([
+    { status: 403, body: env.AUTH_TELEGRAM_BOT_INTERNAL_SECRET },
+    { status: 200, body: "{" },
+    { status: 200, body: '{"result":"invalid"}' },
+    { status: 200, body: '{"result":null,"extra":true}' },
+    { status: 200, body: "x".repeat(65537) },
+    { status: 302, body: "" },
+  ])("rejects unsuccessful or malformed responses", async ({ status, body }) => {
+    let calls = 0;
+    await withServer(
+      (request, response) => {
+        calls++;
+        request.resume();
+        response.writeHead(status, { location: "/must-not-follow" });
+        response.end(body);
+      },
+      async (config) => {
+        await expect(
+          createBotInternalApi(config).send(command, z.null()),
+        ).rejects.toThrow("Telegram internal API unavailable");
+      },
+    );
+    expect(calls).toBe(1);
+  });
+
+  it("sanitizes a disconnected transport", async () => {
+    await withServer(
+      (request) => request.socket.destroy(),
+      async (config) => {
+        await expect(
+          createBotInternalApi(config).send(command, z.null()),
+        ).rejects.toThrow("Telegram internal API unavailable");
+      },
+    );
   });
 });
 

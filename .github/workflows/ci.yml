@@ -89,7 +89,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Build integration runtime and browser applications
-        run: pnpm exec turbo run build --filter=@freight/api --filter=@freight/worker --filter=@freight/client-api --filter=@freight/web
+        run: pnpm exec turbo run build --filter=@freight/api --filter=@freight/worker --filter=@freight/client-api --filter=@freight/web --filter=@freight/bot
       - name: Install Chromium and Linux browser dependencies
         run: pnpm --filter @freight/e2e exec playwright install --with-deps --only-shell chromium
       - name: Start isolated PostgreSQL and SeaweedFS
