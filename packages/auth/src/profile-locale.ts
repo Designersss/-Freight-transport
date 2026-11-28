@@ -24,19 +24,29 @@ export async function handleProfileLocale(
   if (request.method === "POST") {
     if (request.headers.get("origin") !== config.AUTH_WEB_ORIGIN)
       return fail(403, "INVALID_ORIGIN");
-    if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
+    if (
+      request.headers.get("content-type")?.split(";")[0] !== "application/json"
+    )
       return fail(400, "INVALID_REQUEST");
   }
 
   try {
-    const session = await readVerifiedSession(request, config, auth, headers, pool);
+    const session = await readVerifiedSession(
+      request,
+      config,
+      auth,
+      headers,
+      pool,
+    );
     if (session instanceof Response) return session;
     const identity = [session.user.id, session.session.id];
     const query = `${eligibleAccount} AND u.username IS NOT NULL AND NOT s."adminSession"`;
     if (request.method === "GET") {
       const result = await pool.query(`SELECT p.locale ${query}`, identity);
       if (!result.rows[0]) return fail(403, "AUTH_REQUEST_FAILED");
-      return Response.json(profileLocaleInput.parse(result.rows[0]), { headers });
+      return Response.json(profileLocaleInput.parse(result.rows[0]), {
+        headers,
+      });
     }
     const input = profileLocaleInput.safeParse(
       await request.json().catch(() => null),
@@ -45,7 +55,10 @@ export async function handleProfileLocale(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      const locked = await client.query(`SELECT u.id ${query} FOR UPDATE OF u, p, s`, identity);
+      const locked = await client.query(
+        `SELECT u.id ${query} FOR UPDATE OF u, p, s`,
+        identity,
+      );
       const eligible = locked.rowCount
         ? await client.query(`SELECT u.id ${query}`, identity)
         : null;
