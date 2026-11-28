@@ -117,18 +117,24 @@ describe("Transactional outbox and pg-boss", () => {
     const locked = randomBytes(32).toString("hex");
     const valid = randomBytes(32).toString("hex");
     const where = { email };
+    const browserHash = randomBytes(32).toString("hex");
+    const passwordHash = "synthetic-cleanup-fixture";
     try {
       await database.registrationEmailProof.createMany({
         data: [
           ...hashes.map((tokenHash) => ({
             tokenHash,
             email,
+            browserHash,
+            passwordHash,
             expiresAt: new Date(1),
           })),
-          { tokenHash: locked, email, expiresAt: new Date(0) },
+          { tokenHash: locked, email, browserHash, passwordHash, expiresAt: new Date(0) },
           {
             tokenHash: valid,
             email,
+            browserHash,
+            passwordHash,
             expiresAt: new Date("2099-01-01T00:00:00Z"),
           },
         ],
@@ -174,19 +180,23 @@ describe("Transactional outbox and pg-boss", () => {
   it("cleans expired proofs on worker startup and restart without signup", async () => {
     const email = `${randomUUID()}@example.test`;
     const valid = randomBytes(32).toString("hex");
+    const browserHash = randomBytes(32).toString("hex");
+    const passwordHash = "synthetic-cleanup-fixture";
     let worker: Awaited<ReturnType<typeof startWorker>> | undefined;
     try {
       await database.registrationEmailProof.create({
         data: {
           tokenHash: valid,
           email,
+          browserHash,
+          passwordHash,
           expiresAt: new Date("2099-01-01T00:00:00Z"),
         },
       });
       for (let run = 0; run < 2; run += 1) {
         const expired = randomBytes(32).toString("hex");
         await database.registrationEmailProof.create({
-          data: { tokenHash: expired, email, expiresAt: new Date(0) },
+          data: { tokenHash: expired, email, browserHash, passwordHash, expiresAt: new Date(0) },
         });
         worker = await startWorker(config, storageConfig);
         await vi.waitFor(

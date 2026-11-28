@@ -101,7 +101,6 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     };
     const signup = {
       token: "a".repeat(43),
-      password,
       registration: {
         profile,
         username: `driver_${randomBytes(8).toString("hex")}`,
@@ -144,8 +143,8 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       );
       assert.equal(
         (
-          await post("/registration/email/complete", {
-            ...signup,
+          await post("/registration/email/start", {
+            email,
             password: invalidPassword,
           })
         ).statusCode,
@@ -170,6 +169,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       (
         await post("/registration/email/start", {
           email: "someone@telegram.invalid",
+          password,
         })
       ).statusCode,
       400,
@@ -186,10 +186,15 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       (await post("/update-user", { role: "PLATFORM_ADMIN" })).statusCode,
       404,
     );
-    assert.equal(
-      (await post("/registration/email/start", { email })).statusCode,
-      200,
+    const started = await post("/registration/email/start", { email, password });
+    assert.equal(started.statusCode, 200);
+    const registrationCookie = started.cookies.find(
+      (value) => value.name === "movaro-registration-browser",
     );
+    assert.ok(registrationCookie);
+    const proofCookie = `${registrationCookie.name}=${registrationCookie.value}`;
+    assert.equal(registrationCookie.httpOnly, true);
+    assert.equal(registrationCookie.sameSite, "Lax");
     const unverified = await post("/sign-in/email", creds);
     assert.equal(unverified.statusCode, 401);
     assert.equal(unverified.json().code, "INVALID_CREDENTIALS");
@@ -197,6 +202,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     assert.equal((await get(`${base}/profile`)).statusCode, 401);
     const blockedMail = await post("/registration/email/start", {
       email: email.toUpperCase(),
+      password,
     });
     assert.equal(blockedMail.statusCode, 429);
     assert.ok(Number(blockedMail.headers["retry-after"]) > 0);
@@ -211,7 +217,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
             origin: webOrigin,
             "content-type": "application/json",
           },
-          payload: { email: concurrentEmail },
+          payload: { email: concurrentEmail, password },
         }),
       ),
     );
@@ -229,7 +235,8 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     assert.equal(verification.search, "");
     const proof = new URLSearchParams(verification.hash.slice(1)).get("token");
     assert.ok(proof);
-    const readProof = await post("/registration/email/read", { token: proof });
+    assert.equal((await post("/registration/email/read", { token: proof })).statusCode, 400);
+    const readProof = await post("/registration/email/read", { token: proof }, { cookie: proofCookie });
     assert.equal(readProof.statusCode, 200);
     assert.deepEqual(readProof.json(), { email });
     assert.equal(readProof.headers["set-cookie"], undefined);
@@ -240,7 +247,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     const complete = await post("/registration/email/complete", {
       ...signup,
       token: proof,
-    });
+    }, { cookie: proofCookie });
     assert.equal(complete.statusCode, 200);
     assert.equal(complete.headers["set-cookie"], undefined);
     assert.equal((await get(`${base}/get-session`)).json(), null);

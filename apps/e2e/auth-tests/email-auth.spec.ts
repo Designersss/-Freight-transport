@@ -87,36 +87,18 @@ test("real signup, email ownership, login and session revocation", async ({
   });
   expect(available.status()).toBe(200);
   expect(await available.json()).toEqual({ available: true });
-  const requester = await browser.newContext({
-    extraHTTPHeaders: ingressHeaders("198.51.100.30"),
+  await page.getByLabel("Электронная почта").fill(email);
+  await page.getByLabel("Пароль", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Продолжить", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Подтверждение почты",
+  );
+  const blocked = await page.request.post("/api/auth/sign-in/email", {
+    headers: { origin: new URL(page.url()).origin },
+    data: { email, password },
   });
-  try {
-    const other = await requester.newPage();
-    await other.goto("http://127.0.0.1:3110/ru/signup");
-    await expect(other.getByLabel("Пароль", { exact: true })).toBeVisible();
-    await other.getByLabel("Пароль", { exact: true }).fill(password);
-    await other.getByLabel("Электронная почта").fill(email);
-    await other
-      .getByRole("button", { name: "Продолжить", exact: true })
-      .click();
-    await expect(other.getByRole("heading", { level: 1 })).toHaveText(
-      "Подтверждение почты",
-    );
-    const blocked = await other.request.post(
-      "http://127.0.0.1:3110/api/auth/sign-in/email",
-      {
-        headers: { origin: "http://127.0.0.1:3110" },
-        data: { email, password },
-      },
-    );
-    expect(blocked.status()).toBe(401);
-    const session = await other.request.get(
-      "http://127.0.0.1:3110/api/auth/get-session",
-    );
-    expect(await session.json()).toBeNull();
-  } finally {
-    await requester.close();
-  }
+  expect(blocked.status()).toBe(401);
+  expect(await (await page.request.get("/api/auth/get-session")).json()).toBeNull();
   const mail = await playwright.request.newContext({ extraHTTPHeaders: {} });
   const link = await (async () => {
     try {
@@ -125,6 +107,23 @@ test("real signup, email ownership, login and session revocation", async ({
       await mail.dispose();
     }
   })();
+  const stranger = await browser.newContext({
+    extraHTTPHeaders: ingressHeaders("198.51.100.30"),
+  });
+  try {
+    const other = await stranger.newPage();
+    await other.goto(link.href);
+    const [rejected] = await Promise.all([
+      other.waitForResponse((response) =>
+        new URL(response.url()).pathname === "/api/auth/registration/email/read",
+      ),
+      other.getByRole("button", { name: "Подтвердить почту" }).click(),
+    ]);
+    expect(rejected.status()).toBe(400);
+    await expect(other.getByLabel("Пароль", { exact: true })).toBeVisible();
+  } finally {
+    await stranger.close();
+  }
   await page.goto("/ru/login");
   try {
     await page.goto(link.href);
@@ -133,13 +132,13 @@ test("real signup, email ownership, login and session revocation", async ({
   }
   await expect(page).toHaveURL("/ru/signup");
   await page.getByRole("button", { name: "Подтвердить почту" }).click();
-  await expect(page.getByLabel("Электронная почта")).toHaveValue(email);
-  await expect(page.getByLabel("Электронная почта")).not.toBeEditable();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Выберите роль",
+  );
+  await expect(page.getByLabel("Пароль", { exact: true })).toHaveCount(0);
   const proofSession = await page.request.get("/api/auth/get-session");
   expect(await proofSession.json()).toBeNull();
-  await page.getByLabel("Пароль", { exact: true }).fill(password);
   const next = page.getByRole("button", { name: "Продолжить", exact: true });
-  await next.click();
   await page.getByRole("button", { name: /^Водитель / }).click();
   await page.getByLabel("Имя", { exact: true }).fill("Test");
   await page.getByLabel("Фамилия", { exact: true }).fill("Driver");

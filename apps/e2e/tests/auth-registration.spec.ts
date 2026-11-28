@@ -22,6 +22,7 @@ test("registration wizard preserves profile after conflict and network failure",
     expect(route.request().postDataJSON()).toEqual({
       email: "user@example.test",
       locale: "en",
+      password: "test-password",
     });
     return route.fulfill({ json: { success: true } });
   });
@@ -35,6 +36,7 @@ test("registration wizard preserves profile after conflict and network failure",
     expect(data).not.toHaveProperty("name");
     expect(data).not.toHaveProperty("image");
     expect(data).not.toHaveProperty("email");
+    expect(data).not.toHaveProperty("password");
     expect(data.token).toBe(token);
     expect(Object.keys(data.registration).sort()).toEqual([
       "profile",
@@ -77,14 +79,9 @@ test("registration wizard preserves profile after conflict and network failure",
   await page.goto("/en/login");
   await page.goto(`/en/signup#token=${token}`);
   await page.getByRole("button", { name: "Confirm email" }).click();
-  await expect(heading).toHaveText("Choose a password");
-  await expect(page.getByText("Step 1 of 4", { exact: true })).toBeVisible();
-  await expect(email).toHaveValue("user@example.test");
-  await expect(email).not.toBeEditable();
-  await password.fill("test-password");
-  await next.click();
   await expect(heading).toHaveText("Choose your role");
-  await expect(page.getByText("Step 2 of 4", { exact: true })).toBeVisible();
+  await expect(page.getByText("Step 1 of 3", { exact: true })).toBeVisible();
+  await expect(password).toHaveCount(0);
   await expect(heading).toBeFocused();
   await page.getByRole("button", { name: /^Driver / }).click();
   await expect(heading).toHaveText("Complete your profile");
@@ -109,7 +106,7 @@ test("registration wizard preserves profile after conflict and network failure",
   await page.getByLabel("Company name").fill("Test Company");
   await next.click();
   await expect(heading).toHaveText("Choose a username");
-  await expect(page.getByText("Step 4 of 4", { exact: true })).toBeVisible();
+  await expect(page.getByText("Step 3 of 3", { exact: true })).toBeVisible();
   const username = page.getByLabel("Username", { exact: true });
   await expect(username).toHaveValue("test_user");
   await expect(page.locator("#username-status")).toHaveText(
