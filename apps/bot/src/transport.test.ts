@@ -112,23 +112,26 @@ describe("internal bot client", () => {
     { status: 200, body: '{"result":null,"extra":true}' },
     { status: 200, body: "x".repeat(65537) },
     { status: 302, body: "" },
-  ])("rejects unsuccessful or malformed responses", async ({ status, body }) => {
-    let calls = 0;
-    await withServer(
-      (request, response) => {
-        calls++;
-        request.resume();
-        response.writeHead(status, { location: "/must-not-follow" });
-        response.end(body);
-      },
-      async (config) => {
-        await expect(
-          createBotInternalApi(config).send(command, z.null()),
-        ).rejects.toThrow("Telegram internal API unavailable");
-      },
-    );
-    expect(calls).toBe(1);
-  });
+  ])(
+    "rejects unsuccessful or malformed responses",
+    async ({ status, body }) => {
+      let calls = 0;
+      await withServer(
+        (request, response) => {
+          calls++;
+          request.resume();
+          response.writeHead(status, { location: "/must-not-follow" });
+          response.end(body);
+        },
+        async (config) => {
+          await expect(
+            createBotInternalApi(config).send(command, z.null()),
+          ).rejects.toThrow("Telegram internal API unavailable");
+        },
+      );
+      expect(calls).toBe(1);
+    },
+  );
 
   it("sanitizes a disconnected transport", async () => {
     await withServer(
