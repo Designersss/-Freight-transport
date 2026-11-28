@@ -1332,14 +1332,6 @@
                         "format": "email",
                         "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                       },
-                      "locale": {
-                        "default": "ru",
-                        "type": "string",
-                        "enum": [
-                          "ru",
-                          "en"
-                        ]
-                      },
                       "password": {
                         "type": "string",
                         "minLength": 6,
@@ -1359,14 +1351,6 @@
                         "type": "string",
                         "format": "email",
                         "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-                      },
-                      "locale": {
-                        "default": "ru",
-                        "type": "string",
-                        "enum": [
-                          "ru",
-                          "en"
-                        ]
                       },
                       "resend": {
                         "type": "boolean",
@@ -1705,7 +1689,8 @@
                 "type": "object",
                 "required": [
                   "token",
-                  "registration"
+                  "registration",
+                  "locale"
                 ],
                 "properties": {
                   "token": {
@@ -1765,6 +1750,13 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  "locale": {
+                    "type": "string",
+                    "enum": [
+                      "ru",
+                      "en"
+                    ]
                   }
                 },
                 "additionalProperties": false
