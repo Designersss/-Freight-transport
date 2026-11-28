@@ -93,7 +93,8 @@ test("registration wizard preserves profile after conflict and network failure",
   const last = page.getByLabel("Last name", { exact: true });
   await first.fill("Test");
   await last.fill("User");
-  await page.getByLabel("Date of birth").fill("05/15/1998");
+  await page.getByLabel("Date of birth").pressSequentially("05151998");
+  await expect(page.getByLabel("Date of birth")).toHaveValue("05/15/1998");
   await expect(page.getByLabel("Company name")).toHaveCount(0);
   await back.click();
   await page.getByRole("button", { name: /^Dispatcher / }).click();

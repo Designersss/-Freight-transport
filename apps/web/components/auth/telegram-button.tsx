@@ -90,8 +90,6 @@ export function TelegramButton({
   }
 
   const unavailable = capability !== "enabled";
-  const status =
-    capability === "loading" ? t.telegramChecking : t.telegramUnavailable;
   const error = failure && (
     <Alert variant="destructive">
       <AlertDescription>{failure}</AlertDescription>
@@ -108,7 +106,8 @@ export function TelegramButton({
         size="lg"
         className="movaro-auth-telegram w-full"
         disabled={disabled || pending || unavailable}
-        aria-describedby={unavailable ? statusId : undefined}
+        aria-busy={capability === "loading" || pending}
+        aria-describedby={capability === "unavailable" ? statusId : undefined}
         onClick={() => void start()}
       >
         <TelegramIcon />
@@ -118,9 +117,9 @@ export function TelegramButton({
             ? t.telegramLogin
             : t.telegramRegister}
       </Button>
-      {unavailable && (
+      {capability === "unavailable" && (
         <p id={statusId} className="text-xs text-muted-foreground">
-          {status}
+          {t.telegramUnavailable}
         </p>
       )}
     </div>

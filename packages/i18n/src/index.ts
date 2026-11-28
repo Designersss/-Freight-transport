@@ -21,7 +21,7 @@ const ru = {
   },
   auth: {
     login: "Вход",
-    loginTitle: "Вход в MOVARO",
+    loginTitle: "Вход",
     loginDescription: "Войдите по почте или через Telegram",
     signup: "Зарегистрироваться",
     signupTitle: "Создайте аккаунт",
@@ -288,7 +288,7 @@ const en: typeof ru = {
   },
   auth: {
     login: "Sign in",
-    loginTitle: "Sign in to MOVARO",
+    loginTitle: "Sign in",
     loginDescription: "Sign in with email or Telegram",
     signup: "Sign up",
     signupTitle: "Create an account",

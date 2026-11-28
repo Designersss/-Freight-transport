@@ -1,6 +1,7 @@
 import { isLocale } from "@freight/i18n";
 import { notFound } from "next/navigation";
 import { AuthForm } from "../../../components/auth/auth-form";
+import { redirectAuthenticatedGuest } from "../../../lib/cabinet-access";
 
 export default async function Page({
   params,
@@ -11,6 +12,7 @@ export default async function Page({
 }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
+  await redirectAuthenticatedGuest(locale);
   const query = await searchParams;
   return (
     <AuthForm

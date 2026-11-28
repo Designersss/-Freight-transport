@@ -5,7 +5,7 @@ import { enUS, ru } from "date-fns/locale";
 import { CalendarDays } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 import { TZDate } from "react-day-picker";
-import { formatDateInput, parseDateInput } from "../lib/date-input";
+import { formatDateInput, formatDateTyping, parseDateInput } from "../lib/date-input";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { Calendar } from "./calendar";
@@ -68,10 +68,26 @@ function DatePicker({
             value={value}
             disabled={disabled}
             placeholder={t.placeholder}
+            inputMode="numeric"
             maxLength={10}
             className={cn("pr-10", className)}
             onChange={(event) => {
-              const next = event.target.value;
+              const input = event.currentTarget;
+              const raw = input.value;
+              const next = formatDateTyping(raw, locale);
+              if (next !== raw) {
+                const digitsBefore = raw
+                  .slice(0, input.selectionStart ?? raw.length)
+                  .replace(/\D/g, "").length;
+                let position = 0;
+                let digits = 0;
+                while (position < next.length && digits < digitsBefore) {
+                  if (/\d/.test(next.charAt(position))) digits++;
+                  position++;
+                }
+                input.value = next;
+                input.setSelectionRange(position, position);
+              }
               onChange(next);
               const parsed = parseDateInput(next, locale);
               if (parsed && parsed >= min && parsed <= max) {
@@ -83,7 +99,7 @@ function DatePicker({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="absolute top-0.5 right-0.5 text-muted-foreground"
+              className="absolute inset-y-0 right-0.5 my-auto text-muted-foreground"
               aria-label={t.open}
               disabled={disabled}
             >

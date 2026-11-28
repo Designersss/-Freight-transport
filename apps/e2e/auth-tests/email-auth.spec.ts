@@ -175,6 +175,16 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Кабинет водителя",
   );
+  for (const guest of [
+    "login",
+    "signup",
+    "forgot-password",
+    "reset-password",
+    "telegram/registration",
+  ]) {
+    await page.goto(`/ru/${guest}`);
+    await expect(page).toHaveURL("/ru/cabinet/driver");
+  }
   for (const other of ["company-owner", "dispatcher"]) {
     await page.goto(`/ru/cabinet/${other}`);
     await expect(page.getByRole("main").getByRole("alert")).toContainText(

@@ -10,7 +10,7 @@ test("login form validates locally and supports both languages and themes", asyn
   await page.goto("/ru");
   await page.getByRole("link", { name: "Вход", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Вход в MOVARO",
+    "Вход",
   );
   await expect(
     page.getByRole("link", { name: "Подтверждение почты", exact: true }),
@@ -39,7 +39,7 @@ test("login form validates locally and supports both languages and themes", asyn
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("link", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Sign in to MOVARO",
+    "Sign in",
   );
   await expect(page).toHaveURL(/\/en\/login$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -234,4 +234,21 @@ test("password visibility does not submit or change the value", async ({
   await expect(password).toHaveValue("test-password");
   await expect(page).toHaveURL("/en/login");
   await expectAccessible(page);
+});
+
+test("initial auth forms fit the viewport", async ({ page }) => {
+  await page.route("**/api/auth/telegram/status", (route) =>
+    route.fulfill({ json: { enabled: true } }),
+  );
+  for (const route of ["login", "signup"]) {
+    await page.goto(`/en/${route}`);
+    await expect(
+      page.getByRole("button", { name: /with Telegram$/ }),
+    ).toBeEnabled();
+    await expectNoHorizontalOverflow(page);
+    const fits = await page.evaluate(
+      () => document.documentElement.scrollHeight <= window.innerHeight + 1,
+    );
+    expect(fits).toBe(true);
+  }
 });

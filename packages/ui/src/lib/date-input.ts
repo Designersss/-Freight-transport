@@ -29,3 +29,17 @@ export function formatDateInput(iso: string, locale: Locale): string {
     ? `${day}.${month}.${year}`
     : `${month}/${day}/${year}`;
 }
+
+// Add separators only when the next group contains a digit, so backspace
+// can remove a trailing digit without recreating a trailing separator.
+export function formatDateTyping(value: string, locale: Locale): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const iso = parseDateInput(value, locale);
+    return iso ? formatDateInput(iso, locale) : value;
+  }
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  const separator = locale === "ru" ? "." : "/";
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)]
+    .filter(Boolean)
+    .join(separator);
+}

@@ -2,7 +2,9 @@ import "server-only";
 
 import { publicCabinet, publicProfile } from "@freight/auth/contracts";
 import { forwardTrustedProxyIp } from "@freight/auth/proxy-ip";
+import type { Locale } from "@freight/i18n";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { forwardAuth } from "./auth-proxy";
 import { cabinetPaths } from "./cabinet-paths";
@@ -58,4 +60,11 @@ export async function readCabinetAccess(
   } catch {
     return { kind: "unavailable" };
   }
+}
+
+// Guest pages are redirected only after a valid server-side profile lookup.
+export async function redirectAuthenticatedGuest(locale: Locale) {
+  const access = await readCabinetAccess();
+  if (access.kind === "allowed")
+    redirect(`/${locale}${cabinetPaths[access.profile.role]}`);
 }

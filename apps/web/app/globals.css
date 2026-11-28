@@ -61,13 +61,13 @@ body:has(.movaro-auth) .movaro-header .movaro-wordmark {
   min-height: calc(100dvh - 60px);
   align-items: center;
   justify-content: center;
-  padding: clamp(24px, 5vh, 56px) 24px;
+  padding: clamp(12px, 2.5vh, 24px) 20px;
   color: var(--foreground);
   font-size: 15px;
 }
 
 .movaro-auth-content {
-  width: min(100%, 560px);
+  width: min(100%, 420px);
 }
 
 .movaro-auth-brand {
@@ -75,28 +75,40 @@ body:has(.movaro-auth) .movaro-header .movaro-wordmark {
   width: fit-content;
   align-items: center;
   gap: 12px;
-  margin: 0 auto clamp(32px, 5vh, 52px);
+  margin: 0 auto clamp(16px, 3vh, 28px);
   font-size: clamp(23px, 4vw, 32px);
   font-weight: 800;
   letter-spacing: 0.06em;
 }
 
 .movaro-auth-heading {
-  margin-bottom: 32px;
+  margin-bottom: 20px;
   text-align: center;
 }
 
 .movaro-auth-heading h1 {
-  font-size: clamp(30px, 4vw, 42px);
+  font-size: clamp(26px, 4vw, 36px);
   font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 1.15;
 }
 
 .movaro-auth-heading p {
-  margin-top: 12px;
+  margin-top: 8px;
   color: var(--muted-foreground);
-  font-size: clamp(15px, 2vw, 18px);
+  font-size: clamp(14px, 2vw, 16px);
+}
+
+.movaro-auth form {
+  gap: 14px;
+}
+
+.movaro-auth [data-slot="field-group"] {
+  gap: 12px;
+}
+
+.movaro-auth [data-slot="field"][data-orientation="vertical"] {
+  gap: 6px;
 }
 
 .movaro-auth [data-slot="field-label"] {
@@ -105,7 +117,7 @@ body:has(.movaro-auth) .movaro-header .movaro-wordmark {
 }
 
 .movaro-auth [data-slot="input"] {
-  height: 52px;
+  height: 44px;
   border-radius: 12px;
   background: var(--card);
   font-size: 16px;
@@ -113,9 +125,9 @@ body:has(.movaro-auth) .movaro-header .movaro-wordmark {
 }
 
 .movaro-auth [data-slot="button"][data-size="lg"] {
-  min-height: 54px;
+  min-height: 46px;
   height: auto;
-  padding: 12px 16px;
+  padding: 10px 14px;
   border-radius: 14px;
   font-size: 16px;
   white-space: normal;
@@ -140,7 +152,7 @@ body:has(.movaro-auth) .movaro-header .movaro-wordmark {
 }
 
 .movaro-auth [data-slot="field-separator"] {
-  margin: 8px 0;
+  margin: 4px 0;
 }
 
 .movaro-auth [data-slot="field-separator-content"] {

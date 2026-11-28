@@ -317,3 +317,29 @@ test("Telegram return recovers a consumed request for an existing draft", async 
     "Choose your role",
   );
 });
+
+test("Telegram capability loading does not add a visible caption", async ({
+  page,
+}) => {
+  let release: () => void = () => undefined;
+  const response = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/auth/telegram/status", async (route) => {
+    await response;
+    await route.fulfill({ json: { enabled: true } });
+  });
+  await page.goto("/en/login");
+  const button = page.getByRole("button", { name: "Sign in with Telegram" });
+  try {
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    await expect(page.getByText("Checking Telegram availability…")).toHaveCount(
+      0,
+    );
+  } finally {
+    release();
+  }
+  await expect(button).toBeEnabled();
+  await expect(button).toHaveAttribute("aria-busy", "false");
+});
