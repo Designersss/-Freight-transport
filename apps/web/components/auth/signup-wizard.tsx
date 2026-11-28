@@ -15,12 +15,12 @@ import {
   Alert,
   AlertDescription,
   Button,
-  ChoiceOption,
   Field,
   FieldError,
   FieldGroup,
   FieldLabel,
   Input,
+  PasswordInput,
   RoleOption,
 } from "@freight/ui";
 import { Link, useRouter } from "@freight/ui/navigation";
@@ -41,7 +41,6 @@ import { TelegramButton } from "./telegram-button";
 type Credentials = { email: string; password: string };
 type UsernameValues = { username: string };
 type Step =
-  | "method"
   | "email"
   | "confirmation"
   | "credentials"
@@ -55,7 +54,6 @@ type Availability = {
 
 const emailSteps: Step[] = ["credentials", "role", "profile", "username"];
 const registrationOrder: Step[] = [
-  "method",
   "email",
   "confirmation",
   ...emailSteps,
@@ -80,7 +78,7 @@ function post(path: string, data: unknown, signal?: AbortSignal) {
 export function SignupWizard({ locale }: { locale: Locale }) {
   const t = messages[locale].auth;
   const router = useRouter();
-  const [step, setStep] = useState<Step>("method");
+  const [step, setStep] = useState<Step>("email");
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
   const [telegramPending, setTelegramPending] = useState(false);
   const [confirmationBusy, setConfirmationBusy] = useState(false);
@@ -124,8 +122,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
         : "invalid";
   const stepIndex = steps.indexOf(step) + 1;
   const title = {
-    method: t.signupTitle,
-    email: t.registrationEmailTitle,
+    email: t.signupTitle,
     confirmation: t.verificationTitle,
     credentials: t.registrationPasswordTitle,
     role: t.roleTitle,
@@ -133,7 +130,6 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     username: t.usernameTitle,
   }[step];
   const description = {
-    method: t.registrationMethodDescription,
     email: t.signupDescription,
     confirmation: linkReady
       ? t.registrationLinkDescription
@@ -238,6 +234,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
   async function advanceEmail(values: Credentials) {
     if (inFlight.current || telegramPending) return;
     setFailure("");
+    if (step === "email" && !validateCredentials(values)) return;
     credentials.clearErrors();
     const parsed = registrationEmailStart.safeParse({
       email: values.email,
@@ -263,6 +260,8 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       confirmed.current = false;
       setLinkReady(false);
       credentials.setValue("email", parsed.data.email);
+      // Do not carry a password across a new email proof or browser reload.
+      credentials.resetField("password");
       go("confirmation");
     } catch {
       setFailure(t.unavailable);
@@ -440,7 +439,6 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     else if (step === "profile") go("role");
     else if (step === "role") go("credentials");
     else if (step === "confirmation" || step === "credentials") restartEmail();
-    else if (step === "email") go("method");
   }
 
   return (
@@ -462,23 +460,6 @@ export function SignupWizard({ locale }: { locale: Locale }) {
         </div>
       )}
       <div key={step} className="movaro-signup-step" data-direction={direction}>
-        {step === "method" && (
-          <div className="flex flex-col gap-3">
-            <ChoiceOption
-              choice="email"
-              title={t.email}
-              description={t.registrationEmailMethod}
-              disabled={busy}
-              onSelect={() => go("email")}
-            />
-            <TelegramButton
-              locale={locale}
-              intent="register"
-              disabled={credentials.formState.isSubmitting}
-              onPendingChange={setTelegramPending}
-            />
-          </div>
-        )}
         {step === "email" && (
           <form
             noValidate
@@ -502,10 +483,44 @@ export function SignupWizard({ locale }: { locale: Locale }) {
                 {credentials.formState.errors.email?.message}
               </FieldError>
             </Field>
+            <Field data-invalid={Boolean(credentials.formState.errors.password)}>
+              <FieldLabel htmlFor="password">{t.password}</FieldLabel>
+              <PasswordInput
+                id="password"
+                autoComplete="new-password"
+                maxLength={PASSWORD_MAX_LENGTH}
+                minLength={PASSWORD_MIN_LENGTH}
+                required
+                disabled={busy}
+                aria-invalid={Boolean(credentials.formState.errors.password)}
+                aria-describedby={
+                  credentials.formState.errors.password
+                    ? "password-error"
+                    : "password-hint"
+                }
+                showLabel={t.showPassword}
+                hideLabel={t.hidePassword}
+                {...credentials.register("password")}
+              />
+              <FieldError id="password-error">
+                {credentials.formState.errors.password?.message}
+              </FieldError>
+              <p id="password-hint" className="text-xs text-muted-foreground">
+                {t.registrationPasswordAgain}
+              </p>
+            </Field>
             <Button type="submit" size="lg" disabled={busy}>
               {busy ? t.submitting : t.continue}
             </Button>
           </form>
+        )}
+        {step === "email" && (
+          <TelegramButton
+            locale={locale}
+            intent="register"
+            disabled={credentials.formState.isSubmitting}
+            onPendingChange={setTelegramPending}
+          />
         )}
         {step === "confirmation" && (
           <div className="flex flex-col gap-4">
@@ -681,7 +696,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
           <AlertDescription>{failure}</AlertDescription>
         </Alert>
       )}
-      {step !== "method" && (
+      {step !== "email" && (
         <Button
           className="mt-3 w-full"
           variant="ghost"

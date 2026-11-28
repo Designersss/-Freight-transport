@@ -15,6 +15,7 @@ import {
   FieldGroup,
   FieldLabel,
   Input,
+  PasswordInput,
 } from "@freight/ui";
 import { Link, useRouter } from "@freight/ui/navigation";
 import { useRef, useState } from "react";
@@ -217,8 +218,34 @@ export function AuthForm({
                 key={field.name}
                 data-invalid={Boolean(errors[field.name])}
               >
-                <FieldLabel htmlFor={field.name}>{field.label}</FieldLabel>
-                <Input
+                <div className="flex items-center justify-between gap-2">
+                  <FieldLabel htmlFor={field.name}>{field.label}</FieldLabel>
+                  {mode === "login" && field.name === "password" && (
+                    <Link
+                      className="text-sm text-primary hover:underline"
+                      href="/forgot-password"
+                    >
+                      {t.forgot}
+                    </Link>
+                  )}
+                </div>
+                {field.type === "password" ? (
+                  <PasswordInput
+                    id={field.name}
+                    autoComplete={field.autoComplete}
+                    maxLength={PASSWORD_MAX_LENGTH}
+                    minLength={PASSWORD_MIN_LENGTH}
+                    aria-invalid={Boolean(errors[field.name])}
+                    aria-describedby={
+                      errors[field.name] ? `${field.name}-error` : undefined
+                    }
+                    disabled={isSubmitting || telegramPending}
+                    showLabel={t.showPassword}
+                    hideLabel={t.hidePassword}
+                    {...register(field.name)}
+                  />
+                ) : (
+                  <Input
                   id={field.name}
                   type={field.type}
                   autoComplete={field.autoComplete}
@@ -233,8 +260,9 @@ export function AuthForm({
                     errors[field.name] ? `${field.name}-error` : undefined
                   }
                   disabled={isSubmitting || telegramPending}
-                  {...register(field.name)}
-                />
+                    {...register(field.name)}
+                  />
+                )}
                 <FieldError id={`${field.name}-error`}>
                   {errors[field.name]?.message}
                 </FieldError>
@@ -246,14 +274,6 @@ export function AuthForm({
               </Field>
             ))}
           </FieldGroup>
-          {mode === "login" && (
-            <Link
-              className="self-end text-primary hover:underline"
-              href="/forgot-password"
-            >
-              {t.forgot}
-            </Link>
-          )}
           {failure && (
             <Alert variant="destructive">
               <AlertDescription>{failure}</AlertDescription>

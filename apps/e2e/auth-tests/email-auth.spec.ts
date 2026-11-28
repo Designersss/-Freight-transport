@@ -93,8 +93,8 @@ test("real signup, email ownership, login and session revocation", async ({
   try {
     const other = await requester.newPage();
     await other.goto("http://127.0.0.1:3110/ru/signup");
-    await other.getByRole("button", { name: /^Электронная почта / }).click();
-    await expect(other.getByLabel("Пароль", { exact: true })).toHaveCount(0);
+    await expect(other.getByLabel("Пароль", { exact: true })).toBeVisible();
+    await other.getByLabel("Пароль", { exact: true }).fill(password);
     await other.getByLabel("Электронная почта").fill(email);
     await other
       .getByRole("button", { name: "Продолжить", exact: true })

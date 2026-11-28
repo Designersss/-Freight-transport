@@ -60,7 +60,6 @@ test("registration wizard preserves profile after conflict and network failure",
   });
   await page.goto("/en/signup");
   await expect(page.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
-  await page.getByRole("button", { name: /^Email address / }).click();
   await page.getByRole("button", { name: "Light theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const email = page.getByLabel("Email address");
@@ -69,7 +68,8 @@ test("registration wizard preserves profile after conflict and network failure",
   const back = page.getByRole("button", { name: "Back", exact: true });
   const heading = page.getByRole("heading", { level: 1 });
   await email.fill("user@example.test");
-  await expect(password).toHaveCount(0);
+  await expect(password).toBeVisible();
+  await password.fill("test-password");
   await expect(page.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
   await next.click();
   await expect(heading).toHaveText("Confirm your email");
@@ -137,25 +137,31 @@ test("registration wizard preserves profile after conflict and network failure",
   await expect(page).toHaveTitle("MOVARO");
 });
 
-test("registration method navigation respects reduced motion and keyboard", async ({
+test("direct registration respects reduced motion and keyboard", async ({
   page,
 }) => {
+  await page.route("**/api/auth/registration/email/start", (route) =>
+    route.fulfill({ json: { success: true } }),
+  );
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/en/signup");
   const step = page.locator(".movaro-signup-step");
-  const email = page.getByRole("button", {
-    name: /^Email address /,
-  });
+  const email = page.getByLabel("Email address");
+  const password = page.getByLabel("Password", { exact: true });
+  const next = page.getByRole("button", { name: "Continue", exact: true });
   await expect(step).toHaveCSS("animation-name", "movaro-signup-step-in");
-  await email.focus();
+  await email.fill("user@example.test");
+  await password.fill("test-password");
+  await next.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Register with email",
+    "Confirm your email",
   );
   await expect(step).toHaveAttribute("data-direction", "forward");
   await expect(step).toHaveCSS("animation-duration", "0.22s");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(step).toHaveAttribute("data-direction", "backward");
+  await expect(password).toHaveValue("");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(step).toHaveCSS("animation-name", "none");
   await expect(email).toHaveCSS("transition-duration", "0s");

@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader } from "@freight/ui";
+import { Link } from "@freight/ui/navigation";
 import type { ReactNode, Ref } from "react";
 
 export function AuthPanel({
@@ -13,24 +13,40 @@ export function AuthPanel({
   headingRef?: Ref<HTMLHeadingElement>;
 }) {
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
-      className="mx-auto flex min-h-[calc(100dvh-60px)] w-full max-w-[440px] items-center px-4 py-10 sm:px-6"
-    >
-      <Card className="w-full gap-6 rounded-2xl py-7 shadow-sm">
-        <CardHeader className="gap-2 px-6 sm:px-8">
-          <h1
-            ref={headingRef}
-            tabIndex={headingRef ? -1 : undefined}
-            className="text-[23px] font-bold leading-tight tracking-tight"
+    <main id="main-content" tabIndex={-1} className="movaro-auth">
+      <div className="movaro-auth-content">
+        <Link href="/" className="movaro-auth-brand">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 64 40"
+            fill="none"
+            className="h-9 w-14"
           >
+            <path
+              d="M7 32 21 9 35 32"
+              stroke="#9185ff"
+              strokeWidth="13"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M29 32 43 9 57 32"
+              stroke="#6255ed"
+              strokeWidth="13"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <span>MOVARO</span>
+        </Link>
+        <div className="movaro-auth-heading">
+          <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
             {title}
           </h1>
-          <p className="text-sm text-muted-foreground">{description}</p>
-        </CardHeader>
-        <CardContent className="px-6 sm:px-8">{children}</CardContent>
-      </Card>
+          <p>{description}</p>
+        </div>
+        {children}
+      </div>
     </main>
   );
 }

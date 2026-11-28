@@ -10,7 +10,7 @@ test("login form validates locally and supports both languages and themes", asyn
   await page.goto("/ru");
   await page.getByRole("link", { name: "Вход", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Войдите в MOVARO",
+    "Вход в MOVARO",
   );
   await expect(
     page.getByRole("link", { name: "Подтверждение почты", exact: true }),
@@ -23,9 +23,9 @@ test("login form validates locally and supports both languages and themes", asyn
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page.getByText("Введите корректный email.")).toBeVisible();
   await expect(page.getByText("Проверьте длину пароля.")).toBeVisible();
-  await expect(page.getByLabel("Пароль")).toHaveAttribute("maxlength", "128");
+  await expect(page.getByLabel("Пароль", { exact: true })).toHaveAttribute("maxlength", "128");
   await page.getByLabel("Электронная почта").fill("user@example.test");
-  await page.getByLabel("Пароль").fill("12345");
+  await page.getByLabel("Пароль", { exact: true }).fill("12345");
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page.getByText("Проверьте длину пароля.")).toBeVisible();
   expect(requests).toBe(0);
@@ -51,8 +51,8 @@ test("registration, recovery and invalid reset link are navigable", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Create an account",
   );
-  await page.getByRole("button", { name: /^Email address / }).click();
   await expect(page.getByLabel("Email address")).toBeVisible();
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Back to sign in" }).click();
   await page.getByRole("link", { name: "Forgot password?" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -215,3 +215,20 @@ for (const language of [
     await expect(page.locator("html")).toHaveAttribute("lang", language.locale);
   });
 }
+
+test("password visibility does not submit or change the value", async ({
+  page,
+}) => {
+  await page.goto("/en/login");
+  const password = page.getByLabel("Password", { exact: true });
+  await password.fill("test-password");
+  await expect(password).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(password).toHaveValue("test-password");
+  await page.getByRole("button", { name: "Hide password" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(password).toHaveValue("test-password");
+  await expect(page).toHaveURL("/en/login");
+  await expectAccessible(page);
+});

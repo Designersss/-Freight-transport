@@ -5,8 +5,8 @@ import {
   Alert,
   AlertDescription,
   Button,
-  ChoiceOption,
   FieldSeparator,
+  TelegramIcon,
 } from "@freight/ui";
 import { useRouter } from "@freight/ui/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -98,41 +98,25 @@ export function TelegramButton({
     </Alert>
   );
 
-  if (intent === "register") {
-    return (
-      <>
-        <ChoiceOption
-          choice="telegram"
-          title={t.telegramRegister}
-          description={
-            unavailable
-              ? status
-              : pending
-                ? t.submitting
-                : t.registrationTelegramMethod
-          }
-          disabled={disabled || pending || unavailable}
-          onSelect={() => void start()}
-        />
-        {error}
-      </>
-    );
-  }
-
   return (
     <div className="mt-4 flex flex-col gap-3">
       <FieldSeparator>{t.telegramOr}</FieldSeparator>
       {error}
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="lg"
-        className="w-full"
+        className="movaro-auth-telegram w-full"
         disabled={disabled || pending || unavailable}
         aria-describedby={unavailable ? statusId : undefined}
         onClick={() => void start()}
       >
-        {pending ? t.submitting : t.telegramLogin}
+        <TelegramIcon />
+        {pending
+          ? t.submitting
+          : intent === "login"
+            ? t.telegramLogin
+            : t.telegramRegister}
       </Button>
       {unavailable && (
         <p id={statusId} className="text-xs text-muted-foreground">

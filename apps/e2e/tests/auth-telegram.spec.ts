@@ -38,7 +38,7 @@ test("Telegram controls use server capability and reject untrusted redirects", a
     page.getByRole("button", { name: "Регистрация через Telegram" }),
   ).toBeEnabled();
   await expect(
-    page.getByRole("button", { name: "Электронная почта" }),
+    page.getByLabel("Электронная почта"),
   ).toBeVisible();
   await expect(page.getByText(/^Шаг \d+ из \d+$/)).toHaveCount(0);
   await expectAccessible(page);

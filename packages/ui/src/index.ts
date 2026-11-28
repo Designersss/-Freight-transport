@@ -34,6 +34,7 @@ export {
   FieldTitle,
 } from "./components/field";
 export { Input } from "./components/input";
+export { PasswordInput } from "./components/password-input";
 export { Label } from "./components/label";
 export {
   Popover,
@@ -54,6 +55,7 @@ export {
   TableHeader,
   TableRow,
 } from "./components/table";
+export { TelegramIcon } from "./components/telegram-icon";
 export { Textarea } from "./components/textarea";
 export { Header } from "./header";
 export { formatDateInput, parseDateInput } from "./lib/date-input";
