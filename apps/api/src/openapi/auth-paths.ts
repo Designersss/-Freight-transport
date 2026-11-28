@@ -564,6 +564,25 @@ export function addAuthPaths(document: OpenAPIObject): void {
     }),
   );
   add(
+    "/admin/profile/locale",
+    "get",
+    operation("getAdminProfileLocale", "Read administrator language", {
+      output: profileLocaleInput,
+      access: "admin",
+      statuses: [400, 401, 403, 404, 429, 503],
+    }),
+  );
+  add(
+    "/admin/profile/locale",
+    "post",
+    operation("updateAdminProfileLocale", "Update administrator language", {
+      body: profileLocaleInput,
+      output: profileLocaleInput,
+      access: "admin",
+      statuses: [400, 401, 403, 404, 429, 503],
+    }),
+  );
+  add(
     "/admin/get-session",
     "get",
     operation("getAdminSession", "Read administrator session", {

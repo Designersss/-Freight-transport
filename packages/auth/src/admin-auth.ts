@@ -2,10 +2,14 @@ import { betterAuth } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { canUseAdminSession, readAdminPrincipal } from "./admin-principal.js";
+import {
+  canUseAdminSession,
+  readAdminPrincipal,
+  updateAdminLocale,
+} from "./admin-principal.js";
 import type { EmailAuth } from "./auth.js";
 import type { AuthConfig } from "./config.js";
-import { adminLoginInput, adminSession } from "./contracts.js";
+import { adminLoginInput, adminSession, profileLocaleInput } from "./contracts.js";
 import {
   credentialLoginProof,
   prepareCredentialLogin,
@@ -110,6 +114,8 @@ export async function handleAdminAuth(
     Response.json({ code }, { status, headers });
   const url = new URL(request.url);
   const path = url.pathname.slice(basePath.length);
+  if (path === "/profile/locale")
+    return handleAdminLocale(request, config, auth, pool);
   const read = path === "/get-session";
   if (!read && path !== "/sign-in/email" && path !== "/sign-out")
     return fail(404, "NOT_FOUND");
@@ -172,6 +178,82 @@ export async function handleAdminAuth(
     for (const cookie of upstream.headers.getSetCookie())
       headers.append("set-cookie", cookie);
     return Response.json({ success: true }, { headers });
+  } catch {
+    return fail(503, "AUTH_REQUEST_FAILED");
+  }
+}
+
+async function handleAdminLocale(
+  request: Request,
+  config: AuthConfig,
+  auth: EmailAuth,
+  pool: Pool,
+): Promise<Response> {
+  const headers = new Headers({
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+  });
+  const fail = (status: number, code: string) =>
+    Response.json({ code }, { status, headers });
+
+  if (request.method !== "GET" && request.method !== "POST")
+    return fail(405, "METHOD_NOT_ALLOWED");
+  if (new URL(request.url).search) return fail(400, "INVALID_REQUEST");
+  if (request.method === "POST") {
+    if (request.headers.get("origin") !== config.AUTH_ADMIN_ORIGIN)
+      return fail(403, "INVALID_ORIGIN");
+    if (
+      request.headers.get("content-type")?.split(";")[0] !== "application/json"
+    )
+      return fail(400, "INVALID_REQUEST");
+  }
+
+  try {
+    const forwarded = new Headers(request.headers);
+    forwarded.delete("content-length");
+    forwarded.delete("content-type");
+    const upstream = await auth.handler(
+      new Request(new URL(`${basePath}/get-session`, config.AUTH_BASE_URL), {
+        method: "GET",
+        headers: forwarded,
+      }),
+    );
+    if (!upstream.ok) {
+      const retry =
+        upstream.headers.get("retry-after") ??
+        upstream.headers.get("x-retry-after");
+      if (retry) headers.set("retry-after", retry);
+      if (upstream.status === 429) return fail(429, "RATE_LIMITED");
+      return fail(upstream.status >= 500 ? 503 : 401, "AUTH_REQUEST_FAILED");
+    }
+    const raw: unknown = await upstream.json();
+    if (raw === null) return fail(401, "AUTH_REQUIRED");
+    const session = internalSession.parse(raw);
+    const principal = await readAdminPrincipal(
+      pool,
+      session.user.id,
+      session.session.id,
+    );
+    if (!principal) return fail(403, "AUTH_REQUEST_FAILED");
+    if (request.method === "GET")
+      return Response.json(
+        profileLocaleInput.parse({ locale: principal.locale }),
+        { headers },
+      );
+    const input = profileLocaleInput.safeParse(
+      await request.json().catch(() => null),
+    );
+    if (!input.success) return fail(400, "INVALID_REQUEST");
+    const updated = await updateAdminLocale(
+      pool,
+      session.user.id,
+      session.session.id,
+      input.data.locale,
+    );
+    return updated
+      ? Response.json(updated, { headers })
+      : fail(403, "AUTH_REQUEST_FAILED");
   } catch {
     return fail(503, "AUTH_REQUEST_FAILED");
   }

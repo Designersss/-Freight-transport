@@ -7,6 +7,7 @@ import { ingressHeaders } from "./ingress-headers";
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.20") });
 
 test("administrator uses the isolated admin application and can sign out", async ({
+  browser,
   page,
   request,
 }) => {
@@ -31,6 +32,8 @@ test("administrator uses the isolated admin application and can sign out", async
   });
   await page.goto(`${origin}/`);
   await expect(page).toHaveURL(`${origin}/login`);
+  const localePath = `${origin}/api/auth/profile/locale`;
+  expect((await page.request.get(localePath)).status()).toBe(401);
   await page.getByLabel("Электронная почта").fill(email);
   await page.getByLabel("Пароль").fill(password);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
@@ -40,6 +43,41 @@ test("administrator uses the isolated admin application and can sign out", async
   );
   await expect(page.getByText("Test Administrator")).toBeVisible();
   await expect(page.getByText("Глобальный администратор")).toBeVisible();
+  expect(await (await page.request.get(localePath)).json()).toEqual({ locale: "ru" });
+  const invalidLocale = await page.request.post(localePath, {
+    headers: { origin },
+    data: { locale: "en", userId: "other" },
+  });
+  expect(invalidLocale.status()).toBe(400);
+  const untrustedOrigin = await page.request.post(localePath, {
+    headers: { origin: "https://untrusted.invalid" },
+    data: { locale: "en" },
+  });
+  expect(untrustedOrigin.status()).toBe(403);
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page).toHaveURL(`${origin}/`);
+  expect(await (await page.request.get(localePath)).json()).toEqual({ locale: "en" });
+  const secondDevice = await browser.newContext({
+    extraHTTPHeaders: ingressHeaders("198.51.100.41"),
+  });
+  try {
+    const other = await secondDevice.newPage();
+    await other.goto(`${origin}/login`);
+    await other.getByLabel("Электронная почта").fill(email);
+    await other.getByLabel("Пароль").fill(password);
+    await other.getByRole("button", { name: "Войти", exact: true }).click();
+    await expect(other).toHaveURL(`${origin}/`);
+    await expect(other.locator("html")).toHaveAttribute("lang", "en");
+    expect((await other.request.post(`${origin}/api/auth/sign-out`, {
+      headers: { origin },
+      data: {},
+    })).status()).toBe(200);
+  } finally {
+    await secondDevice.close();
+  }
+  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   const cookies = await page.context().cookies(origin);
   const admin = cookies.find((cookie) =>
     cookie.name.endsWith("movaro-admin.session_token"),
@@ -52,6 +90,11 @@ test("administrator uses the isolated admin application and can sign out", async
     { headers: { cookie: header } },
   );
   expect(await publicSession.json()).toBeNull();
+  const publicLocale = await request.get(
+    "http://127.0.0.1:3110/api/auth/profile/locale",
+    { headers: { cookie: header } },
+  );
+  expect(publicLocale.status()).toBe(401);
   await page.reload();
   await expect(page.getByText("Test Administrator")).toBeVisible();
   await page.getByRole("button", { name: "Выйти", exact: true }).click();

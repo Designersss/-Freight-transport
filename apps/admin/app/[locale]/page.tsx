@@ -4,7 +4,6 @@ import {
   AppShell,
   Card,
   CardContent,
-  Header,
   PageLayout,
   parseTheme,
   Sidebar,
@@ -13,6 +12,7 @@ import {
 import { LayoutDashboard } from "lucide-react";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { AdminHeader } from "../../components/admin-header";
 import { AdminLogout } from "../../components/admin-logout";
 import { readAdminSession } from "../../lib/admin-session";
 
@@ -31,7 +31,7 @@ export default async function Page({ params }: PageProps) {
 
   return (
     <AppShell
-      header={<Header initialTheme={theme} locale={locale} showBrand={false} />}
+      header={<AdminHeader initialTheme={theme} locale={locale} />}
       sidebar={
         <Sidebar
           brandHref="/"

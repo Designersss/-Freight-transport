@@ -70,6 +70,8 @@ describe("OpenAPI contract", () => {
         "POST /admin/sign-in/email",
         "POST /admin/sign-out",
         "GET /admin/get-session",
+        "GET /admin/profile/locale",
+        "POST /admin/profile/locale",
       ]
         .map((entry) =>
           entry.includes(" /api/v1/")
