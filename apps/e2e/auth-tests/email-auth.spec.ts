@@ -8,7 +8,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-async function verificationLink(request: APIRequestContext, email: string) {
+async function verificationLink(
+  request: APIRequestContext,
+  email: string,
+  kind: "registration" | "reset" = "registration",
+) {
   const port = Number(process.env.AUTH_BROWSER_MAILPIT_PORT);
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error("Invalid isolated Mailpit port");
@@ -46,13 +50,21 @@ async function verificationLink(request: APIRequestContext, email: string) {
         const link = body.Text.match(/https?:\/\/[^\s]+/)?.[0];
         if (!link) continue;
         const url = new URL(link);
+        if (kind === "reset" && !url.pathname.includes("/reset-password/"))
+          continue;
+        const expectedLink =
+          kind === "registration"
+            ? url.pathname === "/signup" &&
+              /^#token=[A-Za-z0-9_-]{43}$/.test(url.hash)
+            : /^\/api\/auth\/reset-password\/[A-Za-z0-9]{24}$/.test(
+                url.pathname,
+              ) && !url.hash;
         if (
           url.origin !== "http://127.0.0.1:3110" ||
-          url.pathname !== "/signup" ||
           url.username ||
           url.password ||
           url.search ||
-          !/^#token=[A-Za-z0-9_-]{43}$/.test(url.hash)
+          !expectedLink
         )
           throw new Error("Unexpected verification link");
         found.url = url;
@@ -438,4 +450,47 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(page).toHaveURL("/login");
   await page.goto("/cabinet/driver");
   await expect(page).toHaveURL("/login");
+
+  // Follow the real SMTP reset link through Web, not the private API.
+  const resetRequest = await page.request.post(
+    "/api/auth/request-password-reset",
+    {
+      headers: { origin: new URL(page.url()).origin },
+      data: { email },
+    },
+  );
+  expect(resetRequest.status()).toBe(200);
+  const resetMail = await playwright.request.newContext({
+    extraHTTPHeaders: {},
+  });
+  const resetLink = await (async () => {
+    try {
+      return await verificationLink(resetMail, email, "reset");
+    } finally {
+      await resetMail.dispose();
+    }
+  })();
+  const tampered = new URL(resetLink);
+  tampered.searchParams.set("callbackURL", "https://example.test");
+  expect(
+    (await page.request.get(tampered.href, { maxRedirects: 0 })).status(),
+  ).toBe(400);
+  await page.goto(resetLink.href);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Новый пароль",
+  );
+  const resetPassword = randomBytes(24).toString("hex");
+  await page.getByLabel("Новый пароль", { exact: true }).fill(resetPassword);
+  await page.getByRole("button", { name: "Сохранить пароль" }).click();
+  await expect(page).toHaveURL("/login?reset=done");
+  await expect(page.getByRole("status")).toContainText(
+    "Пароль изменён. Войдите с новым паролем.",
+  );
+  expect(
+    await (await page.request.get("/api/auth/get-session")).json(),
+  ).toBeNull();
+  await page.goto(resetLink.href);
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
+    "Ссылка недействительна или устарела.",
+  );
 });

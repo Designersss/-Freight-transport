@@ -678,7 +678,19 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       429,
     );
     const reset = await mailLink(mailOrigin, email, "/reset-password/");
-    const redirect = await get(reset.pathname + reset.search);
+    assert.equal(reset.origin, webOrigin);
+    assert.match(
+      reset.pathname,
+      /^\/api\/auth\/reset-password\/[A-Za-z0-9]{24}$/,
+    );
+    assert.equal(reset.search, "");
+    assert.equal(reset.hash, "");
+    const callback = new URL(
+      reset.pathname.replace("/api/auth/", `${base}/`),
+      origin,
+    );
+    callback.searchParams.set("callbackURL", `${webOrigin}/reset-password`);
+    const redirect = await get(callback.pathname + callback.search);
     assert.equal(redirect.statusCode, 302);
     const token = new URL(redirect.headers.location).searchParams.get("token");
     assert.ok(token);

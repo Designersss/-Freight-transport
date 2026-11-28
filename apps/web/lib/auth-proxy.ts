@@ -72,24 +72,29 @@ export async function forwardAuth(
   path: string,
 ): Promise<Response> {
   const method = request.method;
+  const resetToken =
+    method === "GET"
+      ? /^reset-password\/([A-Za-z0-9]{24})$/.exec(path)?.[1]
+      : undefined;
   const photo = path === "profile/photo";
   const allowed = photo
     ? ["GET", "POST", "DELETE"].includes(method)
     : method === "POST"
       ? paths.has(path)
       : method === "GET" &&
-        [
-          "get-session",
-          "profile",
-          "profile/locale",
-          "username/settings",
-          "sessions",
-          "telegram/status",
-          "telegram/settings",
-          "cabinet/company-owner",
-          "cabinet/dispatcher",
-          "cabinet/driver",
-        ].includes(path);
+        (resetToken !== undefined ||
+          [
+            "get-session",
+            "profile",
+            "profile/locale",
+            "username/settings",
+            "sessions",
+            "telegram/status",
+            "telegram/settings",
+            "cabinet/company-owner",
+            "cabinet/dispatcher",
+            "cabinet/driver",
+          ].includes(path));
   if (!allowed) return authFailure(404);
   const query = new URL(request.url).search;
   if (query) return authFailure(400);
@@ -163,11 +168,16 @@ export async function forwardAuth(
       headers.set("content-type", type);
     }
     const target = new URL(`/api/v1/auth/${path}`, api);
+    if (resetToken)
+      target.searchParams.set(
+        "callbackURL",
+        new URL("/reset-password", web).href,
+      );
     const result = await fetch(target, {
       method,
       headers,
       ...(body === undefined ? {} : { body }),
-      redirect: "error",
+      redirect: resetToken ? "manual" : "error",
       cache: "no-store",
       signal: AbortSignal.timeout(photo ? 45_000 : 25_000),
     });
@@ -176,6 +186,30 @@ export async function forwardAuth(
       "referrer-policy": "no-referrer",
       "x-content-type-options": "nosniff",
     });
+    // Only the pinned Better Auth reset callback may redirect. Reconstruct
+    // the destination from the configured Web origin and validated outcome.
+    if (resetToken && result.status >= 300 && result.status < 400) {
+      const location = result.headers.get("location");
+      if (result.status !== 302 || !location) return authFailure(502);
+      const destination = new URL(location, web);
+      const expected = new URL("/reset-password", web);
+      if (
+        destination.origin !== expected.origin ||
+        destination.pathname !== expected.pathname ||
+        destination.username ||
+        destination.password ||
+        destination.hash ||
+        [...destination.searchParams.keys()].length !== 1
+      )
+        return authFailure(502);
+      if (destination.searchParams.get("token") === resetToken)
+        expected.searchParams.set("token", resetToken);
+      else if (destination.searchParams.get("error") === "INVALID_TOKEN")
+        expected.searchParams.set("error", "INVALID_TOKEN");
+      else return authFailure(502);
+      output.set("location", expected.href);
+      return new Response(null, { status: 302, headers: output });
+    }
     const type = result.headers.get("content-type");
     if (
       type?.startsWith("application/json") ||

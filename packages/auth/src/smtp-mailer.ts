@@ -45,7 +45,10 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
       const resetLink =
         link.origin === config.AUTH_BASE_URL &&
         !link.hash &&
-        /^\/api\/v1\/auth\/reset-password\/[^/]+$/.test(link.pathname);
+        /^\/api\/v1\/auth\/reset-password\/[A-Za-z0-9]{24}$/.test(link.pathname) &&
+        [...link.searchParams.keys()].length === 1 &&
+        link.searchParams.get("callbackURL") ===
+          new URL("/reset-password", config.AUTH_WEB_ORIGIN).href;
       if (
         link.username ||
         link.password ||
@@ -53,6 +56,14 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
       ) {
         throw new Error("Invalid auth mail URL");
       }
+      // Better Auth creates an internal API link. Mail must be reachable
+      // through the public Web origin without exposing the API listener.
+      const deliveryLink = resetLink
+        ? new URL(
+            link.pathname.replace("/api/v1/auth/", "/api/auth/"),
+            config.AUTH_WEB_ORIGIN,
+          )
+        : link;
       const verification = registration;
       const subject = change
         ? kind === "email-change-old"
@@ -73,7 +84,7 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
           from: config.SMTP_FROM,
           to: email,
           subject,
-          text: `${instruction}\n${link.href}\n\nЕсли вы не запрашивали письмо, проигнорируйте его. / If you did not request this message, ignore it.`,
+          text: `${instruction}\n${deliveryLink.href}\n\nЕсли вы не запрашивали письмо, проигнорируйте его. / If you did not request this message, ignore it.`,
           disableFileAccess: true,
           disableUrlAccess: true,
         });
