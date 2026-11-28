@@ -64,10 +64,10 @@ export function createAuthHttpRuntime(
   const auth = createEmailAuth(config, pool, mailer);
   const admin = createAdminAuth(config, pool);
   const storage = storageConfig ? new PrivateStorage(storageConfig) : null;
-  const destination = (language: string, page: string) =>
-    new URL(`/${language}${page}`, config.AUTH_WEB_ORIGIN).href;
-  const destinations = (page: string) =>
-    ["ru", "en"].map((language) => destination(language, page));
+  const resetDestination = new URL(
+    "/reset-password",
+    config.AUTH_WEB_ORIGIN,
+  ).href;
 
   return {
     handleTelegramBotCommand: (payload) =>
@@ -141,14 +141,14 @@ export function createAuthHttpRuntime(
         }
         const parsed = bodies[path as keyof typeof bodies].safeParse(raw);
         if (!parsed.success) return failure(400, "INVALID_REQUEST");
-        const { locale: language, ...fields } = {
+        const { locale: _locale, ...fields } = {
           locale: "ru",
           ...parsed.data,
         };
         const payload: Record<string, unknown> = fields;
         if (path === "/change-password") payload.revokeOtherSessions = true;
         if (path === "/request-password-reset") {
-          payload.redirectTo = destination(language, "/reset-password");
+          payload.redirectTo = resetDestination;
         }
         if (
           typeof payload.email === "string" &&
@@ -198,11 +198,10 @@ export function createAuthHttpRuntime(
           if (url.search) return failure(400, "INVALID_REQUEST");
         } else if (/^\/reset-password\/[^/]+$/.test(path)) {
           const callback = url.searchParams.get("callbackURL");
-          const allowed = destinations("/reset-password");
           const keys = [...url.searchParams.keys()];
           if (
             !callback ||
-            !allowed.includes(callback) ||
+            callback !== resetDestination ||
             keys.some((key) => key !== "callbackURL") ||
             new Set(keys).size !== keys.length
           )

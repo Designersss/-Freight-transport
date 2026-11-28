@@ -374,7 +374,7 @@ export function createBotHandler(
           [
             {
               text: m.website,
-              url: new URL(`/${locale}/login`, config.AUTH_WEB_ORIGIN).href,
+              url: new URL("/login", config.AUTH_WEB_ORIGIN).href,
             },
           ],
         ],
@@ -389,7 +389,7 @@ export function createBotHandler(
         [
           {
             text: m.website,
-            url: new URL(`/${locale}/signup`, config.AUTH_WEB_ORIGIN).href,
+            url: new URL("/signup", config.AUTH_WEB_ORIGIN).href,
           },
         ],
       ],
@@ -424,7 +424,7 @@ export function createBotHandler(
     // Fragment keeps the independent return capability out of HTTP requests.
     // The Web return handler must POST it with the original host-only cookie.
     const url = new URL(
-      `/${claim.locale}/telegram/return`,
+      "/telegram/return",
       config.AUTH_WEB_ORIGIN,
     );
     url.hash = new URLSearchParams({ requestId: claim.id, proof }).toString();

@@ -63,8 +63,8 @@ export async function readCabinetAccess(
 }
 
 // Guest pages are redirected only after a valid server-side profile lookup.
-export async function redirectAuthenticatedGuest(locale: Locale) {
+export async function redirectAuthenticatedGuest(_locale: Locale) {
   const access = await readCabinetAccess();
   if (access.kind === "allowed")
-    redirect(`/${locale}${cabinetPaths[access.profile.role]}`);
+    redirect(cabinetPaths[access.profile.role]);
 }

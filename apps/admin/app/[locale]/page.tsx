@@ -25,7 +25,7 @@ export default async function Page({ params }: PageProps) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const session = await readAdminSession();
-  if (session.kind !== "authenticated") redirect(`/${locale}/login`);
+  if (session.kind !== "authenticated") redirect("/login");
   const theme = parseTheme((await cookies()).get(themeCookie)?.value);
   const t = messages[locale].admin;
 

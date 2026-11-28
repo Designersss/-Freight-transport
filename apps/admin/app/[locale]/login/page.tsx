@@ -15,7 +15,7 @@ export default async function Page({
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const session = await readAdminSession();
-  if (session.kind === "authenticated") redirect(`/${locale}`);
+  if (session.kind === "authenticated") redirect("/");
   const theme = parseTheme((await cookies()).get(themeCookie)?.value);
   return (
     <>

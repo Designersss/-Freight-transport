@@ -65,7 +65,7 @@ export async function handleEmailChange(
         return limited(retry);
       }
       const link = new URL(
-        `/${result.locale}/email-change-confirmation`,
+        "/email-change-confirmation",
         config.AUTH_WEB_ORIGIN,
       );
       link.hash = `token=${result.token}`;

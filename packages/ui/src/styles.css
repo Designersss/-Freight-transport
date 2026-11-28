@@ -144,10 +144,12 @@ body {
   border-radius: 9px;
 }
 
-.movaro-language a {
+.movaro-language button {
   display: grid;
   min-width: 34px;
   min-height: 28px;
+  height: 28px;
+  padding: 0;
   place-items: center;
   font-size: var(--font-small);
   font-weight: 700;
@@ -155,12 +157,12 @@ body {
   color: var(--muted-foreground);
 }
 
-.movaro-language a[aria-current="page"] {
+.movaro-language button[aria-pressed="true"] {
   background: var(--card);
   color: var(--foreground);
 }
 
-.movaro-language a:hover {
+.movaro-language button:hover {
   background: var(--muted);
   color: var(--foreground);
 }
@@ -298,7 +300,7 @@ body {
       color var(--motion-control) ease;
   }
 
-  .movaro-language a,
+  .movaro-language button,
   .movaro-sidebar-link,
   .movaro-choice-option {
     transition-duration: var(--motion-option);

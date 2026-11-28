@@ -17,7 +17,7 @@ export default async function Page({
   const required = roleFromCabinet(role);
   if (!required) notFound();
   const access = await readCabinetAccess(required);
-  if (access.kind === "anonymous") redirect(`/${locale}/login`);
+  if (access.kind === "anonymous") redirect("/login");
   if (access.kind === "allowed")
     return <CabinetView locale={locale} profile={access.profile} />;
   return <CabinetFailure locale={locale} denied={access.kind === "denied"} />;
