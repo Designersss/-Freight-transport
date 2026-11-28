@@ -87,9 +87,7 @@ export async function resendRegistrationEmailProof(
     [browserHash, email],
   );
   const passwordHash = result.rows[0]?.password_hash;
-  return passwordHash
-    ? storeProof(pool, email, browser, passwordHash)
-    : null;
+  return passwordHash ? storeProof(pool, email, browser, passwordHash) : null;
 }
 
 // A link alone is not sufficient. The initiating browser is an independent

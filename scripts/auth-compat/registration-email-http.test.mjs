@@ -139,7 +139,11 @@ test("registration creates only the mailbox owner account", async () => {
     ]);
     assert.equal(before.rowCount, 0);
     const competing = await Promise.all([
-      call("registration/email/complete", { token, registration, locale: "en" }),
+      call("registration/email/complete", {
+        token,
+        registration,
+        locale: "en",
+      }),
       call(
         "registration/email/complete",
         { token, registration, locale: "en" },

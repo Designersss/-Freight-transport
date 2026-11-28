@@ -46,7 +46,9 @@ test("verified registration atomically claims one username", async () => {
   const call = (
     path,
     body,
-    cookie = path.startsWith("/registration/email/") ? browserCookie : undefined,
+    cookie = path.startsWith("/registration/email/")
+      ? browserCookie
+      : undefined,
     ip = "192.0.2.50",
   ) =>
     runtime.handle(
@@ -63,7 +65,12 @@ test("verified registration atomically claims one username", async () => {
     );
   const registration = { profile, username };
   try {
-    const token = await issueRegistrationEmailProof(pool, email, browser, password);
+    const token = await issueRegistrationEmailProof(
+      pool,
+      email,
+      browser,
+      password,
+    );
     const otherToken = await issueRegistrationEmailProof(
       pool,
       otherEmail,
