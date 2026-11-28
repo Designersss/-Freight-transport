@@ -45,7 +45,9 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
       const resetLink =
         link.origin === config.AUTH_BASE_URL &&
         !link.hash &&
-        /^\/api\/v1\/auth\/reset-password\/[A-Za-z0-9]{24}$/.test(link.pathname) &&
+        /^\/api\/v1\/auth\/reset-password\/[A-Za-z0-9]{24}$/.test(
+          link.pathname,
+        ) &&
         [...link.searchParams.keys()].length === 1 &&
         link.searchParams.get("callbackURL") ===
           new URL("/reset-password", config.AUTH_WEB_ORIGIN).href;
