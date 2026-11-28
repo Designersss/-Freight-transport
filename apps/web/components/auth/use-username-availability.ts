@@ -48,7 +48,7 @@ export function useUsernameAvailability(username: string, enabled: boolean) {
     };
   }, [enabled, canonical]);
 
-  const status =
+  const status: Availability["status"] | "checking" | "invalid" =
     canonical && availability?.username === canonical
       ? availability.status
       : canonical
