@@ -41,11 +41,12 @@ test("email change requires an explicit confirmation for each link", async ({
   await confirm.click();
   await expect(page.getByRole("status")).toContainText("Проверьте новую почту");
   expect(confirmations).toBe(1);
-  await gotoLocalized(
-    page,
-    `/email-change-confirmation#token=${secondToken}`,
-    "en",
-  );
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  // Exercise an actual fragment-only navigation in the existing tab.
+  await page.evaluate((token) => {
+    window.location.hash = `token=${token}`;
+  }, secondToken);
   await expect(page).toHaveURL(/\/email-change-confirmation$/);
   await expect(
     page.getByRole("button", { name: "Confirm email change" }),

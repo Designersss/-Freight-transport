@@ -40,6 +40,15 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
     return () => operation.current?.abort();
   }, [captureFragment]);
 
+  useEffect(() => {
+    // The second mail link can open this same document with a new fragment.
+    function reopenProof() {
+      if (window.location.hash.startsWith("#token=")) window.location.reload();
+    }
+    window.addEventListener("hashchange", reopenProof);
+    return () => window.removeEventListener("hashchange", reopenProof);
+  }, []);
+
   async function confirm() {
     if (operation.current || state !== "ready" || !token.current) return;
     const controller = new AbortController();
