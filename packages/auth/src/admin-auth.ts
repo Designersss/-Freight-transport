@@ -9,7 +9,11 @@ import {
 } from "./admin-principal.js";
 import type { EmailAuth } from "./auth.js";
 import type { AuthConfig } from "./config.js";
-import { adminLoginInput, adminSession, profileLocaleInput } from "./contracts.js";
+import {
+  adminLoginInput,
+  adminSession,
+  profileLocaleInput,
+} from "./contracts.js";
 import {
   credentialLoginProof,
   prepareCredentialLogin,

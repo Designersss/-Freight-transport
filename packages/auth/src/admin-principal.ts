@@ -30,10 +30,10 @@ export async function readAdminPrincipal(
     name: string;
     expiresAt: Date;
     locale: unknown;
-  }>(
-    `SELECT u.name, s."expiresAt", p.locale ${adminSessionAccount}`,
-    [userId, sessionId],
-  );
+  }>(`SELECT u.name, s."expiresAt", p.locale ${adminSessionAccount}`, [
+    userId,
+    sessionId,
+  ]);
   return result.rows[0] ?? null;
 }
 

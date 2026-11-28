@@ -59,7 +59,8 @@ export async function forwardAdmin(
   path: string,
 ): Promise<Response> {
   const preference = path === "profile/locale";
-  const read = path === "get-session" || (preference && request.method === "GET");
+  const read =
+    path === "get-session" || (preference && request.method === "GET");
   if (
     (!preference && !read && path !== "sign-in/email" && path !== "sign-out") ||
     request.method !== (read ? "GET" : "POST")

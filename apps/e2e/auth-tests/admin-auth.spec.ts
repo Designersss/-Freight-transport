@@ -43,7 +43,9 @@ test("administrator uses the isolated admin application and can sign out", async
   );
   await expect(page.getByText("Test Administrator")).toBeVisible();
   await expect(page.getByText("Глобальный администратор")).toBeVisible();
-  expect(await (await page.request.get(localePath)).json()).toEqual({ locale: "ru" });
+  expect(await (await page.request.get(localePath)).json()).toEqual({
+    locale: "ru",
+  });
   const invalidLocale = await page.request.post(localePath, {
     headers: { origin },
     data: { locale: "en", userId: "other" },
@@ -57,7 +59,9 @@ test("administrator uses the isolated admin application and can sign out", async
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page).toHaveURL(`${origin}/`);
-  expect(await (await page.request.get(localePath)).json()).toEqual({ locale: "en" });
+  expect(await (await page.request.get(localePath)).json()).toEqual({
+    locale: "en",
+  });
   const secondDevice = await browser.newContext({
     extraHTTPHeaders: ingressHeaders("198.51.100.41"),
   });
@@ -69,10 +73,14 @@ test("administrator uses the isolated admin application and can sign out", async
     await other.getByRole("button", { name: "Войти", exact: true }).click();
     await expect(other).toHaveURL(`${origin}/`);
     await expect(other.locator("html")).toHaveAttribute("lang", "en");
-    expect((await other.request.post(`${origin}/api/auth/sign-out`, {
-      headers: { origin },
-      data: {},
-    })).status()).toBe(200);
+    expect(
+      (
+        await other.request.post(`${origin}/api/auth/sign-out`, {
+          headers: { origin },
+          data: {},
+        })
+      ).status(),
+    ).toBe(200);
   } finally {
     await secondDevice.close();
   }
