@@ -62,9 +62,9 @@ test("administrator uses the isolated admin application and can sign out", async
   expect(await (await page.request.get(localePath)).json()).toEqual({
     locale: "en",
   });
-  await page.context().addCookies([
-    { name: "NEXT_LOCALE", value: "ru", url: origin },
-  ]);
+  await page
+    .context()
+    .addCookies([{ name: "NEXT_LOCALE", value: "ru", url: origin }]);
   await page.goto(origin);
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   expect(await (await page.request.get(localePath)).json()).toEqual({
