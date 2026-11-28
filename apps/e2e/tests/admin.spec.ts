@@ -22,7 +22,9 @@ test("anonymous admin only sees localized sign-in without protected navigation",
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Administrator sign in",
   );
-  await expect(page.getByLabel("Email address")).toHaveValue("admin@example.test");
+  await expect(page.getByLabel("Email address")).toHaveValue(
+    "admin@example.test",
+  );
   await expect(page.getByLabel("Password", { exact: true })).toHaveValue(
     "test-password",
   );

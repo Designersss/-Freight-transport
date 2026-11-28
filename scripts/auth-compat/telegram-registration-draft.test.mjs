@@ -189,7 +189,13 @@ test("Both registration channels finalize one account or roll back the draft", a
       if (channel === "web") {
         for (const locale of [undefined, "de", null]) {
           assert.equal(
-            await completeTelegramRegistrationDraft(pool, id, access, 0, locale),
+            await completeTelegramRegistrationDraft(
+              pool,
+              id,
+              access,
+              0,
+              locale,
+            ),
             "denied",
           );
         }

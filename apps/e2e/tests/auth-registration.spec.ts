@@ -89,7 +89,9 @@ test("registration wizard preserves profile after conflict and network failure",
   await expect(page.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
   await gotoLocalized(page, "/login", "en");
   await gotoLocalized(page, `/signup#token=${token}`, "en");
-  await expect(page.getByRole("button", { name: "Confirm email" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Confirm email" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await page.getByRole("button", { name: "EN", exact: true }).click();

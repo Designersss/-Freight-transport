@@ -155,7 +155,10 @@ export function PersonalFields({ form, locale, disabled }: ProfileFieldsProps) {
               value={dateDraftText(field.value, locale)}
               onChange={(value) =>
                 field.onChange(
-                  dateDraftFromInput(value, dateDraftLocale(field.value, locale)),
+                  dateDraftFromInput(
+                    value,
+                    dateDraftLocale(field.value, locale),
+                  ),
                 )
               }
               autoComplete="bday"
