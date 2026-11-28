@@ -4,7 +4,7 @@ import {
   publicUsernameSettings,
   usernameChangeInput,
 } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import { getAuthMessage, type Locale, messages } from "@freight/i18n";
 import {
   Alert,
   AlertDescription,
@@ -108,7 +108,7 @@ export function UsernameSettings({ locale }: { locale: Locale }) {
     if (!parsed.success) {
       setError(
         "username",
-        { message: t.usernameInvalid },
+        { message: "usernameInvalid" },
         { shouldFocus: true },
       );
       return;
@@ -136,7 +136,7 @@ export function UsernameSettings({ locale }: { locale: Locale }) {
         if (error.data.code === "USERNAME_TAKEN") {
           setError(
             "username",
-            { message: t.usernameTaken },
+            { message: "usernameTaken" },
             { shouldFocus: true },
           );
           return;
@@ -232,7 +232,7 @@ export function UsernameSettings({ locale }: { locale: Locale }) {
               />
             </div>
             <FieldError id="settings-username-error">
-              {errors.username?.message}
+              {getAuthMessage(locale, errors.username?.message)}
             </FieldError>
             <FieldDescription id="settings-username-hint">
               {t.usernameWeekly}

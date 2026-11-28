@@ -533,3 +533,13 @@ const en: typeof ru = {
 };
 
 export const messages = { ru, en } satisfies Record<Locale, typeof ru>;
+
+export type AuthFeedback = keyof typeof ru.auth | "";
+
+function isAuthMessageKey(key: string): key is keyof typeof ru.auth {
+  return Object.hasOwn(ru.auth, key);
+}
+
+export function getAuthMessage(locale: Locale, key: string | undefined) {
+  return key && isAuthMessageKey(key) ? messages[locale].auth[key] : undefined;
+}

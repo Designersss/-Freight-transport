@@ -4,7 +4,7 @@ import {
   publicActiveSessions,
   type sessionAction,
 } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import { type AuthFeedback, type Locale, messages } from "@freight/i18n";
 import {
   Alert,
   AlertDescription,
@@ -12,7 +12,7 @@ import {
   Separator,
   Skeleton,
 } from "@freight/ui";
-import { useRouter } from "@freight/ui/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
@@ -28,28 +28,28 @@ export function SessionSettings({ locale }: { locale: Locale }) {
   const [data, setData] = useState<Sessions | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState("");
-  const [notice, setNotice] = useState("");
+  const [failure, setFailure] = useState<AuthFeedback>("");
+  const [notice, setNotice] = useState<AuthFeedback>("");
   const [confirmation, setConfirmation] = useState<Action | null>(null);
   const operation = useRef(false);
 
   const handleFailure = useCallback(
     (status: number) => {
       if (status === 401) {
-        router.replace("/login", { locale });
+        router.replace("/login");
         return;
       }
       setFailure(
         status === 403
-          ? t.profileDenied
+          ? "profileDenied"
           : status === 429
-            ? t.limited
+            ? "limited"
             : status === 404 || status === 409
-              ? t.sessionMissing
-              : t.unavailable,
+              ? "sessionMissing"
+              : "unavailable",
       );
     },
-    [locale, router, t],
+    [router],
   );
 
   const load = useCallback(
@@ -70,12 +70,12 @@ export function SessionSettings({ locale }: { locale: Locale }) {
         const result = publicActiveSessions.parse(await response.json());
         if (!signal?.aborted) setData(result);
       } catch {
-        if (!signal?.aborted) setFailure(t.unavailable);
+        if (!signal?.aborted) setFailure("unavailable");
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [handleFailure, t.unavailable],
+    [handleFailure],
   );
 
   useEffect(() => {
@@ -102,13 +102,13 @@ export function SessionSettings({ locale }: { locale: Locale }) {
         return;
       }
       if (!successResponse.safeParse(await response.json()).success) {
-        setFailure(t.unavailable);
+        setFailure("unavailable");
         return;
       }
-      setNotice(t.sessionsEnded);
+      setNotice("sessionsEnded");
       await load();
     } catch {
-      setFailure(t.unavailable);
+      setFailure("unavailable");
     } finally {
       setConfirmation(null);
       setBusy(false);
@@ -135,10 +135,10 @@ export function SessionSettings({ locale }: { locale: Locale }) {
       {loading && <Skeleton className="h-24 w-full" />}
       {failure && (
         <Alert variant="destructive">
-          <AlertDescription>{failure}</AlertDescription>
+          <AlertDescription>{t[failure]}</AlertDescription>
         </Alert>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{t[notice]}</p>}
       {data && (
         <>
           <ul className="flex flex-col gap-2">

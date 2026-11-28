@@ -10,7 +10,12 @@ import {
   registrationEmailStart,
   usernameInput,
 } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import {
+  type AuthFeedback,
+  getAuthMessage,
+  type Locale,
+  messages,
+} from "@freight/i18n";
 import {
   Alert,
   AlertDescription,
@@ -72,7 +77,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
   const initialized = useRef(false);
   const confirmed = useRef(false);
   const steps = emailSteps;
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<AuthFeedback>("");
   const heading = useRef<HTMLHeadingElement>(null);
   const inFlight = useRef(false);
   const manuallyEdited = useRef(false);
@@ -89,7 +94,10 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     shouldUnregister: false,
   });
   const username = useWatch({ control: names.control, name: "username" });
-  const usernameError = names.formState.errors.username?.message;
+  const usernameError = getAuthMessage(
+    locale,
+    names.formState.errors.username?.message,
+  );
   const busy =
     credentials.formState.isSubmitting ||
     profile.formState.isSubmitting ||
@@ -136,9 +144,9 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       setLinkReady(true);
       setStep("confirmation");
     } else {
-      setFailure(t.invalidLink);
+      setFailure("invalidLink");
     }
-  }, [t.invalidLink]);
+  }, []);
 
   useEffect(() => {
     // A mail link can navigate the already open signup page by fragment only.
@@ -174,7 +182,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       if (field === "email" || field === "password")
         credentials.setError(
           field,
-          { message: field === "email" ? t.invalidEmail : t.invalidPassword },
+          { message: field === "email" ? "invalidEmail" : "invalidPassword" },
           { shouldFocus: true },
         );
     }
@@ -194,7 +202,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     if (!parsed.success) {
       credentials.setError(
         "email",
-        { message: t.invalidEmail },
+        { message: "invalidEmail" },
         { shouldFocus: true },
       );
       return;
@@ -206,10 +214,10 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       if (!response.ok || !successResponse.safeParse(data).success) {
         if (response.status === 400 && step === "confirmation") {
           restartEmail();
-          setFailure(t.invalidLink);
+          setFailure("invalidLink");
           return;
         }
-        setFailure(response.status === 429 ? t.limited : t.unavailable);
+        setFailure(response.status === 429 ? "limited" : "unavailable");
         return;
       }
       proof.current = "";
@@ -220,7 +228,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       credentials.resetField("password");
       go("confirmation");
     } catch {
-      setFailure(t.unavailable);
+      setFailure("unavailable");
     } finally {
       inFlight.current = false;
     }
@@ -240,12 +248,12 @@ export function SignupWizard({ locale }: { locale: Locale }) {
         setLinkReady(false);
         go("email");
         setFailure(
-          response.status === 409 ? t.registrationExisting : t.invalidLink,
+          response.status === 409 ? "registrationExisting" : "invalidLink",
         );
         return;
       }
       if (!response.ok) {
-        setFailure(response.status === 429 ? t.limited : t.unavailable);
+        setFailure(response.status === 429 ? "limited" : "unavailable");
         return;
       }
       const result = registrationEmailAddress.parse(await response.json());
@@ -253,7 +261,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       confirmed.current = true;
       go("role");
     } catch {
-      setFailure(t.unavailable);
+      setFailure("unavailable");
     } finally {
       inFlight.current = false;
       setConfirmationBusy(false);
@@ -275,7 +283,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
   async function advanceProfile(values: ProfileValues) {
     if (inFlight.current) return;
     setFailure("");
-    const parsed = validateProfile(values, locale, profile);
+    const parsed = validateProfile(values, profile);
     if (!parsed) return;
     if (manuallyEdited.current) {
       go("username");
@@ -289,7 +297,9 @@ export function SignupWizard({ locale }: { locale: Locale }) {
         lastName: parsed.lastName,
       });
       if (!response.ok) {
-        setFailure(response.status === 429 ? t.limited : t.usernameUnavailable);
+        setFailure(
+          response.status === 429 ? "limited" : "usernameUnavailable",
+        );
         return;
       }
       const result = suggestionResponse.parse(await response.json());
@@ -298,7 +308,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       setAvailability({ username: result.username, status: "available" });
       go("username");
     } catch {
-      setFailure(t.usernameUnavailable);
+      setFailure("usernameUnavailable");
     } finally {
       inFlight.current = false;
     }
@@ -312,12 +322,12 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     if (!name.success) {
       names.setError(
         "username",
-        { message: t.usernameInvalid },
+        { message: "usernameInvalid" },
         { shouldFocus: true },
       );
       return;
     }
-    const details = validateProfile(profile.getValues(), locale, profile);
+    const details = validateProfile(profile.getValues(), profile);
     if (!details) {
       go("profile");
       return;
@@ -329,7 +339,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       locale,
     });
     if (!payload.success) {
-      setFailure(t.error);
+      setFailure("error");
       return;
     }
     inFlight.current = true;
@@ -345,7 +355,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
         setAvailability({ username: name.data, status: "taken" });
         names.setError(
           "username",
-          { message: t.usernameTaken },
+          { message: "usernameTaken" },
           { shouldFocus: true },
         );
         return;
@@ -354,16 +364,16 @@ export function SignupWizard({ locale }: { locale: Locale }) {
         if (response.status === 400 || response.status === 409) {
           restartEmail();
           setFailure(
-            response.status === 409 ? t.registrationExisting : t.invalidLink,
+            response.status === 409 ? "registrationExisting" : "invalidLink",
           );
           return;
         }
         setFailure(
           response.status === 429
-            ? t.limited
+            ? "limited"
             : response.status >= 500
-              ? t.unavailable
-              : t.error,
+              ? "unavailable"
+              : "error",
         );
         return;
       }
@@ -375,7 +385,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
         { locale },
       );
     } catch {
-      setFailure(t.unavailable);
+      setFailure("unavailable");
     } finally {
       inFlight.current = false;
     }
@@ -427,7 +437,10 @@ export function SignupWizard({ locale }: { locale: Locale }) {
                 {...credentials.register("email")}
               />
               <FieldError id="email-error">
-                {credentials.formState.errors.email?.message}
+                {getAuthMessage(
+                  locale,
+                  credentials.formState.errors.email?.message,
+                )}
               </FieldError>
             </Field>
             <Field
@@ -448,7 +461,10 @@ export function SignupWizard({ locale }: { locale: Locale }) {
                 {...credentials.register("password")}
               />
               <FieldError id="password-error">
-                {credentials.formState.errors.password?.message}
+                {getAuthMessage(
+                  locale,
+                  credentials.formState.errors.password?.message,
+                )}
               </FieldError>
             </Field>
             <Button type="submit" size="lg" disabled={busy}>
@@ -575,7 +591,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       </div>
       {failure && (
         <Alert variant="destructive" className="mt-4">
-          <AlertDescription>{failure}</AlertDescription>
+          <AlertDescription>{t[failure]}</AlertDescription>
         </Alert>
       )}
       {step !== "email" && (

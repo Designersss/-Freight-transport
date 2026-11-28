@@ -1,7 +1,7 @@
 "use client";
 
 import { deactivateAccountInput } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import { type AuthFeedback, type Locale, messages } from "@freight/i18n";
 import { Alert, AlertDescription, Button, Separator } from "@freight/ui";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -19,7 +19,7 @@ export function DeactivationSettings({
   const t = messages[locale].auth;
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<AuthFeedback>("");
   const trigger = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const operation = useRef<AbortController | null>(null);
@@ -55,17 +55,17 @@ export function DeactivationSettings({
         const error = errorResponse.safeParse(raw);
         setFailure(
           response.status === 429
-            ? t.limited
+            ? "limited"
             : error.success && error.data.code === "SESSION_NOT_FRESH"
-              ? t.deactivationFresh
-              : t.deactivationFailed,
+              ? "deactivationFresh"
+              : "deactivationFailed",
         );
         return;
       }
       successResponse.parse(raw);
       onEnded(true);
     } catch {
-      if (!controller.signal.aborted) setFailure(t.deactivationFailed);
+      if (!controller.signal.aborted) setFailure("deactivationFailed");
     } finally {
       if (operation.current === controller) operation.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -98,7 +98,7 @@ export function DeactivationSettings({
             <p>{t.deactivationWarning}</p>
             {failure && (
               <Alert variant="destructive">
-                <AlertDescription>{failure}</AlertDescription>
+                <AlertDescription>{t[failure]}</AlertDescription>
               </Alert>
             )}
             <Button

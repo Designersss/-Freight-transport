@@ -38,6 +38,9 @@ test("login form validates locally and supports both languages and themes", asyn
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
+  await expect(page.getByText("Check your password length.")).toBeVisible();
+  await expect(page.getByText("Проверьте длину пароля.")).toHaveCount(0);
+  expect(requests).toBe(0);
   await expect(page.getByLabel("Email address")).toHaveValue(
     "user@example.test",
   );
@@ -175,6 +178,14 @@ test("login preserves email and clears password after invalid credentials", asyn
   await expect(email).toHaveValue("user@example.test");
   await expect(password).toHaveValue("");
   await expect(submit).toBeEnabled();
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "Incorrect email or password.",
+  );
+  await expect(page.getByLabel("Email address")).toHaveValue(
+    "user@example.test",
+  );
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
   await expect(page).toHaveURL(/\/login$/);
   await expect(page).toHaveTitle("MOVARO");
   await expectNoHorizontalOverflow(page);

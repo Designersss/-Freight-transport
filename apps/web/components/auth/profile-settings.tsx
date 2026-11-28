@@ -1,7 +1,7 @@
 "use client";
 
 import { profileSettingsInput, publicProfile } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import { type AuthFeedback, type Locale, messages } from "@freight/i18n";
 import { Alert, AlertDescription, Button, Separator } from "@freight/ui";
 import { dateDraftIso } from "@freight/ui/lib/date-input";
 import { useRouter } from "@freight/ui/navigation";
@@ -33,7 +33,7 @@ export function ProfileSettings({
   const t = messages[locale].auth;
   const router = useRouter();
   const operation = useRef<AbortController | null>(null);
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<AuthFeedback>("");
   const [saved, setSaved] = useState(false);
   const form = useForm<ProfileValues>({
     defaultValues: formValues(profile),
@@ -62,9 +62,9 @@ export function ProfileSettings({
       for (const issue of parsed.error.issues) {
         const key = issue.path[0];
         if (key === "firstName" || key === "lastName")
-          setError(key, { message: t.invalidName }, { shouldFocus: true });
+          setError(key, { message: "invalidName" }, { shouldFocus: true });
         else if (key === "birthDate")
-          setError(key, { message: t.invalidBirthDate }, { shouldFocus: true });
+          setError(key, { message: "invalidBirthDate" }, { shouldFocus: true });
       }
       return;
     }
@@ -87,12 +87,12 @@ export function ProfileSettings({
       if (!response.ok) {
         setFailure(
           response.status === 403
-            ? t.profileDenied
+            ? "profileDenied"
             : response.status === 429
-              ? t.limited
+              ? "limited"
               : response.status >= 500
-                ? t.unavailable
-                : t.error,
+                ? "unavailable"
+                : "error",
         );
         return;
       }
@@ -102,7 +102,7 @@ export function ProfileSettings({
       reset(formValues(updated));
       setSaved(true);
     } catch {
-      if (!controller.signal.aborted) setFailure(t.unavailable);
+      if (!controller.signal.aborted) setFailure("unavailable");
     } finally {
       if (operation.current === controller) operation.current = null;
     }
@@ -125,7 +125,7 @@ export function ProfileSettings({
         <PersonalFields form={form} locale={locale} disabled={isSubmitting} />
         {failure && (
           <Alert variant="destructive">
-            <AlertDescription>{failure}</AlertDescription>
+            <AlertDescription>{t[failure]}</AlertDescription>
           </Alert>
         )}
         {saved && <p role="status">{t.personalSaved}</p>}

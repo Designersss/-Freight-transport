@@ -1,7 +1,7 @@
 "use client";
 
 import { profileInput, type publicProfile } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import { getAuthMessage, type Locale, messages } from "@freight/i18n";
 import {
   DatePicker,
   Field,
@@ -40,10 +40,8 @@ export const emptyProfile: ProfileValues = {
 
 export function validateProfile(
   values: ProfileValues,
-  locale: Locale,
   form: UseFormReturn<ProfileValues>,
 ) {
-  const t = messages[locale].auth;
   const { setError, clearErrors } = form;
   clearErrors();
   const parsed = profileInput.safeParse({
@@ -59,15 +57,15 @@ export function validateProfile(
     for (const issue of parsed.error.issues) {
       const key = issue.path[0];
       if (key === "firstName" || key === "lastName") {
-        setError(key, { message: t.invalidName }, { shouldFocus: true });
+        setError(key, { message: "invalidName" }, { shouldFocus: true });
       } else if (key === "birthDate") {
-        setError(key, { message: t.invalidBirthDate }, { shouldFocus: true });
+        setError(key, { message: "invalidBirthDate" }, { shouldFocus: true });
       } else if (key === "companyName") {
-        setError(key, { message: t.invalidName }, { shouldFocus: true });
+        setError(key, { message: "invalidName" }, { shouldFocus: true });
       } else if (key === "role") {
-        setError(key, { message: t.invalidRole });
+        setError(key, { message: "invalidRole" });
       } else {
-        form.setError("root", { message: t.error });
+        form.setError("root", { message: "error" });
       }
     }
     return null;
@@ -108,7 +106,7 @@ export function ProfileFields(props: ProfileFieldsProps) {
             {...register("companyName")}
           />
           <FieldError id="company-name-error">
-            {errors.companyName?.message}
+            {getAuthMessage(locale, errors.companyName?.message)}
           </FieldError>
         </Field>
       )}
@@ -138,7 +136,9 @@ export function PersonalFields({ form, locale, disabled }: ProfileFieldsProps) {
             disabled={disabled}
             {...register(name)}
           />
-          <FieldError id={`${name}-error`}>{errors[name]?.message}</FieldError>
+          <FieldError id={`${name}-error`}>
+            {getAuthMessage(locale, errors[name]?.message)}
+          </FieldError>
         </Field>
       ))}
       <Field data-invalid={Boolean(errors.birthDate)}>
@@ -174,7 +174,7 @@ export function PersonalFields({ form, locale, disabled }: ProfileFieldsProps) {
           )}
         />
         <FieldError id="birth-date-error">
-          {errors.birthDate?.message}
+          {getAuthMessage(locale, errors.birthDate?.message)}
         </FieldError>
       </Field>
     </FieldGroup>

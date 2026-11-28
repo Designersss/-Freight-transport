@@ -5,7 +5,12 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import {
+  type AuthFeedback,
+  getAuthMessage,
+  type Locale,
+  messages,
+} from "@freight/i18n";
 import {
   Alert,
   AlertDescription,
@@ -46,7 +51,7 @@ export function PasswordSettings({
 }) {
   const t = messages[locale].auth;
   const router = useRouter();
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<AuthFeedback>("");
   const [saved, setSaved] = useState(false);
   const inFlight = useRef(false);
   const {
@@ -76,14 +81,14 @@ export function PasswordSettings({
       for (const issue of parsed.error.issues) {
         const name = issue.path[0];
         if (name === "currentPassword" || name === "newPassword")
-          setError(name, { message: t.invalidPassword }, { shouldFocus: true });
+          setError(name, { message: "invalidPassword" }, { shouldFocus: true });
       }
       return;
     }
     if (values.confirmPassword !== values.newPassword) {
       setError(
         "confirmPassword",
-        { message: t.passwordsMismatch },
+        { message: "passwordsMismatch" },
         { shouldFocus: true },
       );
       return;
@@ -108,25 +113,25 @@ export function PasswordSettings({
         const error = errorResponse.safeParse(data);
         setFailure(
           error.success && error.data.code === "INVALID_CURRENT_PASSWORD"
-            ? t.invalidCurrentPassword
+            ? "invalidCurrentPassword"
             : response.status === 429
-              ? t.limited
+              ? "limited"
               : response.status === 403
-                ? t.profileDenied
+                ? "profileDenied"
                 : response.status >= 500
-                  ? t.unavailable
-                  : t.error,
+                  ? "unavailable"
+                  : "error",
         );
         return;
       }
       if (!successResponse.safeParse(data).success) {
-        setFailure(t.error);
+        setFailure("error");
         return;
       }
       setSaved(true);
       onChanged();
     } catch {
-      setFailure(t.unavailable);
+      setFailure("unavailable");
     } finally {
       reset(emptyValues);
       inFlight.current = false;
@@ -167,7 +172,7 @@ export function PasswordSettings({
                 {...register(name)}
               />
               <FieldError id={`${name}-error`}>
-                {errors[name]?.message}
+                {getAuthMessage(locale, errors[name]?.message)}
               </FieldError>
               {name === "newPassword" && (
                 <FieldDescription>{t.passwordHint}</FieldDescription>
@@ -178,7 +183,7 @@ export function PasswordSettings({
         <p className="text-sm text-muted-foreground">{t.changePasswordHint}</p>
         {failure && (
           <Alert variant="destructive">
-            <AlertDescription>{failure}</AlertDescription>
+            <AlertDescription>{t[failure]}</AlertDescription>
           </Alert>
         )}
         {saved && <p role="status">{t.changePasswordDone}</p>}

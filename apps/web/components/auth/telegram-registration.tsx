@@ -1,7 +1,12 @@
 "use client";
 
 import { usernameInput } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import {
+  type AuthFeedback,
+  getAuthMessage,
+  type Locale,
+  messages,
+} from "@freight/i18n";
 import {
   Alert,
   AlertDescription,
@@ -62,7 +67,7 @@ function initialStep(draft: Draft): Step {
 export function TelegramRegistration({ locale }: { locale: Locale }) {
   const t = messages[locale].auth;
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [draftFailure, setDraftFailure] = useState("");
+  const [draftFailure, setDraftFailure] = useState<AuthFeedback>("");
   const [state, setState] = useState<"loading" | "ready" | "error" | "created">(
     "loading",
   );
@@ -211,9 +216,9 @@ function TelegramDraftForm({
 }: {
   locale: Locale;
   draft: Draft;
-  initialFailure: string;
+  initialFailure: AuthFeedback;
   onBusyChange: (busy: boolean) => void;
-  onChanged: (draft: Draft | null, failure?: string) => void;
+  onChanged: (draft: Draft | null, failure?: AuthFeedback) => void;
   onRefresh: () => void;
   onCreated: () => void;
 }) {
@@ -237,7 +242,10 @@ function TelegramDraftForm({
   });
   const manuallyEdited = useRef(false);
   const username = useWatch({ control: names.control, name: "username" });
-  const usernameError = names.formState.errors.username?.message;
+  const usernameError = getAuthMessage(
+    locale,
+    names.formState.errors.username?.message,
+  );
   const { status } = useUsernameAvailability(
     username,
     step === "username" && draft.channel === "web" && !busy && !usernameError,
@@ -288,7 +296,7 @@ function TelegramDraftForm({
     try {
       await run();
     } catch {
-      setFailure(t.error);
+      setFailure("error");
     } finally {
       inFlight.current = false;
       onBusyChange(false);
@@ -307,7 +315,7 @@ function TelegramDraftForm({
       telegramDraftResponse,
     );
     if (!result.draft) {
-      setFailure(t.telegramBotReturnError);
+      setFailure("telegramBotReturnError");
       return null;
     }
     return result.draft;
@@ -323,7 +331,7 @@ function TelegramDraftForm({
   }
 
   async function saveProfile(values: ProfileValues) {
-    const valid = validateProfile(values, locale, profile);
+    const valid = validateProfile(values, profile);
     if (!valid) return;
     const next = await update({
       action: "edit",
@@ -338,7 +346,7 @@ function TelegramDraftForm({
     if (!parsed.success) {
       names.setError(
         "username",
-        { message: t.usernameInvalid },
+        { message: "usernameInvalid" },
         { shouldFocus: true },
       );
       return;
@@ -364,10 +372,10 @@ function TelegramDraftForm({
       onChanged(
         next,
         result.outcome === "username-taken"
-          ? t.usernameTaken
+          ? "usernameTaken"
           : result.outcome === "identity-taken"
-            ? t.telegramError
-            : t.error,
+            ? "telegramError"
+            : "error",
       );
     }
   }
@@ -387,7 +395,7 @@ function TelegramDraftForm({
       z.strictObject({ success: z.boolean() }),
     );
     if (result.success) onChanged(null);
-    else setFailure(t.telegramBotReturnError);
+    else setFailure("telegramBotReturnError");
   }
 
   if (draft.channel === "bot")
@@ -409,7 +417,7 @@ function TelegramDraftForm({
           </Button>
           {failure && (
             <Alert variant="destructive">
-              <AlertDescription>{failure}</AlertDescription>
+              <AlertDescription>{t[failure]}</AlertDescription>
             </Alert>
           )}
         </div>
@@ -498,9 +506,7 @@ function TelegramDraftForm({
               <p id="username-hint" className="text-xs text-muted-foreground">
                 {t.usernameHint}
               </p>
-              <FieldError id="username-error">
-                {names.formState.errors.username?.message}
-              </FieldError>
+              <FieldError id="username-error">{usernameError}</FieldError>
             </Field>
             <Button type="submit" size="lg" disabled={busy}>
               {busy ? t.submitting : t.signupAction}
@@ -510,7 +516,7 @@ function TelegramDraftForm({
       </div>
       {failure && (
         <Alert variant="destructive" className="mt-4">
-          <AlertDescription>{failure}</AlertDescription>
+          <AlertDescription>{t[failure]}</AlertDescription>
         </Alert>
       )}
       <div className="mt-4 flex flex-col gap-2">

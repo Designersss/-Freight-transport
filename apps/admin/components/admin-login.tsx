@@ -2,7 +2,7 @@
 
 import { readAccountLocale } from "@freight/auth/browser-locale";
 import { adminLoginInput } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import { getAuthMessage, type Locale, messages } from "@freight/i18n";
 import { writeLocaleCookie } from "@freight/i18n/routing";
 import {
   Alert,
@@ -28,10 +28,12 @@ export function AdminLogin({
   initialFailure,
 }: {
   locale: Locale;
-  initialFailure: string;
+  initialFailure: "" | "unavailable";
 }) {
   const t = messages[locale];
-  const [failure, setFailure] = useState(initialFailure);
+  const [failure, setFailure] = useState<
+    "" | "limited" | "unavailable" | "loginFailed"
+  >(initialFailure);
   const inFlight = useRef(false);
   const {
     register,
@@ -53,8 +55,7 @@ export function AdminLogin({
         const field = issue.path[0];
         if (field === "email" || field === "password")
           setError(field, {
-            message:
-              field === "email" ? t.auth.invalidEmail : t.auth.invalidPassword,
+            message: field === "email" ? "invalidEmail" : "invalidPassword",
           });
       }
       return;
@@ -72,10 +73,10 @@ export function AdminLogin({
         resetField("password");
         setFailure(
           response.status === 429
-            ? t.auth.limited
+            ? "limited"
             : response.status >= 500
-              ? t.auth.unavailable
-              : t.admin.loginFailed,
+              ? "unavailable"
+              : "loginFailed",
         );
         return;
       }
@@ -85,7 +86,7 @@ export function AdminLogin({
       if (preferred) writeLocaleCookie(preferred);
       window.location.replace("/");
     } catch {
-      setFailure(t.auth.unavailable);
+      setFailure("unavailable");
     } finally {
       inFlight.current = false;
     }
@@ -130,13 +131,17 @@ export function AdminLogin({
                   {...register(field)}
                 />
                 <FieldError id={`${field}-error`}>
-                  {errors[field]?.message}
+                  {getAuthMessage(locale, errors[field]?.message)}
                 </FieldError>
               </Field>
             ))}
             {failure && (
               <Alert variant="destructive">
-                <AlertDescription>{failure}</AlertDescription>
+                <AlertDescription>
+                  {failure === "loginFailed"
+                    ? t.admin.loginFailed
+                    : t.auth[failure]}
+                </AlertDescription>
               </Alert>
             )}
             <Button type="submit" size="lg" disabled={isSubmitting}>

@@ -6,7 +6,12 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import {
+  type AuthFeedback,
+  getAuthMessage,
+  type Locale,
+  messages,
+} from "@freight/i18n";
 import { writeLocaleCookie } from "@freight/i18n/routing";
 import {
   Alert,
@@ -54,10 +59,10 @@ export function AuthForm({
 }) {
   const t = messages[locale].auth;
   const router = useRouter();
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<AuthFeedback>("");
   const [telegramPending, setTelegramPending] = useState(false);
   const inFlight = useRef(false);
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<AuthFeedback>("");
   const {
     register,
     handleSubmit,
@@ -128,11 +133,11 @@ export function AuthForm({
           setError(
             key,
             {
-              message: key === "email" ? t.invalidEmail : t.invalidPassword,
+              message: key === "email" ? "invalidEmail" : "invalidPassword",
             },
             { shouldFocus: true },
           );
-        } else setFailure(t.invalidLink);
+        } else setFailure("invalidLink");
       }
       return;
     }
@@ -153,12 +158,12 @@ export function AuthForm({
       if (!result.ok) {
         setFailure(
           result.status === 429
-            ? t.limited
+            ? "limited"
             : code === "INVALID_CREDENTIALS"
-              ? t.invalidCredentials
+              ? "invalidCredentials"
               : result.status >= 500
-                ? t.unavailable
-                : t.error,
+                ? "unavailable"
+                : "error",
         );
         return;
       }
@@ -168,7 +173,7 @@ export function AuthForm({
         !("success" in data) ||
         data.success !== true
       ) {
-        setFailure(t.error);
+        setFailure("error");
         return;
       }
       if (mode === "login") {
@@ -184,9 +189,9 @@ export function AuthForm({
         );
         return;
       }
-      setNotice(t.resetSent);
+      setNotice("resetSent");
     } catch {
-      setFailure(t.unavailable);
+      setFailure("unavailable");
     } finally {
       if (mode === "login") resetField("password");
       if (mode === "reset") resetField("newPassword");
@@ -270,7 +275,7 @@ export function AuthForm({
                   />
                 )}
                 <FieldError id={`${field.name}-error`}>
-                  {errors[field.name]?.message}
+                  {getAuthMessage(locale, errors[field.name]?.message)}
                 </FieldError>
                 {mode === "reset" && field.type === "password" && (
                   <p className="text-xs text-muted-foreground">
@@ -282,7 +287,7 @@ export function AuthForm({
           </FieldGroup>
           {failure && (
             <Alert variant="destructive">
-              <AlertDescription>{failure}</AlertDescription>
+              <AlertDescription>{t[failure]}</AlertDescription>
             </Alert>
           )}
           {notice && (
@@ -290,7 +295,7 @@ export function AuthForm({
               role="status"
               className="rounded-lg border border-border bg-muted p-3"
             >
-              {notice}
+              {t[notice]}
             </p>
           )}
           <Button

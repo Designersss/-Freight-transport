@@ -4,7 +4,7 @@ import {
   emailChangeResponse,
   emailChangeTokenInput,
 } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import { type AuthFeedback, type Locale, messages } from "@freight/i18n";
 import { Alert, AlertDescription, Button, Skeleton } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -19,7 +19,7 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
   const operation = useRef<AbortController | null>(null);
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<AuthFeedback>("");
 
   useEffect(() => {
     // Capture once, including under React Strict Mode effect replay.
@@ -66,7 +66,7 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
         return;
       }
       if (!response.ok) {
-        setFailure(response.status === 429 ? t.limited : t.emailChangeRetry);
+        setFailure(response.status === 429 ? "limited" : "emailChangeRetry");
         return;
       }
       const result = emailChangeResponse.parse(await response.json());
@@ -76,7 +76,7 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
       token.current = "";
       setState(result.stage);
     } catch {
-      if (!controller.signal.aborted) setFailure(t.emailChangeRetry);
+      if (!controller.signal.aborted) setFailure("emailChangeRetry");
     } finally {
       if (operation.current === controller) operation.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -94,7 +94,7 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
           <>
             {failure && (
               <Alert variant="destructive">
-                <AlertDescription>{failure}</AlertDescription>
+                <AlertDescription>{t[failure]}</AlertDescription>
               </Alert>
             )}
             <Button size="lg" disabled={busy} onClick={() => void confirm()}>

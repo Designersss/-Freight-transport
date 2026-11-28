@@ -1,6 +1,6 @@
 "use client";
 
-import { type Locale, messages } from "@freight/i18n";
+import { type AuthFeedback, type Locale, messages } from "@freight/i18n";
 import {
   Alert,
   AlertDescription,
@@ -33,7 +33,7 @@ export function TelegramButton({
   >("loading");
   const statusId = useId();
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<AuthFeedback>("");
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -72,14 +72,14 @@ export function TelegramButton({
       const result = await startTelegramAuth(intent, locale, controller.signal);
       if (controller.signal.aborted) return;
       if (result.kind === "error") {
-        setFailure(result.status === 429 ? t.limited : t.telegramError);
+        setFailure(result.status === 429 ? "limited" : "telegramError");
         return;
       }
       sessionStorage.setItem(waitStorageKey, JSON.stringify(result.wait));
       router.push("/telegram/wait", { locale });
       redirecting = true;
     } catch {
-      if (!controller.signal.aborted) setFailure(t.telegramError);
+      if (!controller.signal.aborted) setFailure("telegramError");
     } finally {
       if (!controller.signal.aborted && !redirecting) {
         setPending(false);
@@ -92,7 +92,7 @@ export function TelegramButton({
   const unavailable = capability !== "enabled";
   const error = failure && (
     <Alert variant="destructive">
-      <AlertDescription>{failure}</AlertDescription>
+      <AlertDescription>{t[failure]}</AlertDescription>
     </Alert>
   );
 

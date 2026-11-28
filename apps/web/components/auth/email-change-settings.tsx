@@ -1,7 +1,12 @@
 "use client";
 
 import { emailChangeInput, emailChangeResponse } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import {
+  type AuthFeedback,
+  getAuthMessage,
+  type Locale,
+  messages,
+} from "@freight/i18n";
 import {
   Alert,
   AlertDescription,
@@ -29,7 +34,7 @@ export function EmailChangeSettings({
   const t = messages[locale].auth;
   const router = useRouter();
   const operation = useRef<AbortController | null>(null);
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<AuthFeedback>("");
   const [sent, setSent] = useState(false);
   const {
     register,
@@ -51,13 +56,13 @@ export function EmailChangeSettings({
       locale,
     });
     if (!parsed.success) {
-      setError("newEmail", { message: t.invalidEmail }, { shouldFocus: true });
+      setError("newEmail", { message: "invalidEmail" }, { shouldFocus: true });
       return;
     }
     if (parsed.data.newEmail === currentEmail.toLowerCase()) {
       setError(
         "newEmail",
-        { message: t.emailChangeSame },
+        { message: "emailChangeSame" },
         { shouldFocus: true },
       );
       return;
@@ -84,14 +89,14 @@ export function EmailChangeSettings({
         const error = errorResponse.safeParse(body);
         setFailure(
           response.status === 429
-            ? t.limited
+            ? "limited"
             : error.success && error.data.code === "SESSION_NOT_FRESH"
-              ? t.emailChangeFresh
+              ? "emailChangeFresh"
               : response.status === 403
-                ? t.profileDenied
+                ? "profileDenied"
                 : response.status >= 500
-                  ? t.unavailable
-                  : t.error,
+                  ? "unavailable"
+                  : "error",
         );
         return;
       }
@@ -100,7 +105,7 @@ export function EmailChangeSettings({
       reset({ newEmail: "" });
       setSent(true);
     } catch {
-      if (!controller.signal.aborted) setFailure(t.unavailable);
+      if (!controller.signal.aborted) setFailure("unavailable");
     } finally {
       if (operation.current === controller) operation.current = null;
     }
@@ -139,13 +144,13 @@ export function EmailChangeSettings({
           />
           {errors.newEmail && (
             <FieldError id="settings-new-email-error">
-              {errors.newEmail.message}
+              {getAuthMessage(locale, errors.newEmail.message)}
             </FieldError>
           )}
         </Field>
         {failure && (
           <Alert variant="destructive">
-            <AlertDescription>{failure}</AlertDescription>
+            <AlertDescription>{t[failure]}</AlertDescription>
           </Alert>
         )}
         {sent && <p role="status">{t.emailChangeOldSent}</p>}

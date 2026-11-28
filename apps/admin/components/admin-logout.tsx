@@ -10,7 +10,7 @@ export function AdminLogout({ locale }: { locale: Locale }) {
   const router = useRouter();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<"" | "limited" | "logoutFailed">("");
 
   async function logout() {
     if (inFlight.current) return;
@@ -26,15 +26,13 @@ export function AdminLogout({ locale }: { locale: Locale }) {
         cache: "no-store",
       });
       if (!result.ok && result.status !== 401) {
-        setFailure(
-          result.status === 429 ? t.auth.limited : t.admin.logoutFailed,
-        );
+        setFailure(result.status === 429 ? "limited" : "logoutFailed");
         return;
       }
       router.replace("/login", { locale });
       router.refresh();
     } catch {
-      setFailure(t.admin.logoutFailed);
+      setFailure("logoutFailed");
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -45,7 +43,9 @@ export function AdminLogout({ locale }: { locale: Locale }) {
     <div className="flex flex-col gap-3">
       {failure && (
         <Alert variant="destructive">
-          <AlertDescription>{failure}</AlertDescription>
+          <AlertDescription>
+            {failure === "logoutFailed" ? t.admin.logoutFailed : t.auth[failure]}
+          </AlertDescription>
         </Alert>
       )}
       <div>

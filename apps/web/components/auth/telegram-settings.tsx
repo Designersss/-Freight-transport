@@ -1,7 +1,7 @@
 "use client";
 
 import { publicTelegramSettings } from "@freight/auth/contracts";
-import { type Locale, messages } from "@freight/i18n";
+import { type AuthFeedback, type Locale, messages } from "@freight/i18n";
 import {
   Alert,
   AlertDescription,
@@ -9,7 +9,7 @@ import {
   Separator,
   Skeleton,
 } from "@freight/ui";
-import { useRouter } from "@freight/ui/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { startTelegramAuth, waitStorageKey } from "../../lib/telegram-browser";
@@ -29,33 +29,33 @@ export function TelegramSettings({
   const [data, setData] = useState<Settings | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState(
-    callbackError ? t.telegramLinkFailed : "",
+  const [failure, setFailure] = useState<AuthFeedback>(
+    callbackError ? "telegramLinkFailed" : "",
   );
   const request = useRef<AbortController | null>(null);
 
   const handleFailure = useCallback(
-    (status: number, code: string | undefined, fallback: string) => {
+    (status: number, code: string | undefined, fallback: AuthFeedback) => {
       if (status === 401) {
-        router.replace("/login", { locale });
+        router.replace("/login");
         return;
       }
       if (code === "SESSION_NOT_FRESH") {
         setData((current) =>
           current ? { ...current, requiresFreshSession: true } : current,
         );
-        setFailure(t.telegramFreshRequired);
+        setFailure("telegramFreshRequired");
         return;
       }
       setFailure(
         status === 429
-          ? t.limited
+          ? "limited"
           : status === 403
-            ? t.profileDenied
+            ? "profileDenied"
             : fallback,
       );
     },
-    [locale, router, t],
+    [router],
   );
 
   const load = useCallback(
@@ -69,19 +69,19 @@ export function TelegramSettings({
           handleFailure(
             response.status,
             undefined,
-            t.telegramSettingsUnavailable,
+            "telegramSettingsUnavailable",
           );
           return;
         }
         const result = publicTelegramSettings.parse(await response.json());
         if (!signal.aborted) setData(result);
       } catch {
-        if (!signal.aborted) setFailure(t.telegramSettingsUnavailable);
+        if (!signal.aborted) setFailure("telegramSettingsUnavailable");
       } finally {
         if (!signal.aborted) setLoading(false);
       }
     },
-    [handleFailure, t.telegramSettingsUnavailable],
+    [handleFailure],
   );
 
   useEffect(() => {
@@ -114,19 +114,19 @@ export function TelegramSettings({
         );
         if (controller.signal.aborted) return;
         if (result.kind === "error") {
-          handleFailure(result.status, result.code, t.telegramLinkFailed);
+          handleFailure(result.status, result.code, "telegramLinkFailed");
           return;
         }
         sessionStorage.setItem(waitStorageKey, JSON.stringify(result.wait));
-        router.push("/telegram/wait", { locale });
+        router.push("/telegram/wait");
         redirecting = true;
       }
     } catch {
       if (!controller.signal.aborted)
         setFailure(
           action === "link"
-            ? t.telegramLinkFailed
-            : t.telegramSettingsUnavailable,
+            ? "telegramLinkFailed"
+            : "telegramSettingsUnavailable",
         );
     } finally {
       if (!controller.signal.aborted && !redirecting) {
@@ -150,7 +150,7 @@ export function TelegramSettings({
       {loading && <Skeleton className="h-16 w-full" />}
       {failure && (
         <Alert variant="destructive">
-          <AlertDescription>{failure}</AlertDescription>
+          <AlertDescription>{t[failure]}</AlertDescription>
         </Alert>
       )}
       {data && (

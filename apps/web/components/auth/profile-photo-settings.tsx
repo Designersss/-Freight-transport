@@ -1,6 +1,6 @@
 "use client";
 
-import { type Locale, messages } from "@freight/i18n";
+import { type AuthFeedback, type Locale, messages } from "@freight/i18n";
 import {
   Alert,
   AlertDescription,
@@ -9,8 +9,8 @@ import {
   Separator,
   Skeleton,
 } from "@freight/ui";
-import { useRouter } from "@freight/ui/navigation";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
@@ -37,8 +37,8 @@ export function ProfilePhotoSettings({
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState(false);
-  const [failure, setFailure] = useState("");
-  const [notice, setNotice] = useState("");
+  const [failure, setFailure] = useState<AuthFeedback>("");
+  const [notice, setNotice] = useState<AuthFeedback>("");
 
   const replacePreview = useCallback((blob: Blob | null) => {
     const next = blob ? URL.createObjectURL(blob) : null;
@@ -53,21 +53,21 @@ export function ProfilePhotoSettings({
         replacePreview(null);
         setReady(false);
         if (status === 401) {
-          router.replace("/login", { locale });
+          router.replace("/login");
           return;
         }
       }
       setFailure(
         status === 403
-          ? t.profileDenied
+          ? "profileDenied"
           : status === 429
-            ? t.limited
+            ? "limited"
             : status === 400 || status === 413 || status === 415
-              ? t.photoInvalid
-              : t.photoUnavailable,
+              ? "photoInvalid"
+              : "photoUnavailable",
       );
     },
-    [locale, replacePreview, router, t],
+    [replacePreview, router],
   );
 
   const load = useCallback(
@@ -98,12 +98,12 @@ export function ProfilePhotoSettings({
         replacePreview(blob);
         setReady(true);
       } catch {
-        if (!signal.aborted) setFailure(t.photoUnavailable);
+        if (!signal.aborted) setFailure("photoUnavailable");
       } finally {
         if (!signal.aborted) setLoading(false);
       }
     },
-    [handleFailure, replacePreview, t.photoUnavailable],
+    [handleFailure, replacePreview],
   );
 
   useEffect(() => {
@@ -142,7 +142,7 @@ export function ProfilePhotoSettings({
         file.size > maxPhotoBytes ||
         !["image/jpeg", "image/png"].includes(file.type))
     ) {
-      setFailure(t.photoInvalid);
+      setFailure("photoInvalid");
       return;
     }
     const controller = new AbortController();
@@ -165,11 +165,11 @@ export function ProfilePhotoSettings({
         throw new Error("Invalid photo response");
       if (controller.signal.aborted) return;
       replacePreview(null);
-      setNotice(file ? t.photoSaved : t.photoRemoved);
+      setNotice(file ? "photoSaved" : "photoRemoved");
       await load(controller.signal);
     } catch {
       if (!controller.signal.aborted) {
-        setFailure(t.photoUnavailable);
+        setFailure("photoUnavailable");
         setReady(false);
       }
     } finally {
@@ -222,10 +222,10 @@ export function ProfilePhotoSettings({
       </div>
       {failure && (
         <Alert variant="destructive">
-          <AlertDescription>{failure}</AlertDescription>
+          <AlertDescription>{t[failure]}</AlertDescription>
         </Alert>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{t[notice]}</p>}
       <Input
         ref={fileInput}
         type="file"

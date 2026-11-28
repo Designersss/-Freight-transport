@@ -1,5 +1,5 @@
 import { adminPreviewAllowed } from "@freight/auth/proxy-ip";
-import { isLocale, messages } from "@freight/i18n";
+import { isLocale } from "@freight/i18n";
 import { Header, parseTheme, themeCookie } from "@freight/ui";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -19,11 +19,7 @@ export default async function Page() {
       <Header initialTheme={theme} locale={locale} />
       <AdminLogin
         locale={locale}
-        initialFailure={
-          session.kind === "unavailable"
-            ? messages[locale].auth.unavailable
-            : ""
-        }
+        initialFailure={session.kind === "unavailable" ? "unavailable" : ""}
       />
     </>
   );
