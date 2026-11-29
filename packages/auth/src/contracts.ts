@@ -244,7 +244,12 @@ export const telegramRegistrationCompletionResponse = z.discriminatedUnion(
   [
     z.strictObject({ outcome: z.literal("created"), signedIn: z.boolean() }),
     z.strictObject({
-      outcome: z.enum(["invalid", "denied", "username-taken", "identity-taken"]),
+      outcome: z.enum([
+        "invalid",
+        "denied",
+        "username-taken",
+        "identity-taken",
+      ]),
     }),
   ],
 );

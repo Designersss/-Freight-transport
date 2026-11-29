@@ -89,7 +89,12 @@ describe("Auth OpenAPI contract", () => {
                 properties: {
                   outcome: {
                     type: "string",
-                    enum: ["invalid", "denied", "username-taken", "identity-taken"],
+                    enum: [
+                      "invalid",
+                      "denied",
+                      "username-taken",
+                      "identity-taken",
+                    ],
                   },
                 },
                 additionalProperties: false,
