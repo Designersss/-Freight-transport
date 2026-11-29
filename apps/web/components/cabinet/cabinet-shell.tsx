@@ -63,9 +63,7 @@ export function CabinetShell({
   }, []);
   if (redirecting) return null;
   return (
-    <CabinetContext.Provider
-      value={{ endSession, refreshPhoto }}
-    >
+    <CabinetContext.Provider value={{ endSession, refreshPhoto }}>
       <WorkspaceShell
         locale={locale}
         initialTheme={initialTheme}
