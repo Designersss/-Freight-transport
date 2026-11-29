@@ -3,7 +3,7 @@
 import { profileLocaleInput } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
 import { type Theme, WorkspaceShell } from "@freight/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { AdminLogout } from "./admin-logout";
 
 async function saveLocale(language: Locale) {
@@ -34,6 +34,7 @@ export function AdminWorkspace({
   children: ReactNode;
 }) {
   const t = messages[locale];
+  const [ended, setEnded] = useState(false);
   const initials = name
     .trim()
     .split(/\s+/)
@@ -42,6 +43,7 @@ export function AdminWorkspace({
     .join("")
     .toLocaleUpperCase(locale);
 
+  if (ended) return null;
   return (
     <WorkspaceShell
       locale={locale}
@@ -63,7 +65,9 @@ export function AdminWorkspace({
         { label: t.admin.platformSettings, icon: "requests" },
       ]}
       saveLocale={saveLocale}
-      accountAction={<AdminLogout locale={locale} />}
+      accountAction={
+        <AdminLogout locale={locale} onEnded={() => setEnded(true)} />
+      }
     >
       {children}
     </WorkspaceShell>

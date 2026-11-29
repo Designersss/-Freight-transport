@@ -28,6 +28,7 @@ export function Account({
   const t = messages[locale].auth;
   const router = useRouter();
   const cabinet = useCabinetActions();
+  const endSession = cabinet?.endSession;
   const [session, setSession] = useState<z.infer<typeof publicSession> | null>(
     null,
   );
@@ -42,36 +43,51 @@ export function Account({
   const [deactivated, setDeactivated] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    function sessionMissing() {
+      setSession(null);
+      setProfile(null);
+      setProfileLoaded(false);
+      endSession?.();
+      router.replace("/login");
+    }
     async function load() {
       try {
         const response = await fetch("/api/auth/get-session", {
           cache: "no-store",
           signal: controller.signal,
         });
+        if (controller.signal.aborted) return;
+        if (response.status === 401) {
+          sessionMissing();
+          return;
+        }
         if (!response.ok) throw new Error("Unavailable");
         const data: unknown = await response.json();
         if (controller.signal.aborted) return;
         if (data === null) {
-          router.replace("/login");
+          sessionMissing();
           return;
         }
         const current = publicSession.parse(data);
         setSession(current);
-        if (current.user.email !== null && !current.user.emailVerified)
+        if (current.user.email !== null && !current.user.emailVerified) {
+          endSession?.();
           throw new Error("Unverified email session");
+        }
         const result = await fetch("/api/auth/profile", {
           cache: "no-store",
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
         if (result.status === 401) {
-          setSession(null);
-          router.replace("/login");
+          sessionMissing();
           return;
         }
+        if (result.status === 403) endSession?.();
         if (!result.ok) throw new Error("Profile unavailable");
         const saved: unknown = await result.json();
         if (controller.signal.aborted) return;
+        if (saved === null) endSession?.();
         setProfile(publicProfile.parse(saved));
         setProfileLoaded(true);
       } catch {
@@ -82,7 +98,7 @@ export function Account({
     }
     void load();
     return () => controller.abort();
-  }, [router]);
+  }, [endSession, router]);
   async function logout() {
     setBusy(true);
     setError(false);

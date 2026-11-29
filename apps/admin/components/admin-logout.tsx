@@ -2,12 +2,16 @@
 
 import { type Locale, messages } from "@freight/i18n";
 import { Alert, AlertDescription, Button, WorkspaceIcon } from "@freight/ui";
-import { useRouter } from "@freight/ui/navigation";
 import { useRef, useState } from "react";
 
-export function AdminLogout({ locale }: { locale: Locale }) {
+export function AdminLogout({
+  locale,
+  onEnded,
+}: {
+  locale: Locale;
+  onEnded: () => void;
+}) {
   const t = messages[locale];
-  const router = useRouter();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<"" | "limited" | "logoutFailed">("");
@@ -29,8 +33,8 @@ export function AdminLogout({ locale }: { locale: Locale }) {
         setFailure(result.status === 429 ? "limited" : "logoutFailed");
         return;
       }
-      router.replace("/login", { locale });
-      router.refresh();
+      onEnded();
+      window.location.replace("/login");
     } catch {
       setFailure("logoutFailed");
     } finally {

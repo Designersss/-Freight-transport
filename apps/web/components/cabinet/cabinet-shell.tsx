@@ -2,7 +2,14 @@
 
 import { type Locale, messages } from "@freight/i18n";
 import { type Theme, type WorkspaceSection, WorkspaceShell } from "@freight/ui";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { saveProfileLocale } from "../web-header";
 import { CabinetAvatar } from "./cabinet-avatar";
 import { CabinetLogout } from "./cabinet-logout";
@@ -16,6 +23,14 @@ const CabinetContext = createContext<CabinetActions | null>(null);
 
 export function useCabinetActions() {
   return useContext(CabinetContext);
+}
+
+export function CabinetAccessDenied() {
+  const endSession = useCabinetActions()?.endSession;
+  useEffect(() => {
+    endSession?.();
+  }, [endSession]);
+  return null;
 }
 
 export function CabinetShell({
@@ -42,13 +57,14 @@ export function CabinetShell({
   const [sessionEnded, setSessionEnded] = useState(false);
   const [photoRevision, setPhotoRevision] = useState(0);
   const [redirecting, setRedirecting] = useState(false);
+  const endSession = useCallback(() => setSessionEnded(true), []);
+  const refreshPhoto = useCallback(() => {
+    setPhotoRevision((value) => value + 1);
+  }, []);
   if (redirecting) return null;
   return (
     <CabinetContext.Provider
-      value={{
-        endSession: () => setSessionEnded(true),
-        refreshPhoto: () => setPhotoRevision((value) => value + 1),
-      }}
+      value={{ endSession, refreshPhoto }}
     >
       <WorkspaceShell
         locale={locale}

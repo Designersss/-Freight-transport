@@ -13,6 +13,7 @@ import {
 } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
+import { CabinetAccessDenied } from "./cabinet-shell";
 
 type Profile = z.infer<typeof publicProfile>;
 type WorkspaceMessage = keyof (typeof messages)["ru"]["workspace"];
@@ -111,6 +112,7 @@ export function CabinetFailure({
   const t = messages[locale].auth;
   return (
     <PageLayout title={messages[locale].workspace.overview}>
+      {denied && <CabinetAccessDenied />}
       <div className="flex max-w-xl flex-col gap-4">
         <Alert variant="destructive">
           <AlertDescription>

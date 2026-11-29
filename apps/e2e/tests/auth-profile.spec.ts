@@ -222,6 +222,22 @@ test("missing email profile never opens obsolete onboarding", async ({
     ).toBeVisible();
     await page.unroute("**/api/auth/profile");
   }
+  let attempts = 0;
+  await page.route("**/api/auth/sign-out", (route) => {
+    attempts++;
+    return attempts === 1
+      ? route.fulfill({ status: 302, headers: { location: "/login" } })
+      : route.fulfill({ json: { success: true } });
+  });
+  const signOut = page.getByRole("button", { name: "Sign out", exact: true });
+  await signOut.click();
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  await expect(signOut).toBeEnabled();
+  await expect(page).toHaveURL(/\/account$/);
+  expect(attempts).toBe(1);
+  await signOut.click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(attempts).toBe(2);
 });
 
 test("username settings handle validation, conflicts and server cooldown", async ({
