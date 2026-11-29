@@ -242,9 +242,14 @@ test("real signup, email ownership, login and session revocation", async ({
   for (const guest of [
     "login",
     "signup",
+    "signup/wait",
+    "signup/confirm",
+    "signup/role",
+    "signup/profile",
+    "signup/username",
+    "signup/telegram",
     "forgot-password",
     "reset-password",
-    "telegram/registration",
   ]) {
     await page.goto(`/${guest}`);
     await expect(page).toHaveURL("/dashboard");
@@ -258,6 +263,7 @@ test("real signup, email ownership, login and session revocation", async ({
     "/cabinet/driver",
     "/cabinet/company-owner",
     "/cabinet/dispatcher",
+    "/telegram/registration",
   ]) {
     const response = await page.goto(obsolete);
     expect(response?.status()).toBe(404);

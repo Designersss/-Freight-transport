@@ -138,6 +138,8 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
   let revision = 0;
   let role: "DRIVER" | null = null;
   let birthDate: string | null = null;
+  let savedUsername: string | null = null;
+  let completions = 0;
   const draft = {
     id: requestId,
     channel: "web",
@@ -151,7 +153,13 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
     companyName: null,
     username: null,
   };
-  const currentDraft = () => ({ ...draft, revision, role, birthDate });
+  const currentDraft = () => ({
+    ...draft,
+    revision,
+    role,
+    birthDate,
+    username: savedUsername,
+  });
   await page.route("**/api/auth/username", (route) =>
     route.fulfill({ json: { available: true } }),
   );
@@ -212,11 +220,26 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
         expect(command.mutation.birthDate).toBe("1998-05-15");
         birthDate = "1998-05-15";
       }
+      if (command.mutation.username !== undefined) {
+        expect(command.mutation.username).toBe("synthetic_driver");
+        savedUsername = "synthetic_driver";
+      }
       revision++;
       return route.fulfill({ json: { draft: currentDraft() } });
     }
     if (command.action === "draft-suggest-username")
       return route.fulfill({ json: { username: "synthetic_driver" } });
+    if (command.action === "draft-complete") {
+      expect(command).toEqual({
+        action: "draft-complete",
+        draftId: draft.id,
+        revision,
+        locale: "en",
+      });
+      expect(savedUsername).toBe("synthetic_driver");
+      completions++;
+      return route.fulfill({ json: { outcome: "created", signedIn: true } });
+    }
     return route.fulfill({ status: 400, json: { code: "INVALID_REQUEST" } });
   });
   await gotoLocalized(page, "/signup", "en");
@@ -288,6 +311,22 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
   await expect(step).toHaveCSS("animation-name", "none");
   await expectAccessible(page);
   await expectNoHorizontalOverflow(page);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page).toHaveURL(/\/signup\/username$/);
+  await expect(username).toHaveValue("synthetic_driver");
+  // Controlled browser: verify the document navigation, not a real session.
+  // Session issuance and grant consumption are covered by HTTP/DB tests.
+  await page.route("**/dashboard", (route) => {
+    expect(route.request().isNavigationRequest()).toBe(true);
+    expect(completions).toBe(1);
+    return route.fulfill({
+      contentType: "text/html",
+      body: "<!doctype html><title>Navigation target</title>",
+    });
+  });
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  expect(completions).toBe(1);
 });
 
 test("Telegram registration reports completion only after a verified receipt", async ({
