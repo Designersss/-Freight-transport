@@ -222,7 +222,9 @@ export function WorkspaceShell({
                   prefetch={false}
                 >
                   <Settings aria-hidden="true" size={16} />
-                  <span className="movaro-workspace-nav-label">{t.settings}</span>
+                  <span className="movaro-workspace-nav-label">
+                    {t.settings}
+                  </span>
                 </Link>
               )}
             </nav>

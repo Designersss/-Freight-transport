@@ -38,9 +38,7 @@ test("administrator uses the isolated admin application and can sign out", async
   await page.getByLabel("Пароль").fill(password);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page).toHaveURL(`${origin}/`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Обзор",
-  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Обзор");
   await expect(page.getByText("Test Administrator")).toBeVisible();
   await expect(
     page.getByRole("main").getByText("Глобальный администратор"),
