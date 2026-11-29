@@ -13,8 +13,7 @@
     "build": "pnpm exec prisma generate && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:deploy": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js migrate deploy",
-    "db:status": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js migrate status",
-    "geography:import": "node --env-file-if-exists=../../.env dist/gar-import-cli.js"
+    "db:status": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js migrate status"
   },
   "dependencies": {
     "@prisma/client": "6.19.0"
