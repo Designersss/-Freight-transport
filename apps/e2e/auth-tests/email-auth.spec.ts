@@ -228,6 +228,39 @@ test("real signup, email ownership, login and session revocation", async ({
     await other.getByRole("button", { name: "Войти", exact: true }).click();
     await expect(other).toHaveURL("http://127.0.0.1:3110/dashboard");
     await expect(other.locator("html")).toHaveAttribute("lang", "en");
+    // Exercise route guards on the separately authenticated second device.
+    // Keep this rapid route matrix independent of the primary profile flow.
+    for (const guest of [
+      "login",
+      "signup",
+      "signup/wait",
+      "signup/confirm",
+      "signup/role",
+      "signup/profile",
+      "signup/username",
+      "signup/telegram",
+      "forgot-password",
+      "reset-password",
+    ]) {
+      await other.goto(`http://127.0.0.1:3110/${guest}`);
+      await expect(other).toHaveURL("http://127.0.0.1:3110/dashboard");
+    }
+    for (const role of ["company-owner", "dispatcher"]) {
+      const denied = await other.request.get(
+        `http://127.0.0.1:3110/api/auth/cabinet/${role}`,
+      );
+      expect(denied.status()).toBe(403);
+    }
+    for (const obsolete of [
+      "/cabinet",
+      "/cabinet/driver",
+      "/cabinet/company-owner",
+      "/cabinet/dispatcher",
+      "/telegram/registration",
+    ]) {
+      const response = await other.goto(`http://127.0.0.1:3110${obsolete}`);
+      expect(response?.status()).toBe(404);
+    }
     // Do not leave an additional session for subsequent revocation assertions.
     const signedOut = await other.request.post(
       "http://127.0.0.1:3110/api/auth/sign-out",
@@ -243,35 +276,6 @@ test("real signup, email ownership, login and session revocation", async ({
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await expect(page).toHaveURL("/dashboard");
-  for (const guest of [
-    "login",
-    "signup",
-    "signup/wait",
-    "signup/confirm",
-    "signup/role",
-    "signup/profile",
-    "signup/username",
-    "signup/telegram",
-    "forgot-password",
-    "reset-password",
-  ]) {
-    await page.goto(`/${guest}`);
-    await expect(page).toHaveURL("/dashboard");
-  }
-  for (const other of ["company-owner", "dispatcher"]) {
-    const denied = await page.request.get(`/api/auth/cabinet/${other}`);
-    expect(denied.status()).toBe(403);
-  }
-  for (const obsolete of [
-    "/cabinet",
-    "/cabinet/driver",
-    "/cabinet/company-owner",
-    "/cabinet/dispatcher",
-    "/telegram/registration",
-  ]) {
-    const response = await page.goto(obsolete);
-    expect(response?.status()).toBe(404);
-  }
   await page.goto("/dashboard");
   await expect(page).toHaveURL("/dashboard");
   await page.getByRole("link", { name: "Настройки аккаунта" }).click();
