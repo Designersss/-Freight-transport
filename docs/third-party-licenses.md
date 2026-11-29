@@ -115,3 +115,15 @@ https://github.com/nodemailer/nodemailer/blob/v10.6.1/LICENSE
 - Сохранить применимые LICENSE и copyright в поставке; фактические
   frozen install, pnpm audit и licenses:check на актуальном head
   остаются обязательными. Политика допуска не изменялась.
+
+## RD-04 — повторный аудит 29.11.2026
+
+На ac7ce40f408be1c6cc301d810ec8e6999fef9d64 сверены 16 package.json: 57 уникальных прямых сторонних зависимостей, все внешние версии закреплены точно, конфликтов прямых версий нет. Оба lockfile, pnpm-workspace.yaml, scripts/license-policy.mjs и scripts/report-licenses.mjs совпадают по Git blob SHA с ref 24223954fd0b6a2f4c334ec88ada6cebcbdc192c. Security job 141101418629 в CI 46184556431 от 28.11.2026: pnpm audit и npm audit — 0 известных уязвимостей, 775 установленных уникальных пакетов (657 workspace), 0 непроверенных лицензий, 7 записей для release review. Это исторические данные; повторный security job на финальном head обязателен, поскольку advisory database меняется независимо от lockfile.
+
+- Проверены отдельные ноябрьские advisories Next.js GHSA-f3mh-rxg3-f5g2 и GHSA-7qx7-33qx-rqx2 (исправления в 16.4.5), Better Auth GHSA-hwq2-v29r-p69r (исправление в 1.7.16). Закреплённые версии 16.4.6 и 1.7.28 вне указанных уязвимых диапазонов. Выборочная сверка не заменяет полный audit.
+- sharp@0.35.5 является серверной runtime-зависимостью packages/storage для обработки загружаемых изображений, а не только инструментом сборки. Допуск libvips 1.3.4 в development policy не означает, что пакет отсутствует в production-образе или разрешён к распространению. До публикации/поставки образов проверить фактическое присутствие и выполнить требования LGPL и third-party notices. Обязательства RD-18 сохраняются.
+- 28.11.2026 вышел sharp 0.35.6 с обновлением нативного набора libvips до 1.3.5 и исправлениями утечек памяти. Upstream поддерживает security fixes для последней версии. Рекомендуется отдельное контролируемое обновление до публичного запуска обработки пользовательских фото: frozen lockfile, review точных новых лицензий/бинарных компонентов, проверка ограничений декодирования, storage/auth integration и повторный audit. Версии и политика допуска в этом проходе не изменялись. Не утверждаем наличие конкретной уязвимости в 0.35.5 только из-за выхода патча.
+
+Источники: https://github.com/advisories/GHSA-f3mh-rxg3-f5g2 ; https://github.com/advisories/GHSA-7qx7-33qx-rqx2 ; https://github.com/better-auth/better-auth/security/advisories/GHSA-hwq2-v29r-p69r ; https://sharp.pixelplumbing.com/changelog/v0.35.6/ ; https://sharp.pixelplumbing.com/security/ ; https://github.com/lovell/sharp-libvips/releases/tag/v1.3.5 .
+
+Локальные pnpm audit, npm audit и licenses:check не запускались: нет подготовленного checkout и закреплённого окружения. Полный security/quality CI на актуальном head остаётся открытым. Инвентаризация образов и SBOM, проверка лицензий фактической поставки и нативных библиотек не заменяются проверкой npm metadata.
