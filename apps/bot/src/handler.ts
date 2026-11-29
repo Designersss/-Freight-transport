@@ -220,10 +220,7 @@ export function createBotHandler(
       },
       z.boolean(),
     );
-    await say(
-      actor,
-      messages.ru[cancelled ? "cancelled" : "unavailable"],
-    );
+    await say(actor, messages.ru[cancelled ? "cancelled" : "unavailable"]);
   }
 
   async function showDraft(actor: Actor, source: Draft): Promise<void> {
