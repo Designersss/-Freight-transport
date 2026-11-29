@@ -128,7 +128,8 @@ body {
 }
 
 .movaro-controls,
-.movaro-language {
+.movaro-language,
+.movaro-header-actions {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -136,6 +137,10 @@ body {
 
 .movaro-controls {
   gap: 12px;
+}
+
+.movaro-header-actions {
+  gap: inherit;
 }
 
 .movaro-language {
@@ -409,6 +414,18 @@ body {
   gap: 8px;
 }
 
+.movaro-workspace-header .movaro-header-error {
+  position: absolute;
+  top: 100%;
+  inset-inline-end: 8px;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+
 .movaro-workspace-header-leading {
   display: flex;
   min-width: 0;
@@ -537,6 +554,7 @@ body {
 
 .movaro-workspace-content {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .movaro-workspace-content .movaro-main {
@@ -583,6 +601,12 @@ body {
   gap: 12px;
 }
 
+.movaro-workspace-popover {
+  max-height: var(--radix-popover-content-available-height);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
 .movaro-workspace-mobile {
   display: none;
 }
@@ -606,15 +630,34 @@ body {
   }
 
   .movaro-workspace-header {
-    grid-template-columns: auto minmax(0, 1fr);
-    padding: 0 10px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+    padding-bottom: 0;
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    gap: 4px;
   }
 
   .movaro-workspace-header .movaro-wordmark {
+    grid-column: 2;
+    grid-row: 1;
     font-size: 15px;
   }
 
   .movaro-workspace-header .movaro-controls {
+    display: contents;
+  }
+
+  .movaro-workspace-header .movaro-language {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .movaro-workspace-header .movaro-header-actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
     gap: 4px;
   }
 
@@ -634,7 +677,10 @@ body {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    padding-top: 6px;
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    padding-left: max(8px, env(safe-area-inset-left, 0px));
     border-top: 1px solid var(--border);
     background: var(--card);
   }
@@ -664,6 +710,13 @@ body {
 
   .movaro-workspace-header .movaro-language button {
     min-width: 28px;
+    min-height: 32px;
+  }
+}
+
+@media (max-width: 360px) {
+  .movaro-workspace-stats {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

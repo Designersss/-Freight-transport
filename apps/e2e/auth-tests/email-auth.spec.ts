@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { ingressHeaders } from "./ingress-headers";
+import { checkWorkspaceMobile } from "./workspace-mobile";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.10") });
 
@@ -205,6 +206,7 @@ test("real signup, email ownership, login and session revocation", async ({
     page.getByRole("button", { name: "Развернуть меню" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Развернуть меню" }).click();
+  await checkWorkspaceMobile(page);
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page).toHaveURL("/dashboard");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");

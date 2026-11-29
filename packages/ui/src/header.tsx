@@ -107,25 +107,30 @@ export function Header({
           ))}
         </fieldset>
         {localeError && (
-          <span role="alert" className="text-xs text-destructive">
+          <span
+            role="alert"
+            className="movaro-header-error text-xs text-destructive"
+          >
             {t("languageSaveFailed")}
           </span>
         )}
-        <Button
-          aria-label={t("theme")}
-          aria-pressed={theme === "light"}
-          variant="outline"
-          size="icon"
-          onClick={changeTheme}
-          type="button"
-        >
-          {theme === "dark" ? (
-            <Moon aria-hidden="true" size={16} />
-          ) : (
-            <Sun aria-hidden="true" size={16} />
-          )}
-        </Button>
-        {trailing}
+        <div className="movaro-header-actions">
+          <Button
+            aria-label={t("theme")}
+            aria-pressed={theme === "light"}
+            variant="outline"
+            size="icon"
+            onClick={changeTheme}
+            type="button"
+          >
+            {theme === "dark" ? (
+              <Moon aria-hidden="true" size={16} />
+            ) : (
+              <Sun aria-hidden="true" size={16} />
+            )}
+          </Button>
+          {trailing}
+        </div>
       </div>
     </header>
   );
