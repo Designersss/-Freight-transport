@@ -324,6 +324,12 @@ export function SignupWizard({
       verificationWork.current = null;
       setVerificationFinished(false);
       credentials.setValue("email", parsed.data.email);
+      if (step === "email") {
+        profile.reset(emptyProfile);
+        names.reset({ username: "" });
+        manuallyEdited.current = false;
+        setAvailability(null);
+      }
       // Do not carry a password across a new email proof or browser reload.
       credentials.resetField("password");
       go("waiting");

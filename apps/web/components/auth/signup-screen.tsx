@@ -19,7 +19,9 @@ export function SignupScreenProvider({
   screen: ReactNode;
   children: ReactNode;
 }) {
-  return <ScreenContext.Provider value={screen}>{children}</ScreenContext.Provider>;
+  return (
+    <ScreenContext.Provider value={screen}>{children}</ScreenContext.Provider>
+  );
 }
 
 export function SignupPending({

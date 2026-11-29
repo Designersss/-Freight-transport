@@ -116,6 +116,14 @@ test("registration wizard preserves profile after conflict and network failure",
   await page.getByLabel("Date of birth").pressSequentially("05151998");
   await expect(page.getByLabel("Date of birth")).toHaveValue("05/15/1998");
   await expect(page.getByLabel("Company name")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/signup\/role$/);
+  await expect(heading).toHaveText("Choose your role");
+  await page.goForward();
+  await expect(page).toHaveURL(/\/signup\/profile$/);
+  await expect(first).toHaveValue("Test");
+  await expect(last).toHaveValue("User");
+  await expect(page.getByLabel("Date of birth")).toHaveValue("05/15/1998");
   await back.click();
   await page.getByRole("button", { name: /^Dispatcher / }).click();
   await expect(first).toHaveValue("Test");

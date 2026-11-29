@@ -46,8 +46,8 @@ import {
   isProfileStep,
   type ProfileStep,
   profileSteps,
-  signupPaths,
   type SignupStep,
+  signupPaths,
 } from "./signup-routes";
 import { SignupPending, SignupScreenProvider } from "./signup-screen";
 import { useUsernameAvailability } from "./use-username-availability";
@@ -199,9 +199,10 @@ export function TelegramRegistration({
     if (target) router.replace(signupPaths[target], { locale });
   }, [target, locale, router]);
 
-  const screen = target || state === "loading" ? (
-    <SignupPending locale={locale} step={step} />
-  ) : state === "ready" && draft ? (
+  const screen =
+    target || state === "loading" ? (
+      <SignupPending locale={locale} step={step} />
+    ) : state === "ready" && draft ? (
       <TelegramDraftForm
         key={`${draft.id}:${draft.revision}`}
         locale={locale}
@@ -230,32 +231,30 @@ export function TelegramRegistration({
           setState("created");
         }}
       />
-  ) : (
-    <AuthPanel
-      title={t.telegramBotDraft}
-      description={t.signupProfileDescription}
-    >
-      <div className="flex flex-col gap-3">
-          <>
-            <Alert variant={state === "created" ? "default" : "destructive"}>
-              <AlertDescription>
-                {state === "created"
-                  ? t.telegramBotRegistered
-                  : t.telegramBotReturnError}
-              </AlertDescription>
-            </Alert>
-            {state === "error" && (
-              <Button variant="outline" onClick={() => void load()}>
-                {t.retry}
-              </Button>
-            )}
-            <Button asChild size="lg">
-              <Link href="/login">{t.telegramLogin}</Link>
+    ) : (
+      <AuthPanel
+        title={t.telegramBotDraft}
+        description={t.signupProfileDescription}
+      >
+        <div className="flex flex-col gap-3">
+          <Alert variant={state === "created" ? "default" : "destructive"}>
+            <AlertDescription>
+              {state === "created"
+                ? t.telegramBotRegistered
+                : t.telegramBotReturnError}
+            </AlertDescription>
+          </Alert>
+          {state === "error" && (
+            <Button variant="outline" onClick={() => void load()}>
+              {t.retry}
             </Button>
-          </>
-      </div>
-    </AuthPanel>
-  );
+          )}
+          <Button asChild size="lg">
+            <Link href="/login">{t.telegramLogin}</Link>
+          </Button>
+        </div>
+      </AuthPanel>
+    );
   return (
     <SignupScreenProvider screen={screen}>{children}</SignupScreenProvider>
   );

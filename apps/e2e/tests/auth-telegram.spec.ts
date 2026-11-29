@@ -134,6 +134,9 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
   const proof = "b".repeat(43);
   const deepLink = "a".repeat(43);
   let confirmed = false;
+  let revision = 0;
+  let role: "DRIVER" | null = null;
+  let birthDate: string | null = null;
   const draft = {
     id: requestId,
     channel: "web",
@@ -147,6 +150,10 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
     companyName: null,
     username: null,
   };
+  const currentDraft = () => ({ ...draft, revision, role, birthDate });
+  await page.route("**/api/auth/username", (route) =>
+    route.fulfill({ json: { available: true } }),
+  );
   await page.route("**/api/auth/telegram/status", (route) =>
     route.fulfill({ json: { enabled: true } }),
   );
@@ -184,11 +191,30 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
       });
     }
     if (command.action === "draft-find")
-      return route.fulfill({ json: { draft } });
+      return route.fulfill({ json: { draft: currentDraft() } });
     if (command.action === "draft-state") {
       expect(command.draftId).toBe(draft.id);
-      return route.fulfill({ json: { draft, completed: false } });
+      return route.fulfill({
+        json: { draft: currentDraft(), completed: false },
+      });
     }
+    if (command.action === "draft-update") {
+      expect(command.draftId).toBe(draft.id);
+      expect(command.mutation.revision).toBe(revision);
+      expect(command.mutation.action).toBe("edit");
+      if (command.mutation.role !== undefined) {
+        expect(command.mutation.role).toBe("DRIVER");
+        role = "DRIVER";
+      }
+      if (command.mutation.birthDate !== undefined) {
+        expect(command.mutation.birthDate).toBe("1998-05-15");
+        birthDate = "1998-05-15";
+      }
+      revision++;
+      return route.fulfill({ json: { draft: currentDraft() } });
+    }
+    if (command.action === "draft-suggest-username")
+      return route.fulfill({ json: { username: "synthetic_driver" } });
     return route.fulfill({ status: 400, json: { code: "INVALID_REQUEST" } });
   });
   await gotoLocalized(page, "/signup", "en");
@@ -223,6 +249,25 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
   expect(confirmed).toBe(true);
   await expectAccessible(page);
   await expectNoHorizontalOverflow(page);
+  await page.getByRole("button", { name: /^Driver / }).click();
+  await expect(page).toHaveURL(/\/signup\/profile$/);
+  await expect(page.getByLabel("First name", { exact: true })).toHaveValue(
+    "Synthetic",
+  );
+  await page.reload();
+  await expect(page).toHaveURL(/\/signup\/profile$/);
+  await expect(page.getByLabel("Last name", { exact: true })).toHaveValue(
+    "Driver",
+  );
+  await page.getByLabel("Date of birth").pressSequentially("05151998");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page).toHaveURL(/\/signup\/username$/);
+  await expect(page.getByLabel("Username", { exact: true })).toHaveValue(
+    "synthetic_driver",
+  );
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/signup\/profile$/);
+  await expect(page.getByLabel("Date of birth")).toHaveValue("05/15/1998");
 });
 
 test("Telegram registration reports completion only after a verified receipt", async ({
