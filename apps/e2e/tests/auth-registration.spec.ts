@@ -223,9 +223,9 @@ test("email confirmation displays its own loading state before verification", as
       "Verifying your email…",
     );
     await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Confirm email" })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByRole("button", { name: "Confirm email" }),
+    ).toHaveCount(0);
   } finally {
     release();
   }

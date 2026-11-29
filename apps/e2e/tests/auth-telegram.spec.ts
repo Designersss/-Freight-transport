@@ -386,9 +386,9 @@ test("Telegram return shows one confirmation status while proof is checked", asy
     await expect(
       page.getByText("Подтвердите действие в Telegram", { exact: true }),
     ).toHaveCount(0);
-    await expect(
-      page.getByText("Выполняется…", { exact: true }),
-    ).toHaveCount(0);
+    await expect(page.getByText("Выполняется…", { exact: true })).toHaveCount(
+      0,
+    );
     await expectAccessible(page);
     await expectNoHorizontalOverflow(page);
   } finally {

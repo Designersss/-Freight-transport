@@ -8,4 +8,3 @@ export const cabinetApiPaths = {
   DISPATCHER: "/cabinet/dispatcher",
   DRIVER: "/cabinet/driver",
 } as const satisfies Record<Role, string>;
-

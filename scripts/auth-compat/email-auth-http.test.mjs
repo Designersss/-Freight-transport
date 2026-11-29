@@ -235,7 +235,11 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       simultaneous.filter((result) => result.statusCode === 429).length,
       4,
     );
-    const verification = await mailLink(mailOrigin, email, "/signup/confirm#token=");
+    const verification = await mailLink(
+      mailOrigin,
+      email,
+      "/signup/confirm#token=",
+    );
     assert.equal(verification.origin, webOrigin);
     assert.equal(verification.pathname, "/signup/confirm");
     assert.equal(verification.search, "");
@@ -330,11 +334,16 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     assert.deepEqual(complete.json(), { success: true, signedIn: true });
     const autoCookies = complete.headers["set-cookie"];
     assert.ok(autoCookies);
-    const autoCookie = (Array.isArray(autoCookies) ? autoCookies : [autoCookies])
+    const autoCookie = (
+      Array.isArray(autoCookies) ? autoCookies : [autoCookies]
+    )
       .map((value) => value.split(";")[0])
       .join("; ");
     assert.match(autoCookie, /session_token=/);
-    assert.equal((await get(`${base}/get-session`, autoCookie)).json().user.emailVerified, true);
+    assert.equal(
+      (await get(`${base}/get-session`, autoCookie)).json().user.emailVerified,
+      true,
+    );
     assert.equal((await get(`${base}/get-session`)).json(), null);
     const login = await post("/sign-in/email", creds);
     assert.equal(login.statusCode, 200);

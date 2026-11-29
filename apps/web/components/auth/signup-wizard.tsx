@@ -71,7 +71,11 @@ function post(path: string, data: unknown, signal?: AbortSignal) {
 type EmailVerification =
   | { email: string }
   | {
-      failure: "invalidLink" | "registrationExisting" | "limited" | "unavailable";
+      failure:
+        | "invalidLink"
+        | "registrationExisting"
+        | "limited"
+        | "unavailable";
     };
 
 async function verifyEmailProof(token: string): Promise<EmailVerification> {

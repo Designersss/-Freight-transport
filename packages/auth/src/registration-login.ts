@@ -11,7 +11,8 @@ import type { CredentialLogin } from "./credential-login.js";
 
 // Never populated from an HTTP payload: only successful email registration
 // may authorize this internal session issuance.
-export const registrationLoginContext = new AsyncLocalStorage<CredentialLogin>();
+export const registrationLoginContext =
+  new AsyncLocalStorage<CredentialLogin>();
 
 export function createRegistrationLoginPlugin(
   webOrigin: string,
@@ -34,7 +35,7 @@ export function createRegistrationLoginPlugin(
             throw new APIError("FORBIDDEN", { code: "AUTH_REQUEST_FAILED" });
           const adapter = ctx.context.internalAdapter;
           const user = await adapter.findUserById(proof.userId);
-          if (!user || !user.emailVerified || user.email !== proof.email)
+          if (!user?.emailVerified || user.email !== proof.email)
             throw new APIError("FORBIDDEN", { code: "AUTH_REQUEST_FAILED" });
           const session = await adapter.createSession(user.id);
           if (!session)

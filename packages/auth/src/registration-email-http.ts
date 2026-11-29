@@ -22,11 +22,11 @@ import {
   registrationBrowserCookie,
   resendRegistrationEmailProof,
 } from "./registration-email-proof.js";
-import { registrationLoginContext } from "./registration-login.js";
 import {
   createRegistrationEmailToken,
   registrationEmailProofHash,
 } from "./registration-email-token.js";
+import { registrationLoginContext } from "./registration-login.js";
 
 async function emailOwner(pool: Pool, email: string) {
   const result = await pool.query<{ id: string }>(
