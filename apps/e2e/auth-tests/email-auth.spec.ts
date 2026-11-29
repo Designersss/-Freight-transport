@@ -105,6 +105,7 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Подтверждение почты",
   );
+  await expect(page).toHaveURL("/signup/wait");
   const blocked = await page.request.post("/api/auth/sign-in/email", {
     headers: { origin: new URL(page.url()).origin },
     data: { email, password },
@@ -146,13 +147,13 @@ test("real signup, email ownership, login and session revocation", async ({
   } catch {
     throw new Error("Verification navigation failed");
   }
-  await expect(page).toHaveURL("/signup/confirm");
+  await expect(page).toHaveURL("/signup/role");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page).toHaveURL("/signup/confirm");
+  await expect(page).toHaveURL("/signup/role");
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-  await expect(page).toHaveURL("/signup/confirm");
+  await expect(page).toHaveURL("/signup/role");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Выберите роль",
   );
@@ -161,11 +162,13 @@ test("real signup, email ownership, login and session revocation", async ({
   expect(await proofSession.json()).toBeNull();
   const next = page.getByRole("button", { name: "Продолжить", exact: true });
   await page.getByRole("button", { name: /^Водитель / }).click();
+  await expect(page).toHaveURL("/signup/profile");
   await page.getByLabel("Имя", { exact: true }).fill("Test");
   await page.getByLabel("Фамилия", { exact: true }).fill("Driver");
   await page.getByLabel("Дата рождения").fill("15.05.1998");
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
   await next.click();
+  await expect(page).toHaveURL("/signup/username");
   const initialUsername = page.getByLabel("Username", { exact: true });
   await expect(initialUsername).toHaveValue("test_driver");
   const registeredUsername = `driver_${randomBytes(8).toString("hex")}`;

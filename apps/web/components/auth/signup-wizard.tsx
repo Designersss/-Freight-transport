@@ -29,9 +29,10 @@ import {
   Spinner,
 } from "@freight/ui";
 import { Link, useRouter } from "@freight/ui/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
+import { rememberTelegramDraftId } from "../../lib/telegram-browser";
 import { AuthPanel } from "./auth-panel";
 import {
   emptyProfile,
@@ -41,6 +42,13 @@ import {
   validateProfile,
 } from "./profile-fields";
 
+import {
+  type EmailStep,
+  isProfileStep,
+  profileSteps,
+  signupPaths,
+} from "./signup-routes";
+import { SignupPending, SignupScreenProvider } from "./signup-screen";
 import { TelegramButton } from "./telegram-button";
 import { useProofFragment } from "./use-proof-fragment";
 import { useUsernameAvailability } from "./use-username-availability";
@@ -48,9 +56,12 @@ import { UsernameAvailability } from "./username-availability";
 
 type Credentials = { email: string; password: string };
 type UsernameValues = { username: string };
-type Step = "email" | "confirmation" | "role" | "profile" | "username";
-const emailSteps: Step[] = ["role", "profile", "username"];
-const registrationOrder: Step[] = ["email", "confirmation", ...emailSteps];
+const registrationOrder: EmailStep[] = [
+  "email",
+  "waiting",
+  "confirmation",
+  ...profileSteps,
+];
 const suggestionResponse = z.object({ username: usernameInput });
 const successResponse = z.object({ success: z.literal(true) });
 const completionResponse = successResponse.extend({ signedIn: z.boolean() });
@@ -93,20 +104,21 @@ async function verifyEmailProof(token: string): Promise<EmailVerification> {
 
 export function SignupWizard({
   locale,
-  confirmEntry = false,
+  step,
+  children,
 }: {
   locale: Locale;
-  confirmEntry?: boolean;
+  step: EmailStep;
+  children: ReactNode;
 }) {
   const t = messages[locale].auth;
   const router = useRouter();
   const captureFragment = useProofFragment();
-  const [step, setStep] = useState<Step>(
-    confirmEntry ? "confirmation" : "email",
-  );
+  const confirmEntry = step === "confirmation";
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
   const [telegramPending, setTelegramPending] = useState(false);
-  const [confirmationBusy, setConfirmationBusy] = useState(confirmEntry);
+  const [verificationFinished, setVerificationFinished] = useState(false);
+  const confirmationBusy = confirmEntry && !verificationFinished;
   const [verificationAttempt, setVerificationAttempt] = useState(0);
   const verificationWork = useRef<{
     attempt: number;
@@ -114,7 +126,8 @@ export function SignupWizard({
   } | null>(null);
   const proof = useRef("");
   const confirmed = useRef(false);
-  const steps = emailSteps;
+  const profileValidated = useRef(false);
+  const steps = profileSteps;
   const [failure, setFailure] = useState<AuthFeedback>("");
   const heading = useRef<HTMLHeadingElement>(null);
   const inFlight = useRef(false);
@@ -146,9 +159,10 @@ export function SignupWizard({
     username,
     step === "username" && !busy && !usernameError,
   );
-  const stepIndex = steps.indexOf(step) + 1;
+  const stepIndex = isProfileStep(step) ? steps.indexOf(step) + 1 : 0;
   const title = {
     email: t.signupTitle,
+    waiting: t.verificationTitle,
     confirmation: confirmationBusy
       ? t.registrationChecking
       : t.verificationTitle,
@@ -158,7 +172,8 @@ export function SignupWizard({
   }[step];
   const description = {
     email: t.signupDescription,
-    confirmation: confirmEntry ? undefined : t.registrationEmailSent,
+    waiting: t.registrationEmailSent,
+    confirmation: undefined,
     role: t.roleDescription,
     profile: t.signupProfileDescription,
     username: t.usernameDescription,
@@ -184,12 +199,13 @@ export function SignupWizard({
     }
     void verificationWork.current.result.then((result) => {
       if (!active) return;
-      setConfirmationBusy(false);
+      setVerificationFinished(true);
       if ("email" in result) {
         credentials.setValue("email", result.email);
         confirmed.current = true;
+        rememberTelegramDraftId(null);
         setDirection("forward");
-        setStep("role");
+        router.replace(signupPaths.role, { locale });
       } else {
         if (
           result.failure === "invalidLink" ||
@@ -207,6 +223,8 @@ export function SignupWizard({
     confirmationBusy,
     confirmEntry,
     credentials,
+    locale,
+    router,
     step,
     verificationAttempt,
   ]);
@@ -226,14 +244,31 @@ export function SignupWizard({
     if (element?.textContent === title) element.focus();
   }, [title]);
 
-  function go(next: Step) {
+  const missingStep: EmailStep | null =
+    step === "waiting" && !credentials.getValues("email")
+      ? "email"
+      : isProfileStep(step) && !confirmed.current
+        ? "email"
+        : (step === "profile" || step === "username") &&
+            !profile.getValues("role")
+          ? "role"
+          : step === "username" && !profileValidated.current
+            ? "profile"
+            : confirmEntry && confirmed.current
+              ? "role"
+              : null;
+  useEffect(() => {
+    if (missingStep) router.replace(signupPaths[missingStep], { locale });
+  }, [missingStep, locale, router]);
+
+  function go(next: EmailStep) {
     setFailure("");
     setDirection(
       registrationOrder.indexOf(next) < registrationOrder.indexOf(step)
         ? "backward"
         : "forward",
     );
-    setStep(next);
+    router.push(signupPaths[next], { locale });
   }
 
   function validateCredentials(values: Credentials) {
@@ -275,7 +310,7 @@ export function SignupWizard({
       const response = await post("registration/email/start", parsed.data);
       const data: unknown = await response.json().catch(() => null);
       if (!response.ok || !successResponse.safeParse(data).success) {
-        if (response.status === 400 && step === "confirmation") {
+        if (response.status === 400 && step === "waiting") {
           restartEmail();
           setFailure("invalidLink");
           return;
@@ -285,10 +320,13 @@ export function SignupWizard({
       }
       proof.current = "";
       confirmed.current = false;
+      profileValidated.current = false;
+      verificationWork.current = null;
+      setVerificationFinished(false);
       credentials.setValue("email", parsed.data.email);
       // Do not carry a password across a new email proof or browser reload.
       credentials.resetField("password");
-      go("confirmation");
+      go("waiting");
     } catch {
       setFailure("unavailable");
     } finally {
@@ -299,19 +337,22 @@ export function SignupWizard({
   function retryVerification() {
     if (!proof.current || confirmationBusy) return;
     setFailure("");
-    setConfirmationBusy(true);
+    setVerificationFinished(false);
     setVerificationAttempt((attempt) => attempt + 1);
   }
 
   function restartEmail() {
     proof.current = "";
     confirmed.current = false;
+    profileValidated.current = false;
+    verificationWork.current = null;
+    setVerificationFinished(false);
     credentials.reset({ email: credentials.getValues("email"), password: "" });
     profile.reset(emptyProfile);
     names.reset({ username: "" });
     manuallyEdited.current = false;
     setAvailability(null);
-    go(confirmEntry ? "confirmation" : "email");
+    go("email");
   }
 
   async function advanceProfile(values: ProfileValues) {
@@ -319,6 +360,7 @@ export function SignupWizard({
     setFailure("");
     const parsed = validateProfile(values, profile);
     if (!parsed) return;
+    profileValidated.current = true;
     if (manuallyEdited.current) {
       go("username");
       return;
@@ -431,11 +473,12 @@ export function SignupWizard({
   function back() {
     if (step === "username") go("profile");
     else if (step === "profile") go("role");
-    else if (confirmEntry) router.replace("/signup", { locale });
-    else if (step === "confirmation") restartEmail();
+    else restartEmail();
   }
 
-  return (
+  const screen = missingStep ? (
+    <SignupPending locale={locale} step={step} />
+  ) : (
     <AuthPanel
       title={title}
       {...(description ? { description } : {})}
@@ -521,7 +564,7 @@ export function SignupWizard({
             onPendingChange={setTelegramPending}
           />
         )}
-        {step === "confirmation" && (
+        {(step === "confirmation" || step === "waiting") && (
           <div className="flex flex-col gap-4">
             {confirmEntry ? (
               confirmationBusy ? (
@@ -564,6 +607,7 @@ export function SignupWizard({
                 disabled={busy}
                 onSelect={() => {
                   profile.setValue("role", role);
+                  profileValidated.current = false;
                   profile.clearErrors("role");
                   go("profile");
                 }}
@@ -659,5 +703,8 @@ export function SignupWizard({
         </Link>
       </div>
     </AuthPanel>
+  );
+  return (
+    <SignupScreenProvider screen={screen}>{children}</SignupScreenProvider>
   );
 }

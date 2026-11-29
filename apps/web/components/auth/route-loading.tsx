@@ -12,11 +12,15 @@ type AuthTitle = keyof Pick<
   | "forgotTitle"
   | "loginTitle"
   | "registrationChecking"
+  | "roleTitle"
   | "resetTitle"
   | "signupTitle"
+  | "signupProfileTitle"
   | "telegramBotDraft"
   | "telegramBotReturn"
   | "telegramBotTitle"
+  | "usernameTitle"
+  | "verificationTitle"
 >;
 
 export async function RouteLoading({ title }: { title: AuthTitle }) {

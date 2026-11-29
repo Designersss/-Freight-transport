@@ -17,8 +17,14 @@ import {
   Input,
   RoleOption,
 } from "@freight/ui";
-import { Link } from "@freight/ui/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useRouter } from "@freight/ui/navigation";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import {
@@ -36,11 +42,18 @@ import {
   roles,
   validateProfile,
 } from "./profile-fields";
+import {
+  isProfileStep,
+  type ProfileStep,
+  profileSteps,
+  signupPaths,
+  type SignupStep,
+} from "./signup-routes";
+import { SignupPending, SignupScreenProvider } from "./signup-screen";
 import { useUsernameAvailability } from "./use-username-availability";
 import { UsernameAvailability } from "./username-availability";
 
 type Draft = z.infer<typeof telegramDraftSchema>;
-type Step = "role" | "profile" | "username";
 
 const completionResponse = z.discriminatedUnion("outcome", [
   z.strictObject({ outcome: z.literal("created"), signedIn: z.boolean() }),
@@ -49,7 +62,7 @@ const completionResponse = z.discriminatedUnion("outcome", [
   }),
 ]);
 
-function initialStep(draft: Draft): Step {
+function initialStep(draft: Draft): ProfileStep {
   if (!draft.role) return "role";
   if (
     !draft.firstName ||
@@ -61,8 +74,18 @@ function initialStep(draft: Draft): Step {
   return "username";
 }
 
-export function TelegramRegistration({ locale }: { locale: Locale }) {
+export function TelegramRegistration({
+  locale,
+  step,
+  children,
+}: {
+  locale: Locale;
+  step: SignupStep;
+  children: ReactNode;
+}) {
   const t = messages[locale].auth;
+  const router = useRouter();
+  const mayFindDraft = useRef(step === "telegram");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [draftFailure, setDraftFailure] = useState<AuthFeedback>("");
   const [state, setState] = useState<"loading" | "ready" | "error" | "created">(
@@ -77,6 +100,10 @@ export function TelegramRegistration({ locale }: { locale: Locale }) {
     try {
       if (mutating.current) return;
       const id = knownDraftId.current ?? readTelegramDraftId();
+      if (!id && !mayFindDraft.current) {
+        setState("ready");
+        return;
+      }
       const previous = id
         ? await telegramBrowserRequest(
             { action: "draft-state", draftId: id },
@@ -145,11 +172,40 @@ export function TelegramRegistration({ locale }: { locale: Locale }) {
     };
   }, [state, draft, busy, load]);
 
-  if (state === "ready" && draft)
-    return (
+  const requested = isProfileStep(step) ? step : null;
+  const available = draft ? initialStep(draft) : null;
+  const target: SignupStep | null =
+    state === "loading"
+      ? null
+      : state === "created"
+        ? step === "telegram"
+          ? null
+          : "telegram"
+        : !draft
+          ? requested
+            ? "email"
+            : null
+          : draft.channel === "bot"
+            ? step === "telegram"
+              ? null
+              : "telegram"
+            : available &&
+                (!requested ||
+                  profileSteps.indexOf(requested) >
+                    profileSteps.indexOf(available))
+              ? available
+              : null;
+  useEffect(() => {
+    if (target) router.replace(signupPaths[target], { locale });
+  }, [target, locale, router]);
+
+  const screen = target || state === "loading" ? (
+    <SignupPending locale={locale} step={step} />
+  ) : state === "ready" && draft ? (
       <TelegramDraftForm
         key={`${draft.id}:${draft.revision}`}
         locale={locale}
+        step={requested ?? initialStep(draft)}
         draft={draft}
         initialFailure={draftFailure}
         onBusyChange={(value) => {
@@ -174,17 +230,12 @@ export function TelegramRegistration({ locale }: { locale: Locale }) {
           setState("created");
         }}
       />
-    );
-
-  return (
+  ) : (
     <AuthPanel
       title={t.telegramBotDraft}
       description={t.signupProfileDescription}
     >
       <div className="flex flex-col gap-3">
-        {state === "loading" ? (
-          <p role="status">{t.submitting}</p>
-        ) : (
           <>
             <Alert variant={state === "created" ? "default" : "destructive"}>
               <AlertDescription>
@@ -202,14 +253,17 @@ export function TelegramRegistration({ locale }: { locale: Locale }) {
               <Link href="/login">{t.telegramLogin}</Link>
             </Button>
           </>
-        )}
       </div>
     </AuthPanel>
+  );
+  return (
+    <SignupScreenProvider screen={screen}>{children}</SignupScreenProvider>
   );
 }
 
 function TelegramDraftForm({
   locale,
+  step,
   draft,
   initialFailure,
   onBusyChange,
@@ -218,6 +272,7 @@ function TelegramDraftForm({
   onCreated,
 }: {
   locale: Locale;
+  step: ProfileStep;
   draft: Draft;
   initialFailure: AuthFeedback;
   onBusyChange: (busy: boolean) => void;
@@ -226,7 +281,7 @@ function TelegramDraftForm({
   onCreated: (signedIn: boolean) => void;
 }) {
   const t = messages[locale].auth;
-  const [step, setStep] = useState<Step>(() => initialStep(draft));
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(initialFailure);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -330,7 +385,10 @@ function TelegramDraftForm({
       revision: draft.revision,
       role,
     });
-    if (next) onChanged(next);
+    if (next) {
+      onChanged(next);
+      router.push(signupPaths.profile, { locale });
+    }
   }
 
   async function saveProfile(values: ProfileValues) {
@@ -341,7 +399,10 @@ function TelegramDraftForm({
       revision: draft.revision,
       ...valid,
     });
-    if (next) onChanged(next);
+    if (next) {
+      onChanged(next);
+      router.push(signupPaths.username, { locale });
+    }
   }
 
   async function complete(values: { username: string }) {
@@ -527,7 +588,12 @@ function TelegramDraftForm({
           <Button
             variant="ghost"
             disabled={busy}
-            onClick={() => setStep(step === "username" ? "profile" : "role")}
+            onClick={() =>
+              router.push(
+                step === "username" ? signupPaths.profile : signupPaths.role,
+                { locale },
+              )
+            }
           >
             {t.back}
           </Button>
