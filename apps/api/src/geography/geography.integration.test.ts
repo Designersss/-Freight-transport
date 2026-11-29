@@ -103,20 +103,16 @@ describe("Geography database constraints", () => {
 
   it("searches only active regions and treats wildcards literally", async () => {
     const prefix = randomUUID();
-    const createRegion = (
-      name: string,
-      active = true,
-      countryCode = "RU",
-    ) =>
+    const createRegion = (name: string, active = true, countryCode = "RU") =>
       client.region.create({
         data: { source, sourceId: randomUUID(), countryCode, name, active },
       });
-    const wanted = await createRegion(prefix + " Рязань_");
-    await createRegion(prefix + " РязаньX");
-    await createRegion(prefix + " Рязань_", false);
-    await createRegion(prefix + " Рязань_", true, "BY");
+    const wanted = await createRegion(`${prefix} Рязань_`);
+    await createRegion(`${prefix} РязаньX`);
+    await createRegion(`${prefix} Рязань_`, false);
+    await createRegion(`${prefix} Рязань_`, true, "BY");
 
-    const result = await searchActiveRegions(client, prefix + " рязань_");
+    const result = await searchActiveRegions(client, `${prefix} рязань_`);
     expect(result).toEqual({
       items: [{ id: wanted.id, name: wanted.name, countryCode: "RU" }],
       hasMore: false,
@@ -156,7 +152,7 @@ describe("Geography database constraints", () => {
     await client.locality.createMany({
       data: [
         ...Array.from({ length: 51 }, (_, index) =>
-          data(region.id, "Город " + String(index).padStart(2, "0")),
+          data(region.id, `Город ${String(index).padStart(2, "0")}`),
         ),
         data(region.id, "Город hidden", false),
         data(other.id, "Город other"),
@@ -179,8 +175,8 @@ describe("Geography database constraints", () => {
       items: [],
       hasMore: false,
     });
-    await expect(
-      searchActiveLocalities(client, "invalid"),
-    ).rejects.toThrow("Invalid geography region");
+    await expect(searchActiveLocalities(client, "invalid")).rejects.toThrow(
+      "Invalid geography region",
+    );
   });
 });
