@@ -60,10 +60,7 @@ export function CabinetShell({
         roleLabel={roleLabel}
         avatar={<CabinetAvatar key={photoRevision} initials={initials} />}
         accountAction={
-          <CabinetLogout
-            locale={locale}
-            onEnded={() => setRedirecting(true)}
-          />
+          <CabinetLogout locale={locale} onEnded={() => setRedirecting(true)} />
         }
         sections={sections}
         saveLocale={saveProfileLocale}

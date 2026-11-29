@@ -1,8 +1,7 @@
 "use client";
 
 import { type Locale, messages } from "@freight/i18n";
-import { Button } from "@freight/ui";
-import { LogOut } from "lucide-react";
+import { Button, WorkspaceIcon } from "@freight/ui";
 import { useState } from "react";
 import { requestSignOut } from "../../lib/sign-out";
 
@@ -39,7 +38,7 @@ export function CabinetLogout({
         disabled={busy}
         onClick={() => void logout()}
       >
-        <LogOut aria-hidden="true" />
+        <WorkspaceIcon name="logout" />
         {busy ? t.submitting : t.logout}
       </Button>
       {failed && (

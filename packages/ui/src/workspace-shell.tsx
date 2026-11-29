@@ -10,6 +10,7 @@ import {
   House,
   Inbox,
   Lock,
+  LogOut,
   Menu,
   PanelLeft,
   Settings,
@@ -32,6 +33,7 @@ const icons = {
   company: Building2,
   equipment: Truck,
   inbox: Inbox,
+  logout: LogOut,
   requests: ClipboardList,
   users: Users,
   wallet: Wallet,
@@ -104,9 +106,7 @@ export function WorkspaceShell({
           variant="ghost"
           size="sm"
         >
-          <span className="movaro-workspace-avatar">
-            {avatar ?? initials}
-          </span>
+          <span className="movaro-workspace-avatar">{avatar ?? initials}</span>
           <ChevronDown aria-hidden="true" size={14} />
         </Button>
       </PopoverTrigger>
