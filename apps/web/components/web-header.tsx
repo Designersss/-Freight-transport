@@ -2,42 +2,50 @@
 
 import type { Locale } from "@freight/i18n";
 import { Header, type Theme } from "@freight/ui";
+import { usePathname } from "@freight/ui/navigation";
+
+export async function saveProfileLocale(language: Locale) {
+  const response = await fetch("/api/auth/profile/locale", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    redirect: "error",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ locale: language }),
+  });
+  if (response.status === 401) return true;
+  if (!response.ok) return false;
+  const value: unknown = await response.json();
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "locale" in value &&
+    value.locale === language
+  );
+}
 
 export function WebHeader({
   locale,
   initialTheme,
   hasSessionCookie,
+  hideOnDashboard = false,
+  centeredBrand = false,
 }: {
   locale: Locale;
   initialTheme: Theme;
   hasSessionCookie: boolean;
+  hideOnDashboard?: boolean;
+  centeredBrand?: boolean;
 }) {
-  async function saveLocale(language: Locale) {
-    const response = await fetch("/api/auth/profile/locale", {
-      method: "POST",
-      credentials: "same-origin",
-      cache: "no-store",
-      redirect: "error",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ locale: language }),
-    });
-    // An expired session should not prevent a visitor choosing their language.
-    if (response.status === 401) return true;
-    if (!response.ok) return false;
-    const value: unknown = await response.json();
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      "locale" in value &&
-      value.locale === language
-    );
-  }
+  const pathname = usePathname();
+  if (hideOnDashboard && pathname === "/dashboard") return null;
 
   return (
     <Header
       locale={locale}
       initialTheme={initialTheme}
-      {...(hasSessionCookie ? { saveLocale } : {})}
+      centeredBrand={centeredBrand}
+      {...(hasSessionCookie ? { saveLocale: saveProfileLocale } : {})}
     />
   );
 }

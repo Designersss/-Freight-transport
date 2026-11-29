@@ -42,6 +42,7 @@ export default async function RootLayout({ children }: LayoutProps) {
         <UiProvider locale={locale}>
           <SkipLink label={messages[locale].common.skip} />
           <WebHeader
+            hideOnDashboard
             initialTheme={theme}
             locale={locale}
             hasSessionCookie={hasPublicSessionCookie(browserCookies)}

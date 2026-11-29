@@ -148,6 +148,12 @@ test("real signup, email ownership, login and session revocation", async ({
     throw new Error("Verification navigation failed");
   }
   await expect(page).toHaveURL("/signup/role");
+  await expect(page.getByText("Водитель", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Свернуть меню" }).click();
+  await expect(page.getByRole("button", { name: "Развернуть меню" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Развернуть меню" })).toBeVisible();
+  await page.getByRole("button", { name: "Развернуть меню" }).click();
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page).toHaveURL("/signup/role");
@@ -193,7 +199,7 @@ test("real signup, email ownership, login and session revocation", async ({
     user: { email, emailVerified: true },
   });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Кабинет водителя",
+    "Обзор",
   );
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page).toHaveURL("/dashboard");
