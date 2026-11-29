@@ -192,12 +192,12 @@ test("real signup, email ownership, login and session revocation", async ({
   await page.getByLabel("Электронная почта").fill(email);
   await page.getByLabel("Пароль", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
-  await expect(page).toHaveURL("/cabinet/driver");
+  await expect(page).toHaveURL("/dashboard");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Кабинет водителя",
   );
   await page.getByRole("button", { name: "EN", exact: true }).click();
-  await expect(page).toHaveURL("/cabinet/driver");
+  await expect(page).toHaveURL("/dashboard");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   expect(
     await (await page.request.get("/api/auth/profile/locale")).json(),
@@ -211,7 +211,7 @@ test("real signup, email ownership, login and session revocation", async ({
       url: "http://127.0.0.1:3110",
     },
   ]);
-  await page.goto("/cabinet/driver");
+  await page.goto("/dashboard");
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   expect(
     await (await page.request.get("/api/auth/profile/locale")).json(),
@@ -227,7 +227,7 @@ test("real signup, email ownership, login and session revocation", async ({
     await other.getByLabel("Электронная почта").fill(email);
     await other.getByLabel("Пароль", { exact: true }).fill(password);
     await other.getByRole("button", { name: "Войти", exact: true }).click();
-    await expect(other).toHaveURL("http://127.0.0.1:3110/cabinet/driver");
+    await expect(other).toHaveURL("http://127.0.0.1:3110/dashboard");
     await expect(other.locator("html")).toHaveAttribute("lang", "en");
     // Do not leave an additional session for subsequent revocation assertions.
     const signedOut = await other.request.post(
@@ -243,7 +243,7 @@ test("real signup, email ownership, login and session revocation", async ({
   }
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-  await expect(page).toHaveURL("/cabinet/driver");
+  await expect(page).toHaveURL("/dashboard");
   for (const guest of [
     "login",
     "signup",
@@ -252,19 +252,23 @@ test("real signup, email ownership, login and session revocation", async ({
     "telegram/registration",
   ]) {
     await page.goto(`/${guest}`);
-    await expect(page).toHaveURL("/cabinet/driver");
+    await expect(page).toHaveURL("/dashboard");
   }
   for (const other of ["company-owner", "dispatcher"]) {
-    await page.goto(`/cabinet/${other}`);
-    await expect(page.getByRole("main").getByRole("alert")).toContainText(
-      "У вас нет доступа к этому кабинету.",
-    );
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Личный кабинет",
-    );
+    const denied = await page.request.get(`/api/auth/cabinet/${other}`);
+    expect(denied.status()).toBe(403);
   }
-  await page.goto("/cabinet");
-  await expect(page).toHaveURL("/cabinet/driver");
+  for (const obsolete of [
+    "/cabinet",
+    "/cabinet/driver",
+    "/cabinet/company-owner",
+    "/cabinet/dispatcher",
+  ]) {
+    const response = await page.goto(obsolete);
+    expect(response?.status()).toBe(404);
+  }
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL("/dashboard");
   await page.getByRole("link", { name: "Настройки аккаунта" }).click();
   await expect(page).toHaveURL("/account");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -448,7 +452,7 @@ test("real signup, email ownership, login and session revocation", async ({
   expect((await revoked.json()) === null).toBe(true);
   await page.goto("/account");
   await expect(page).toHaveURL("/login");
-  await page.goto("/cabinet/driver");
+  await page.goto("/dashboard");
   await expect(page).toHaveURL("/login");
 
   // Follow the real SMTP reset link through Web, not the private API.

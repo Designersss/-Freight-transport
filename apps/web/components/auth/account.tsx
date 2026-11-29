@@ -7,7 +7,6 @@ import { Link } from "@freight/ui/navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
-import { cabinetPaths } from "../../lib/cabinet-paths";
 import { AuthPanel } from "./auth-panel";
 import { DeactivationSettings } from "./deactivation-settings";
 import { EmailChangeSettings } from "./email-change-settings";
@@ -127,7 +126,7 @@ export function Account({
               </p>
               <p className="mt-2 text-sm">{t.roles[profile.role]}</p>
               <Button asChild variant="outline" className="mt-3 w-full">
-                <Link href={cabinetPaths[profile.role]} prefetch={false}>
+                <Link href="/dashboard" prefetch={false}>
                   {t.cabinetOpen}
                 </Link>
               </Button>

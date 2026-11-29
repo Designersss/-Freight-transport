@@ -21,7 +21,7 @@ import {
 import { AuthPanel } from "./auth-panel";
 import { useProofFragment } from "./use-proof-fragment";
 
-type Destination = "/cabinet" | "/account" | "/telegram/registration";
+type Destination = "/dashboard" | "/account" | "/telegram/registration";
 const success = z.strictObject({ success: z.literal(true) });
 
 async function finish(requestId: string): Promise<Destination> {
@@ -36,7 +36,7 @@ async function finish(requestId: string): Promise<Destination> {
   if (result.outcome === "linked") return "/account";
   const preferred = await readAccountLocale();
   if (preferred) writeLocaleCookie(preferred);
-  return "/cabinet";
+  return "/dashboard";
 }
 
 // Another tab may already have consumed the same approval. Only actual
@@ -63,7 +63,7 @@ async function recover(requestId: string): Promise<Destination | null> {
   if (!parsed.success) return null;
   const preferred = await readAccountLocale();
   if (preferred) writeLocaleCookie(preferred);
-  return "/cabinet";
+  return "/dashboard";
 }
 
 export function TelegramReturn({ locale }: { locale: Locale }) {
@@ -102,7 +102,7 @@ export function TelegramReturn({ locale }: { locale: Locale }) {
       if (!active) return;
       if (destination) {
         forgetTelegramWait();
-        if (destination === "/cabinet") window.location.replace(destination);
+        if (destination === "/dashboard") window.location.replace(destination);
         else router.replace(destination);
       } else setFailed(true);
     });
@@ -177,7 +177,7 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
           if (controller.signal.aborted) return;
           if (destination) {
             forgetTelegramWait();
-            if (destination === "/cabinet")
+            if (destination === "/dashboard")
               window.location.replace(destination);
             else router.replace(destination);
           } else stop(status === "consumed" ? "consumed" : "error");

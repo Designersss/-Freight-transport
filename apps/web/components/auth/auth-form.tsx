@@ -179,7 +179,7 @@ export function AuthForm({
       if (mode === "login") {
         const preferred = await readAccountLocale();
         if (preferred) writeLocaleCookie(preferred);
-        window.location.replace("/cabinet");
+        window.location.replace("/dashboard");
         return;
       }
       if (mode === "reset") {

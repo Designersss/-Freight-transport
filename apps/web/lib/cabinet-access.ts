@@ -6,10 +6,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { forwardAuth } from "./auth-proxy";
-import { cabinetPaths } from "./cabinet-paths";
+import { cabinetApiPaths } from "./cabinet-paths";
 
 type Profile = z.infer<typeof publicProfile>;
-type Role = Profile["role"];
 
 type CabinetAccess =
   | { kind: "allowed"; profile: Profile }
@@ -39,22 +38,17 @@ function failure(status: number): CabinetAccess {
   return { kind: "unavailable" };
 }
 
-export async function readCabinetAccess(
-  required?: Role,
-): Promise<CabinetAccess> {
+export async function readCabinetAccess(): Promise<CabinetAccess> {
   try {
-    if (required) {
-      const result = await read(cabinetPaths[required].slice(1));
-      if (!result.ok) return failure(result.status);
-      const access = publicCabinet.parse(await result.json());
-      if (access.role !== required) return { kind: "denied" };
-    }
     const result = await read("profile");
     if (!result.ok) return failure(result.status);
     const raw: unknown = await result.json();
     if (raw === null) return { kind: "denied" };
     const profile = publicProfile.parse(raw);
-    if (required && profile.role !== required) return { kind: "denied" };
+    const roleResponse = await read(cabinetApiPaths[profile.role].slice(1));
+    if (!roleResponse.ok) return failure(roleResponse.status);
+    const access = publicCabinet.parse(await roleResponse.json());
+    if (access.role !== profile.role) return { kind: "denied" };
     return { kind: "allowed", profile };
   } catch {
     return { kind: "unavailable" };
@@ -64,5 +58,5 @@ export async function readCabinetAccess(
 // Guest pages are redirected only after a valid server-side profile lookup.
 export async function redirectAuthenticatedGuest() {
   const access = await readCabinetAccess();
-  if (access.kind === "allowed") redirect(cabinetPaths[access.profile.role]);
+  if (access.kind === "allowed") redirect("/dashboard");
 }
