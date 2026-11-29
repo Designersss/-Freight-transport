@@ -70,7 +70,10 @@ export function Header({
 
   return (
     <header
-      className={cn("movaro-header", centeredBrand && "movaro-workspace-header")}
+      className={cn(
+        "movaro-header",
+        centeredBrand && "movaro-workspace-header",
+      )}
     >
       {centeredBrand && (
         <div className="movaro-workspace-header-leading">{leading}</div>

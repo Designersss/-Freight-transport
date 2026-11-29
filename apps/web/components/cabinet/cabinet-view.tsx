@@ -121,9 +121,7 @@ export function CabinetView({
               <div className="movaro-workspace-empty">
                 <WorkspaceIcon name="requests" />
                 <p className="font-semibold">{t.requestsEmpty}</p>
-                <p className="text-muted-foreground">
-                  {t.requestsDescription}
-                </p>
+                <p className="text-muted-foreground">{t.requestsDescription}</p>
               </div>
             </CardContent>
           </Card>
@@ -133,9 +131,7 @@ export function CabinetView({
               <div className="movaro-workspace-empty">
                 <WorkspaceIcon name="calendar" />
                 <p className="font-semibold">{t.scheduleEmpty}</p>
-                <p className="text-muted-foreground">
-                  {t.scheduleDescription}
-                </p>
+                <p className="text-muted-foreground">{t.scheduleDescription}</p>
               </div>
             </CardContent>
           </Card>

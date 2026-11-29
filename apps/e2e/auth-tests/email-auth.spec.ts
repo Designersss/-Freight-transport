@@ -193,11 +193,17 @@ test("real signup, email ownership, login and session revocation", async ({
     user: { email, emailVerified: true },
   });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Обзор");
-  await expect(page.getByText("Водитель", { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByText("Водитель", { exact: true }).first(),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Свернуть меню" }).click();
-  await expect(page.getByRole("button", { name: "Развернуть меню" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Развернуть меню" }),
+  ).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Развернуть меню" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Развернуть меню" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Развернуть меню" }).click();
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page).toHaveURL("/dashboard");

@@ -379,20 +379,6 @@ body {
   --ring: #a4aaff;
 }
 
-:root[data-theme="light"] .movaro-workspace-shell,
-:root[data-theme="light"] .movaro-workspace-popover {
-  --background: #f3f5fa;
-  --foreground: #202735;
-  --card: #ffffff;
-  --card-foreground: var(--foreground);
-  --muted: #e8ecf4;
-  --muted-foreground: #526074;
-  --border: #cbd3df;
-  --primary: #354bc5;
-  --primary-foreground: #ffffff;
-  --ring: #354bc5;
-}
-
 .movaro-workspace-shell {
   display: grid;
   min-height: 100dvh;
@@ -531,13 +517,20 @@ body {
   padding-inline: 8px;
 }
 
-.movaro-workspace-shell[data-collapsed="true"] .movaro-workspace-sidebar .movaro-workspace-nav-item {
+.movaro-workspace-shell[data-collapsed="true"]
+  .movaro-workspace-sidebar
+  .movaro-workspace-nav-item {
   justify-content: center;
   padding-inline: 0;
 }
 
-.movaro-workspace-shell[data-collapsed="true"] .movaro-workspace-sidebar .movaro-workspace-nav-label,
-.movaro-workspace-shell[data-collapsed="true"] .movaro-workspace-sidebar .movaro-workspace-planned > svg:last-of-type,
+.movaro-workspace-shell[data-collapsed="true"]
+  .movaro-workspace-sidebar
+  .movaro-workspace-nav-label,
+.movaro-workspace-shell[data-collapsed="true"]
+  .movaro-workspace-sidebar
+  .movaro-workspace-planned
+  > svg:last-of-type,
 .movaro-workspace-shell[data-collapsed="true"] .movaro-workspace-nav-heading {
   display: none;
 }
@@ -625,10 +618,6 @@ body {
     gap: 4px;
   }
 
-  .movaro-workspace-header .movaro-language button {
-    min-width: 28px;
-  }
-
   .movaro-workspace-content .movaro-main {
     width: calc(100% - 24px);
     margin: 20px auto;
@@ -668,6 +657,10 @@ body {
     background: var(--muted);
     color: var(--primary);
   }
+
+  .movaro-workspace-header .movaro-language button {
+    min-width: 28px;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -680,4 +673,18 @@ body {
       background-color var(--motion-option) ease,
       color var(--motion-option) ease;
   }
+}
+
+:root[data-theme="light"] .movaro-workspace-shell,
+:root[data-theme="light"] .movaro-workspace-popover {
+  --background: #f3f5fa;
+  --foreground: #202735;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --muted: #e8ecf4;
+  --muted-foreground: #526074;
+  --border: #cbd3df;
+  --primary: #354bc5;
+  --primary-foreground: #ffffff;
+  --ring: #354bc5;
 }
