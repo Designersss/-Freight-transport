@@ -246,9 +246,11 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
   await page.getByRole("button", { name: "Register with Telegram" }).click();
   await expect(page).toHaveURL(/\/telegram\/wait$/);
   await expect(page.getByText("123456", { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting for confirmation…")).toHaveCount(0);
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await expect(page.getByText("123456", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ожидаем подтверждения…")).toHaveCount(0);
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(
@@ -487,6 +489,16 @@ test("Telegram return shows one confirmation status while proof is checked", asy
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Проверяем подтверждение Telegram…",
     );
+    const heading = page.getByRole("heading", { level: 1 });
+    const dimensions = await heading.evaluate((element) => {
+      const container = element.closest(".movaro-auth-content");
+      return {
+        heading: element.getBoundingClientRect().width,
+        container: container?.getBoundingClientRect().width ?? 0,
+      };
+    });
+    expect(dimensions.heading).toBeGreaterThan(0);
+    expect(dimensions.heading).toBeCloseTo(dimensions.container, 0);
     await expect(
       page.getByText("Подтвердите действие в Telegram", { exact: true }),
     ).toHaveCount(0);

@@ -67,7 +67,10 @@ body:has(.movaro-auth) .movaro-header .movaro-wordmark {
 }
 
 .movaro-auth-content {
-  width: min(100%, 420px);
+  flex: 0 1 420px;
+  width: 100%;
+  min-width: 0;
+  max-width: 420px;
 }
 
 .movaro-auth-brand {
@@ -82,6 +85,8 @@ body:has(.movaro-auth) .movaro-header .movaro-wordmark {
 }
 
 .movaro-auth-heading {
+  width: 100%;
+  min-width: 0;
   margin-bottom: 20px;
   text-align: center;
 }
@@ -91,12 +96,25 @@ body:has(.movaro-auth) .movaro-header .movaro-wordmark {
   font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+}
+
+/* The heading is a programmatic focus target, not an interactive control. */
+.movaro-auth-heading h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.movaro-auth-heading-compact h1 {
+  font-size: clamp(20px, 3.5vw, 28px);
 }
 
 .movaro-auth-heading p {
   margin-top: 8px;
   color: var(--muted-foreground);
   font-size: clamp(14px, 2vw, 16px);
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
 }
 
 .movaro-auth form {

@@ -5,7 +5,7 @@ import {
   emailChangeTokenInput,
 } from "@freight/auth/contracts";
 import { type AuthFeedback, type Locale, messages } from "@freight/i18n";
-import { Alert, AlertDescription, Button, Skeleton } from "@freight/ui";
+import { Alert, AlertDescription, Button } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AuthPanel } from "./auth-panel";
@@ -94,15 +94,18 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
       description={t.emailChangeConfirmDescription}
     >
       <div className="flex flex-col gap-4">
-        {state === "loading" && <Skeleton className="h-10 w-full" />}
-        {state === "ready" && (
+        {(state === "loading" || state === "ready") && (
           <>
             {failure && (
               <Alert variant="destructive">
                 <AlertDescription>{t[failure]}</AlertDescription>
               </Alert>
             )}
-            <Button size="lg" disabled={busy} onClick={() => void confirm()}>
+            <Button
+              size="lg"
+              disabled={busy || state === "loading"}
+              onClick={() => void confirm()}
+            >
               {busy ? t.submitting : t.emailChangeConfirmAction}
             </Button>
             {failure && (

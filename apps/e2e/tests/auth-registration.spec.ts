@@ -86,11 +86,13 @@ test("registration wizard preserves profile after conflict and network failure",
   await expect(page.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
   await next.click();
   await expect(heading).toHaveText("Confirm your email");
+  await expect(heading).toHaveCSS("outline-style", "none");
   await expect(page).toHaveURL(/\/signup\/wait$/);
   await expect(page.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
   await gotoLocalized(page, "/login", "en");
   await gotoLocalized(page, `/signup/confirm#token=${token}`, "en");
   await expect(heading).toHaveText("Choose your role");
+  await expect(heading).toHaveCSS("outline-style", "none");
   await expect(page.getByRole("button", { name: "Confirm email" })).toHaveCount(
     0,
   );
@@ -225,7 +227,7 @@ test("direct registration respects reduced motion and keyboard", async ({
   await expectAccessible(page);
 });
 
-test("email confirmation displays its own loading state before verification", async ({
+test("email confirmation shows the correct screen without a preliminary spinner", async ({
   page,
 }) => {
   let release: () => void = () => {};
@@ -241,6 +243,7 @@ test("email confirmation displays its own loading state before verification", as
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Verifying your email…",
     );
+    await expect(page.locator(".movaro-auth .motion-safe\\:animate-spin")).toHaveCount(0);
     await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Confirm email" }),

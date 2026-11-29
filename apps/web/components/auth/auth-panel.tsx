@@ -6,11 +6,13 @@ export function AuthPanel({
   description,
   children,
   headingRef,
+  compactHeading = false,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   headingRef?: Ref<HTMLHeadingElement>;
+  compactHeading?: boolean;
 }) {
   return (
     <main id="main-content" tabIndex={-1} className="movaro-auth">
@@ -39,7 +41,13 @@ export function AuthPanel({
           </svg>
           <span>MOVARO</span>
         </Link>
-        <div className="movaro-auth-heading">
+        <div
+          className={
+            compactHeading
+              ? "movaro-auth-heading movaro-auth-heading-compact"
+              : "movaro-auth-heading"
+          }
+        >
           <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
             {title}
           </h1>

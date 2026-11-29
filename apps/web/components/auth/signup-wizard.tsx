@@ -27,7 +27,6 @@ import {
   Input,
   PasswordInput,
   RoleOption,
-  Spinner,
 } from "@freight/ui";
 import { Link, useRouter } from "@freight/ui/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -589,10 +588,9 @@ export function SignupWizard({
           <div className="flex flex-col gap-4">
             {confirmEntry ? (
               confirmationBusy ? (
-                <div className="flex justify-center" role="status">
-                  <Spinner className="size-7 text-primary" />
-                  <span className="sr-only">{t.registrationChecking}</span>
-                </div>
+                <p role="status" className="sr-only">
+                  {t.registrationChecking}
+                </p>
               ) : (
                 proof.current && (
                   <Button size="lg" onClick={retryVerification}>

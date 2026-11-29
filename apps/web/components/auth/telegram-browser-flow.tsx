@@ -112,7 +112,10 @@ export function TelegramReturn({ locale }: { locale: Locale }) {
   }, [captureFragment, router]);
 
   return (
-    <AuthPanel title={failed ? t.telegramBotTitle : t.telegramBotReturn}>
+    <AuthPanel
+      title={failed ? t.telegramBotTitle : t.telegramBotReturn}
+      compactHeading
+    >
       {failed ? (
         <div className="flex flex-col gap-3">
           <Alert variant="destructive">
@@ -227,15 +230,16 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
   }
 
   return (
-    <AuthPanel title={t.telegramBotTitle} description={t.telegramBotWait}>
+    <AuthPanel
+      title={t.telegramBotTitle}
+      description={t.telegramBotWait}
+      compactHeading
+    >
       <div className="flex flex-col gap-4">
         {state === "waiting" && wait ? (
           <>
             <p className="text-center text-2xl font-semibold tabular-nums tracking-widest">
               {wait.displayCode}
-            </p>
-            <p role="status" className="text-sm text-muted-foreground">
-              {t.telegramBotWaiting}
             </p>
             <Button asChild size="lg">
               <a href={wait.url} target="_blank" rel="noopener noreferrer">
@@ -251,7 +255,14 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
             </Button>
           </>
         ) : state === "loading" ? (
-          <p role="status">{t.submitting}</p>
+          <>
+            <Button size="lg" disabled aria-busy="true">
+              {t.telegramBotOpen}
+            </Button>
+            <Button variant="outline" disabled>
+              {t.telegramBotCancel}
+            </Button>
+          </>
         ) : (
           <>
             <Alert variant={state === "consumed" ? "default" : "destructive"}>

@@ -1,7 +1,6 @@
 "use client";
 
 import { type Locale, messages } from "@freight/i18n";
-import { Spinner } from "@freight/ui";
 import { createContext, type ReactNode, useContext } from "react";
 import { AuthPanel } from "./auth-panel";
 import { type SignupStep, signupTitles } from "./signup-routes";
@@ -34,10 +33,9 @@ export function SignupPending({
   const title = messages[locale].auth[signupTitles[step]];
   return (
     <AuthPanel title={title}>
-      <div role="status" className="flex justify-center">
-        <Spinner className="size-7 text-primary" />
-        <span className="sr-only">{title}</span>
-      </div>
+      <p role="status" className="sr-only">
+        {messages[locale].auth.submitting}
+      </p>
     </AuthPanel>
   );
 }

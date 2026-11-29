@@ -2,11 +2,12 @@ import "server-only";
 
 import { publicCabinet, publicProfile } from "@freight/auth/contracts";
 import { forwardTrustedProxyIp } from "@freight/auth/proxy-ip";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { forwardAuth } from "./auth-proxy";
 import { cabinetApiPaths } from "./cabinet-paths";
+import { hasPublicSessionCookie } from "./session-cookie";
 
 type Profile = z.infer<typeof publicProfile>;
 
@@ -57,6 +58,7 @@ export async function readCabinetAccess(): Promise<CabinetAccess> {
 
 // Guest pages are redirected only after a valid server-side profile lookup.
 export async function redirectAuthenticatedGuest() {
+  if (!hasPublicSessionCookie(await cookies())) return;
   const access = await readCabinetAccess();
   if (access.kind === "allowed") redirect("/dashboard");
 }
