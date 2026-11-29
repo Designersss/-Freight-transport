@@ -243,7 +243,9 @@ test("email confirmation shows the correct screen without a preliminary spinner"
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Verifying your email…",
     );
-    await expect(page.locator(".movaro-auth .motion-safe\\:animate-spin")).toHaveCount(0);
+    await expect(
+      page.locator(".movaro-auth .motion-safe\\:animate-spin"),
+    ).toHaveCount(0);
     await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Confirm email" }),
