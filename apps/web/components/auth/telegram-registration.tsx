@@ -17,7 +17,6 @@ import {
   Field,
   FieldError,
   FieldLabel,
-  Input,
   RoleOption,
 } from "@freight/ui";
 import { Link, useRouter } from "@freight/ui/navigation";
@@ -56,6 +55,7 @@ import {
 import { SignupPending, SignupScreenProvider } from "./signup-screen";
 import { useUsernameAvailability } from "./use-username-availability";
 import { UsernameAvailability } from "./username-availability";
+import { UsernameInput } from "./username-input";
 
 type Draft = z.infer<typeof telegramDraftSchema>;
 
@@ -92,6 +92,7 @@ export function TelegramRegistration({
   const knownDraftId = useRef<string | null>(null);
   const mutating = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [direction, setDirection] = useState<"forward" | "backward">("forward");
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -204,6 +205,8 @@ export function TelegramRegistration({
         key={`${draft.id}:${draft.revision}`}
         locale={locale}
         step={requested ?? initialStep(draft)}
+        direction={direction}
+        onDirectionChange={setDirection}
         draft={draft}
         initialFailure={draftFailure}
         onBusyChange={(value) => {
@@ -266,6 +269,8 @@ export function TelegramRegistration({
 function TelegramDraftForm({
   locale,
   step,
+  direction,
+  onDirectionChange,
   draft,
   initialFailure,
   onBusyChange,
@@ -275,6 +280,8 @@ function TelegramDraftForm({
 }: {
   locale: Locale;
   step: ProfileStep;
+  direction: "forward" | "backward";
+  onDirectionChange: (direction: "forward" | "backward") => void;
   draft: Draft;
   initialFailure: AuthFeedback;
   onBusyChange: (busy: boolean) => void;
@@ -388,6 +395,7 @@ function TelegramDraftForm({
       role,
     });
     if (next) {
+      onDirectionChange("forward");
       onChanged(next);
       router.push(signupPaths.profile, { locale });
     }
@@ -402,6 +410,7 @@ function TelegramDraftForm({
       ...valid,
     });
     if (next) {
+      onDirectionChange("forward");
       onChanged(next);
       router.push(signupPaths.username, { locale });
     }
@@ -506,7 +515,7 @@ function TelegramDraftForm({
           />
         </div>
       </div>
-      <div key={step} className="movaro-signup-step">
+      <div key={step} className="movaro-signup-step" data-direction={direction}>
         {step === "role" && (
           <div className="flex flex-col gap-3">
             {roles.map((role) => (
@@ -552,7 +561,7 @@ function TelegramDraftForm({
                   error={usernameError}
                 />
               </div>
-              <Input
+              <UsernameInput
                 id="username"
                 autoComplete="username"
                 autoCapitalize="none"
@@ -560,8 +569,7 @@ function TelegramDraftForm({
                 maxLength={32}
                 required
                 disabled={busy}
-                aria-invalid={Boolean(names.formState.errors.username)}
-                aria-describedby="username-hint username-status username-error"
+                invalid={Boolean(usernameError)}
                 {...names.register("username", {
                   onChange: () => {
                     manuallyEdited.current = true;
@@ -590,12 +598,13 @@ function TelegramDraftForm({
           <Button
             variant="ghost"
             disabled={busy}
-            onClick={() =>
+            onClick={() => {
+              onDirectionChange("backward");
               router.push(
                 step === "username" ? signupPaths.profile : signupPaths.role,
                 { locale },
-              )
-            }
+              );
+            }}
           >
             {t.back}
           </Button>

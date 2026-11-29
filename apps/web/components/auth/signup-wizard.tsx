@@ -54,6 +54,7 @@ import { TelegramButton } from "./telegram-button";
 import { useProofFragment } from "./use-proof-fragment";
 import { useUsernameAvailability } from "./use-username-availability";
 import { UsernameAvailability } from "./username-availability";
+import { UsernameInput } from "./username-input";
 
 type Credentials = { email: string; password: string };
 type UsernameValues = { username: string };
@@ -662,32 +663,22 @@ export function SignupWizard({
                   error={usernameError}
                 />
               </div>
-              <div className="relative">
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-                >
-                  @
-                </span>
-                <Input
-                  id="username"
-                  className="pl-8"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  maxLength={32}
-                  required
-                  disabled={busy}
-                  aria-invalid={Boolean(usernameError)}
-                  aria-describedby="username-hint username-status username-error"
-                  {...names.register("username", {
-                    onChange: () => {
-                      manuallyEdited.current = true;
-                      names.clearErrors("username");
-                    },
-                  })}
-                />
-              </div>
+              <UsernameInput
+                id="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={32}
+                required
+                disabled={busy}
+                invalid={Boolean(usernameError)}
+                {...names.register("username", {
+                  onChange: () => {
+                    manuallyEdited.current = true;
+                    names.clearErrors("username");
+                  },
+                })}
+              />
               <p id="username-hint" className="text-xs text-muted-foreground">
                 {t.usernameHint}
               </p>

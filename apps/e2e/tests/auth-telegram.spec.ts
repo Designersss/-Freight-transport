@@ -266,15 +266,28 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
   await expect(page.getByLabel("Last name", { exact: true })).toHaveValue(
     "Driver",
   );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByLabel("Date of birth").pressSequentially("05151998");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page).toHaveURL(/\/signup\/username$/);
-  await expect(page.getByLabel("Username", { exact: true })).toHaveValue(
-    "synthetic_driver",
+  const username = page.getByLabel("Username", { exact: true });
+  const step = page.locator(".movaro-signup-step");
+  await expect(username).toHaveValue("synthetic_driver");
+  await expect(username).toHaveAttribute(
+    "aria-describedby",
+    "username-hint username-status",
   );
+  await expect(page.getByText("@", { exact: true })).toBeVisible();
+  await expect(step).toHaveAttribute("data-direction", "forward");
+  await expect(step).toHaveCSS("animation-duration", "0.22s");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page).toHaveURL(/\/signup\/profile$/);
   await expect(page.getByLabel("Date of birth")).toHaveValue("05/15/1998");
+  await expect(step).toHaveAttribute("data-direction", "backward");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(step).toHaveCSS("animation-name", "none");
+  await expectAccessible(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("Telegram registration reports completion only after a verified receipt", async ({

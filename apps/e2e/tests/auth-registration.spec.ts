@@ -161,7 +161,16 @@ test("registration wizard preserves profile after conflict and network failure",
     "This name is already taken.",
   );
   await expect(username).toHaveValue("test_user");
+  await expect(username).toHaveAttribute("aria-invalid", "true");
+  await expect(username).toHaveAttribute(
+    "aria-describedby",
+    "username-hint username-status username-error",
+  );
   await username.fill("test_user2");
+  await expect(username).toHaveAttribute(
+    "aria-describedby",
+    "username-hint username-status",
+  );
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await page.getByRole("button", { name: "EN", exact: true }).click();
