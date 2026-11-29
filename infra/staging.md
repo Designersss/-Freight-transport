@@ -7,12 +7,33 @@
 В .env добавить STAGING_WEB_ORIGIN, STAGING_ADMIN_ORIGIN (разные HTTPS origins без path), AUTH_PROXY_SECRET (отдельный случайный 64-символьный hex). Не передавать AUTH_SECRET/ADMIN_SECRET в UI. Не выводить секреты в терминал, CI, Git и access logs.
 
 ```bash
-docker compose -f docker-compose.yml -f compose.preview.yml -f compose.staging.yml --profile local-mail config --quiet
-docker compose -f docker-compose.yml -f compose.preview.yml -f compose.staging.yml --profile local-mail build api
-docker compose -f docker-compose.yml -f compose.preview.yml -f compose.staging.yml --profile local-mail up -d --no-build --wait --wait-timeout 240
+dc() {
+  docker compose -f docker-compose.yml -f compose.preview.yml \
+    -f compose.staging.yml --profile local-mail "$@"
+}
+dc config --quiet
+dc build api
+dc up -d --wait --wait-timeout 240 postgres seaweedfs mailpit
+dc run --rm --no-deps api pnpm db:status
+# Продолжать только после проверки результата и согласования миграции.
+# dc run --rm --no-deps api pnpm db:deploy
+# dc run --rm --no-deps api pnpm db:status
+# dc up -d --no-build --wait --wait-timeout 240
+# dc ps
 ```
 
-Staging image отдельно от preview image. Тот же project name, неизменные volumes и миграции. Перед переключением проверить backup/restore и миграции; Nginx до успешного smoke отдаёт только защищённую проверочную страницу. При rollback закрыть ingress; до сборки сохранить предыдущий image ID под отдельным тегом. Возвращать прежний staging image и прежнюю конфигурацию только после проверки совместимости уже применённой схемы. Не запускать старый preview через публичный ingress, не удалять volumes. Если схема несовместима, требуется согласованный forward-fix либо восстановление проверенной резервной копии.
+### Обязательная последовательность при обновлении
+
+Если Telegram уже активен, использовать dc с Telegram overlay из раздела ниже для всей операции; не переключать набор Compose-файлов посреди обновления. Команды запуска предназначены только для согласованного выделенного staging, не для production.
+
+1. Проверить успешный полный quality на целевом Git SHA, неизменный Compose project name, целевую БД и bucket, свободное место и доступность резервного хранилища. Закрыть внешний ingress на время обслуживания.
+2. До сборки записать SHA текущего развёртывания и сохранить прежний image ID отдельным тегом. Не удалять старый образ и volumes.
+3. Собрать новый образ, сохранив прежний работающий образ. До резервирования и миграции остановить все процессы, способные изменять данные: bot (если активен), затем web, admin, worker и api. Убедиться, что других писателей в staging БД и S3 нет. PostgreSQL и SeaweedFS оставить доступными.
+4. Создать согласованную резервную копию БД и данных S3, проверить восстановление в изолированном окружении. Не возобновлять worker до проверки соответствия снимков; очистка фото не должна работать с несовместимой парой БД/bucket.
+5. Проверить статус миграций новым образом через `dc run --rm --no-deps api pnpm db:status`. Prisma 6.19.0 возвращает ненулевой код и при ожидаемых pending migrations, и при ошибке соединения или расхождении истории: различать причины по выводу, не игнорировать код возврата. Применить `dc run --rm --no-deps api pnpm db:deploy` только после проверки целевой БД, истории и отдельного разрешения. При ошибке остановиться; не использовать reset, db push или ручное изменение истории.
+6. Повторить db:status и потребовать успешный результат до `dc up -d --no-build --wait --wait-timeout 240`. Проверить dc ps, readiness, работу worker, Nginx и реальный Telegram/SMTP smoke. Открывать ingress только после успешных проверок и сохраняя HTTPS и Basic Auth.
+
+Staging image отдельно от preview image. Тот же project name, неизменные volumes. Миграции применяются штатным db:deploy без переписывания ранее применённых файлов. Перед переключением проверить backup/restore и миграции; Nginx до успешного smoke отдаёт только защищённую проверочную страницу. При rollback закрыть ingress; до сборки сохранить предыдущий image ID под отдельным тегом. Возвращать прежний staging image и прежнюю конфигурацию только после проверки совместимости уже применённой схемы. Не запускать старый preview через публичный ingress, не удалять volumes. Если схема несовместима, требуется согласованный forward-fix либо восстановление проверенной резервной копии.
 
 ## Ingress
 
@@ -43,14 +64,18 @@ dc() {
   docker compose -f docker-compose.yml -f compose.preview.yml \
     -f compose.staging.yml -f compose.staging.telegram.yml --profile local-mail "$@"
 }
+# Выполнить обязательную последовательность обновления выше с этим dc.
 dc config --quiet
 dc build api
+# После остановки писателей и проверенного backup/restore:
 dc run --rm --no-deps api pnpm db:status
 # Только после проверки целевой БД и согласования миграции:
 # dc run --rm --no-deps api pnpm db:deploy
-dc up -d --no-build --wait --wait-timeout 240
-dc ps
-dc logs --tail=30 bot
+# dc run --rm --no-deps api pnpm db:status
+# После успешного db:status:
+# dc up -d --no-build --wait --wait-timeout 240
+# dc ps
+# dc logs --tail=30 bot
 ```
 
 Не выполнять up до успешного db:status после согласованного db:deploy, если были pending migrations. Если checksum или целевая БД не совпадают, остановиться, не использовать reset. У bot нет HTTP listener и отдельного readiness endpoint; running не доказывает работоспособность. Проверить лог начала polling без ошибок, реальную команду /start и весь вход/регистрацию в закрытом staging. Restart policy восстанавливает завершившийся процесс, но не гарантирует доставку Telegram updates. При повторных 401/409 остановить bot, проверить токен или второй poller, не запускать дополнительные экземпляры.
@@ -70,3 +95,5 @@ ss -ltn
 Для отключения Telegram сначала `dc stop bot`, затем `dc rm -f bot`, пересоздать API без Telegram overlay с прежним project name и тремя базовыми Compose files (`up -d --no-build --no-deps --force-recreate --wait api`), проверить disabled status и отказ внутреннего маршрута. Файлы секретов хранить вне checkout в защищённом месте; не удалять volumes и не откатывать БД автоматически. Остальные сервисы продолжают работать. При rollback образа проверить совместимость схемы и восстановление, не применять destructive reset.
 
 Полный quality на новом head, browser smoke на VPS и реальные внешние интеграции остаются открытыми. Host networking и dev dependencies сохраняются как ограничения временного staging, не production deployment.
+
+Источники по последовательности обновления: [Docker Compose run](https://docs.docker.com/reference/cli/docker/compose/run/), [Docker Compose up](https://docs.docker.com/reference/cli/docker/compose/up/), [Prisma ORM v6 CLI reference](https://www.prisma.io/docs/orm/v6/reference/prisma-cli-reference). Порядок проверен статически; реальное развёртывание и восстановление не выполнялись.
