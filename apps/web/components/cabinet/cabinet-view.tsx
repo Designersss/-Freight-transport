@@ -78,7 +78,8 @@ export function CabinetView({
   const auth = messages[locale].auth;
   const roleLabel = auth.roles[profile.role];
   const userName = `${profile.firstName} ${profile.lastName}`;
-  const initials = `${Array.from(profile.firstName)[0] ?? ""}${Array.from(profile.lastName)[0] ?? ""}`.toUpperCase();
+  const initials =
+    `${Array.from(profile.firstName)[0] ?? ""}${Array.from(profile.lastName)[0] ?? ""}`.toUpperCase();
 
   return (
     <CabinetShell
@@ -97,10 +98,7 @@ export function CabinetView({
       <PageLayout title={t.overview}>
         <p className="-mt-2 mb-5 text-muted-foreground">{t.greeting}</p>
         <p className="mb-3 text-muted-foreground text-xs">{roleLabel}</p>
-        <section
-          aria-label={t.overview}
-          className="movaro-workspace-stats"
-        >
+        <section aria-label={t.overview} className="movaro-workspace-stats">
           {metrics[profile.role].map(([key, icon]) => (
             <Card key={key}>
               <CardContent className="flex flex-col gap-2">
@@ -108,7 +106,9 @@ export function CabinetView({
                   <WorkspaceIcon name={icon} />
                   <h2 className="text-sm font-medium">{t[key]}</h2>
                 </div>
-                <p aria-hidden="true" className="text-2xl font-semibold">—</p>
+                <p aria-hidden="true" className="text-2xl font-semibold">
+                  —
+                </p>
                 <p className="text-muted-foreground text-xs">{t.planned}</p>
               </CardContent>
             </Card>

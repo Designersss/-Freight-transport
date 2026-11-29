@@ -67,10 +67,10 @@ export { UiProvider } from "./provider";
 export { type NavigationItem, Sidebar } from "./sidebar";
 export { SkipLink } from "./skip-link";
 export { parseTheme, type Theme, themeCookie } from "./theme";
+export { workspaceSidebarCookie } from "./workspace-preferences";
 export {
   WorkspaceIcon,
   type WorkspaceIconName,
   type WorkspaceSection,
   WorkspaceShell,
-  workspaceSidebarCookie,
 } from "./workspace-shell";

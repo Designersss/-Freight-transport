@@ -504,7 +504,7 @@ body {
   color: var(--primary);
 }
 
-a.movaro-workspace-nav-item:hover {
+.movaro-workspace-nav-item[href]:hover {
   background: var(--muted);
 }
 

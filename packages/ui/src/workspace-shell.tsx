@@ -20,14 +20,11 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "./components/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "./components/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "./components/popover";
 import { Header } from "./header";
 import { Link } from "./navigation";
 import type { Theme } from "./theme";
+import { workspaceSidebarCookie } from "./workspace-preferences";
 
 const icons = {
   calendar: CalendarDays,
@@ -47,16 +44,10 @@ export interface WorkspaceSection {
   icon: WorkspaceIconName;
 }
 
-export function WorkspaceIcon({
-  name,
-}: {
-  name: WorkspaceIconName;
-}) {
+export function WorkspaceIcon({ name }: { name: WorkspaceIconName }) {
   const Icon = icons[name];
   return <Icon aria-hidden="true" size={16} />;
 }
-
-export const workspaceSidebarCookie = "movaro_sidebar";
 
 interface WorkspaceShellProps {
   locale: Locale;
@@ -142,10 +133,7 @@ export function WorkspaceShell({
   }
 
   return (
-    <div
-      className="movaro-workspace-shell"
-      data-collapsed={collapsed}
-    >
+    <div className="movaro-workspace-shell" data-collapsed={collapsed}>
       <Header
         locale={locale}
         initialTheme={initialTheme}
@@ -210,10 +198,7 @@ export function WorkspaceShell({
         </nav>
       </aside>
       <div className="movaro-workspace-content">{children}</div>
-      <nav
-        className="movaro-workspace-mobile"
-        aria-label={t.mobileNavigation}
-      >
+      <nav className="movaro-workspace-mobile" aria-label={t.mobileNavigation}>
         <Link aria-current="page" href="/dashboard">
           <House aria-hidden="true" size={18} />
           {t.overview}
