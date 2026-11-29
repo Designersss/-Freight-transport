@@ -357,3 +357,42 @@ test("Telegram capability loading does not add a visible caption", async ({
   await expect(button).toBeEnabled();
   await expect(button).toHaveAttribute("aria-busy", "false");
 });
+
+test("Telegram return shows one confirmation status while proof is checked", async ({
+  page,
+}) => {
+  const requestId = "1b7a89d1-1b4a-4a76-8a5a-548744bcac44";
+  const proof = "a".repeat(43);
+  let release: () => void = () => undefined;
+  const response = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/auth/telegram-bot/browser", async (route) => {
+    if (route.request().postDataJSON().action === "confirm") await response;
+    return route.fulfill({
+      status: 403,
+      json: { code: "AUTH_REQUEST_FAILED" },
+    });
+  });
+  try {
+    await gotoLocalized(
+      page,
+      `/telegram/return#requestId=${requestId}&proof=${proof}`,
+      "ru",
+    );
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Проверяем подтверждение Telegram…",
+    );
+    await expect(
+      page.getByText("Подтвердите действие в Telegram", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByText("Выполняется…", { exact: true }),
+    ).toHaveCount(0);
+    await expectAccessible(page);
+    await expectNoHorizontalOverflow(page);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+});

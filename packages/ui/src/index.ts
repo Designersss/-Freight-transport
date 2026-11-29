@@ -46,6 +46,7 @@ export {
 export { ChoiceOption, RoleOption } from "./components/role-option";
 export { Separator } from "./components/separator";
 export { Skeleton } from "./components/skeleton";
+export { Spinner } from "./components/spinner";
 export {
   Table,
   TableBody,

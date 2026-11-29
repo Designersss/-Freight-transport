@@ -3,7 +3,7 @@
 import { readAccountLocale } from "@freight/auth/browser-locale";
 import { type Locale, messages } from "@freight/i18n";
 import { writeLocaleCookie } from "@freight/i18n/routing";
-import { Alert, AlertDescription, Button } from "@freight/ui";
+import { Alert, AlertDescription, Button, Spinner } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -112,7 +112,7 @@ export function TelegramReturn({ locale }: { locale: Locale }) {
   }, [captureFragment, router]);
 
   return (
-    <AuthPanel title={t.telegramBotTitle} description={t.telegramBotReturn}>
+    <AuthPanel title={failed ? t.telegramBotTitle : t.telegramBotReturn}>
       {failed ? (
         <div className="flex flex-col gap-3">
           <Alert variant="destructive">
@@ -123,9 +123,10 @@ export function TelegramReturn({ locale }: { locale: Locale }) {
           </Button>
         </div>
       ) : (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t.submitting}
-        </p>
+        <div className="flex justify-center" role="status">
+          <Spinner className="size-7 text-primary" />
+          <span className="sr-only">{t.telegramBotReturn}</span>
+        </div>
       )}
     </AuthPanel>
   );

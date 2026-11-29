@@ -8,7 +8,7 @@ export function AuthPanel({
   headingRef,
 }: {
   title: string;
-  description: string;
+  description?: string;
   children: ReactNode;
   headingRef?: Ref<HTMLHeadingElement>;
 }) {
@@ -43,7 +43,7 @@ export function AuthPanel({
           <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
             {title}
           </h1>
-          <p>{description}</p>
+          {description && <p>{description}</p>}
         </div>
         {children}
       </div>
