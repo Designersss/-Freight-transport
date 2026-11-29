@@ -48,6 +48,7 @@ import {
   profileSteps,
   type SignupStep,
   signupPaths,
+  signupTitles,
 } from "./signup-routes";
 import { SignupPending, SignupScreenProvider } from "./signup-screen";
 import { useUsernameAvailability } from "./use-username-availability";
@@ -175,7 +176,7 @@ export function TelegramRegistration({
   const requested = isProfileStep(step) ? step : null;
   const available = draft ? initialStep(draft) : null;
   const target: SignupStep | null =
-    state === "loading"
+    state === "loading" || state === "error"
       ? null
       : state === "created"
         ? step === "telegram"
@@ -233,7 +234,7 @@ export function TelegramRegistration({
       />
     ) : (
       <AuthPanel
-        title={t.telegramBotDraft}
+        title={t[signupTitles[step]]}
         description={t.signupProfileDescription}
       >
         <div className="flex flex-col gap-3">
@@ -245,7 +246,13 @@ export function TelegramRegistration({
             </AlertDescription>
           </Alert>
           {state === "error" && (
-            <Button variant="outline" onClick={() => void load()}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setState("loading");
+                void load();
+              }}
+            >
               {t.retry}
             </Button>
           )}

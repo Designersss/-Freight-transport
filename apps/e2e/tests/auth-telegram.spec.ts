@@ -134,6 +134,7 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
   const proof = "b".repeat(43);
   const deepLink = "a".repeat(43);
   let confirmed = false;
+  let failDraftRead = false;
   let revision = 0;
   let role: "DRIVER" | null = null;
   let birthDate: string | null = null;
@@ -194,6 +195,7 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
       return route.fulfill({ json: { draft: currentDraft() } });
     if (command.action === "draft-state") {
       expect(command.draftId).toBe(draft.id);
+      if (failDraftRead) return route.abort();
       return route.fulfill({
         json: { draft: currentDraft(), completed: false },
       });
@@ -254,7 +256,12 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
   await expect(page.getByLabel("First name", { exact: true })).toHaveValue(
     "Synthetic",
   );
+  failDraftRead = true;
   await page.reload();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page).toHaveURL(/\/signup\/profile$/);
+  failDraftRead = false;
+  await page.getByRole("button", { name: "Try again" }).click();
   await expect(page).toHaveURL(/\/signup\/profile$/);
   await expect(page.getByLabel("Last name", { exact: true })).toHaveValue(
     "Driver",
