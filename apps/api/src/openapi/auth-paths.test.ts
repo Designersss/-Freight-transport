@@ -28,6 +28,16 @@ describe("Auth OpenAPI contract", () => {
         },
       },
     });
+    expect(complete?.responses[200]).toMatchObject({
+      content: {
+        "application/json": {
+          schema: {
+            required: ["success", "signedIn"],
+            properties: { signedIn: { type: "boolean" } },
+          },
+        },
+      },
+    });
     const text = JSON.stringify(paths);
     for (const hidden of [
       "registrationProofHash",
@@ -55,11 +65,40 @@ describe("Auth OpenAPI contract", () => {
       "/telegram/callback",
       "/telegram/registration",
       "/telegram-bot/finish-login",
+      "/registration/finish-login",
     ]) {
       expect(paths[`/api/v1/auth${path}`]).toBeUndefined();
     }
     const browser = paths["/api/v1/auth/telegram-bot/browser"]?.post;
     expect(browser?.tags).toEqual(["AuthBrowser"]);
+    expect(browser?.responses[200]).toMatchObject({
+      content: {
+        "application/json": {
+          schema: {
+            anyOf: expect.arrayContaining([
+              expect.objectContaining({
+                required: ["outcome", "signedIn"],
+                properties: {
+                  outcome: { type: "string", enum: ["created"] },
+                  signedIn: { type: "boolean" },
+                },
+                additionalProperties: false,
+              }),
+              expect.objectContaining({
+                required: ["outcome"],
+                properties: {
+                  outcome: {
+                    type: "string",
+                    enum: ["invalid", "denied", "username-taken", "identity-taken"],
+                  },
+                },
+                additionalProperties: false,
+              }),
+            ]),
+          },
+        },
+      },
+    });
     expect(JSON.stringify(browser?.requestBody)).toContain("draft-state");
     expect(JSON.stringify(browser?.requestBody)).toContain("confirm");
     expect(JSON.stringify(browser?.requestBody)).not.toContain("browserHash");

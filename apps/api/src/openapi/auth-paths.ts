@@ -17,10 +17,12 @@ import {
   publicUsernameSettings,
   registrationEmailAddress,
   registrationEmailComplete,
+  registrationEmailCompletionResponse,
   registrationEmailRead,
   registrationEmailStart,
   sessionAction,
   telegramBrowserCommandInput,
+  telegramRegistrationCompletionResponse,
   usernameChangeInput,
   usernameInput,
   usernameRequest,
@@ -287,9 +289,10 @@ export function addAuthPaths(document: OpenAPIObject): void {
     "post",
     operation("completeEmailRegistration", "Complete email registration", {
       body: registrationEmailComplete,
+      output: registrationEmailCompletionResponse,
       statuses: [400, 403, 409, 429, 503],
       description:
-        "Consumes proof atomically. No automatic sign-in; companyName required only for COMPANY_OWNER; birthDate cannot be in the future UTC.",
+        "Consumes proof atomically. signedIn reports whether the browser session was issued; false means the account was created and a fresh sign-in is required. companyName required only for COMPANY_OWNER; birthDate cannot be in the future UTC.",
     }),
   );
   add(
@@ -506,20 +509,12 @@ export function addAuthPaths(document: OpenAPIObject): void {
         z.strictObject({ draft }),
         z.strictObject({ draft, completed: z.boolean() }),
         z.strictObject({ username: usernameInput.nullable() }),
-        z.strictObject({
-          outcome: z.enum([
-            "created",
-            "invalid",
-            "denied",
-            "username-taken",
-            "identity-taken",
-          ]),
-        }),
+        ...telegramRegistrationCompletionResponse.options,
         z.strictObject({ completed: z.boolean() }),
       ]),
       statuses: [400, 401, 403, 404, 405, 409, 429, 503],
       description:
-        "Start issues a browser-bound request. Subsequent commands require the matching HttpOnly browser cookie; confirm additionally requires the one-time return proof. Link requires a fresh credential session. Registration completion does not issue a session.",
+        "Start issues a browser-bound request. Subsequent commands require the matching HttpOnly browser cookie; confirm additionally requires the one-time return proof. Link requires a fresh credential session. Successful Web registration completion reports signedIn; false means a fresh sign-in is required. Chat completion never issues a browser session.",
     }),
   );
   add(

@@ -6,6 +6,7 @@ import {
   PASSWORD_MIN_LENGTH,
   registrationEmailAddress,
   registrationEmailComplete,
+  registrationEmailCompletionResponse,
   registrationEmailRead,
   registrationEmailStart,
   usernameInput,
@@ -64,7 +65,6 @@ const registrationOrder: EmailStep[] = [
 ];
 const suggestionResponse = z.object({ username: usernameInput });
 const successResponse = z.object({ success: z.literal(true) });
-const completionResponse = successResponse.extend({ signedIn: z.boolean() });
 const errorResponse = z.object({ code: z.string() });
 
 function post(path: string, data: unknown, signal?: AbortSignal) {
@@ -454,7 +454,7 @@ export function SignupWizard({
         );
         return;
       }
-      const completion = completionResponse.safeParse(data);
+      const completion = registrationEmailCompletionResponse.safeParse(data);
       if (!response.ok || !completion.success) {
         if (response.status === 400 || response.status === 409) {
           restartEmail();

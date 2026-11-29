@@ -162,6 +162,10 @@ export const registrationEmailComplete = registrationEmailRead.extend({
   locale: profileLocale,
 });
 export const registrationEmailAddress = z.object({ email });
+export const registrationEmailCompletionResponse = z.object({
+  success: z.literal(true),
+  signedIn: z.boolean(),
+});
 
 export const authBodies = {
   "/sign-in/email": z.strictObject({
@@ -234,6 +238,16 @@ export const telegramBrowserCommandInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("draft-cancel"), draftId, revision }),
   z.strictObject({ action: z.literal("draft-completion"), draftId }),
 ]);
+
+export const telegramRegistrationCompletionResponse = z.discriminatedUnion(
+  "outcome",
+  [
+    z.strictObject({ outcome: z.literal("created"), signedIn: z.boolean() }),
+    z.strictObject({
+      outcome: z.enum(["invalid", "denied", "username-taken", "identity-taken"]),
+    }),
+  ],
+);
 
 export type TelegramBrowserCommand = z.infer<
   typeof telegramBrowserCommandInput

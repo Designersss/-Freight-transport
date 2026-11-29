@@ -1,6 +1,9 @@
 "use client";
 
-import { usernameInput } from "@freight/auth/contracts";
+import {
+  telegramRegistrationCompletionResponse,
+  usernameInput,
+} from "@freight/auth/contracts";
 import {
   type AuthFeedback,
   getAuthMessage,
@@ -55,13 +58,6 @@ import { useUsernameAvailability } from "./use-username-availability";
 import { UsernameAvailability } from "./username-availability";
 
 type Draft = z.infer<typeof telegramDraftSchema>;
-
-const completionResponse = z.discriminatedUnion("outcome", [
-  z.strictObject({ outcome: z.literal("created"), signedIn: z.boolean() }),
-  z.strictObject({
-    outcome: z.enum(["invalid", "denied", "username-taken", "identity-taken"]),
-  }),
-]);
 
 function initialStep(draft: Draft): ProfileStep {
   if (!draft.role) return "role";
@@ -434,7 +430,7 @@ function TelegramDraftForm({
         revision: next.revision,
         locale,
       },
-      completionResponse,
+      telegramRegistrationCompletionResponse,
     );
     if (result.outcome === "created") {
       onCreated(result.signedIn);
