@@ -205,3 +205,31 @@ test("direct registration respects reduced motion and keyboard", async ({
   await expectNoHorizontalOverflow(page);
   await expectAccessible(page);
 });
+
+test("email confirmation displays its own loading state before verification", async ({
+  page,
+}) => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/auth/registration/email/read", async (route) => {
+    await gate;
+    await route.fulfill({ json: { email: "user@example.test" } });
+  });
+  try {
+    await gotoLocalized(page, `/signup/confirm#token=${"a".repeat(43)}`, "en");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Verifying your email…",
+    );
+    await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Confirm email" })).toHaveCount(
+      0,
+    );
+  } finally {
+    release();
+  }
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Choose your role",
+  );
+});
