@@ -349,7 +349,8 @@ export async function handleTelegramBrowser(
         const cookies = login?.ok ? login.headers.getSetCookie() : [];
         const signedIn = cookies.some(
           (cookie) =>
-            /(?:^|[-.])session_token=/.test(cookie) && !cookie.includes("Max-Age=0"),
+            /(?:^|[-.])session_token=/.test(cookie) &&
+            !cookie.includes("Max-Age=0"),
         );
         if (signedIn) {
           for (const cookie of cookies) headers.append("set-cookie", cookie);

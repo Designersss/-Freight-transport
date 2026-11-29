@@ -65,7 +65,9 @@ async function readLoginProof(
     ? {
         userId: row.user_id,
         telegramAccountId: row.account_id,
-        telegramBotRequestId: registration ? `registration:${requestId}` : requestId,
+        telegramBotRequestId: registration
+          ? `registration:${requestId}`
+          : requestId,
         telegramBotBrowserHash: hash,
       }
     : null;

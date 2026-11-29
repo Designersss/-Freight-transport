@@ -281,16 +281,22 @@ async function checkTelegramRegistration(finalChannel) {
         expectWeb(complete),
         expectWeb(complete),
       ]);
-      const results = await Promise.all(responses.map((response) => response.json()));
-      assert.deepEqual(
-        results.map((result) => result.outcome).sort(),
-        ["created", "denied"],
+      const results = await Promise.all(
+        responses.map((response) => response.json()),
       );
-      const winner = results.findIndex((result) => result.outcome === "created");
+      assert.deepEqual(results.map((result) => result.outcome).sort(), [
+        "created",
+        "denied",
+      ]);
+      const winner = results.findIndex(
+        (result) => result.outcome === "created",
+      );
       assert.deepEqual(results[winner], { outcome: "created", signedIn: true });
       const issued = responses[winner].headers
         .getSetCookie()
-        .find((value) => value.startsWith("__Secure-better-auth.session_token="));
+        .find((value) =>
+          value.startsWith("__Secure-better-auth.session_token="),
+        );
       assert.ok(issued);
       assert.match(issued, /;\s*HttpOnly/);
       assert.match(issued, /;\s*Secure(?:;|$)/);
