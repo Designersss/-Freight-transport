@@ -59,7 +59,7 @@ def read_rows(archive, member, root, row, callback):
 
 def member_for(archive, code, prefix):
     pattern = re.compile(
-        rf"{code}/{prefix}_[0-9]{8}_[0-9a-fA-F-]{36}\.XML",
+        rf"{code}/{prefix}_[0-9]{{8}}_[0-9a-fA-F-]{{36}}\.XML",
         re.IGNORECASE,
     )
     matches = [
