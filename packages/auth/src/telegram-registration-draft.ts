@@ -463,8 +463,8 @@ function registrationConflict(error: unknown): TelegramDraftCompletion | null {
 }
 
 // A successful completion consumes the draft and creates all account records
-// together. The HTTP boundary must authenticate the selected channel; a draft
-// is never a browser login grant. No session is created here.
+// together. Only successful Web completion can issue a short-lived login
+// grant for the verified browser. The draft itself never authorizes a session.
 export async function completeTelegramRegistrationDraft(
   pool: Pool,
   id: string,
@@ -517,6 +517,7 @@ export async function completeTelegramRegistrationDraft(
     const subject = telegramBotAccountId(row.telegram_user_id);
     const email = `${createHash("sha256").update(subject).digest("hex")}@telegram.invalid`;
     const userId = randomUUID();
+    const accountId = randomUUID();
     const { profile, username } = parsed.data;
     await client.query(
       `INSERT INTO "user" (id, name, email, "emailVerified", username)
@@ -526,7 +527,7 @@ export async function completeTelegramRegistrationDraft(
     await client.query(
       `INSERT INTO "account" (id, "userId", "providerId", "accountId")
        VALUES ($1, $2, 'telegram', $3)`,
-      [randomUUID(), userId, subject],
+      [accountId, userId, subject],
     );
     await client.query(
       `INSERT INTO user_profiles (
@@ -544,16 +545,16 @@ export async function completeTelegramRegistrationDraft(
         language.data,
       ],
     );
-    // The browser may be waiting while the bot completes the form. Publish
-    // only the fact of completion, within the account creation transaction.
+    // Chat completion publishes a receipt only. Web completion additionally
+    // binds a one-time grant to the newly created Telegram account.
     if (row.browser_hash !== null) {
       await client.query(
         `INSERT INTO telegram_registration_completions (
-           id, browser_hash, created_at, expires_at
+           id, browser_hash, login_account_id, created_at, expires_at
          )
-         SELECT $1, $2, issued_at, issued_at + interval '5 minutes'
+         SELECT $1, $2, $3, issued_at, issued_at + interval '5 minutes'
          FROM (SELECT clock_timestamp() AS issued_at) AS issued`,
-        [row.id, row.browser_hash],
+        [row.id, row.browser_hash, access.channel === "web" ? accountId : null],
       );
     }
     await client.query("COMMIT");

@@ -2,7 +2,13 @@
 
 Статус: продуктовый сценарий утверждён владельцем 28.11.2026; runtime собственного бота реализован в Draft PR #24, прежний OAuth/OIDC удалён. Исторические технические срезы ниже не являются текущим статусом. Полный CI на 2422395 прошёл; новый head, реальный Telegram на обновлённом staging и ручная приёмка открыты. Задача #5.
 
-Актуальные инварианты: отдельные start/browser/return proofs, 5 минут grant, 30 минут бездействия и 2 часа максимум draft, revision и active channel, собственный контакт, atomically created account и receipt только для связанного браузера, свежий login после регистрации. Прямой чат и регистрация в боте RU; Web approval messages могут использовать язык исходного запроса; Web completion сохраняет текущую локаль. Worker удаляет истёкшие requests/drafts/receipts ограниченными batch. Нет прежнего OAuth callback. Проверки реального клиента, restart, переключения каналов, чужой identity и истечения — [матрица приёмки](rd04-manual-acceptance.md).
+Актуальные инварианты: отдельные start/browser/return proofs, 5 минут grant, 30 минут бездействия и 2 часа максимум draft, revision и active channel, собственный контакт, atomically created account и receipt только для связанного браузера, автоматический вход после Web-регистрации, свежий login после регистрации в чате. Прямой чат и регистрация в боте RU; Web approval messages могут использовать язык исходного запроса; Web completion сохраняет текущую локаль. Worker удаляет истёкшие requests/drafts/receipts ограниченными batch. Нет прежнего OAuth callback. Проверки реального клиента, restart, переключения каналов, чужой identity и истечения — [матрица приёмки](rd04-manual-acceptance.md).
+
+## Уточнение владельца от 29.11.2026: автоматический вход
+
+После успешного завершения регистрации на сайте Better Auth создаёт сессию для подтверждённого браузера и Web открывает `/dashboard`. Исходный registration grant уже погашен; в транзакции завершения Web создаётся отдельный grant на 5 минут, привязанный к browser hash и созданному Telegram account. DB session guard атомарно погашает его с INSERT сессии, сохраняя receipt. Chat completion и старые receipts не дают права на сессию. При отказе выдачи cookie аккаунт остаётся созданным, доступен обычный свежий вход. Это заменяет требование повторного входа для Web completion, но не для чата или другого браузера. Внешний endpoint finish-login остаётся недоступным; публичный HTTP handler вызывает его только после успешного Web completion. Проверки origin, active channel, revision, публичной роли, expiry, принадлежности account и действующего состояния сохранены. Новая миграция additive, без изменения ранее применённых файлов.
+
+Источники: https://www.postgresql.org/docs/17/plpgsql-trigger.html ; https://www.postgresql.org/docs/17/sql-update.html ; https://better-auth.com/docs/concepts/plugins .
 
 ## Контекст и решение
 

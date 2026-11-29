@@ -66,6 +66,25 @@ async function approvedBrowserGrant(pool: Pool, browser: string, id: string) {
   return result.rows[0] ?? null;
 }
 
+function finishBrowserLogin(
+  request: Request,
+  config: AuthConfig,
+  auth: EmailAuth,
+  proof: { requestId: string } | { draftId: string },
+): Promise<Response> {
+  const forwarded = new Headers(request.headers);
+  forwarded.delete("content-length");
+  return auth.handler(
+    new Request(
+      new URL(
+        `${AUTH_BASE_PATH}/telegram-bot/finish-login`,
+        config.AUTH_BASE_URL,
+      ),
+      { method: "POST", headers: forwarded, body: JSON.stringify(proof) },
+    ),
+  );
+}
+
 export async function handleTelegramBrowser(
   request: Request,
   config: AuthConfig,
@@ -207,21 +226,9 @@ export async function handleTelegramBrowser(
           return json({ outcome: "registration", draftId: id });
         }
         if (grant.intent === "login") {
-          const forwarded = new Headers(request.headers);
-          forwarded.delete("content-length");
-          const response = await auth.handler(
-            new Request(
-              new URL(
-                `${AUTH_BASE_PATH}/telegram-bot/finish-login`,
-                config.AUTH_BASE_URL,
-              ),
-              {
-                method: "POST",
-                headers: forwarded,
-                body: JSON.stringify({ requestId: command.requestId }),
-              },
-            ),
-          );
+          const response = await finishBrowserLogin(request, config, auth, {
+            requestId: command.requestId,
+          });
           for (const cookie of response.headers.getSetCookie())
             headers.append("set-cookie", cookie);
           if (!response.ok) {
@@ -325,16 +332,30 @@ export async function handleTelegramBrowser(
           ),
         });
       }
-      case "draft-complete":
-        return json({
-          outcome: await completeTelegramRegistrationDraft(
-            pool,
-            command.draftId,
-            access,
-            command.revision,
-            command.locale,
-          ),
-        });
+      case "draft-complete": {
+        const outcome = await completeTelegramRegistrationDraft(
+          pool,
+          command.draftId,
+          access,
+          command.revision,
+          command.locale,
+        );
+        if (outcome !== "created") return json({ outcome });
+        // Registration is committed even if session issuance fails. The
+        // receipt remains available for a fresh Telegram login in that case.
+        const login = await finishBrowserLogin(request, config, auth, {
+          draftId: command.draftId,
+        }).catch(() => null);
+        const cookies = login?.ok ? login.headers.getSetCookie() : [];
+        const signedIn = cookies.some(
+          (cookie) =>
+            /(?:^|[-.])session_token=/.test(cookie) && !cookie.includes("Max-Age=0"),
+        );
+        if (signedIn) {
+          for (const cookie of cookies) headers.append("set-cookie", cookie);
+        }
+        return json({ outcome, signedIn });
+      }
       case "draft-cancel":
         return json({
           success: await cancelTelegramRegistrationDraft(

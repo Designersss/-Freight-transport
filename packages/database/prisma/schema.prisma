@@ -90,6 +90,7 @@ model Account {
   rotationEmail         String?
   rotationRevision      Int?
   telegramSessions      Session[] @relation("TelegramLoginAccount")
+  telegramRegistrationCompletions TelegramRegistrationCompletion[]
   password              String?
   createdAt             DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt             DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
@@ -302,6 +303,8 @@ model TelegramRegistrationDraft {
 model TelegramRegistrationCompletion {
   id          String   @id @db.Uuid
   browserHash String   @map("browser_hash")
+  loginAccountId String? @map("login_account_id")
+  loginAccount Account? @relation(fields: [loginAccountId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "telegram_registration_completions_login_account_fkey")
   createdAt   DateTime @map("created_at") @db.Timestamptz(6)
   expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
 

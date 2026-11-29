@@ -10,7 +10,7 @@ import { TELEGRAM_BOT_BROWSER_COOKIE } from "../../packages/auth/dist/telegram-b
 const origin = "https://web.example.test";
 const base = "/api/v1/auth";
 
-test("Telegram Web runtime requires both proofs and completes registration before native login", async () => {
+async function checkTelegramRegistration(finalChannel) {
   const databaseUrl = process.env.AUTH_COMPAT_DATABASE_URL;
   assert.ok(databaseUrl);
   const target = new URL(databaseUrl);
@@ -261,43 +261,94 @@ test("Telegram Web runtime requires both proofs and completes registration befor
     });
     const resumed = await bot({ action: "draft-read", draftId });
     assert.equal(resumed.revision, 3);
-    const backInBot = await bot({
-      action: "draft-update",
-      draftId,
-      mutation: { action: "switch", revision: 3, channel: "bot" },
-    });
-    assert.equal(backInBot.revision, 4);
-    const state = { action: "draft-state", draftId };
-    const waiting = await (await expectWeb(state)).json();
-    assert.equal(waiting.draft.channel, "bot");
-    assert.equal(waiting.completed, false);
-    assert.deepEqual(
-      await (
-        await expectWeb({
-          action: "draft-complete",
-          draftId,
-          revision: 4,
-          locale: "en",
-        })
-      ).json(),
-      { outcome: "denied" },
-    );
-    assert.equal(
-      await bot({ action: "draft-complete", draftId, revision: 4 }),
-      "created",
-    );
-    assert.deepEqual(await (await expectWeb(state)).json(), {
-      draft: null,
-      completed: true,
-    });
-    assert.deepEqual(
-      await (
-        await expectWeb(state, 200, {
-          cookie: `${TELEGRAM_BOT_BROWSER_COOKIE}=${register.deepLink}`,
-        })
-      ).json(),
-      { draft: null, completed: false },
-    );
+    if (finalChannel === "web") {
+      const complete = {
+        action: "draft-complete",
+        draftId,
+        revision: resumed.revision,
+        locale: "en",
+      };
+      await expectWeb(complete, 403, { cookie: "" });
+      assert.deepEqual(
+        await (
+          await expectWeb(complete, 200, {
+            cookie: `${TELEGRAM_BOT_BROWSER_COOKIE}=${resume.deepLink}`,
+          })
+        ).json(),
+        { outcome: "denied" },
+      );
+      const responses = await Promise.all([
+        expectWeb(complete),
+        expectWeb(complete),
+      ]);
+      const results = await Promise.all(responses.map((response) => response.json()));
+      assert.deepEqual(
+        results.map((result) => result.outcome).sort(),
+        ["created", "denied"],
+      );
+      const winner = results.findIndex((result) => result.outcome === "created");
+      assert.deepEqual(results[winner], { outcome: "created", signedIn: true });
+      const issued = responses[winner].headers
+        .getSetCookie()
+        .find((value) => value.startsWith("__Secure-better-auth.session_token="));
+      assert.ok(issued);
+      assert.match(issued, /;\s*HttpOnly/);
+      assert.match(issued, /;\s*Secure(?:;|$)/);
+      assert.doesNotMatch(issued, /;\s*Domain=/i);
+      const verified = await runtime.handle(
+        new Request(`${origin}${base}/get-session`, {
+          headers: {
+            cookie: issued.split(";")[0],
+            "x-movaro-client-ip": "198.51.100.221",
+          },
+        }),
+      );
+      assert.equal(verified.status, 200);
+      const registered = await verified.json();
+      assert.equal(registered.user.email, null);
+      assert.equal(registered.user.emailVerified, false);
+      assert.deepEqual(await (await expectWeb(complete)).json(), {
+        outcome: "denied",
+      });
+    } else {
+      const backInBot = await bot({
+        action: "draft-update",
+        draftId,
+        mutation: { action: "switch", revision: 3, channel: "bot" },
+      });
+      assert.equal(backInBot.revision, 4);
+      const state = { action: "draft-state", draftId };
+      const waiting = await (await expectWeb(state)).json();
+      assert.equal(waiting.draft.channel, "bot");
+      assert.equal(waiting.completed, false);
+      assert.deepEqual(
+        await (
+          await expectWeb({
+            action: "draft-complete",
+            draftId,
+            revision: 4,
+            locale: "en",
+          })
+        ).json(),
+        { outcome: "denied" },
+      );
+      assert.equal(
+        await bot({ action: "draft-complete", draftId, revision: 4 }),
+        "created",
+      );
+      assert.deepEqual(await (await expectWeb(state)).json(), {
+        draft: null,
+        completed: true,
+      });
+      assert.deepEqual(
+        await (
+          await expectWeb(state, 200, {
+            cookie: `${TELEGRAM_BOT_BROWSER_COOKIE}=${register.deepLink}`,
+          })
+        ).json(),
+        { draft: null, completed: false },
+      );
+    }
 
     assert.deepEqual(await (await expectWeb(resumeFinish)).json(), {
       outcome: "registration",
@@ -360,4 +411,12 @@ test("Telegram Web runtime requires both proofs and completes registration befor
   } finally {
     await runtime.close();
   }
+}
+
+test("Telegram registration completed in chat requires a new browser login", async () => {
+  await checkTelegramRegistration("bot");
+});
+
+test("Telegram Web registration creates exactly one authenticated browser session", async () => {
+  await checkTelegramRegistration("web");
 });

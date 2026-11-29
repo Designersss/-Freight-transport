@@ -42,15 +42,12 @@ import { UsernameAvailability } from "./username-availability";
 type Draft = z.infer<typeof telegramDraftSchema>;
 type Step = "role" | "profile" | "username";
 
-const completionResponse = z.strictObject({
-  outcome: z.enum([
-    "created",
-    "invalid",
-    "denied",
-    "username-taken",
-    "identity-taken",
-  ]),
-});
+const completionResponse = z.discriminatedUnion("outcome", [
+  z.strictObject({ outcome: z.literal("created"), signedIn: z.boolean() }),
+  z.strictObject({
+    outcome: z.enum(["invalid", "denied", "username-taken", "identity-taken"]),
+  }),
+]);
 
 function initialStep(draft: Draft): Step {
   if (!draft.role) return "role";
@@ -166,8 +163,14 @@ export function TelegramRegistration({ locale }: { locale: Locale }) {
           rememberTelegramDraftId(knownDraftId.current);
         }}
         onRefresh={() => void load()}
-        onCreated={() => {
+        onCreated={(signedIn) => {
           setDraft(null);
+          if (signedIn) {
+            setState("loading");
+            rememberTelegramDraftId(null);
+            window.location.replace("/dashboard");
+            return;
+          }
           setState("created");
         }}
       />
@@ -220,7 +223,7 @@ function TelegramDraftForm({
   onBusyChange: (busy: boolean) => void;
   onChanged: (draft: Draft | null, failure?: AuthFeedback) => void;
   onRefresh: () => void;
-  onCreated: () => void;
+  onCreated: (signedIn: boolean) => void;
 }) {
   const t = messages[locale].auth;
   const [step, setStep] = useState<Step>(() => initialStep(draft));
@@ -367,7 +370,7 @@ function TelegramDraftForm({
       completionResponse,
     );
     if (result.outcome === "created") {
-      onCreated();
+      onCreated(result.signedIn);
     } else {
       onChanged(
         next,

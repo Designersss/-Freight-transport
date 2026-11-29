@@ -37,6 +37,7 @@ export const authMigrations = [
   "20261128160000_registration_browser_password",
   "20261128170000_profile_locale",
   "20261128180000_registration_final_locale",
+  "20261129100000_telegram_registration_login",
 ] as const;
 
 const columns = {
@@ -175,6 +176,7 @@ const columns = {
   telegram_registration_completions: [
     "id",
     "browser_hash",
+    "login_account_id",
     "created_at",
     "expires_at",
   ],
@@ -270,6 +272,10 @@ const constraints = [
   [
     "telegram_registration_completions",
     "telegram_registration_completions_expiry_check",
+  ],
+  [
+    "telegram_registration_completions",
+    "telegram_registration_completions_login_account_fkey",
   ],
   [
     "telegram_registration_drafts",
