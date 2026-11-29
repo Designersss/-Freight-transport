@@ -46,7 +46,10 @@ describe("Atomic normalized GAR import", () => {
         where: { source: "gar", sourceId: regionId },
       });
       await client.garImport.deleteMany({
-        where: { releaseDate: { in: dates.map((date) => new Date(date)) }, archiveSha256: first.archiveSha256 },
+        where: {
+          releaseDate: { in: dates.map((date) => new Date(date)) },
+          archiveSha256: first.archiveSha256,
+        },
       });
     } finally {
       await client.$disconnect();
@@ -54,7 +57,9 @@ describe("Atomic normalized GAR import", () => {
   });
 
   it("replays safely, preserves IDs and rejects stale or invalid releases", async () => {
-    expect((await importGarSnapshot(client, bytes(first))).status).toBe("imported");
+    expect((await importGarSnapshot(client, bytes(first))).status).toBe(
+      "imported",
+    );
     const key = { source: "gar", sourceId: regionId };
     const region = await client.region.findUniqueOrThrow({
       where: { source_sourceId: key },
@@ -62,14 +67,20 @@ describe("Atomic normalized GAR import", () => {
     const locality = await client.locality.findUniqueOrThrow({
       where: { source_sourceId: { source: "gar", sourceId: localityId } },
     });
-    expect((await importGarSnapshot(client, bytes(first))).status).toBe("unchanged");
+    expect((await importGarSnapshot(client, bytes(first))).status).toBe(
+      "unchanged",
+    );
     const second = {
       ...first,
       releaseDate: dates[1],
       regions: [{ sourceId: regionId, name: "Renamed", active: false }],
     };
-    expect((await importGarSnapshot(client, bytes(second))).status).toBe("imported");
-    await expect(importGarSnapshot(client, bytes(first))).rejects.toThrow("older");
+    expect((await importGarSnapshot(client, bytes(second))).status).toBe(
+      "imported",
+    );
+    await expect(importGarSnapshot(client, bytes(first))).rejects.toThrow(
+      "older",
+    );
     await expect(
       importGarSnapshot(client, bytes({ ...second, regions: first.regions })),
     ).rejects.toThrow("conflicts");

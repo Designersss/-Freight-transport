@@ -94,3 +94,48 @@ https://www.prisma.io/docs/orm/v6/prisma-client/using-raw-sql/raw-queries ,
 https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions ,
 https://www.postgresql.org/docs/17/functions-json.html ,
 https://www.postgresql.org/docs/17/functions-admin.html .
+
+## Кандидат XML-адаптера
+
+Вне приложения добавлен scripts/gar-normalize.py: Python 3.11+,
+стандартная библиотека (zipfile, hashlib, expat). Не требуется
+новая npm/Python-библиотека или Python в runtime контейнере.
+Исходный ZIP читается без извлечения файлов и без HTTP-запросов.
+Оператор явно задаёт согласованный перечень региональных папок,
+дату выпуска и SHA-256 архива. Проверка хеша не заменяет доверенный
+источник. Не обрабатывать произвольный файл из внешней ссылки.
+
+Используются AS_ADDR_OBJ (LEVEL 1, 5, 6, ISACTUAL, ISACTIVE,
+OBJECTID и OBJECTGUID) и AS_ADM_HIERARCHY (ISACTIVE, PATH).
+ГАР отличается от старого ФИАС: 5 — город, 6 — населённый пункт,
+4 — поселение. Сохраняются NAME и TYPENAME без домыслов.
+Пропускаются неактуальные версии. Неактивный населённый пункт
+без действующей иерархии пропускается с подсчётом, а не
+деактивируется по отсутствию; это ограничение кандидатного
+адаптера требует решения до регулярных обновлений.
+Неоднозначная/отсутствующая активная связь вызывает отказ.
+DTD, внешние сущности, вложенные элементы запрещены; лимит
+одного XML — 2 ГиБ. Не распаковываются улицы, дома и квартиры.
+
+Пилот только на официальном архиве после проверки актуальной XSD:
+
+```bash
+python3 scripts/gar-normalize.py --archive /path/to/gar.zip \
+  --sha256 HASH --release YYYY-MM-DD --regions 62 \
+  --output /path/to/pilot.json
+pnpm --filter @freight/database geography:import --check /path/to/pilot.json
+```
+
+62 — пример пилотной папки, не окончательный перечень территорий.
+Не выполнять apply для пилотного файла: загрузчик ведёт историю
+выпусков, поэтому пилот и полный выпуск одной даты конфликтуют.
+Сначала сравнить названия, объёмы, уровни, иерархию и пропуски с
+исходником. Реальная XSD и архив пока недоступны; совместимость
+с фактическим выпуском, производительность и полнота не подтверждены.
+Схема ZIP, XML-имена и PATH требуют реального smoke.
+
+Источники: https://fias-file.nalog.ru/Frontend ,
+https://base.garant.ru/74032036/53f89421bbdaf741eb2d1ecc4ddb4c33/ ,
+https://habr.com/ru/companies/hflabs/articles/654085/ ,
+https://virenbar.ru/FIAS_GAR/fias-gar/tables/ ,
+https://docs.python.org/3.11/library/pyexpat.html .

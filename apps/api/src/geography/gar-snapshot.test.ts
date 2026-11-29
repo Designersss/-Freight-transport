@@ -33,7 +33,9 @@ describe("Normalized GAR snapshot", () => {
   });
 
   it("rejects duplicated identifiers", () => {
-    expect(() => parse({ ...valid, regions: [...valid.regions, ...valid.regions] })).toThrow("Duplicate GAR identifier");
+    expect(() =>
+      parse({ ...valid, regions: [...valid.regions, ...valid.regions] }),
+    ).toThrow("Duplicate GAR identifier");
   });
 
   it("rejects missing parent regions", () => {
