@@ -216,7 +216,10 @@ export function WorkspaceShell({
       )}
       <div className="movaro-workspace-content">{children}</div>
       {!sessionEnded && (
-        <nav className="movaro-workspace-mobile" aria-label={t.mobileNavigation}>
+        <nav
+          className="movaro-workspace-mobile"
+          aria-label={t.mobileNavigation}
+        >
           <Link aria-current={onAccount ? undefined : "page"} href="/dashboard">
             <House aria-hidden="true" size={18} />
             {t.overview}

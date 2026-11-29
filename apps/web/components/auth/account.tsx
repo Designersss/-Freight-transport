@@ -188,7 +188,11 @@ export function Account({
                 />
               </>
             )}
-            <Button disabled={busy || loading} onClick={logout} variant="outline">
+            <Button
+              disabled={busy || loading}
+              onClick={logout}
+              variant="outline"
+            >
               {t.logout}
             </Button>
           </div>
