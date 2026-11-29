@@ -1,0 +1,54 @@
+import "../globals.css";
+
+import { isLocale, messages } from "@freight/i18n";
+import { parseTheme, SkipLink, themeCookie, UiProvider } from "@freight/ui";
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
+import { getLocale } from "next-intl/server";
+import type { ReactNode } from "react";
+import { WebHeader } from "../../components/web-header";
+import { hasPublicSessionCookie } from "../../lib/session-cookie";
+
+export const metadata: Metadata = {
+  title: "MOVARO",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "MOVARO",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [{ url: "/pwa/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [
+      { url: "/pwa/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
+};
+
+interface LayoutProps {
+  children: ReactNode;
+}
+
+export default async function RootLayout({ children }: LayoutProps) {
+  const locale = await getLocale();
+  if (!isLocale(locale)) notFound();
+  const browserCookies = await cookies();
+  const theme = parseTheme(browserCookies.get(themeCookie)?.value);
+
+  return (
+    <html data-theme={theme} lang={locale}>
+      <body>
+        <UiProvider locale={locale}>
+          <SkipLink label={messages[locale].common.skip} />
+          <WebHeader
+            initialTheme={theme}
+            locale={locale}
+            hasSessionCookie={hasPublicSessionCookie(browserCookies)}
+          />
+          {children}
+        </UiProvider>
+      </body>
+    </html>
+  );
+}

@@ -2,3 +2,202 @@
 @import "@fontsource-variable/manrope";
 @import "@freight/ui/styles.css";
 @source "../../../packages/ui/src";
+
+@media (prefers-reduced-motion: no-preference) {
+  .movaro-signup-step {
+    --step-offset: 15px;
+    animation: movaro-signup-step-in var(--motion-step) ease-out;
+  }
+
+  .movaro-signup-step[data-direction="backward"] {
+    --step-offset: -15px;
+  }
+
+  .movaro-signup-progress {
+    transition: width var(--motion-progress) ease-out;
+  }
+}
+
+@keyframes movaro-signup-step-in {
+  from {
+    transform: translateX(var(--step-offset));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Approved RD-04 auth layout, isolated from the working cabinets. */
+body:has(.movaro-auth) {
+  background: #111827;
+  background-image:
+    radial-gradient(ellipse at 100% -12%, #302575 0%, transparent 36%),
+    radial-gradient(ellipse at -12% 110%, #302575 0%, transparent 38%),
+    radial-gradient(ellipse at 50% 35%, #172033 0%, #111827 70%);
+}
+
+body:has(.movaro-auth) .movaro-header {
+  justify-content: flex-end;
+  border-color: transparent;
+  background: transparent;
+}
+
+body:has(.movaro-auth) .movaro-header .movaro-wordmark {
+  display: none;
+}
+
+.movaro-auth {
+  --foreground: #f5f6fc;
+  --background: #141c2c;
+  --card: #192235;
+  --card-foreground: var(--foreground);
+  --muted: #253148;
+  --muted-foreground: #b0bdd2;
+  --border: #64748b;
+  --primary: #a4aaff;
+  --primary-foreground: #151a32;
+  --ring: #a4aaff;
+  display: flex;
+  min-height: calc(100dvh - 60px);
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 2.5vh, 24px) 20px;
+  color: var(--foreground);
+  font-size: 15px;
+}
+
+.movaro-auth-content {
+  flex: 0 1 420px;
+  width: 100%;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.movaro-auth-brand {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 12px;
+  margin: 0 auto clamp(16px, 3vh, 28px);
+  font-size: clamp(23px, 4vw, 32px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.movaro-auth-heading {
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.movaro-auth-heading h1 {
+  font-size: clamp(26px, 4vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+}
+
+/* The heading is a programmatic focus target, not an interactive control. */
+.movaro-auth-heading h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.movaro-auth-heading-compact h1 {
+  font-size: clamp(20px, 3.5vw, 28px);
+}
+
+.movaro-auth-heading p {
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: clamp(14px, 2vw, 16px);
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+}
+
+.movaro-auth form {
+  gap: 14px;
+}
+
+.movaro-auth [data-slot="field-group"] {
+  gap: 12px;
+}
+
+.movaro-auth [data-slot="field"][data-orientation="vertical"] {
+  gap: 6px;
+}
+
+.movaro-auth [data-slot="field-label"] {
+  color: var(--muted-foreground);
+  font-size: 15px;
+}
+
+.movaro-auth [data-slot="input"] {
+  height: 44px;
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 16px;
+  box-shadow: none;
+}
+
+.movaro-auth [data-slot="button"][data-size="lg"] {
+  min-height: 46px;
+  height: auto;
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 16px;
+  white-space: normal;
+}
+
+.movaro-auth [data-slot="button"][data-variant="default"] {
+  background: linear-gradient(115deg, #4854d9, #5141d4);
+  color: #ffffff;
+}
+
+.movaro-auth [data-slot="button"][data-variant="default"]:hover:not(:disabled) {
+  background: linear-gradient(115deg, #3e49c5, #4938c0);
+}
+
+.movaro-auth .movaro-auth-telegram {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.movaro-auth .movaro-auth-telegram:hover:not(:disabled) {
+  background: var(--card);
+}
+
+.movaro-auth [data-slot="field-separator"] {
+  margin: 4px 0;
+}
+
+.movaro-auth [data-slot="field-separator-content"] {
+  background: var(--background);
+}
+
+:root[data-theme="light"] body:has(.movaro-auth) {
+  background: #f3f5fa;
+  background-image:
+    radial-gradient(ellipse at 100% -12%, #dedbfa 0%, transparent 36%),
+    radial-gradient(ellipse at -12% 110%, #dce2fb 0%, transparent 38%);
+}
+
+:root[data-theme="light"] .movaro-auth {
+  --foreground: #202735;
+  --background: #f3f5fa;
+  --card: #ffffff;
+  --muted: #e8ecf4;
+  --muted-foreground: #526074;
+  --border: #7b879a;
+  --primary: #354bc5;
+  --primary-foreground: #ffffff;
+  --ring: #354bc5;
+}
+
+@media (max-width: 640px) {
+  .movaro-auth-heading {
+    text-align: left;
+  }
+}

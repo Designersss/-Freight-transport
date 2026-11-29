@@ -15,6 +15,7 @@ import {
   FieldSet,
 } from "@freight/ui/components/field";
 import { Input } from "@freight/ui/components/input";
+import { PasswordInput } from "@freight/ui/components/password-input";
 import { Textarea } from "@freight/ui/components/textarea";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type FormEvent, useId, useState } from "react";
@@ -114,6 +115,25 @@ export const RequiredField: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Сохранить" }));
     await expect(canvas.getByRole("status")).toHaveTextContent(
       "Проверка пройдена",
+    );
+  },
+};
+
+export const PasswordVisibility: Story = {
+  render: (_, { globals }) => {
+    const ru = globals.locale !== "en";
+    return (
+      <Field>
+        <FieldLabel htmlFor="story-password">
+          {ru ? "Пароль" : "Password"}
+        </FieldLabel>
+        <PasswordInput
+          id="story-password"
+          autoComplete="new-password"
+          showLabel={ru ? "Показать пароль" : "Show password"}
+          hideLabel={ru ? "Скрыть пароль" : "Hide password"}
+        />
+      </Field>
     );
   },
 };

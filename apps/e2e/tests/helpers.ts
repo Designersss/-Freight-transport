@@ -20,7 +20,10 @@ export async function expectAccessible(page: Page) {
     return result.violations.map(({ id, impact, nodes }) => ({
       id,
       impact,
-      targets: nodes.map(({ target }) => target),
+      nodes: nodes.map(({ target, failureSummary }) => ({
+        target,
+        failureSummary,
+      })),
     }));
   });
   expect(violations).toEqual([]);

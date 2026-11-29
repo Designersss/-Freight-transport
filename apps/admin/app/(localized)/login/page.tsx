@@ -1,0 +1,26 @@
+import { adminPreviewAllowed } from "@freight/auth/proxy-ip";
+import { isLocale } from "@freight/i18n";
+import { Header, parseTheme, themeCookie } from "@freight/ui";
+import { cookies, headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
+import { AdminLogin } from "../../../components/admin-login";
+import { readAdminSession } from "../../../lib/admin-session";
+
+export default async function Page() {
+  if (!adminPreviewAllowed(await headers(), process.env)) notFound();
+  const locale = await getLocale();
+  if (!isLocale(locale)) notFound();
+  const session = await readAdminSession();
+  if (session.kind === "authenticated") redirect("/");
+  const theme = parseTheme((await cookies()).get(themeCookie)?.value);
+  return (
+    <>
+      <Header initialTheme={theme} locale={locale} />
+      <AdminLogin
+        locale={locale}
+        initialFailure={session.kind === "unavailable" ? "unavailable" : ""}
+      />
+    </>
+  );
+}

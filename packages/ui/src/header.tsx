@@ -1,35 +1,52 @@
 "use client";
 
 import { type Locale, locales } from "@freight/i18n";
+import { writeLocaleCookie } from "@freight/i18n/routing";
 import { Moon, Sun } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Button } from "./components/button";
-import { Link, usePathname } from "./navigation";
+import { Link } from "./navigation";
 import { type Theme, themeCookie, toggleTheme } from "./theme";
 
 interface HeaderProps {
   locale: Locale;
   initialTheme: Theme;
   showBrand?: boolean;
+  saveLocale?: (locale: Locale) => Promise<boolean>;
 }
 
 export function Header({
   locale,
   initialTheme,
   showBrand = true,
+  saveLocale,
 }: HeaderProps) {
   const t = useTranslations("common");
+  const router = useRouter();
+  const [refreshingLocale, startTransition] = useTransition();
   const [theme, setTheme] = useState(initialTheme);
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const query = Object.fromEntries(
-    Array.from(new Set(searchParams.keys()), (key) => [
-      key,
-      searchParams.getAll(key),
-    ]),
-  );
+  const [savingLocale, setSavingLocale] = useState(false);
+  const [localeError, setLocaleError] = useState(false);
+
+  async function changeLocale(language: Locale) {
+    if (savingLocale || refreshingLocale || language === locale) return;
+    setSavingLocale(true);
+    setLocaleError(false);
+    try {
+      if (saveLocale && !(await saveLocale(language))) {
+        setLocaleError(true);
+        return;
+      }
+      writeLocaleCookie(language);
+      startTransition(() => router.refresh());
+    } catch {
+      setLocaleError(true);
+    } finally {
+      setSavingLocale(false);
+    }
+  }
 
   function changeTheme() {
     const next = toggleTheme(theme);
@@ -50,19 +67,31 @@ export function Header({
         <span aria-hidden="true" />
       )}
       <div className="movaro-controls">
-        <nav aria-label={t("language")} className="movaro-language">
+        <fieldset
+          className="movaro-language"
+          aria-busy={savingLocale || refreshingLocale}
+        >
+          <legend className="sr-only">{t("language")}</legend>
           {locales.map((language) => (
-            <Link
-              aria-current={language === locale ? "page" : undefined}
-              href={{ pathname, query }}
+            <Button
               key={language}
               lang={language}
-              locale={language}
+              aria-pressed={language === locale}
+              disabled={savingLocale || refreshingLocale}
+              variant="ghost"
+              size="sm"
+              type="button"
+              onClick={() => void changeLocale(language)}
             >
               {language.toUpperCase()}
-            </Link>
+            </Button>
           ))}
-        </nav>
+        </fieldset>
+        {localeError && (
+          <span role="alert" className="text-xs text-destructive">
+            {t("languageSaveFailed")}
+          </span>
+        )}
         <Button
           aria-label={t("theme")}
           aria-pressed={theme === "light"}
