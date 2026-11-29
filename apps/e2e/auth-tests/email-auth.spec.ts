@@ -271,15 +271,16 @@ test("real signup, email ownership, login and session revocation", async ({
       const response = await other.goto(`http://127.0.0.1:3110${obsolete}`);
       expect(response?.status()).toBe(404);
     }
-    // Do not leave an additional session for subsequent revocation assertions.
-    const signedOut = await other.request.post(
-      "http://127.0.0.1:3110/api/auth/sign-out",
-      {
-        headers: { origin: "http://127.0.0.1:3110" },
-        data: {},
-      },
+    // Sign out the second device using the workspace account menu.
+    await other.goto("http://127.0.0.1:3110/dashboard");
+    await other.getByRole("button", { name: "Account menu" }).click();
+    await other.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(other).toHaveURL("http://127.0.0.1:3110/login");
+    const signedOut = await other.request.get(
+      "http://127.0.0.1:3110/api/auth/get-session",
     );
     expect(signedOut.status()).toBe(200);
+    expect(await signedOut.json()).toBeNull();
   } finally {
     await secondDevice.close();
   }
@@ -343,6 +344,8 @@ test("real signup, email ownership, login and session revocation", async ({
     buffer: png,
   });
   await expect(photoSettings.getByText("Фотография сохранена.")).toBeVisible();
+  const accountMenu = page.getByRole("button", { name: "Меню аккаунта" });
+  await expect(accountMenu.locator("img")).toBeVisible();
   await expect(
     photoSettings.getByRole("img", { name: "Фотография профиля" }),
   ).toBeVisible();
@@ -372,6 +375,7 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(
     photoSettings.getByRole("img", { name: "Без фотографии" }),
   ).toBeVisible();
+  await expect(accountMenu.locator("img")).toHaveCount(0);
   const deletedPhoto = await page.request.get("/api/auth/profile/photo");
   expect(deletedPhoto.status()).toBe(404);
   const settings = await page.request.get("/api/auth/username/settings");

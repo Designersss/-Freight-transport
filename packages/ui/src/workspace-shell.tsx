@@ -59,6 +59,8 @@ interface WorkspaceShellProps {
   roleLabel: string;
   sections: readonly WorkspaceSection[];
   children: ReactNode;
+  avatar?: ReactNode;
+  accountAction?: ReactNode;
   saveLocale?: (locale: Locale) => Promise<boolean>;
   sessionEnded?: boolean;
 }
@@ -73,6 +75,8 @@ export function WorkspaceShell({
   roleLabel,
   sections,
   children,
+  avatar,
+  accountAction,
   saveLocale,
   sessionEnded = false,
 }: WorkspaceShellProps) {
@@ -100,7 +104,9 @@ export function WorkspaceShell({
           variant="ghost"
           size="sm"
         >
-          <span className="movaro-workspace-avatar">{initials}</span>
+          <span className="movaro-workspace-avatar">
+            {avatar ?? initials}
+          </span>
           <ChevronDown aria-hidden="true" size={14} />
         </Button>
       </PopoverTrigger>
@@ -123,6 +129,7 @@ export function WorkspaceShell({
             {auth.cabinetSettings}
           </Link>
         </Button>
+        {accountAction}
       </PopoverContent>
     </Popover>
   );

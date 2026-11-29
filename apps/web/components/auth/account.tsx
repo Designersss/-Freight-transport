@@ -7,7 +7,8 @@ import { Link } from "@freight/ui/navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
-import { useCabinetSessionEnd } from "../cabinet/cabinet-shell";
+import { requestSignOut } from "../../lib/sign-out";
+import { useCabinetActions } from "../cabinet/cabinet-shell";
 import { DeactivationSettings } from "./deactivation-settings";
 import { EmailChangeSettings } from "./email-change-settings";
 import { PasswordSettings } from "./password-settings";
@@ -26,7 +27,7 @@ export function Account({
 }) {
   const t = messages[locale].auth;
   const router = useRouter();
-  const endCabinetSession = useCabinetSessionEnd();
+  const cabinet = useCabinetActions();
   const [session, setSession] = useState<z.infer<typeof publicSession> | null>(
     null,
   );
@@ -86,16 +87,11 @@ export function Account({
     setBusy(true);
     setError(false);
     try {
-      const response = await fetch("/api/auth/sign-out", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: "{}",
-      });
-      if (!response.ok) throw new Error("Logout failed");
+      await requestSignOut();
       setSession(null);
       setProfile(null);
       setProfileLoaded(false);
-      endCabinetSession?.();
+      cabinet?.endSession();
       window.location.replace("/login");
     } catch {
       setError(true);
@@ -141,6 +137,7 @@ export function Account({
                 locale={locale}
                 firstName={profile.firstName}
                 lastName={profile.lastName}
+                {...(cabinet ? { onChanged: cabinet.refreshPhoto } : {})}
               />
             )}
             {profileLoaded && profile && (
@@ -150,7 +147,7 @@ export function Account({
                 profile={profile}
                 onSaved={(updated) => {
                   setProfile(updated);
-                  if (endCabinetSession) router.refresh();
+                  if (cabinet) router.refresh();
                 }}
               />
             )}
@@ -182,7 +179,7 @@ export function Account({
                     setProfile(null);
                     setProfileLoaded(false);
                     setDeactivated(success);
-                    endCabinetSession?.();
+                    cabinet?.endSession();
                     if (!success) router.replace("/login");
                   }}
                 />

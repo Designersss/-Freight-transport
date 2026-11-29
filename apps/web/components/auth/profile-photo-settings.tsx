@@ -13,19 +13,24 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import {
+  maxPhotoBytes,
+  profilePhotoEndpoint,
+  readPhotoBlob,
+} from "../../lib/profile-photo";
 
-const endpoint = "/api/auth/profile/photo";
-const maxPhotoBytes = 2 * 1024 * 1024;
 const successResponse = z.object({ success: z.literal(true) });
 
 export function ProfilePhotoSettings({
   locale,
   firstName,
   lastName,
+  onChanged,
 }: {
   locale: Locale;
   firstName: string;
   lastName: string;
+  onChanged?: () => void;
 }) {
   const t = messages[locale].auth;
   const router = useRouter();
@@ -76,7 +81,7 @@ export function ProfilePhotoSettings({
       setReady(false);
       setFailure("");
       try {
-        const response = await fetch(endpoint, { cache: "no-store", signal });
+        const response = await fetch(profilePhotoEndpoint, { cache: "no-store", signal });
         if (signal.aborted) return;
         if (response.status === 404) {
           replacePreview(null);
@@ -87,14 +92,8 @@ export function ProfilePhotoSettings({
           handleFailure(response.status);
           return;
         }
-        const blob = await response.blob();
+        const blob = await readPhotoBlob(response);
         if (signal.aborted) return;
-        if (
-          blob.type !== "image/jpeg" ||
-          blob.size === 0 ||
-          blob.size > maxPhotoBytes
-        )
-          throw new Error("Invalid photo response");
         replacePreview(blob);
         setReady(true);
       } catch {
@@ -149,7 +148,7 @@ export function ProfilePhotoSettings({
     operation.current = controller;
     setBusy(true);
     try {
-      const response = await fetch(endpoint, {
+      const response = await fetch(profilePhotoEndpoint, {
         method: file ? "POST" : "DELETE",
         cache: "no-store",
         signal: controller.signal,
@@ -166,6 +165,7 @@ export function ProfilePhotoSettings({
       if (controller.signal.aborted) return;
       replacePreview(null);
       setNotice(file ? "photoSaved" : "photoRemoved");
+      onChanged?.();
       await load(controller.signal);
     } catch {
       if (!controller.signal.aborted) {
