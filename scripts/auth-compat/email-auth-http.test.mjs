@@ -722,6 +722,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       200,
     );
     assert.equal((await get(`${base}/get-session`, cookie)).json(), null);
+    assert.equal((await get(`${base}/get-session`, autoCookie)).json(), null);
     assert.equal(
       (await post("/reset-password", { token, newPassword: password }))
         .statusCode >= 400,

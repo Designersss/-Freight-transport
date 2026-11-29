@@ -39,7 +39,7 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
       const registration = kind === "registration-email";
       const registrationLink =
         link.origin === config.AUTH_WEB_ORIGIN &&
-        link.pathname === "/signup" &&
+        link.pathname === "/signup/confirm" &&
         !link.search &&
         /^#token=[A-Za-z0-9_-]{43}$/.test(link.hash);
       const resetLink =

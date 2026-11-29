@@ -173,8 +173,13 @@ test("verified registration atomically claims one username", async () => {
     assert.deepEqual(await conflict.json(), { code: "USERNAME_TAKEN" });
     const accepted = competing.find(({ status }) => status === 200);
     assert.ok(accepted);
-    assert.deepEqual(await accepted.json(), { success: true });
-    assert.equal(accepted.headers.get("set-cookie"), null);
+    assert.deepEqual(await accepted.json(), { success: true, signedIn: true });
+    assert.equal(conflict.headers.get("set-cookie"), null);
+    const autoCookie = accepted.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    assert.match(autoCookie, /session_token=/);
     const stored = await pool.query(
       'SELECT id, username, "emailVerified" FROM "user" WHERE email IN ($1, $2)',
       [email, otherEmail],
@@ -182,6 +187,9 @@ test("verified registration atomically claims one username", async () => {
     assert.equal(stored.rowCount, 1);
     const user = stored.rows[0];
     assert.equal(user.username, username);
+    const initialSession = await call("/get-session", undefined, autoCookie);
+    assert.equal(initialSession.status, 200);
+    assert.equal((await initialSession.json()).user.id, user.id);
     const taken = await check(username.toUpperCase());
     assert.equal(taken.status, 200);
     assert.deepEqual(await taken.json(), { available: false });
@@ -408,7 +416,7 @@ test("verified registration atomically claims one username", async () => {
     assert.equal(listed.status, 200);
     const active = await listed.json();
     assert.equal(active.hasMore, false);
-    assert.equal(active.sessions.length, 3);
+    assert.equal(active.sessions.length, 4);
     assert.equal(active.sessions[0].current, true);
     assert.ok(
       active.sessions.every(
@@ -475,7 +483,7 @@ test("verified registration atomically claims one username", async () => {
     const thirdRevoked = await call("/get-session", undefined, thirdCookie);
     assert.equal(thirdRevoked.status, 200);
     assert.equal(await thirdRevoked.json(), null);
-    assert.equal((await (await listSessions()).json()).sessions.length, 2);
+    assert.equal((await (await listSessions()).json()).sessions.length, 3);
 
     const retained = await call("/profile", undefined, cookie);
     assert.deepEqual(await retained.json(), profile);
@@ -575,7 +583,7 @@ test("verified registration atomically claims one username", async () => {
       .getSetCookie()
       .map((value) => value.split(";")[0])
       .join("; ");
-    for (const revoked of [cookie, otherCookie]) {
+    for (const revoked of [cookie, otherCookie, autoCookie]) {
       const result = await call("/get-session", undefined, revoked);
       assert.equal(result.status, 200);
       assert.equal(await result.json(), null);
