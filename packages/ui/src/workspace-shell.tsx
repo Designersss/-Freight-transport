@@ -22,7 +22,7 @@ import { type ReactNode, useState } from "react";
 import { Button } from "./components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/popover";
 import { Header } from "./header";
-import { Link } from "./navigation";
+import { Link, usePathname } from "./navigation";
 import type { Theme } from "./theme";
 import { workspaceSidebarCookie } from "./workspace-preferences";
 
@@ -60,6 +60,7 @@ interface WorkspaceShellProps {
   sections: readonly WorkspaceSection[];
   children: ReactNode;
   saveLocale?: (locale: Locale) => Promise<boolean>;
+  sessionEnded?: boolean;
 }
 
 export function WorkspaceShell({
@@ -73,10 +74,14 @@ export function WorkspaceShell({
   sections,
   children,
   saveLocale,
+  sessionEnded = false,
 }: WorkspaceShellProps) {
   const t = messages[locale].workspace;
   const auth = messages[locale].auth;
   const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const pathname = usePathname();
+  const onAccount = pathname === "/account";
 
   function toggleSidebar() {
     const next = !collapsed;
@@ -87,7 +92,7 @@ export function WorkspaceShell({
   }
 
   const accountMenu = (
-    <Popover>
+    <Popover open={accountOpen} onOpenChange={setAccountOpen}>
       <PopoverTrigger asChild>
         <Button
           aria-label={t.accountMenu}
@@ -109,7 +114,11 @@ export function WorkspaceShell({
           <p className="text-muted-foreground text-xs">{roleLabel}</p>
         </div>
         <Button asChild variant="ghost" className="w-full justify-start">
-          <Link href="/account" prefetch={false}>
+          <Link
+            href="/account"
+            prefetch={false}
+            onClick={() => setAccountOpen(false)}
+          >
             <Settings aria-hidden="true" />
             {auth.cabinetSettings}
           </Link>
@@ -133,98 +142,112 @@ export function WorkspaceShell({
   }
 
   return (
-    <div className="movaro-workspace-shell" data-collapsed={collapsed}>
-      <Header
-        locale={locale}
-        initialTheme={initialTheme}
-        centeredBrand
-        leading={
-          <>
-            <Button
-              aria-controls="workspace-sidebar"
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? t.expand : t.collapse}
-              size="icon"
-              variant="ghost"
-              onClick={toggleSidebar}
-            >
-              <PanelLeft aria-hidden="true" />
-            </Button>
-            <span className="movaro-workspace-breadcrumb">
-              {t.workspace} / {t.overview}
-            </span>
-          </>
-        }
-        trailing={accountMenu}
-        {...(saveLocale ? { saveLocale } : {})}
-      />
-      <aside className="movaro-workspace-sidebar" id="workspace-sidebar">
-        <div className="movaro-workspace-identity">
-          <span className="movaro-workspace-avatar">
-            {workspaceName === roleLabel ? (
-              <UserRound aria-hidden="true" size={16} />
-            ) : (
-              <Building2 aria-hidden="true" size={16} />
-            )}
-          </span>
-          <div className="movaro-workspace-nav-label min-w-0">
-            <p className="truncate font-semibold">{workspaceName}</p>
-            <p className="truncate text-muted-foreground text-xs">
-              {roleLabel}
-            </p>
-          </div>
-        </div>
-        <nav aria-label={messages[locale].common.navigation}>
-          <Link
-            aria-current="page"
-            aria-label={t.overview}
-            className="movaro-workspace-nav-item"
-            href="/dashboard"
-          >
-            <House aria-hidden="true" size={16} />
-            <span className="movaro-workspace-nav-label">{t.overview}</span>
+    <div
+      className={sessionEnded ? undefined : "movaro-workspace-shell"}
+      data-collapsed={collapsed}
+    >
+      {!sessionEnded && (
+        <>
+          <Header
+            locale={locale}
+            initialTheme={initialTheme}
+            centeredBrand
+            leading={
+              <>
+                <Button
+                  aria-controls="workspace-sidebar"
+                  aria-expanded={!collapsed}
+                  aria-label={collapsed ? t.expand : t.collapse}
+                  size="icon"
+                  variant="ghost"
+                  onClick={toggleSidebar}
+                >
+                  <PanelLeft aria-hidden="true" />
+                </Button>
+                <span className="movaro-workspace-breadcrumb">
+                  {t.workspace} / {onAccount ? t.settings : t.overview}
+                </span>
+              </>
+            }
+            trailing={accountMenu}
+            {...(saveLocale ? { saveLocale } : {})}
+          />
+          <aside className="movaro-workspace-sidebar" id="workspace-sidebar">
+            <div className="movaro-workspace-identity">
+              <span className="movaro-workspace-avatar">
+                {workspaceName === roleLabel ? (
+                  <UserRound aria-hidden="true" size={16} />
+                ) : (
+                  <Building2 aria-hidden="true" size={16} />
+                )}
+              </span>
+              <div className="movaro-workspace-nav-label min-w-0">
+                <p className="truncate font-semibold">{workspaceName}</p>
+                <p className="truncate text-muted-foreground text-xs">
+                  {roleLabel}
+                </p>
+              </div>
+            </div>
+            <nav aria-label={messages[locale].common.navigation}>
+              <Link
+                aria-current={onAccount ? undefined : "page"}
+                aria-label={t.overview}
+                className="movaro-workspace-nav-item"
+                href="/dashboard"
+              >
+                <House aria-hidden="true" size={16} />
+                <span className="movaro-workspace-nav-label">{t.overview}</span>
+              </Link>
+              <p className="movaro-workspace-nav-heading">{t.upcoming}</p>
+              {plannedSections()}
+              <Link
+                aria-current={onAccount ? "page" : undefined}
+                aria-label={t.settings}
+                className="movaro-workspace-nav-item movaro-workspace-settings"
+                href="/account"
+                prefetch={false}
+              >
+                <Settings aria-hidden="true" size={16} />
+                <span className="movaro-workspace-nav-label">{t.settings}</span>
+              </Link>
+            </nav>
+          </aside>
+        </>
+      )}
+      <div className="movaro-workspace-content">{children}</div>
+      {!sessionEnded && (
+        <nav className="movaro-workspace-mobile" aria-label={t.mobileNavigation}>
+          <Link aria-current={onAccount ? undefined : "page"} href="/dashboard">
+            <House aria-hidden="true" size={18} />
+            {t.overview}
           </Link>
-          <p className="movaro-workspace-nav-heading">{t.upcoming}</p>
-          {plannedSections()}
           <Link
-            aria-label={t.settings}
-            className="movaro-workspace-nav-item movaro-workspace-settings"
+            aria-current={onAccount ? "page" : undefined}
             href="/account"
             prefetch={false}
           >
-            <Settings aria-hidden="true" size={16} />
-            <span className="movaro-workspace-nav-label">{t.settings}</span>
+            <Settings aria-hidden="true" size={18} />
+            {t.settings}
           </Link>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost">
+                <Menu aria-hidden="true" size={18} />
+                {t.more}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              side="top"
+              className="movaro-workspace-popover w-64"
+              aria-label={t.upcoming}
+            >
+              <p className="mb-2 text-muted-foreground text-xs">{t.upcoming}</p>
+              {plannedSections()}
+            </PopoverContent>
+          </Popover>
         </nav>
-      </aside>
-      <div className="movaro-workspace-content">{children}</div>
-      <nav className="movaro-workspace-mobile" aria-label={t.mobileNavigation}>
-        <Link aria-current="page" href="/dashboard">
-          <House aria-hidden="true" size={18} />
-          {t.overview}
-        </Link>
-        <Link href="/account" prefetch={false}>
-          <Settings aria-hidden="true" size={18} />
-          {t.settings}
-        </Link>
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="ghost">
-              <Menu aria-hidden="true" size={18} />
-              {t.more}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            side="top"
-            className="movaro-workspace-popover w-64"
-            aria-label={t.upcoming}
-          >
-            <p className="mb-2 text-muted-foreground text-xs">{t.upcoming}</p>
-            {plannedSections()}
-          </PopoverContent>
-        </Popover>
-      </nav>
+      )}
     </div>
   );
 }

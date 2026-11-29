@@ -2,8 +2,14 @@
 
 import { type Locale, messages } from "@freight/i18n";
 import { type Theme, type WorkspaceSection, WorkspaceShell } from "@freight/ui";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { saveProfileLocale } from "../web-header";
+
+const SessionEndContext = createContext<(() => void) | null>(null);
+
+export function useCabinetSessionEnd() {
+  return useContext(SessionEndContext);
+}
 
 export function CabinetShell({
   locale,
@@ -26,19 +32,23 @@ export function CabinetShell({
   sections: readonly WorkspaceSection[];
   children: ReactNode;
 }) {
+  const [sessionEnded, setSessionEnded] = useState(false);
   return (
-    <WorkspaceShell
-      locale={locale}
-      initialTheme={initialTheme}
-      initialCollapsed={initialCollapsed}
-      workspaceName={workspaceName || messages[locale].workspace.workspace}
-      userName={userName}
-      initials={initials}
-      roleLabel={roleLabel}
-      sections={sections}
-      saveLocale={saveProfileLocale}
-    >
-      {children}
-    </WorkspaceShell>
+    <SessionEndContext.Provider value={() => setSessionEnded(true)}>
+      <WorkspaceShell
+        locale={locale}
+        initialTheme={initialTheme}
+        initialCollapsed={initialCollapsed}
+        workspaceName={workspaceName || messages[locale].workspace.workspace}
+        userName={userName}
+        initials={initials}
+        roleLabel={roleLabel}
+        sections={sections}
+        saveLocale={saveProfileLocale}
+        sessionEnded={sessionEnded}
+      >
+        {children}
+      </WorkspaceShell>
+    </SessionEndContext.Provider>
   );
 }

@@ -1,7 +1,7 @@
 import { isLocale } from "@freight/i18n";
 import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
-import { Account } from "../../../components/auth/account";
+import { Account } from "../../../../components/auth/account";
 
 export default async function Page({
   searchParams,

@@ -288,8 +288,16 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(page).toHaveURL("/dashboard");
   await page.goto("/dashboard");
   await expect(page).toHaveURL("/dashboard");
+  await page.getByRole("button", { name: "Свернуть меню" }).click();
   await page.getByRole("link", { name: "Настройки аккаунта" }).click();
   await expect(page).toHaveURL("/account");
+  await expect(
+    page.getByRole("button", { name: "Развернуть меню" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Настройки", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.getByRole("button", { name: "Развернуть меню" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Ваш аккаунт",
   );

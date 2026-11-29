@@ -28,17 +28,18 @@ export function WebHeader({
   locale,
   initialTheme,
   hasSessionCookie,
-  hideOnDashboard = false,
+  hideOnWorkspace = false,
   centeredBrand = false,
 }: {
   locale: Locale;
   initialTheme: Theme;
   hasSessionCookie: boolean;
-  hideOnDashboard?: boolean;
+  hideOnWorkspace?: boolean;
   centeredBrand?: boolean;
 }) {
   const pathname = usePathname();
-  if (hideOnDashboard && pathname === "/dashboard") return null;
+  if (hideOnWorkspace && (pathname === "/dashboard" || pathname === "/account"))
+    return null;
 
   return (
     <Header
