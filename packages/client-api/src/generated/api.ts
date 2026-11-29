@@ -432,6 +432,7 @@ export type CompleteEmailRegistrationBody = {
 
 export type CompleteEmailRegistration200 = {
   success: true;
+  signedIn: boolean;
 };
 
 export type CompleteEmailRegistration400 = {
@@ -2309,7 +2310,7 @@ export const getCompleteEmailRegistrationUrl = () => {
 }
 
 /**
- * Consumes proof atomically. No automatic sign-in; companyName required only for COMPANY_OWNER; birthDate cannot be in the future UTC.
+ * Consumes proof atomically. signedIn reports whether the browser session was issued; false means the account was created and a fresh sign-in is required. companyName required only for COMPANY_OWNER; birthDate cannot be in the future UTC.
  * @summary Complete email registration
  */
 export const completeEmailRegistration = async (completeEmailRegistrationBody: CompleteEmailRegistrationBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<completeEmailRegistrationResponse> => {

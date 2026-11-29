@@ -1680,7 +1680,7 @@
         "tags": [
           "Auth"
         ],
-        "description": "Consumes proof atomically. No automatic sign-in; companyName required only for COMPANY_OWNER; birthDate cannot be in the future UTC.",
+        "description": "Consumes proof atomically. signedIn reports whether the browser session was issued; false means the account was created and a fresh sign-in is required. companyName required only for COMPANY_OWNER; birthDate cannot be in the future UTC.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1772,7 +1772,8 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "success"
+                    "success",
+                    "signedIn"
                   ],
                   "properties": {
                     "success": {
@@ -1780,6 +1781,9 @@
                       "enum": [
                         true
                       ]
+                    },
+                    "signedIn": {
+                      "type": "boolean"
                     }
                   }
                 }
@@ -4882,7 +4886,7 @@
         "tags": [
           "AuthBrowser"
         ],
-        "description": "Start issues a browser-bound request. Subsequent commands require the matching HttpOnly browser cookie; confirm additionally requires the one-time return proof. Link requires a fresh credential session. Registration completion does not issue a session.",
+        "description": "Start issues a browser-bound request. Subsequent commands require the matching HttpOnly browser cookie; confirm additionally requires the one-time return proof. Link requires a fresh credential session. Successful Web registration completion reports signedIn; false means a fresh sign-in is required. Chat completion never issues a browser session.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5581,13 +5585,31 @@
                     {
                       "type": "object",
                       "required": [
+                        "outcome",
+                        "signedIn"
+                      ],
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "created"
+                          ]
+                        },
+                        "signedIn": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
                         "outcome"
                       ],
                       "properties": {
                         "outcome": {
                           "type": "string",
                           "enum": [
-                            "created",
                             "invalid",
                             "denied",
                             "username-taken",
