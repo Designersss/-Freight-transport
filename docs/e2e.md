@@ -2,7 +2,7 @@
 
 ## Актуальное состояние RD-04
 
-[Полный CI 46184556431](https://github.com/Designersss/-Freight-transport/actions/runs/46184556431) на 2422395: controlled Chromium 74/74, compatibility 41/41, real browser 2/2; все пять jobs PASS. После него исправлены открытие второй email-change ссылки в той же вкладке и reset mail URL через публичный Web bridge; обновлены регрессионные сценарии. [Quick Checks 46193503296](https://github.com/Designersss/-Freight-transport/actions/runs/46193503296) на dc5f033 — PASS. Новые browser/integration assertions требуют полного CI на новом head. Реальный клиент Telegram, PWA на телефонах, HTTPS staging и ручная матрица остаются открытыми. [План ручной приёмки](rd04-manual-acceptance.md).
+[Полный CI 46184556431](https://github.com/Designersss/-Freight-transport/actions/runs/46184556431) на 2422395: controlled Chromium 74/74, compatibility 41/41, real browser 2/2; все пять jobs PASS. После него исправлены открытие второй email-change ссылки в той же вкладке и reset mail URL через публичный Web bridge; обновлены регрессионные сценарии. После последующих изменений добавлены отдельные маршруты шагов регистрации, автоматическая проверка email-ссылки, автоматический вход после Web-регистрации и общий `/dashboard`. [Quick Checks 46268060140](https://github.com/Designersss/-Freight-transport/actions/runs/46268060140) на ac5dd30 — PASS. Новые browser/integration assertions требуют полного CI на новом head. Реальный клиент Telegram, PWA на телефонах, HTTPS staging и ручная матрица остаются открытыми. [План ручной приёмки](rd04-manual-acceptance.md).
 
 Ниже — исторические срезы по датам разработки; описания старых OAuth, прежних форм и статусы отдельных старых прогонов не являются текущим контрактом. Актуальный Telegram — собственный бот, а не OAuth; актуальная регистрация — email/password до подтверждения и три шага после него.
 
@@ -33,7 +33,7 @@ Run 45881174837 прошёл frozen install, OpenAPI, lint, typecheck, unit и b
 
 Отдельная конфигурация playwright.auth.config.ts запускается обязательным шагом Better Auth and SSE integration with PostgreSQL Testcontainers. Использует временный PostgreSQL с отдельной БД freight_auth_browser, Mailpit v1.34.0 и реальные Web/API/Admin на loopback-портах 3110/4110/3111. Случайные тестовые учётные данные, SMTP только локально; production не активируется. Playwright не переиспользует запущенные серверы, trace, screenshot и video отключены для этого сценария из-за одноразовых ссылок и cookies. После тестов Testcontainers удаляет временные контейнеры. Обычные desktop/mobile E2E и интеграционные тесты сохранены.
 
-Сценарий Chromium desktop, RU: email-first signup, получение настоящего письма через Mailpit API, явное подтверждение ссылки, создание пароля/роли/профиля/username, отсутствие сессии до и после complete, отдельный вход, проверка кабинета водителя, настроек, фото, смены пароля, сессий и logout/replay. Отдельный Admin сценарий проверяет bootstrap и границу cookie. Это не полная матрица UI или тест всех ролей; новый полный quality ещё не подтверждён.
+Сценарий Chromium desktop, RU: email-first signup, получение настоящего письма через Mailpit API, автоматическая проверка ссылки, заполнение роли/профиля/username, отсутствие сессии до complete, автоматический вход на `/dashboard` после complete и отдельный повторный вход, проверка кабинета водителя, настроек, фото, смены пароля, сессий и logout/replay. Отдельный Admin сценарий проверяет bootstrap и границу cookie. Это не полная матрица UI или тест всех ролей; новый полный quality ещё не подтверждён.
 
 Локально после frozen install, сборки и установки Chromium:
 
@@ -66,7 +66,7 @@ Telegram settings: controlled EN/light desktop/mobile Chromium сценарий 
 
 Email change: controlled tests cover settings form, unchanged old address, stale-session error, RU/EN fragment confirmation, explicit POST only, second-stage success, sign-in link and invalid missing fragment. Real SMTP HTTP scenario separately registered in auth compatibility; actual browser/mail roundtrip and dark/light matrix not yet confirmed.
 
-Cabinets: real browser driver sign-in now redirects to /cabinet/driver, direct visits to owner/dispatcher show denied without role content, settings link opens /account, logout blocks direct driver cabinet access. Server role matrix is covered separately in cabinet-access integration fixture. Results and RU/EN dark/light visual matrix not confirmed.
+Cabinets: real browser driver sign-in redirects to `/dashboard`. Старые ролевые Web-маршруты и `/telegram/registration` ожидаемо возвращают 404; чужие ролевые API — 403. Settings link opens `/account`, logout blocks direct dashboard access. Server role matrix is covered separately in cabinet-access integration fixture. Новый полный CI и RU/EN dark/light visual matrix не подтверждены.
 
 RD-04 Admin: прежний dev demo test заменён anonymous login/locale/validation/absence of protected sidebar, production page+API denial. Изолированная auth-browser конфигурация дополнительно поднимает Admin 3111, synthetic CLI bootstrap via stdin, login, reload, public cookie isolation, logout/replay; результаты не подтверждены.
 
