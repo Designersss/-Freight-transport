@@ -344,3 +344,15 @@ model Locality {
   @@index([regionId, active, name], map: "localities_region_active_name_idx")
   @@map("localities")
 }
+
+// Committed normalized GAR releases; failed imports leave no published release.
+model GarImport {
+  releaseDate   DateTime @id @map("release_date") @db.Date
+  archiveSha256 String   @map("archive_sha256")
+  payloadSha256 String   @map("payload_sha256")
+  regionCount   Int      @map("region_count")
+  localityCount Int      @map("locality_count")
+  importedAt    DateTime @default(now()) @map("imported_at") @db.Timestamptz(6)
+
+  @@map("gar_imports")
+}

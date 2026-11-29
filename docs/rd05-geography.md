@@ -55,3 +55,42 @@ Region и Locality — глобальные справочники. Внутре
 
 Документация Prisma 6: https://www.prisma.io/docs/orm/v6/reference/prisma-schema-reference ,
 https://www.prisma.io/docs/orm/v6/prisma-schema/data-model/relations/referential-actions .
+
+## Загрузка нормализованного выпуска
+
+Добавлен первый слой импорта (не XML-парсер). Локальный JSON версии 1
+содержит releaseDate (YYYY-MM-DD), archiveSha256 (хеш исходного архива,
+проверяемый оператором отдельно), regions (sourceId, name, active),
+localities (те же поля и regionSourceId). sourceId — OBJECTGUID.
+В нормализованном файле должен присутствовать каждый родитель.
+Проверяются размер, дата, GUID, дубликаты, обязательные поля и связи.
+Пределы первого среза: 64 МиБ, 200 регионов, 300000 населённых пунктов;
+сверить с реальным выпуском до применения. Частичный выпуск не
+деактивирует отсутствующие объекты; только явный active=false.
+Полный согласованный набор выбранных территорий одного выпуска
+передаётся одним файлом.
+
+Команды после сборки database и применения согласованных миграций:
+
+```bash
+pnpm --filter @freight/database geography:import --check /path/to/snapshot.json
+pnpm --filter @freight/database geography:import --apply /path/to/snapshot.json
+```
+
+Check не подключается к БД. Apply использует DATABASE_URL; проверять
+целевое окружение и происхождение файла заранее. Не использовать
+синтетические наборы в staging/production. Контент JSON хешируется
+при чтении. Транзакционная advisory-блокировка исключает параллельный
+импорт, запись выпуска и upsert фиксируются атомарно. Повтор точного
+последнего выпуска ничего не меняет; более старый или другой файл с
+той же датой отклоняется. Хеш исходного архива в JSON сам по себе
+не доказывает происхождение данных. Реальный XML-адаптер, XSD,
+проверка перечня территорий и полноты выпуска остаются обязательными
+до первого наполнения. Никаких новых зависимостей.
+
+Источники: https://fias-file.nalog.ru/Frontend ,
+https://base.garant.ru/74032036/53f89421bbdaf741eb2d1ecc4ddb4c33/ ,
+https://www.prisma.io/docs/orm/v6/prisma-client/using-raw-sql/raw-queries ,
+https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions ,
+https://www.postgresql.org/docs/17/functions-json.html ,
+https://www.postgresql.org/docs/17/functions-admin.html .

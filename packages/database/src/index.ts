@@ -8,6 +8,8 @@ export function createDatabaseClient(databaseUrl: string): DatabaseClient {
   return new PrismaClient({ datasourceUrl: databaseUrl });
 }
 
+export { importGarSnapshot } from "./gar-import.js";
+export { parseGarSnapshot } from "./gar-snapshot.js";
 export { appendOutboxEvent, relayOutboxBatch } from "./outbox.js";
 export {
   claimProfilePhotoCleanup,

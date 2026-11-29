@@ -55,9 +55,9 @@ describe("Geography database constraints", () => {
     await expect(
       client.locality.findUniqueOrThrow({ where: { id: locality.id } }),
     ).resolves.toMatchObject({ regionId: region.id });
-    await expect(
-      client.region.create({ data }),
-    ).rejects.toMatchObject({ code: "P2002" });
+    await expect(client.region.create({ data })).rejects.toMatchObject({
+      code: "P2002",
+    });
     await expect(
       client.region.delete({ where: { id: region.id } }),
     ).rejects.toMatchObject({ code: "P2003" });
@@ -92,8 +92,8 @@ describe("Geography database constraints", () => {
       name: "Test locality",
     };
     await client.locality.create({ data });
-    await expect(
-      client.locality.create({ data }),
-    ).rejects.toMatchObject({ code: "P2002" });
+    await expect(client.locality.create({ data })).rejects.toMatchObject({
+      code: "P2002",
+    });
   });
 });
