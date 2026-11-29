@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BotConfig } from "./config.js";
 import { createBotHandler } from "./handler.js";
 import type { BotInternalApi } from "./internal-api.js";
+import type { Draft } from "./results.js";
 import type { ReplyMarkup, TelegramTransport } from "./telegram.js";
 
 const config: BotConfig = {
@@ -29,7 +30,7 @@ const message = () => ({
   from: user,
 });
 
-function fixture(failApproval = false) {
+function fixture(failApproval = false, draft?: Draft) {
   const commands: TelegramBotCommand[] = [];
   const api: BotInternalApi = {
     async send(command, schema) {
@@ -50,7 +51,11 @@ function fixture(failApproval = false) {
             }
           : command.action === "approve"
             ? proof
-            : null;
+            : command.action === "draft-find"
+              ? (draft ?? null)
+              : command.action === "draft-cancel"
+                ? true
+                : null;
       return schema.parse(result);
     },
   };
@@ -150,6 +155,73 @@ describe("Telegram private chat handler", () => {
       },
     });
     expect(commands).toHaveLength(0);
+  });
+
+  it("uses Russian for chat commands when the draft started on the English website", async () => {
+    const draft: Draft = {
+      id: requestId,
+      channel: "bot",
+      locale: "en",
+      revision: 3,
+      expiresAt: new Date(Date.now() + 300000).toISOString(),
+      firstName: "Synthetic",
+      lastName: "Driver",
+      role: "DRIVER",
+      birthDate: null,
+      companyName: null,
+      username: null,
+    };
+    const { handle, commands, telegram, sent } = fixture(false, draft);
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: "/start" },
+    });
+    expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+      actor.chatId,
+      "Введите дату рождения в формате ГГГГ-ММ-ДД.",
+      { force_reply: true, selective: false },
+    );
+    await handle({
+      update_id: 2,
+      message: { ...message(), text: "/web" },
+    });
+    expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.stringContaining("Чтобы продолжить на сайте"),
+      {
+        inline_keyboard: [
+          [{ text: "Открыть MOVARO", url: "https://movaro.test/signup" }],
+        ],
+      },
+    );
+    const prompt = sent[0];
+    if (!prompt) throw new Error("Expected date prompt");
+    await handle({
+      update_id: 3,
+      message: {
+        ...message(),
+        text: "1990-01-01",
+        reply_to_message: { message_id: prompt.id },
+      },
+    });
+    expect(commands.map((command) => command.action)).toEqual([
+      "draft-find",
+      "draft-find",
+    ]);
+    await handle({
+      update_id: 4,
+      message: { ...message(), text: "/cancel" },
+    });
+    expect(commands.at(-1)).toEqual({
+      action: "draft-cancel",
+      actor,
+      draftId: draft.id,
+      revision: draft.revision,
+    });
+    expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+      actor.chatId,
+      "Регистрация отменена.",
+    );
   });
 
   it("reports an uncertain failure without repeating the mutation", async () => {

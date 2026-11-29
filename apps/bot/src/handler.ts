@@ -222,7 +222,7 @@ export function createBotHandler(
     );
     await say(
       actor,
-      messages[draft.locale][cancelled ? "cancelled" : "unavailable"],
+      messages.ru[cancelled ? "cancelled" : "unavailable"],
     );
   }
 
@@ -382,8 +382,8 @@ export function createBotHandler(
     );
   }
 
-  async function sendWebRegistration(actor: Actor, locale: Locale) {
-    const m = messages[locale];
+  async function sendWebRegistration(actor: Actor) {
+    const m = messages.ru;
     await telegram.sendMessage(actor.chatId, m.webResume, {
       inline_keyboard: [
         [
@@ -457,7 +457,7 @@ export function createBotHandler(
           );
           const draft = id ? await read(actor, id) : await find(actor);
           if (draft) {
-            await sendWebRegistration(actor, draft.locale);
+            await sendWebRegistration(actor);
             await showDraft(actor, draft);
           } else await say(actor, m.unavailable);
         },
@@ -606,7 +606,7 @@ export function createBotHandler(
       prompts.delete(actor.userId);
       if (text === "/web") {
         const draft = await find(actor);
-        if (draft) await sendWebRegistration(actor, draft.locale);
+        if (draft) await sendWebRegistration(actor);
         else await resume(actor, locale);
       } else if (text === "/cancel") {
         const draft = await find(actor);
