@@ -81,7 +81,10 @@ export function ProfilePhotoSettings({
       setReady(false);
       setFailure("");
       try {
-        const response = await fetch(profilePhotoEndpoint, { cache: "no-store", signal });
+        const response = await fetch(profilePhotoEndpoint, {
+          cache: "no-store",
+          signal,
+        });
         if (signal.aborted) return;
         if (response.status === 404) {
           replacePreview(null);
