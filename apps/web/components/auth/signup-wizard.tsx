@@ -26,6 +26,7 @@ import {
   Input,
   PasswordInput,
   RoleOption,
+  Spinner,
 } from "@freight/ui";
 import { Link, useRouter } from "@freight/ui/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -66,15 +67,46 @@ function post(path: string, data: unknown, signal?: AbortSignal) {
   });
 }
 
-export function SignupWizard({ locale }: { locale: Locale }) {
+type EmailVerification =
+  | { email: string }
+  | {
+      failure: "invalidLink" | "registrationExisting" | "limited" | "unavailable";
+    };
+
+async function verifyEmailProof(token: string): Promise<EmailVerification> {
+  try {
+    const response = await post("registration/email/read", { token });
+    if (response.status === 400) return { failure: "invalidLink" };
+    if (response.status === 409) return { failure: "registrationExisting" };
+    if (!response.ok)
+      return { failure: response.status === 429 ? "limited" : "unavailable" };
+    return registrationEmailAddress.parse(await response.json());
+  } catch {
+    return { failure: "unavailable" };
+  }
+}
+
+export function SignupWizard({
+  locale,
+  confirmEntry = false,
+}: {
+  locale: Locale;
+  confirmEntry?: boolean;
+}) {
   const t = messages[locale].auth;
   const router = useRouter();
   const captureFragment = useProofFragment();
-  const [step, setStep] = useState<Step>("email");
+  const [step, setStep] = useState<Step>(
+    confirmEntry ? "confirmation" : "email",
+  );
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
   const [telegramPending, setTelegramPending] = useState(false);
-  const [confirmationBusy, setConfirmationBusy] = useState(false);
-  const [linkReady, setLinkReady] = useState(false);
+  const [confirmationBusy, setConfirmationBusy] = useState(confirmEntry);
+  const [verificationAttempt, setVerificationAttempt] = useState(0);
+  const verificationWork = useRef<{
+    attempt: number;
+    result: Promise<EmailVerification>;
+  } | null>(null);
   const proof = useRef("");
   const confirmed = useRef(false);
   const steps = emailSteps;
@@ -112,45 +144,77 @@ export function SignupWizard({ locale }: { locale: Locale }) {
   const stepIndex = steps.indexOf(step) + 1;
   const title = {
     email: t.signupTitle,
-    confirmation: t.verificationTitle,
+    confirmation: confirmationBusy
+      ? t.registrationChecking
+      : t.verificationTitle,
     role: t.roleTitle,
     profile: t.signupProfileTitle,
     username: t.usernameTitle,
   }[step];
   const description = {
     email: t.signupDescription,
-    confirmation: linkReady
-      ? t.registrationLinkDescription
-      : t.registrationEmailSent,
+    confirmation: confirmEntry ? undefined : t.registrationEmailSent,
     role: t.roleDescription,
     profile: t.signupProfileDescription,
     username: t.usernameDescription,
   }[step];
 
   useEffect(() => {
-    const hash = captureFragment();
-    if (!hash) return;
-    const parsed = registrationEmailRead.safeParse({
-      token: /^#token=[A-Za-z0-9_-]{43}$/.test(hash) ? hash.slice(7) : null,
-    });
-    if (parsed.success) {
-      proof.current = parsed.data.token;
-      setLinkReady(true);
-      setStep("confirmation");
-    } else {
-      setFailure("invalidLink");
+    if (!confirmEntry || !confirmationBusy || step !== "confirmation") return;
+    let active = true;
+    if (verificationWork.current?.attempt !== verificationAttempt) {
+      const hash = captureFragment();
+      if (hash !== null) {
+        const parsed = registrationEmailRead.safeParse({
+          token: /^#token=[A-Za-z0-9_-]{43}$/.test(hash) ? hash.slice(7) : null,
+        });
+        proof.current = parsed.success ? parsed.data.token : "";
+      }
+      verificationWork.current = {
+        attempt: verificationAttempt,
+        result: proof.current
+          ? verifyEmailProof(proof.current)
+          : Promise.resolve({ failure: "invalidLink" }),
+      };
     }
-  }, [captureFragment]);
+    void verificationWork.current.result.then((result) => {
+      if (!active) return;
+      setConfirmationBusy(false);
+      if ("email" in result) {
+        credentials.setValue("email", result.email);
+        confirmed.current = true;
+        setDirection("forward");
+        setStep("role");
+      } else {
+        if (
+          result.failure === "invalidLink" ||
+          result.failure === "registrationExisting"
+        )
+          proof.current = "";
+        setFailure(result.failure);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    captureFragment,
+    confirmationBusy,
+    confirmEntry,
+    credentials,
+    step,
+    verificationAttempt,
+  ]);
 
   useEffect(() => {
-    // A mail link can navigate the already open signup page by fragment only.
-    // Reload for a new proof so an earlier password/profile cannot carry over.
+    if (!confirmEntry) return;
+    // A second mail link in the same tab must start an independent flow.
     function reopenProof() {
       if (window.location.hash.startsWith("#token=")) window.location.reload();
     }
     window.addEventListener("hashchange", reopenProof);
     return () => window.removeEventListener("hashchange", reopenProof);
-  }, []);
+  }, [confirmEntry]);
 
   useEffect(() => {
     const element = heading.current;
@@ -216,7 +280,6 @@ export function SignupWizard({ locale }: { locale: Locale }) {
       }
       proof.current = "";
       confirmed.current = false;
-      setLinkReady(false);
       credentials.setValue("email", parsed.data.email);
       // Do not carry a password across a new email proof or browser reload.
       credentials.resetField("password");
@@ -228,50 +291,22 @@ export function SignupWizard({ locale }: { locale: Locale }) {
     }
   }
 
-  async function confirmEmail() {
-    if (inFlight.current || !proof.current || !linkReady) return;
-    inFlight.current = true;
-    setConfirmationBusy(true);
+  function retryVerification() {
+    if (!proof.current || confirmationBusy) return;
     setFailure("");
-    try {
-      const response = await post("registration/email/read", {
-        token: proof.current,
-      });
-      if (response.status === 400 || response.status === 409) {
-        proof.current = "";
-        setLinkReady(false);
-        go("email");
-        setFailure(
-          response.status === 409 ? "registrationExisting" : "invalidLink",
-        );
-        return;
-      }
-      if (!response.ok) {
-        setFailure(response.status === 429 ? "limited" : "unavailable");
-        return;
-      }
-      const result = registrationEmailAddress.parse(await response.json());
-      credentials.setValue("email", result.email);
-      confirmed.current = true;
-      go("role");
-    } catch {
-      setFailure("unavailable");
-    } finally {
-      inFlight.current = false;
-      setConfirmationBusy(false);
-    }
+    setConfirmationBusy(true);
+    setVerificationAttempt((attempt) => attempt + 1);
   }
 
   function restartEmail() {
     proof.current = "";
     confirmed.current = false;
-    setLinkReady(false);
     credentials.reset({ email: credentials.getValues("email"), password: "" });
     profile.reset(emptyProfile);
     names.reset({ username: "" });
     manuallyEdited.current = false;
     setAvailability(null);
-    go("email");
+    go(confirmEntry ? "confirmation" : "email");
   }
 
   async function advanceProfile(values: ProfileValues) {
@@ -386,12 +421,16 @@ export function SignupWizard({ locale }: { locale: Locale }) {
   function back() {
     if (step === "username") go("profile");
     else if (step === "profile") go("role");
-    else if (step === "role") go("confirmation");
+    else if (confirmEntry) router.replace("/signup", { locale });
     else if (step === "confirmation") restartEmail();
   }
 
   return (
-    <AuthPanel title={title} description={description} headingRef={heading}>
+    <AuthPanel
+      title={title}
+      {...(description ? { description } : {})}
+      headingRef={heading}
+    >
       {stepIndex > 0 && (
         <div className="mb-5 flex flex-col gap-2">
           <p className="text-xs text-muted-foreground" role="status">
@@ -474,14 +513,19 @@ export function SignupWizard({ locale }: { locale: Locale }) {
         )}
         {step === "confirmation" && (
           <div className="flex flex-col gap-4">
-            {linkReady ? (
-              <Button
-                size="lg"
-                disabled={busy}
-                onClick={() => void confirmEmail()}
-              >
-                {busy ? t.submitting : t.registrationConfirmAction}
-              </Button>
+            {confirmEntry ? (
+              confirmationBusy ? (
+                <div className="flex justify-center" role="status">
+                  <Spinner className="size-7 text-primary" />
+                  <span className="sr-only">{t.registrationChecking}</span>
+                </div>
+              ) : (
+                proof.current && (
+                  <Button size="lg" onClick={retryVerification}>
+                    {t.registrationRetry}
+                  </Button>
+                )
+              )
             ) : (
               <>
                 <p role="status" className="break-all text-sm">
@@ -586,7 +630,7 @@ export function SignupWizard({ locale }: { locale: Locale }) {
           <AlertDescription>{t[failure]}</AlertDescription>
         </Alert>
       )}
-      {step !== "email" && (
+      {step !== "email" && !confirmationBusy && (
         <Button
           className="mt-3 w-full"
           variant="ghost"

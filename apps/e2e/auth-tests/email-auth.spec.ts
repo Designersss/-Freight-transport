@@ -54,7 +54,7 @@ async function verificationLink(
           continue;
         const expectedLink =
           kind === "registration"
-            ? url.pathname === "/signup" &&
+            ? url.pathname === "/signup/confirm" &&
               /^#token=[A-Za-z0-9_-]{43}$/.test(url.hash)
             : /^\/api\/auth\/reset-password\/[A-Za-z0-9]{24}$/.test(
                 url.pathname,
@@ -126,17 +126,17 @@ test("real signup, email ownership, login and session revocation", async ({
   });
   try {
     const other = await stranger.newPage();
-    await other.goto(link.href);
     const [rejected] = await Promise.all([
       other.waitForResponse(
         (response) =>
           new URL(response.url()).pathname ===
           "/api/auth/registration/email/read",
       ),
-      other.getByRole("button", { name: "Подтвердить почту" }).click(),
+      other.goto(link.href),
     ]);
     expect(rejected.status()).toBe(400);
-    await expect(other.getByLabel("Пароль", { exact: true })).toBeVisible();
+    await expect(other.getByRole("main").getByRole("alert")).toBeVisible();
+    await expect(other.getByLabel("Пароль", { exact: true })).toHaveCount(0);
   } finally {
     await stranger.close();
   }
@@ -146,14 +146,13 @@ test("real signup, email ownership, login and session revocation", async ({
   } catch {
     throw new Error("Verification navigation failed");
   }
-  await expect(page).toHaveURL("/signup");
+  await expect(page).toHaveURL("/signup/confirm");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page).toHaveURL("/signup");
+  await expect(page).toHaveURL("/signup/confirm");
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-  await expect(page).toHaveURL("/signup");
-  await page.getByRole("button", { name: "Подтвердить почту" }).click();
+  await expect(page).toHaveURL("/signup/confirm");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Выберите роль",
   );

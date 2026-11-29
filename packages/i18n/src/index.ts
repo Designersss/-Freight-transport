@@ -53,9 +53,8 @@ const ru = {
     telegramUnavailable: "Вход через Telegram сейчас недоступен.",
     registrationEmailSent:
       "Откройте ссылку из письма в этом же браузере. Проверьте входящие и спам.",
-    registrationLinkDescription:
-      "Подтвердите адрес, чтобы продолжить регистрацию.",
-    registrationConfirmAction: "Подтвердить почту",
+    registrationChecking: "Подтверждаем почту…",
+    registrationRetry: "Повторить проверку",
     registrationExisting:
       "Аккаунт с этой почтой уже существует. Войдите или восстановите пароль.",
     continue: "Продолжить",
@@ -316,9 +315,8 @@ const en: typeof ru = {
     telegramUnavailable: "Telegram sign-in is currently unavailable.",
     registrationEmailSent:
       "Open the email link in this same browser. Check your inbox and spam folder.",
-    registrationLinkDescription:
-      "Confirm your address to continue registration.",
-    registrationConfirmAction: "Confirm email",
+    registrationChecking: "Verifying your email…",
+    registrationRetry: "Retry verification",
     registrationExisting:
       "An account with this email already exists. Sign in or reset your password.",
     continue: "Continue",

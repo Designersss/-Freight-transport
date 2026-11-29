@@ -95,7 +95,7 @@ export async function handleEmailRegistration(
             )
           : await resendRegistrationEmailProof(pool, email, browser);
       if (!token) return fail(400, "INVALID_REQUEST");
-      const link = new URL("/signup", config.AUTH_WEB_ORIGIN);
+      const link = new URL("/signup/confirm", config.AUTH_WEB_ORIGIN);
       link.hash = `token=${token}`;
       try {
         await mailer.send("registration-email", email, link.href);

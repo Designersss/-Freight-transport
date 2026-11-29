@@ -88,18 +88,18 @@ test("registration wizard preserves profile after conflict and network failure",
   await expect(heading).toHaveText("Confirm your email");
   await expect(page.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
   await gotoLocalized(page, "/login", "en");
-  await gotoLocalized(page, `/signup#token=${token}`, "en");
-  await expect(
-    page.getByRole("button", { name: "Confirm email" }),
-  ).toBeVisible();
-  await expect(page).toHaveURL(/\/signup$/);
+  await gotoLocalized(page, `/signup/confirm#token=${token}`, "en");
+  await expect(heading).toHaveText("Choose your role");
+  await expect(page.getByRole("button", { name: "Confirm email" })).toHaveCount(
+    0,
+  );
+  await expect(page).toHaveURL(/\/signup\/confirm$/);
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page).toHaveURL(/\/signup\/confirm$/);
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page).toHaveURL(/\/signup$/);
-  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(page).toHaveURL(/\/signup\/confirm$/);
   await expect(heading).toHaveText("Choose your role");
   await expect(page.getByText("Step 1 of 3", { exact: true })).toBeVisible();
   await expect(password).toHaveCount(0);
@@ -170,7 +170,7 @@ test("registration wizard preserves profile after conflict and network failure",
   await next.click();
   await expect(username).toHaveValue("test_user2");
   expect(attempts).toBe(2);
-  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page).toHaveURL(/\/signup\/confirm$/);
   await expect(page).toHaveTitle("MOVARO");
 });
 
