@@ -10,6 +10,7 @@ export function createDatabaseClient(databaseUrl: string): DatabaseClient {
 
 export { importGarSnapshot } from "./gar-import.js";
 export { parseGarSnapshot } from "./gar-snapshot.js";
+export { searchActiveLocalities, searchActiveRegions } from "./geography.js";
 export { appendOutboxEvent, relayOutboxBatch } from "./outbox.js";
 export {
   claimProfilePhotoCleanup,
