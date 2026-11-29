@@ -160,6 +160,18 @@ test("registration creates only the mailbox owner account", async () => {
     assert.equal(result.status, 200);
     assert.match(result.headers.get("set-cookie") ?? "", /session_token=/);
     assert.deepEqual(await result.json(), { success: true, signedIn: true });
+    const sessions = await pool.query(
+      `SELECT s."adminSession", s."emailLoginProof", s."emailLoginRevision"
+       FROM "session" s JOIN "user" u ON u.id = s."userId"
+       WHERE u.email = $1`,
+      [email],
+    );
+    assert.deepEqual(sessions.rows, [
+      { adminSession: false, emailLoginProof: null, emailLoginRevision: null },
+    ]);
+    const direct = await call("registration/finish-login", {});
+    assert.equal(direct.status, 404);
+    assert.equal(direct.headers.get("set-cookie"), null);
     const after = await pool.query(
       `SELECT u."emailVerified", u.username, p.role,
          p.first_name, p.locale, a."registrationProofHash", a."registrationProfile"

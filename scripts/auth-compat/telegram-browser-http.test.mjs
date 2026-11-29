@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
+import pg from "pg";
 import {
   createAuthHttpRuntime,
   parseAuthConfig,
@@ -30,6 +31,7 @@ async function checkTelegramRegistration(finalChannel) {
     }),
     databaseUrl,
   );
+  const pool = new pg.Pool({ connectionString: databaseUrl });
   const userId = String(randomBytes(6).readUIntBE(0, 6) + 1);
   const actor = { chatType: "private", chatId: userId, userId };
   let cookie = "";
@@ -292,6 +294,15 @@ async function checkTelegramRegistration(finalChannel) {
         (result) => result.outcome === "created",
       );
       assert.deepEqual(results[winner], { outcome: "created", signedIn: true });
+      const denied = responses.find((_, index) => index !== winner);
+      assert.ok(denied);
+      assert.ok(
+        !denied.headers
+          .getSetCookie()
+          .some((value) =>
+            value.startsWith("__Secure-better-auth.session_token="),
+          ),
+      );
       const issued = responses[winner].headers
         .getSetCookie()
         .find((value) =>
@@ -361,6 +372,34 @@ async function checkTelegramRegistration(finalChannel) {
       draftId,
     });
 
+    // The receipt survives completion, but its login grant must not survive
+    // session issuance. Chat completion never creates a browser session.
+    const stored = await pool.query(
+      `SELECT c.login_account_id,
+         (SELECT count(*)::int FROM "session" s
+          WHERE s."userId" = a."userId") AS session_count
+       FROM telegram_registration_completions c
+       JOIN "account" a ON a."providerId" = 'telegram'
+         AND a."accountId" = $2
+       WHERE c.id = $1`,
+      [draftId, `bot:${userId}`],
+    );
+    assert.deepEqual(stored.rows, [
+      {
+        login_account_id: null,
+        session_count: finalChannel === "web" ? 1 : 0,
+      },
+    ]);
+    const blockedRegistrationLogin = await runtime.handle(
+      new Request(`${origin}${base}/telegram-bot/finish-login`, {
+        method: "POST",
+        headers: { origin, cookie, "content-type": "application/json" },
+        body: JSON.stringify({ draftId }),
+      }),
+    );
+    assert.equal(blockedRegistrationLogin.status, 404);
+    assert.equal(blockedRegistrationLogin.headers.get("set-cookie"), null);
+
     const login = await start("register");
     const existing = await claim(login);
     assert.equal(existing.accountState, "active");
@@ -415,7 +454,7 @@ async function checkTelegramRegistration(finalChannel) {
     );
     assert.equal(blocked.status, 404);
   } finally {
-    await runtime.close();
+    await Promise.all([runtime.close(), pool.end()]);
   }
 }
 
