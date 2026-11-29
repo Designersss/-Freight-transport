@@ -1,20 +1,19 @@
 import { adminPreviewAllowed } from "@freight/auth/proxy-ip";
 import { isLocale, messages } from "@freight/i18n";
 import {
-  AppShell,
   Card,
   CardContent,
   PageLayout,
   parseTheme,
-  Sidebar,
   themeCookie,
+  WorkspaceIcon,
+  type WorkspaceIconName,
+  workspaceSidebarCookie,
 } from "@freight/ui";
-import { LayoutDashboard } from "lucide-react";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
-import { AdminHeader } from "../../components/admin-header";
-import { AdminLogout } from "../../components/admin-logout";
+import { AdminWorkspace } from "../../components/admin-workspace";
 import { readAdminSession } from "../../lib/admin-session";
 
 export default async function Page() {
@@ -23,39 +22,67 @@ export default async function Page() {
   if (!isLocale(locale)) notFound();
   const session = await readAdminSession();
   if (session.kind !== "authenticated") redirect("/login");
-  const theme = parseTheme((await cookies()).get(themeCookie)?.value);
-  const t = messages[locale].admin;
+  const browserCookies = await cookies();
+  const theme = parseTheme(browserCookies.get(themeCookie)?.value);
+  const t = messages[locale];
+  const metrics = [
+    { label: t.admin.companies, icon: "company" },
+    { label: t.admin.users, icon: "users" },
+    { label: t.admin.allRequests, icon: "requests" },
+    { label: t.admin.moderation, icon: "inbox" },
+  ] satisfies { label: string; icon: WorkspaceIconName }[];
 
   return (
-    <AppShell
-      header={<AdminHeader initialTheme={theme} locale={locale} />}
-      sidebar={
-        <Sidebar
-          brandHref="/"
-          navigationLabel={messages[locale].common.navigation}
-          items={[
-            {
-              href: "/",
-              label: t.title,
-              icon: <LayoutDashboard aria-hidden="true" size={16} />,
-            },
-          ]}
-        />
+    <AdminWorkspace
+      locale={locale}
+      initialTheme={theme}
+      initialCollapsed={
+        browserCookies.get(workspaceSidebarCookie)?.value === "collapsed"
       }
+      name={session.data.name}
     >
-      <PageLayout title={t.title}>
-        <Card className="max-w-xl">
-          <CardContent className="flex flex-col gap-4">
-            <div className="min-w-0">
-              <h2 className="break-words text-lg font-semibold">
-                {session.data.name}
-              </h2>
-              <p className="text-muted-foreground">{t.role}</p>
+      <PageLayout title={t.workspace.overview}>
+        <p className="-mt-2 mb-5 text-muted-foreground">{t.admin.title}</p>
+        <section
+          aria-label={t.workspace.overview}
+          className="movaro-workspace-stats"
+        >
+          {metrics.map(({ label, icon }) => (
+            <Card key={label}>
+              <CardContent className="flex flex-col gap-2">
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <WorkspaceIcon name={icon} />
+                  <h2 className="text-sm font-medium">{label}</h2>
+                </div>
+                <p aria-hidden="true" className="text-2xl font-semibold">
+                  —
+                </p>
+                <p className="text-muted-foreground text-xs">
+                  {t.workspace.planned}
+                </p>
+              </CardContent>
+            </Card>
+          ))}
+        </section>
+        <Card className="mb-4">
+          <CardContent>
+            <h2 className="font-semibold">{t.admin.allRequests}</h2>
+            <div className="movaro-workspace-empty">
+              <WorkspaceIcon name="requests" />
+              <p className="font-semibold">{t.workspace.requestsEmpty}</p>
+              <p className="text-muted-foreground">
+                {t.workspace.requestsDescription}
+              </p>
             </div>
-            <AdminLogout locale={locale} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent>
+            <h2 className="break-words font-semibold">{session.data.name}</h2>
+            <p className="text-muted-foreground">{t.admin.role}</p>
           </CardContent>
         </Card>
       </PageLayout>
-    </AppShell>
+    </AdminWorkspace>
   );
 }

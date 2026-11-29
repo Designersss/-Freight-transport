@@ -39,10 +39,23 @@ test("administrator uses the isolated admin application and can sign out", async
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page).toHaveURL(`${origin}/`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Администрирование",
+    "Обзор",
   );
   await expect(page.getByText("Test Administrator")).toBeVisible();
-  await expect(page.getByText("Глобальный администратор")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("Глобальный администратор"),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Обзор" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("link", { name: "Настройки" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Свернуть меню" }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Развернуть меню" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Развернуть меню" }).click();
   expect(await (await page.request.get(localePath)).json()).toEqual({
     locale: "ru",
   });
@@ -115,6 +128,7 @@ test("administrator uses the isolated admin application and can sign out", async
   expect(publicLocale.status()).toBe(401);
   await page.reload();
   await expect(page.getByText("Test Administrator")).toBeVisible();
+  await page.getByRole("button", { name: "Меню аккаунта" }).click();
   await page.getByRole("button", { name: "Выйти", exact: true }).click();
   await expect(page).toHaveURL(`${origin}/login`);
   const revoked = await request.get(`${origin}/api/auth/get-session`, {

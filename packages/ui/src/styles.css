@@ -639,6 +639,10 @@ body {
     background: var(--card);
   }
 
+  .movaro-workspace-mobile[data-settings="false"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .movaro-workspace-mobile > a,
   .movaro-workspace-mobile > button {
     display: flex;

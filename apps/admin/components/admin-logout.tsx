@@ -1,7 +1,7 @@
 "use client";
 
 import { type Locale, messages } from "@freight/i18n";
-import { Alert, AlertDescription, Button } from "@freight/ui";
+import { Alert, AlertDescription, Button, WorkspaceIcon } from "@freight/ui";
 import { useRouter } from "@freight/ui/navigation";
 import { useRef, useState } from "react";
 
@@ -51,7 +51,13 @@ export function AdminLogout({ locale }: { locale: Locale }) {
         </Alert>
       )}
       <div>
-        <Button variant="outline" disabled={busy} onClick={() => void logout()}>
+        <Button
+          variant="ghost"
+          className="w-full justify-start"
+          disabled={busy}
+          onClick={() => void logout()}
+        >
+          <WorkspaceIcon name="logout" />
           {busy ? t.auth.submitting : t.auth.logout}
         </Button>
       </div>

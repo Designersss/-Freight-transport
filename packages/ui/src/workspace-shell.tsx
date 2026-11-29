@@ -61,6 +61,7 @@ interface WorkspaceShellProps {
   roleLabel: string;
   sections: readonly WorkspaceSection[];
   children: ReactNode;
+  navigation?: { overviewHref: string; settingsHref?: string };
   avatar?: ReactNode;
   accountAction?: ReactNode;
   saveLocale?: (locale: Locale) => Promise<boolean>;
@@ -77,6 +78,7 @@ export function WorkspaceShell({
   roleLabel,
   sections,
   children,
+  navigation = { overviewHref: "/dashboard", settingsHref: "/account" },
   avatar,
   accountAction,
   saveLocale,
@@ -87,7 +89,9 @@ export function WorkspaceShell({
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [accountOpen, setAccountOpen] = useState(false);
   const pathname = usePathname();
-  const onAccount = pathname === "/account";
+  const { overviewHref, settingsHref } = navigation;
+  const onOverview = pathname === overviewHref;
+  const onAccount = pathname === settingsHref;
 
   function toggleSidebar() {
     const next = !collapsed;
@@ -119,16 +123,18 @@ export function WorkspaceShell({
           <p className="break-words font-semibold">{userName}</p>
           <p className="text-muted-foreground text-xs">{roleLabel}</p>
         </div>
-        <Button asChild variant="ghost" className="w-full justify-start">
-          <Link
-            href="/account"
-            prefetch={false}
-            onClick={() => setAccountOpen(false)}
-          >
-            <Settings aria-hidden="true" />
-            {auth.cabinetSettings}
-          </Link>
-        </Button>
+        {settingsHref && (
+          <Button asChild variant="ghost" className="w-full justify-start">
+            <Link
+              href={settingsHref}
+              prefetch={false}
+              onClick={() => setAccountOpen(false)}
+            >
+              <Settings aria-hidden="true" />
+              {auth.cabinetSettings}
+            </Link>
+          </Button>
+        )}
         {accountAction}
       </PopoverContent>
     </Popover>
@@ -172,7 +178,7 @@ export function WorkspaceShell({
                   <PanelLeft aria-hidden="true" />
                 </Button>
                 <span className="movaro-workspace-breadcrumb">
-                  {t.workspace} / {onAccount ? t.settings : t.overview}
+                  {workspaceName} / {onAccount ? t.settings : t.overview}
                 </span>
               </>
             }
@@ -197,26 +203,28 @@ export function WorkspaceShell({
             </div>
             <nav aria-label={messages[locale].common.navigation}>
               <Link
-                aria-current={onAccount ? undefined : "page"}
+                aria-current={onOverview ? "page" : undefined}
                 aria-label={t.overview}
                 className="movaro-workspace-nav-item"
-                href="/dashboard"
+                href={overviewHref}
               >
                 <House aria-hidden="true" size={16} />
                 <span className="movaro-workspace-nav-label">{t.overview}</span>
               </Link>
               <p className="movaro-workspace-nav-heading">{t.upcoming}</p>
               {plannedSections()}
-              <Link
-                aria-current={onAccount ? "page" : undefined}
-                aria-label={t.settings}
-                className="movaro-workspace-nav-item movaro-workspace-settings"
-                href="/account"
-                prefetch={false}
-              >
-                <Settings aria-hidden="true" size={16} />
-                <span className="movaro-workspace-nav-label">{t.settings}</span>
-              </Link>
+              {settingsHref && (
+                <Link
+                  aria-current={onAccount ? "page" : undefined}
+                  aria-label={t.settings}
+                  className="movaro-workspace-nav-item movaro-workspace-settings"
+                  href={settingsHref}
+                  prefetch={false}
+                >
+                  <Settings aria-hidden="true" size={16} />
+                  <span className="movaro-workspace-nav-label">{t.settings}</span>
+                </Link>
+              )}
             </nav>
           </aside>
         </>
@@ -225,20 +233,26 @@ export function WorkspaceShell({
       {!sessionEnded && (
         <nav
           className="movaro-workspace-mobile"
+          data-settings={Boolean(settingsHref)}
           aria-label={t.mobileNavigation}
         >
-          <Link aria-current={onAccount ? undefined : "page"} href="/dashboard">
+          <Link
+            aria-current={onOverview ? "page" : undefined}
+            href={overviewHref}
+          >
             <House aria-hidden="true" size={18} />
             {t.overview}
           </Link>
-          <Link
-            aria-current={onAccount ? "page" : undefined}
-            href="/account"
-            prefetch={false}
-          >
-            <Settings aria-hidden="true" size={18} />
-            {t.settings}
-          </Link>
+          {settingsHref && (
+            <Link
+              aria-current={onAccount ? "page" : undefined}
+              href={settingsHref}
+              prefetch={false}
+            >
+              <Settings aria-hidden="true" size={18} />
+              {t.settings}
+            </Link>
+          )}
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="ghost">
