@@ -3,52 +3,29 @@
 import { type Locale, messages } from "@freight/i18n";
 import {
   Building2,
-  CalendarDays,
-  ChartNoAxesColumn,
   ChevronDown,
-  ClipboardList,
   House,
-  Inbox,
   Lock,
-  LogOut,
   Menu,
   PanelLeft,
   Settings,
-  Truck,
   UserRound,
-  Users,
-  Wallet,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "./components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/popover";
+import {
+  WorkspaceIcon,
+  type WorkspaceIconName,
+} from "./components/workspace-icon";
 import { Header } from "./header";
 import { Link, usePathname } from "./navigation";
 import type { Theme } from "./theme";
 import { workspaceSidebarCookie } from "./workspace-preferences";
 
-const icons = {
-  calendar: CalendarDays,
-  chart: ChartNoAxesColumn,
-  company: Building2,
-  equipment: Truck,
-  inbox: Inbox,
-  logout: LogOut,
-  requests: ClipboardList,
-  users: Users,
-  wallet: Wallet,
-};
-
-export type WorkspaceIconName = keyof typeof icons;
-
 export interface WorkspaceSection {
   label: string;
   icon: WorkspaceIconName;
-}
-
-export function WorkspaceIcon({ name }: { name: WorkspaceIconName }) {
-  const Icon = icons[name];
-  return <Icon aria-hidden="true" size={16} />;
 }
 
 interface WorkspaceShellProps {
@@ -88,14 +65,25 @@ export function WorkspaceShell({
   const auth = messages[locale].auth;
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [hintsDismissed, setHintsDismissed] = useState(false);
   const pathname = usePathname();
   const { overviewHref, settingsHref } = navigation;
   const onOverview = pathname === overviewHref;
   const onAccount = pathname === settingsHref;
 
+  useEffect(() => {
+    if (!collapsed) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === "Escape") setHintsDismissed(true);
+    }
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [collapsed]);
+
   function toggleSidebar() {
     const next = !collapsed;
     setCollapsed(next);
+    setHintsDismissed(false);
     const secure = window.location.protocol === "https:" ? "; Secure" : "";
     // biome-ignore lint/suspicious/noDocumentCookie: one non-sensitive preference, compatible with browsers without Cookie Store API.
     document.cookie = `${workspaceSidebarCookie}=${next ? "collapsed" : "expanded"}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
@@ -148,6 +136,9 @@ export function WorkspaceShell({
       >
         <WorkspaceIcon name={section.icon} />
         <span className="movaro-workspace-nav-label">{section.label}</span>
+        <span aria-hidden="true" className="movaro-workspace-hint">
+          {section.label} — {t.planned}
+        </span>
         <Lock aria-hidden="true" size={12} />
         <span className="sr-only"> — {t.planned}</span>
       </div>
@@ -185,7 +176,11 @@ export function WorkspaceShell({
             trailing={accountMenu}
             {...(saveLocale ? { saveLocale } : {})}
           />
-          <aside className="movaro-workspace-sidebar" id="workspace-sidebar">
+          <aside
+            className="movaro-workspace-sidebar"
+            data-hints-dismissed={hintsDismissed}
+            id="workspace-sidebar"
+          >
             <div className="movaro-workspace-identity">
               <span className="movaro-workspace-avatar">
                 {workspaceName === roleLabel ? (
@@ -201,7 +196,11 @@ export function WorkspaceShell({
                 </p>
               </div>
             </div>
-            <nav aria-label={messages[locale].common.navigation}>
+            <nav
+              aria-label={messages[locale].common.navigation}
+              onPointerOver={() => setHintsDismissed(false)}
+              onFocus={() => setHintsDismissed(false)}
+            >
               <Link
                 aria-current={onOverview ? "page" : undefined}
                 aria-label={t.overview}
@@ -210,6 +209,9 @@ export function WorkspaceShell({
               >
                 <House aria-hidden="true" size={16} />
                 <span className="movaro-workspace-nav-label">{t.overview}</span>
+                <span aria-hidden="true" className="movaro-workspace-hint">
+                  {t.overview}
+                </span>
               </Link>
               <p className="movaro-workspace-nav-heading">{t.upcoming}</p>
               {plannedSections()}
@@ -223,6 +225,9 @@ export function WorkspaceShell({
                 >
                   <Settings aria-hidden="true" size={16} />
                   <span className="movaro-workspace-nav-label">
+                    {t.settings}
+                  </span>
+                  <span aria-hidden="true" className="movaro-workspace-hint">
                     {t.settings}
                   </span>
                 </Link>

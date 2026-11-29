@@ -530,8 +530,40 @@ body {
   margin-top: auto;
 }
 
+.movaro-workspace-hint {
+  display: none;
+}
+
 .movaro-workspace-shell[data-collapsed="true"] .movaro-workspace-sidebar {
   padding-inline: 8px;
+}
+
+.movaro-workspace-shell[data-collapsed="true"]
+  .movaro-workspace-sidebar
+  .movaro-workspace-nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.movaro-workspace-shell[data-collapsed="true"]
+  .movaro-workspace-sidebar[data-hints-dismissed="false"]
+  .movaro-workspace-nav-item:is(:hover, :focus-visible)
+  .movaro-workspace-hint {
+  position: fixed;
+  inset-inline-start: 48px;
+  z-index: 20;
+  display: block;
+  max-width: 240px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  overflow-wrap: anywhere;
 }
 
 .movaro-workspace-shell[data-collapsed="true"]
@@ -541,9 +573,6 @@ body {
   padding-inline: 0;
 }
 
-.movaro-workspace-shell[data-collapsed="true"]
-  .movaro-workspace-sidebar
-  .movaro-workspace-nav-label,
 .movaro-workspace-shell[data-collapsed="true"]
   .movaro-workspace-sidebar
   .movaro-workspace-planned

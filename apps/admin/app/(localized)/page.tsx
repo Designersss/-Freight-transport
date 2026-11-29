@@ -6,8 +6,9 @@ import {
   PageLayout,
   parseTheme,
   themeCookie,
-  WorkspaceIcon,
+  WorkspaceEmptyPanel,
   type WorkspaceIconName,
+  WorkspaceMetricCard,
   workspaceSidebarCookie,
 } from "@freight/ui";
 import { cookies, headers } from "next/headers";
@@ -48,34 +49,21 @@ export default async function Page() {
           className="movaro-workspace-stats"
         >
           {metrics.map(({ label, icon }) => (
-            <Card key={label}>
-              <CardContent className="flex flex-col gap-2">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <WorkspaceIcon name={icon} />
-                  <h2 className="text-sm font-medium">{label}</h2>
-                </div>
-                <p aria-hidden="true" className="text-2xl font-semibold">
-                  —
-                </p>
-                <p className="text-muted-foreground text-xs">
-                  {t.workspace.planned}
-                </p>
-              </CardContent>
-            </Card>
+            <WorkspaceMetricCard
+              key={label}
+              label={label}
+              icon={icon}
+              status={t.workspace.planned}
+            />
           ))}
         </section>
-        <Card className="mb-4">
-          <CardContent>
-            <h2 className="font-semibold">{t.admin.allRequests}</h2>
-            <div className="movaro-workspace-empty">
-              <WorkspaceIcon name="requests" />
-              <p className="font-semibold">{t.workspace.requestsEmpty}</p>
-              <p className="text-muted-foreground">
-                {t.workspace.requestsDescription}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+        <WorkspaceEmptyPanel
+          className="mb-4"
+          title={t.admin.allRequests}
+          icon="requests"
+          message={t.workspace.requestsEmpty}
+          description={t.workspace.requestsDescription}
+        />
         <Card>
           <CardContent>
             <h2 className="break-words font-semibold">{session.data.name}</h2>

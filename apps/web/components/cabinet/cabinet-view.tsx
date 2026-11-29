@@ -7,8 +7,9 @@ import {
   Card,
   CardContent,
   PageLayout,
-  WorkspaceIcon,
+  WorkspaceEmptyPanel,
   type WorkspaceIconName,
+  WorkspaceMetricCard,
 } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
@@ -58,41 +59,27 @@ export function CabinetView({
       <p className="mb-3 text-muted-foreground text-xs">{roleLabel}</p>
       <section aria-label={t.overview} className="movaro-workspace-stats">
         {metrics[profile.role].map(([key, icon]) => (
-          <Card key={key}>
-            <CardContent className="flex flex-col gap-2">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <WorkspaceIcon name={icon} />
-                <h2 className="text-sm font-medium">{t[key]}</h2>
-              </div>
-              <p aria-hidden="true" className="text-2xl font-semibold">
-                —
-              </p>
-              <p className="text-muted-foreground text-xs">{t.planned}</p>
-            </CardContent>
-          </Card>
+          <WorkspaceMetricCard
+            key={key}
+            label={t[key]}
+            icon={icon}
+            status={t.planned}
+          />
         ))}
       </section>
       <div className="movaro-workspace-panels">
-        <Card>
-          <CardContent>
-            <h2 className="font-semibold">{t.requests}</h2>
-            <div className="movaro-workspace-empty">
-              <WorkspaceIcon name="requests" />
-              <p className="font-semibold">{t.requestsEmpty}</p>
-              <p className="text-muted-foreground">{t.requestsDescription}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent>
-            <h2 className="font-semibold">{t.schedule}</h2>
-            <div className="movaro-workspace-empty">
-              <WorkspaceIcon name="calendar" />
-              <p className="font-semibold">{t.scheduleEmpty}</p>
-              <p className="text-muted-foreground">{t.scheduleDescription}</p>
-            </div>
-          </CardContent>
-        </Card>
+        <WorkspaceEmptyPanel
+          title={t.requests}
+          icon="requests"
+          message={t.requestsEmpty}
+          description={t.requestsDescription}
+        />
+        <WorkspaceEmptyPanel
+          title={t.schedule}
+          icon="calendar"
+          message={t.scheduleEmpty}
+          description={t.scheduleDescription}
+        />
       </div>
       <Card>
         <CardContent className="movaro-workspace-account">
