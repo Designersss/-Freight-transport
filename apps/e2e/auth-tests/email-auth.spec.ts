@@ -183,11 +183,15 @@ test("real signup, email ownership, login and session revocation", async ({
     page.getByRole("button", { name: "Создать аккаунт" }).click(),
   ]);
   expect(signup.status()).toBe(200);
-  expect(await signup.json()).toEqual({ success: true, signedIn: true });
+  // A full document navigation can discard the Chromium response body.
+  // HTTP integration tests assert the exact completion DTO; here verify
+  // the resulting browser session and account without intercepting traffic.
   await expect(page).toHaveURL("/dashboard");
   const initialSession = await page.request.get("/api/auth/get-session");
   expect(initialSession.status()).toBe(200);
-  expect((await initialSession.json()).user.emailVerified).toBe(true);
+  expect(await initialSession.json()).toMatchObject({
+    user: { email, emailVerified: true },
+  });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Кабинет водителя",
   );
