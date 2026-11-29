@@ -113,8 +113,8 @@ export function SignupWizard({
 }) {
   const t = messages[locale].auth;
   const router = useRouter();
-  const captureFragment = useProofFragment();
   const confirmEntry = step === "confirmation";
+  const captureFragment = useProofFragment(confirmEntry);
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
   const [telegramPending, setTelegramPending] = useState(false);
   const [verificationFinished, setVerificationFinished] = useState(false);
@@ -180,7 +180,12 @@ export function SignupWizard({
   }[step];
 
   useEffect(() => {
-    if (!confirmEntry || !confirmationBusy || step !== "confirmation") return;
+    if (!confirmEntry) {
+      verificationWork.current = null;
+      setVerificationFinished(false);
+      return;
+    }
+    if (!confirmationBusy) return;
     let active = true;
     if (verificationWork.current?.attempt !== verificationAttempt) {
       const hash = captureFragment();
@@ -188,7 +193,16 @@ export function SignupWizard({
         const parsed = registrationEmailRead.safeParse({
           token: /^#token=[A-Za-z0-9_-]{43}$/.test(hash) ? hash.slice(7) : null,
         });
+        // Each entry verifies its own link, never the previous account proof.
         proof.current = parsed.success ? parsed.data.token : "";
+        confirmed.current = false;
+        profileValidated.current = false;
+        profile.reset(emptyProfile);
+        names.reset({ username: "" });
+        manuallyEdited.current = false;
+        setAvailability(null);
+        credentials.resetField("password");
+        setFailure("");
       }
       verificationWork.current = {
         attempt: verificationAttempt,
@@ -224,8 +238,10 @@ export function SignupWizard({
     confirmEntry,
     credentials,
     locale,
+    names,
+    profile,
     router,
-    step,
+    setAvailability,
     verificationAttempt,
   ]);
 
@@ -254,9 +270,7 @@ export function SignupWizard({
           ? "role"
           : step === "username" && !profileValidated.current
             ? "profile"
-            : confirmEntry && confirmed.current
-              ? "role"
-              : null;
+            : null;
   useEffect(() => {
     if (missingStep) router.replace(signupPaths[missingStep], { locale });
   }, [missingStep, locale, router]);

@@ -253,3 +253,27 @@ test("a direct registration step without proof cannot display an unlocked form",
   await expect(page.getByLabel("Username", { exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
 });
+
+test("a new email link cannot reuse an earlier proof in the shared layout", async ({
+  page,
+}) => {
+  const first = "a".repeat(43);
+  const second = "b".repeat(43);
+  const reads: string[] = [];
+  await page.route("**/api/auth/registration/email/read", (route) => {
+    const { token } = route.request().postDataJSON();
+    reads.push(token);
+    return token === first
+      ? route.fulfill({ json: { email: "user@example.test" } })
+      : route.fulfill({ status: 400, json: { code: "INVALID_REQUEST" } });
+  });
+  await gotoLocalized(page, `/signup/confirm#token=${first}`, "en");
+  await expect(page).toHaveURL(/\/signup\/role$/);
+  await page.evaluate((token) => {
+    window.history.pushState(null, "", `/signup/confirm#token=${token}`);
+  }, second);
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  await expect(page).toHaveURL(/\/signup\/confirm$/);
+  await expect(page.getByRole("button", { name: /^Driver / })).toHaveCount(0);
+  expect(reads).toEqual([first, second]);
+});
