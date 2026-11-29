@@ -5,15 +5,19 @@ import { writeLocaleCookie } from "@freight/i18n/routing";
 import { Moon, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { type ReactNode, useEffect, useState, useTransition } from "react";
 import { Button } from "./components/button";
+import { cn } from "./lib/utils";
 import { Link } from "./navigation";
-import { type Theme, themeCookie, toggleTheme } from "./theme";
+import { parseTheme, type Theme, themeCookie, toggleTheme } from "./theme";
 
 interface HeaderProps {
   locale: Locale;
   initialTheme: Theme;
   showBrand?: boolean;
+  centeredBrand?: boolean;
+  leading?: ReactNode;
+  trailing?: ReactNode;
   saveLocale?: (locale: Locale) => Promise<boolean>;
 }
 
@@ -21,6 +25,9 @@ export function Header({
   locale,
   initialTheme,
   showBrand = true,
+  centeredBrand = false,
+  leading,
+  trailing,
   saveLocale,
 }: HeaderProps) {
   const t = useTranslations("common");
@@ -29,6 +36,10 @@ export function Header({
   const [theme, setTheme] = useState(initialTheme);
   const [savingLocale, setSavingLocale] = useState(false);
   const [localeError, setLocaleError] = useState(false);
+
+  useEffect(() => {
+    setTheme(parseTheme(document.documentElement.dataset.theme));
+  }, []);
 
   async function changeLocale(language: Locale) {
     if (savingLocale || refreshingLocale || language === locale) return;
@@ -58,7 +69,15 @@ export function Header({
   }
 
   return (
-    <header className="movaro-header">
+    <header
+      className={cn(
+        "movaro-header",
+        centeredBrand && "movaro-workspace-header",
+      )}
+    >
+      {centeredBrand && (
+        <div className="movaro-workspace-header-leading">{leading}</div>
+      )}
       {showBrand ? (
         <Link className="movaro-wordmark" href="/">
           MOVARO
@@ -88,24 +107,30 @@ export function Header({
           ))}
         </fieldset>
         {localeError && (
-          <span role="alert" className="text-xs text-destructive">
+          <span
+            role="alert"
+            className="movaro-header-error text-xs text-destructive"
+          >
             {t("languageSaveFailed")}
           </span>
         )}
-        <Button
-          aria-label={t("theme")}
-          aria-pressed={theme === "light"}
-          variant="outline"
-          size="icon"
-          onClick={changeTheme}
-          type="button"
-        >
-          {theme === "dark" ? (
-            <Moon aria-hidden="true" size={16} />
-          ) : (
-            <Sun aria-hidden="true" size={16} />
-          )}
-        </Button>
+        <div className="movaro-header-actions">
+          <Button
+            aria-label={t("theme")}
+            aria-pressed={theme === "light"}
+            variant="outline"
+            size="icon"
+            onClick={changeTheme}
+            type="button"
+          >
+            {theme === "dark" ? (
+              <Moon aria-hidden="true" size={16} />
+            ) : (
+              <Sun aria-hidden="true" size={16} />
+            )}
+          </Button>
+          {trailing}
+        </div>
       </div>
     </header>
   );

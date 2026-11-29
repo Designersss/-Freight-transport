@@ -2,12 +2,13 @@
 
 import { publicProfile, publicSession } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
-import { Button, Skeleton } from "@freight/ui";
+import { Button, PageLayout, Skeleton } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
-import { AuthPanel } from "./auth-panel";
+import { requestSignOut } from "../../lib/sign-out";
+import { useCabinetActions } from "../cabinet/cabinet-shell";
 import { DeactivationSettings } from "./deactivation-settings";
 import { EmailChangeSettings } from "./email-change-settings";
 import { PasswordSettings } from "./password-settings";
@@ -26,6 +27,8 @@ export function Account({
 }) {
   const t = messages[locale].auth;
   const router = useRouter();
+  const cabinet = useCabinetActions();
+  const endSession = cabinet?.endSession;
   const [session, setSession] = useState<z.infer<typeof publicSession> | null>(
     null,
   );
@@ -40,36 +43,51 @@ export function Account({
   const [deactivated, setDeactivated] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    function sessionMissing() {
+      setSession(null);
+      setProfile(null);
+      setProfileLoaded(false);
+      endSession?.();
+      router.replace("/login");
+    }
     async function load() {
       try {
         const response = await fetch("/api/auth/get-session", {
           cache: "no-store",
           signal: controller.signal,
         });
+        if (controller.signal.aborted) return;
+        if (response.status === 401) {
+          sessionMissing();
+          return;
+        }
         if (!response.ok) throw new Error("Unavailable");
         const data: unknown = await response.json();
         if (controller.signal.aborted) return;
         if (data === null) {
-          router.replace("/login");
+          sessionMissing();
           return;
         }
         const current = publicSession.parse(data);
         setSession(current);
-        if (current.user.email !== null && !current.user.emailVerified)
+        if (current.user.email !== null && !current.user.emailVerified) {
+          endSession?.();
           throw new Error("Unverified email session");
+        }
         const result = await fetch("/api/auth/profile", {
           cache: "no-store",
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
         if (result.status === 401) {
-          setSession(null);
-          router.replace("/login");
+          sessionMissing();
           return;
         }
+        if (result.status === 403) endSession?.();
         if (!result.ok) throw new Error("Profile unavailable");
         const saved: unknown = await result.json();
         if (controller.signal.aborted) return;
+        if (saved === null) endSession?.();
         setProfile(publicProfile.parse(saved));
         setProfileLoaded(true);
       } catch {
@@ -80,21 +98,17 @@ export function Account({
     }
     void load();
     return () => controller.abort();
-  }, [router]);
+  }, [endSession, router]);
   async function logout() {
     setBusy(true);
     setError(false);
     try {
-      const response = await fetch("/api/auth/sign-out", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: "{}",
-      });
-      if (!response.ok) throw new Error("Logout failed");
+      await requestSignOut();
       setSession(null);
       setProfile(null);
       setProfileLoaded(false);
-      router.replace("/login");
+      cabinet?.endSession();
+      window.location.replace("/login");
     } catch {
       setError(true);
     } finally {
@@ -106,92 +120,103 @@ export function Account({
     session?.user.email && session.user.emailVerified,
   );
   return (
-    <AuthPanel title={t.accountTitle} description="">
-      {loading && <Skeleton className="h-20 w-full" />}
-      {deactivated && <p role="status">{t.deactivationDone}</p>}
-      {error && (
-        <p role="alert" className="mb-4 text-destructive">
-          {t.unavailable}
-        </p>
-      )}
-      {session ? (
-        <div className="flex flex-col gap-4">
-          {profileLoaded && profile && (
-            <div className="break-all rounded-lg border border-border p-3">
-              <p className="font-semibold">
-                {profile.firstName} {profile.lastName}
-              </p>
-              <p className="text-muted-foreground">
-                {session.user.email ?? t.telegramIdentity}
-              </p>
-              <p className="mt-2 text-sm">{t.roles[profile.role]}</p>
-              <Button asChild variant="outline" className="mt-3 w-full">
-                <Link href="/dashboard" prefetch={false}>
-                  {t.cabinetOpen}
-                </Link>
-              </Button>
-            </div>
-          )}
-          {profileLoaded && profile && canManagePhoto && (
-            <ProfilePhotoSettings
-              key={session.user.id}
-              locale={locale}
-              firstName={profile.firstName}
-              lastName={profile.lastName}
-            />
-          )}
-          {profileLoaded && profile && (
-            <ProfileSettings
-              key={session.user.id}
-              locale={locale}
-              profile={profile}
-              onSaved={setProfile}
-            />
-          )}
-          {profileLoaded && profile && <UsernameSettings locale={locale} />}
-          {profileLoaded && profile && (
-            <>
-              {session.user.email !== null && (
-                <EmailChangeSettings
-                  key={session.user.email}
-                  locale={locale}
-                  currentEmail={session.user.email}
-                />
-              )}
-              {!telegramOnly && (
-                <PasswordSettings
-                  locale={locale}
-                  onChanged={() => setSessionRevision((value) => value + 1)}
-                />
-              )}
-              <TelegramSettings
+    <PageLayout title={t.accountTitle}>
+      <div className="max-w-3xl">
+        {loading && <Skeleton className="h-20 w-full" />}
+        {deactivated && <p role="status">{t.deactivationDone}</p>}
+        {error && (
+          <p role="alert" className="mb-4 text-destructive">
+            {t.unavailable}
+          </p>
+        )}
+        {session ? (
+          <div className="flex flex-col gap-4">
+            {profileLoaded && profile && (
+              <div className="break-all rounded-lg border border-border p-3">
+                <p className="font-semibold">
+                  {profile.firstName} {profile.lastName}
+                </p>
+                <p className="text-muted-foreground">
+                  {session.user.email ?? t.telegramIdentity}
+                </p>
+                <p className="mt-2 text-sm">{t.roles[profile.role]}</p>
+                <Button asChild variant="outline" className="mt-3 w-full">
+                  <Link href="/dashboard" prefetch={false}>
+                    {t.cabinetOpen}
+                  </Link>
+                </Button>
+              </div>
+            )}
+            {profileLoaded && profile && canManagePhoto && (
+              <ProfilePhotoSettings
+                key={session.user.id}
                 locale={locale}
-                callbackError={telegramLinkError}
+                firstName={profile.firstName}
+                lastName={profile.lastName}
+                {...(cabinet ? { onChanged: cabinet.refreshPhoto } : {})}
               />
-              <SessionSettings key={sessionRevision} locale={locale} />
-              <DeactivationSettings
+            )}
+            {profileLoaded && profile && (
+              <ProfileSettings
+                key={session.user.id}
                 locale={locale}
-                onEnded={(success) => {
-                  setSession(null);
-                  setProfile(null);
-                  setProfileLoaded(false);
-                  setDeactivated(success);
-                  if (!success) router.replace("/login");
+                profile={profile}
+                onSaved={(updated) => {
+                  setProfile(updated);
+                  if (cabinet) router.refresh();
                 }}
               />
-            </>
-          )}
-          <Button disabled={busy || loading} onClick={logout} variant="outline">
-            {t.logout}
-          </Button>
-        </div>
-      ) : (
-        !loading && (
-          <Link className="text-primary hover:underline" href="/login">
-            {t.backLogin}
-          </Link>
-        )
-      )}
-    </AuthPanel>
+            )}
+            {profileLoaded && profile && <UsernameSettings locale={locale} />}
+            {profileLoaded && profile && (
+              <>
+                {session.user.email !== null && (
+                  <EmailChangeSettings
+                    key={session.user.email}
+                    locale={locale}
+                    currentEmail={session.user.email}
+                  />
+                )}
+                {!telegramOnly && (
+                  <PasswordSettings
+                    locale={locale}
+                    onChanged={() => setSessionRevision((value) => value + 1)}
+                  />
+                )}
+                <TelegramSettings
+                  locale={locale}
+                  callbackError={telegramLinkError}
+                />
+                <SessionSettings key={sessionRevision} locale={locale} />
+                <DeactivationSettings
+                  locale={locale}
+                  onEnded={(success) => {
+                    setSession(null);
+                    setProfile(null);
+                    setProfileLoaded(false);
+                    setDeactivated(success);
+                    cabinet?.endSession();
+                    if (!success) router.replace("/login");
+                  }}
+                />
+              </>
+            )}
+            <Button
+              disabled={busy || loading}
+              onClick={logout}
+              variant="outline"
+            >
+              {t.logout}
+            </Button>
+          </div>
+        ) : (
+          !loading && (
+            <Link className="text-primary hover:underline" href="/login">
+              {t.backLogin}
+            </Link>
+          )
+        )}
+      </div>
+    </PageLayout>
   );
 }

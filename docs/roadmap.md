@@ -23,4 +23,6 @@
 | RD-17 | [#18](https://github.com/Designersss/-Freight-transport/issues/18) | Комплексное тестирование            |
 | RD-18 | [#19](https://github.com/Designersss/-Freight-transport/issues/19) | Production-развёртывание            |
 
-Текущий этап: RD-04 (RD-01–RD-03 приняты и объединены с main; RD-04 на итоговом ревью и подготовке к ручной приёмке). Сроки и стоимость отдельно не согласованы.
+RD-04 принят владельцем и объединён с main (aeb4560). Между RD-04 и RD-05 добавлен промежуточный этап [RD-04.1 — Dashboard & Application Shell](https://github.com/Designersss/-Freight-transport/issues/26). Нумерация остальных этапов сохранена.
+
+Текущий этап: RD-04.1, итоговое ревью и подготовка к полному CI. Сроки и стоимость отдельно не согласованы.

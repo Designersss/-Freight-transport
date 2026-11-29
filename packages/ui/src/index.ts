@@ -59,6 +59,14 @@ export {
 } from "./components/table";
 export { TelegramIcon } from "./components/telegram-icon";
 export { Textarea } from "./components/textarea";
+export {
+  WorkspaceEmptyPanel,
+  WorkspaceMetricCard,
+} from "./components/workspace-cards";
+export {
+  WorkspaceIcon,
+  type WorkspaceIconName,
+} from "./components/workspace-icon";
 export { Header } from "./header";
 export { formatDateInput, parseDateInput } from "./lib/date-input";
 export { cn } from "./lib/utils";
@@ -67,3 +75,5 @@ export { UiProvider } from "./provider";
 export { type NavigationItem, Sidebar } from "./sidebar";
 export { SkipLink } from "./skip-link";
 export { parseTheme, type Theme, themeCookie } from "./theme";
+export { workspaceSidebarCookie } from "./workspace-preferences";
+export { type WorkspaceSection, WorkspaceShell } from "./workspace-shell";

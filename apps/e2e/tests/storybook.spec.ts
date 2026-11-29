@@ -64,3 +64,16 @@ test("Storybook table renders semantic header and rows", async ({ page }) => {
   await expectNoHorizontalOverflow(page);
   await expectAccessible(page);
 });
+
+for (const locale of ["ru", "en"] as const) {
+  for (const theme of ["dark", "light"] as const) {
+    test(`Workspace metrics: ${locale}/${theme}`, async ({ page }) => {
+      await page.goto(
+        `${storybook}/iframe.html?id=movaro-workspace-overview--metrics&viewMode=story&globals=locale:${locale};theme:${theme};${manualA11y}`,
+      );
+      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(4);
+      await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
+    });
+  }
+}

@@ -1,20 +1,20 @@
 import { adminPreviewAllowed } from "@freight/auth/proxy-ip";
 import { isLocale, messages } from "@freight/i18n";
 import {
-  AppShell,
   Card,
   CardContent,
   PageLayout,
   parseTheme,
-  Sidebar,
   themeCookie,
+  WorkspaceEmptyPanel,
+  type WorkspaceIconName,
+  WorkspaceMetricCard,
+  workspaceSidebarCookie,
 } from "@freight/ui";
-import { LayoutDashboard } from "lucide-react";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
-import { AdminHeader } from "../../components/admin-header";
-import { AdminLogout } from "../../components/admin-logout";
+import { AdminWorkspace } from "../../components/admin-workspace";
 import { readAdminSession } from "../../lib/admin-session";
 
 export default async function Page() {
@@ -23,39 +23,54 @@ export default async function Page() {
   if (!isLocale(locale)) notFound();
   const session = await readAdminSession();
   if (session.kind !== "authenticated") redirect("/login");
-  const theme = parseTheme((await cookies()).get(themeCookie)?.value);
-  const t = messages[locale].admin;
+  const browserCookies = await cookies();
+  const theme = parseTheme(browserCookies.get(themeCookie)?.value);
+  const t = messages[locale];
+  const metrics = [
+    { label: t.admin.companies, icon: "company" },
+    { label: t.admin.users, icon: "users" },
+    { label: t.admin.allRequests, icon: "requests" },
+    { label: t.admin.moderation, icon: "inbox" },
+  ] satisfies { label: string; icon: WorkspaceIconName }[];
 
   return (
-    <AppShell
-      header={<AdminHeader initialTheme={theme} locale={locale} />}
-      sidebar={
-        <Sidebar
-          brandHref="/"
-          navigationLabel={messages[locale].common.navigation}
-          items={[
-            {
-              href: "/",
-              label: t.title,
-              icon: <LayoutDashboard aria-hidden="true" size={16} />,
-            },
-          ]}
-        />
+    <AdminWorkspace
+      locale={locale}
+      initialTheme={theme}
+      initialCollapsed={
+        browserCookies.get(workspaceSidebarCookie)?.value === "collapsed"
       }
+      name={session.data.name}
     >
-      <PageLayout title={t.title}>
-        <Card className="max-w-xl">
-          <CardContent className="flex flex-col gap-4">
-            <div className="min-w-0">
-              <h2 className="break-words text-lg font-semibold">
-                {session.data.name}
-              </h2>
-              <p className="text-muted-foreground">{t.role}</p>
-            </div>
-            <AdminLogout locale={locale} />
+      <PageLayout title={t.workspace.overview}>
+        <p className="-mt-2 mb-5 text-muted-foreground">{t.admin.title}</p>
+        <section
+          aria-label={t.workspace.overview}
+          className="movaro-workspace-stats"
+        >
+          {metrics.map(({ label, icon }) => (
+            <WorkspaceMetricCard
+              key={label}
+              label={label}
+              icon={icon}
+              status={t.workspace.planned}
+            />
+          ))}
+        </section>
+        <WorkspaceEmptyPanel
+          className="mb-4"
+          title={t.admin.allRequests}
+          icon="requests"
+          message={t.workspace.requestsEmpty}
+          description={t.workspace.requestsDescription}
+        />
+        <Card>
+          <CardContent>
+            <h2 className="break-words font-semibold">{session.data.name}</h2>
+            <p className="text-muted-foreground">{t.admin.role}</p>
           </CardContent>
         </Card>
       </PageLayout>
-    </AppShell>
+    </AdminWorkspace>
   );
 }

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { ingressHeaders } from "./ingress-headers";
+import { checkWorkspaceMobile } from "./workspace-mobile";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.10") });
 
@@ -192,9 +193,20 @@ test("real signup, email ownership, login and session revocation", async ({
   expect(await initialSession.json()).toMatchObject({
     user: { email, emailVerified: true },
   });
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Кабинет водителя",
-  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Обзор");
+  await expect(
+    page.getByText("Водитель", { exact: true }).first(),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Свернуть меню" }).click();
+  await expect(
+    page.getByRole("button", { name: "Развернуть меню" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Развернуть меню" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Развернуть меню" }).click();
+  await checkWorkspaceMobile(page);
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page).toHaveURL("/dashboard");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -261,15 +273,16 @@ test("real signup, email ownership, login and session revocation", async ({
       const response = await other.goto(`http://127.0.0.1:3110${obsolete}`);
       expect(response?.status()).toBe(404);
     }
-    // Do not leave an additional session for subsequent revocation assertions.
-    const signedOut = await other.request.post(
-      "http://127.0.0.1:3110/api/auth/sign-out",
-      {
-        headers: { origin: "http://127.0.0.1:3110" },
-        data: {},
-      },
+    // Sign out the second device using the workspace account menu.
+    await other.goto("http://127.0.0.1:3110/dashboard");
+    await other.getByRole("button", { name: "Account menu" }).click();
+    await other.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(other).toHaveURL("http://127.0.0.1:3110/login");
+    const signedOut = await other.request.get(
+      "http://127.0.0.1:3110/api/auth/get-session",
     );
     expect(signedOut.status()).toBe(200);
+    expect(await signedOut.json()).toBeNull();
   } finally {
     await secondDevice.close();
   }
@@ -278,8 +291,16 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(page).toHaveURL("/dashboard");
   await page.goto("/dashboard");
   await expect(page).toHaveURL("/dashboard");
+  await page.getByRole("button", { name: "Свернуть меню" }).click();
   await page.getByRole("link", { name: "Настройки аккаунта" }).click();
   await expect(page).toHaveURL("/account");
+  await expect(
+    page.getByRole("button", { name: "Развернуть меню" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Настройки", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.getByRole("button", { name: "Развернуть меню" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Ваш аккаунт",
   );
@@ -325,6 +346,8 @@ test("real signup, email ownership, login and session revocation", async ({
     buffer: png,
   });
   await expect(photoSettings.getByText("Фотография сохранена.")).toBeVisible();
+  const accountMenu = page.getByRole("button", { name: "Меню аккаунта" });
+  await expect(accountMenu.locator("img")).toBeVisible();
   await expect(
     photoSettings.getByRole("img", { name: "Фотография профиля" }),
   ).toBeVisible();
@@ -354,6 +377,7 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(
     photoSettings.getByRole("img", { name: "Без фотографии" }),
   ).toBeVisible();
+  await expect(accountMenu.locator("img")).toHaveCount(0);
   const deletedPhoto = await page.request.get("/api/auth/profile/photo");
   expect(deletedPhoto.status()).toBe(404);
   const settings = await page.request.get("/api/auth/username/settings");
