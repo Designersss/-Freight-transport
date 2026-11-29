@@ -53,6 +53,7 @@ const emailSteps: Step[] = ["role", "profile", "username"];
 const registrationOrder: Step[] = ["email", "confirmation", ...emailSteps];
 const suggestionResponse = z.object({ username: usernameInput });
 const successResponse = z.object({ success: z.literal(true) });
+const completionResponse = successResponse.extend({ signedIn: z.boolean() });
 const errorResponse = z.object({ code: z.string() });
 
 function post(path: string, data: unknown, signal?: AbortSignal) {
@@ -387,7 +388,8 @@ export function SignupWizard({
         );
         return;
       }
-      if (!response.ok || !successResponse.safeParse(data).success) {
+      const completion = completionResponse.safeParse(data);
+      if (!response.ok || !completion.success) {
         if (response.status === 400 || response.status === 409) {
           restartEmail();
           setFailure(
@@ -407,6 +409,10 @@ export function SignupWizard({
       credentials.resetField("password");
       proof.current = "";
       confirmed.current = false;
+      if (completion.data.signedIn) {
+        window.location.replace("/dashboard");
+        return;
+      }
       router.replace(
         { pathname: "/login", query: { verified: "done" } },
         { locale },

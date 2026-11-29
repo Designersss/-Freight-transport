@@ -180,18 +180,11 @@ test("real signup, email ownership, login and session revocation", async ({
     page.getByRole("button", { name: "Создать аккаунт" }).click(),
   ]);
   expect(signup.status()).toBe(200);
-  await expect(page).toHaveURL("/login?verified=done");
-  await expect(page.getByRole("main").getByRole("status")).toHaveText(
-    "Аккаунт создан. Теперь вы можете войти.",
-  );
+  expect(await signup.json()).toEqual({ success: true, signedIn: true });
+  await expect(page).toHaveURL("/dashboard");
   const initialSession = await page.request.get("/api/auth/get-session");
   expect(initialSession.status()).toBe(200);
-  expect(await initialSession.json()).toBeNull();
-
-  await page.getByLabel("Электронная почта").fill(email);
-  await page.getByLabel("Пароль", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Войти", exact: true }).click();
-  await expect(page).toHaveURL("/dashboard");
+  expect((await initialSession.json()).user.emailVerified).toBe(true);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Кабинет водителя",
   );

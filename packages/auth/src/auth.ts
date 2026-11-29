@@ -15,6 +15,10 @@ import { type AuthMailer, isDeliverableEmail } from "./email.js";
 import { createPublicBeforeHook } from "./public-before-hook.js";
 import { registrationContext } from "./registration-context.js";
 import {
+  createRegistrationLoginPlugin,
+  registrationLoginContext,
+} from "./registration-login.js";
+import {
   createTelegramBotLoginPlugin,
   telegramBotLoginContext,
 } from "./telegram-bot-login.js";
@@ -211,6 +215,17 @@ export function createAuthOptions(
             }
             if (!(await canUsePublicSession(database, session.userId, false)))
               return false;
+            if (context?.path === "/registration/finish-login") {
+              const proof = registrationLoginContext.getStore();
+              return proof?.userId === session.userId
+                ? {
+                    data: {
+                      emailLoginProof: proof.email,
+                      emailLoginRevision: proof.revision,
+                    },
+                  }
+                : false;
+            }
             if (context?.path !== "/sign-in/email") return true;
             const proof = credentialLoginProof(context.context, session.userId);
             return proof ? { data: proof } : false;
@@ -277,13 +292,12 @@ export function createAuthOptions(
         allowUnlinkingAll: false,
       },
     },
-    ...(telegramEnabled(config)
-      ? {
-          plugins: [
-            createTelegramBotLoginPlugin(database, config.AUTH_WEB_ORIGIN),
-          ],
-        }
-      : {}),
+    plugins: [
+      createRegistrationLoginPlugin(config.AUTH_WEB_ORIGIN),
+      ...(telegramEnabled(config)
+        ? [createTelegramBotLoginPlugin(database, config.AUTH_WEB_ORIGIN)]
+        : []),
+    ],
     emailAndPassword: {
       enabled: true,
       minPasswordLength: PASSWORD_MIN_LENGTH,

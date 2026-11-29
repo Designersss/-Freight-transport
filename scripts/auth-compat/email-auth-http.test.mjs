@@ -327,7 +327,14 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       { cookie: proofCookie },
     );
     assert.equal(complete.statusCode, 200);
-    assert.equal(complete.headers["set-cookie"], undefined);
+    assert.deepEqual(complete.json(), { success: true, signedIn: true });
+    const autoCookies = complete.headers["set-cookie"];
+    assert.ok(autoCookies);
+    const autoCookie = (Array.isArray(autoCookies) ? autoCookies : [autoCookies])
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    assert.match(autoCookie, /session_token=/);
+    assert.equal((await get(`${base}/get-session`, autoCookie)).json().user.emailVerified, true);
     assert.equal((await get(`${base}/get-session`)).json(), null);
     const login = await post("/sign-in/email", creds);
     assert.equal(login.statusCode, 200);

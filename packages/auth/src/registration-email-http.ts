@@ -22,6 +22,7 @@ import {
   registrationBrowserCookie,
   resendRegistrationEmailProof,
 } from "./registration-email-proof.js";
+import { registrationLoginContext } from "./registration-login.js";
 import {
   createRegistrationEmailToken,
   registrationEmailProofHash,
@@ -209,7 +210,28 @@ export async function handleEmailRegistration(
       user.data.id !== (await usernameOwner(pool, registration.username))
     )
       return fail(409, "AUTH_REQUEST_FAILED");
-    return success();
+    // The account is already committed. A failed session issue must not
+    // cause the client to retry registration with a consumed proof.
+    const login = await registrationLoginContext
+      .run({ userId: user.data.id, email, revision: 0 }, () => {
+        const loginHeaders = new Headers(request.headers);
+        loginHeaders.delete("content-length");
+        return auth.handler(
+          new Request(
+            new URL(`${AUTH_BASE_PATH}/registration/finish-login`, url.origin),
+            { method: "POST", headers: loginHeaders, body: "{}" },
+          ),
+        );
+      })
+      .catch(() => null);
+    const cookies = login?.ok ? login.headers.getSetCookie() : [];
+    const signedIn = cookies.some((cookie) =>
+      /(?:^|[-.])session_token=/.test(cookie),
+    );
+    if (signedIn) {
+      for (const cookie of cookies) headers.append("set-cookie", cookie);
+    }
+    return Response.json({ success: true, signedIn }, { headers });
   } catch {
     return fail(503, "AUTH_REQUEST_FAILED");
   }
