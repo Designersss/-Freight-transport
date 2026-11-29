@@ -311,3 +311,36 @@ model TelegramRegistrationCompletion {
   @@index([expiresAt], map: "telegram_registration_completions_expiry_idx")
   @@map("telegram_registration_completions")
 }
+
+// Global geography; upstream identifiers are separate from internal keys.
+model Region {
+  id          String     @id @default(uuid()) @db.Uuid
+  countryCode String     @map("country_code") @db.Char(2)
+  source      String
+  sourceId    String     @map("source_id")
+  name        String
+  active      Boolean    @default(true)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  localities  Locality[]
+
+  @@unique([source, sourceId], map: "regions_source_uidx")
+  @@index([countryCode, active, name], map: "regions_country_active_name_idx")
+  @@map("regions")
+}
+
+model Locality {
+  id        String   @id @default(uuid()) @db.Uuid
+  regionId  String   @map("region_id") @db.Uuid
+  source    String
+  sourceId  String   @map("source_id")
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  region    Region   @relation(fields: [regionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "localities_region_fkey")
+
+  @@unique([source, sourceId], map: "localities_source_uidx")
+  @@index([regionId, active, name], map: "localities_region_active_name_idx")
+  @@map("localities")
+}
