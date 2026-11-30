@@ -18,6 +18,10 @@ import {
 } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
+import {
+  DriverAssignmentAction,
+  EquipmentAssignmentAction,
+} from "./driver-fleet-actions";
 import { EquipmentStatusActions } from "./equipment-status-actions";
 
 export function EquipmentDetails({
@@ -31,6 +35,7 @@ export function EquipmentDetails({
 }) {
   const t = messages[locale].workspace;
   const blocked = equipment.companyStatus === "BLOCKED";
+  const canUnassign = !blocked && equipment.status !== "ARCHIVED";
   const status = {
     ACTIVE: t.driverEquipmentActive,
     MAINTENANCE: t.driverEquipmentMaintenance,
@@ -96,7 +101,20 @@ export function EquipmentDetails({
         </CardContent>
       </Card>
       <section className="flex min-w-0 flex-col gap-3">
-        <h2 className="font-semibold text-base">{t.equipmentDrivers}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-semibold text-base">{t.equipmentDrivers}</h2>
+          {!blocked &&
+            equipment.status === "ACTIVE" &&
+            equipment.category.active && (
+              <EquipmentAssignmentAction
+                locale={locale}
+                equipmentId={equipment.id}
+                assignedIds={equipment.drivers.items.map(
+                  (item) => item.driverUserId,
+                )}
+              />
+            )}
+        </div>
         {equipment.drivers.items.length === 0 ? (
           <p className="text-muted-foreground">{t.equipmentDriversEmpty}</p>
         ) : (
@@ -106,6 +124,7 @@ export function EquipmentDetails({
                 <TableHead>{t.driverName}</TableHead>
                 <TableHead>{t.driverUsername}</TableHead>
                 <TableHead>{t.driverStatus}</TableHead>
+                {canUnassign && <TableHead />}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -128,6 +147,16 @@ export function EquipmentDetails({
                       ? t.driverActive
                       : t.driverInactive}
                   </TableCell>
+                  {canUnassign && (
+                    <TableCell className="text-right">
+                      <DriverAssignmentAction
+                        locale={locale}
+                        driverUserId={driverUserId}
+                        equipmentId={equipment.id}
+                        assignedIds={[]}
+                      />
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>

@@ -3,6 +3,7 @@
 import {
   type FleetCommand,
   fleetCommandInput,
+  fleetDriverListOutput,
   fleetEquipmentListOutput,
 } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
@@ -250,6 +251,119 @@ function EquipmentPicker({
   );
 }
 
+type DriverPage = z.infer<typeof fleetDriverListOutput>;
+
+function DriverPicker({
+  locale,
+  assignedIds,
+  selected,
+  onSelect,
+}: {
+  locale: Locale;
+  assignedIds: string[];
+  selected: string;
+  onSelect: (id: string) => void;
+}) {
+  const t = messages[locale].workspace;
+  const [offset, setOffset] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{
+    offset: number;
+    attempt: number;
+    page: DriverPage | null;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void requestFleet({ action: "driver-list", ended: false, offset })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Driver read failed");
+        return fleetDriverListOutput.parse(await response.json());
+      })
+      .then((page) => {
+        if (!cancelled) setResult({ offset, attempt, page });
+      })
+      .catch(() => {
+        if (!cancelled) setResult({ offset, attempt, page: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [offset, attempt]);
+
+  const current =
+    result?.offset === offset && result.attempt === attempt ? result : null;
+  const items = current?.page?.items.filter(
+    (item) =>
+      item.driver.status === "ACTIVE" &&
+      !assignedIds.includes(item.driverUserId),
+  );
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      {!current ? (
+        <p role="status">{messages[locale].auth.submitting}</p>
+      ) : !current.page ? (
+        <>
+          <Alert variant="destructive">
+            <AlertDescription>{t.equipmentDriverLoadFailed}</AlertDescription>
+          </Alert>
+          <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>
+            {messages[locale].auth.retry}
+          </Button>
+        </>
+      ) : (
+        <>
+          <div className="max-h-56 overflow-y-auto">
+            {items?.length === 0 && (
+              <p className="text-muted-foreground">{t.equipmentDriverEmpty}</p>
+            )}
+            {items?.map((item) => (
+              <Button
+                key={item.driverUserId}
+                variant="ghost"
+                className="h-auto min-h-9 w-full justify-between whitespace-normal text-left"
+                aria-pressed={selected === item.driverUserId}
+                onClick={() => onSelect(item.driverUserId)}
+              >
+                <span>
+                  {item.driver.firstName} {item.driver.lastName}
+                  {item.driver.user.username &&
+                    ` · @${item.driver.user.username}`}
+                </span>
+                {selected === item.driverUserId && <WorkspaceIcon name="check" />}
+              </Button>
+            ))}
+          </div>
+          {(offset > 0 || current.page.hasMore) && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                disabled={offset === 0}
+                onClick={() => {
+                  onSelect("");
+                  setOffset(offset - 50);
+                }}
+              >
+                {t.driverPrevious}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!current.page.hasMore || offset >= 10000}
+                onClick={() => {
+                  onSelect("");
+                  setOffset(offset + 50);
+                }}
+              >
+                {t.driverNext}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function DriverAssignmentAction({
   locale,
   driverUserId,
@@ -369,6 +483,46 @@ export function DriverRateAction({
             </FieldError>
           </Field>
         </>
+      )}
+    </ActionDialog>
+  );
+}
+
+export function EquipmentAssignmentAction({
+  locale,
+  equipmentId,
+  assignedIds,
+}: {
+  locale: Locale;
+  equipmentId: string;
+  assignedIds: string[];
+}) {
+  const t = messages[locale].workspace;
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState("");
+  return (
+    <ActionDialog
+      locale={locale}
+      label={t.equipmentAssignDriver}
+      description={t.equipmentAssignDriverHint}
+      command={
+        selected
+          ? { action: "driver-assign", driverUserId: selected, equipmentId }
+          : null
+      }
+      open={open}
+      setOpen={(value) => {
+        setSelected("");
+        setOpen(value);
+      }}
+    >
+      {open && (
+        <DriverPicker
+          locale={locale}
+          assignedIds={assignedIds}
+          selected={selected}
+          onSelect={setSelected}
+        />
       )}
     </ActionDialog>
   );
