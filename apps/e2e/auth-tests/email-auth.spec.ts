@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { ingressHeaders } from "./ingress-headers";
-import { captureWorkspace } from "./workspace-preview";
 import { checkWorkspaceMobile } from "./workspace-mobile";
+import { captureWorkspace } from "./workspace-preview";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.10") });
 
@@ -590,9 +590,7 @@ test.describe("Independent company owner", () => {
       .fill(`owner_${randomBytes(8).toString("hex")}`);
     await page.getByRole("button", { name: "Создать аккаунт" }).click();
     await expect(page).toHaveURL("/dashboard");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Обзор",
-    );
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Обзор");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await captureWorkspace(page, test.info(), "owner-dark");
     const theme = page.getByRole("button", { name: "Светлая тема" });

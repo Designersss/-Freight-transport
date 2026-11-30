@@ -475,12 +475,6 @@ body {
   max-width: 100%;
 }
 
-.movaro-workspace-user .movaro-workspace-avatar {
-  overflow: hidden;
-  border-radius: 50%;
-  background: var(--workspace-icon-surface);
-}
-
 @media (max-width: 1200px) {
   .movaro-workspace-user-details {
     display: none;
@@ -500,6 +494,12 @@ body {
   font-weight: 750;
 }
 
+
+.movaro-workspace-user .movaro-workspace-avatar {
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--workspace-icon-surface);
+}
 .movaro-workspace-sidebar {
   position: sticky;
   top: 84px;
@@ -668,10 +668,6 @@ body {
   gap: 8px;
   padding: 16px 0;
   text-align: center;
-}
-
-.movaro-workspace-empty > .movaro-workspace-metric-icon {
-  margin-bottom: 4px;
 }
 
 .movaro-workspace-account {
@@ -881,6 +877,10 @@ body {
   color: var(--primary);
 }
 
+
+.movaro-workspace-empty > .movaro-workspace-metric-icon {
+  margin-bottom: 4px;
+}
 .movaro-workspace-metric-icon svg {
   width: 22px;
   height: 22px;
