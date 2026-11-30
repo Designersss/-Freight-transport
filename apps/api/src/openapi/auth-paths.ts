@@ -4,6 +4,7 @@ import {
   authBodies,
   companySettingsInput,
   deactivateAccountInput,
+  draftRegionIdsInput,
   emailChangeInput,
   emailChangeResponse,
   emailChangeTokenInput,
@@ -364,7 +365,7 @@ export function addAuthPaths(document: OpenAPIObject): void {
       output: registrationEmailCompletionResponse,
       statuses: [400, 403, 409, 429, 503],
       description:
-        "Consumes proof atomically. signedIn reports whether the browser session was issued; false means the account was created and a fresh sign-in is required. companyName required only for COMPANY_OWNER; birthDate cannot be in the future UTC.",
+        "Consumes proof atomically. signedIn reports whether the browser session was issued; false means the account was created and a fresh sign-in is required. companyName and regionIds required only for COMPANY_OWNER; birthDate cannot be in the future UTC.",
     }),
   );
   add(
@@ -542,6 +543,7 @@ export function addAuthPaths(document: OpenAPIObject): void {
       role: publicRole.nullable(),
       birthDate: z.string().nullable(),
       companyName: z.string().nullable(),
+      regionIds: draftRegionIdsInput,
       username: z.string().nullable(),
     })
     .nullable();

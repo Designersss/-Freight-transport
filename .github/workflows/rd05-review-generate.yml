@@ -1,0 +1,31 @@
+name: One-time RD-05 review generation
+on:
+  push:
+    branches: [feat/rd-05-companies-directories]
+    paths: [.github/workflows/rd05-review-generate.yml]
+permissions:
+  contents: write
+jobs:
+  generate:
+    if: github.repository == 'Designersss/-Freight-transport'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global pnpm@10.34.8
+      - run: pnpm install --frozen-lockfile
+      - name: Format and generate
+        run: |
+          pnpm exec biome check --write 'apps/api/src/openapi/auth-paths.ts' 'apps/api/src/openapi/auth-paths.test.ts' 'apps/web/components/cabinet/company-settings.tsx' 'apps/web/components/auth/telegram-registration.tsx' 'apps/e2e/auth-tests/email-auth.spec.ts' 'apps/web/components/auth/region-field.tsx'
+          pnpm api:generate
+      - name: Commit only formatting and generated API
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- 'apps/api/src/openapi/auth-paths.ts' 'apps/api/src/openapi/auth-paths.test.ts' 'apps/web/components/cabinet/company-settings.tsx' 'apps/web/components/auth/telegram-registration.tsx' 'apps/e2e/auth-tests/email-auth.spec.ts' 'apps/web/components/auth/region-field.tsx' packages/client-api/openapi.json packages/client-api/src/generated
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "chore: regenerate RD-05 reviewed API contracts"
+          git push origin HEAD:refs/heads/feat/rd-05-companies-directories

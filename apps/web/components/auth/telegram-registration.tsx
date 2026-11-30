@@ -446,6 +446,12 @@ function TelegramDraftForm({
     if (result.outcome === "created") {
       onCreated(result.signedIn);
     } else {
+      if (result.outcome === "invalid" && next.role === "COMPANY_OWNER") {
+        onDirectionChange("backward");
+        onChanged(next, "invalidRegions");
+        router.replace(signupPaths.profile, { locale });
+        return;
+      }
       onChanged(
         next,
         result.outcome === "username-taken"

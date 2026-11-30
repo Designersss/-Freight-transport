@@ -49,6 +49,7 @@ export function CompanySettings({
     "failed" | "denied" | "limited" | "missing" | ""
   >("");
   const [saved, setSaved] = useState(false);
+  const [regionRevision, setRegionRevision] = useState(0);
   const operation = useRef<AbortController | null>(null);
   const form = useForm<Values>({ defaultValues: values(company) });
   const {
@@ -108,6 +109,7 @@ export function CompanySettings({
           setBlockedOnSave(true);
           router.refresh();
         } else if (error.success && error.data.code === "INVALID_REGIONS") {
+          setRegionRevision((value) => value + 1);
           setError(
             "regionIds",
             { message: "invalidRegions" },
@@ -201,6 +203,7 @@ export function CompanySettings({
               name="regionIds"
               render={({ field }) => (
                 <RegionPicker
+                  key={regionRevision}
                   locale={locale}
                   disabled={disabled}
                   access={{ type: "session" }}

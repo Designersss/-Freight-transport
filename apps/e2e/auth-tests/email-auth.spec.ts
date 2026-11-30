@@ -620,7 +620,9 @@ test("owner creates a company and updates its own settings", async ({
   await expect(name).toHaveValue("Updated synthetic company");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page).toHaveURL("/company");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("My company");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "My company",
+  );
   await expect(page.getByLabel("Company name")).toHaveValue(
     "Updated synthetic company",
   );
