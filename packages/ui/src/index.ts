@@ -14,6 +14,16 @@ export {
 } from "./components/card";
 export { DatePicker } from "./components/date-picker";
 export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "./components/dialog";
+export {
   Empty,
   EmptyContent,
   EmptyDescription,

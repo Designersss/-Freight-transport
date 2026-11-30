@@ -371,7 +371,8 @@ body {
 
 /* RD-05: workspace surfaces from the approved MOVARO dashboard prototype. */
 .movaro-workspace-shell,
-.movaro-workspace-popover {
+.movaro-workspace-popover,
+.movaro-workspace-dialog {
   --background: #151e2a;
   --foreground: #f3f5f8;
   --card: #202b39;
@@ -787,7 +788,8 @@ body {
 }
 
 :root[data-theme="light"] .movaro-workspace-shell,
-:root[data-theme="light"] .movaro-workspace-popover {
+:root[data-theme="light"] .movaro-workspace-popover,
+:root[data-theme="light"] .movaro-workspace-dialog {
   --background: #f0f3f8;
   --foreground: #182436;
   --card: #ffffff;
@@ -808,13 +810,13 @@ body {
 
 /* Workspace actions use a solid cobalt fill; the brighter primary remains
  * available for readable links and icons on dark surfaces. */
-:is(.movaro-workspace-shell, .movaro-workspace-popover)
+:is(.movaro-workspace-shell, .movaro-workspace-popover, .movaro-workspace-dialog)
   [data-slot="button"][data-variant="default"] {
   background: var(--workspace-action);
   color: #ffffff;
 }
 
-:is(.movaro-workspace-shell, .movaro-workspace-popover)
+:is(.movaro-workspace-shell, .movaro-workspace-popover, .movaro-workspace-dialog)
   [data-slot="button"][data-variant="default"]:hover:not(:disabled) {
   background: var(--workspace-action-hover);
 }
@@ -852,5 +854,105 @@ body {
 
   .movaro-workspace-nav-item[href]:active {
     scale: 0.985;
+  }
+}
+
+.movaro-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #07101bb0;
+}
+
+.movaro-dialog-content {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 61;
+  width: min(470px, calc(100vw - 32px));
+  max-height: 85dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: 22px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 20px 65px #0005;
+  font-size: 14px;
+}
+
+.movaro-dialog-close {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 12px;
+}
+
+@media (max-width: 480px) {
+  .movaro-dialog-content {
+    padding: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .movaro-dialog-overlay[data-state="open"] {
+    animation: movaro-dialog-fade-in var(--motion-step) ease-out;
+  }
+
+  .movaro-dialog-overlay[data-state="closed"] {
+    animation: movaro-dialog-fade-out var(--motion-step) ease-in;
+  }
+
+  .movaro-dialog-content[data-state="open"] {
+    animation: movaro-dialog-in var(--motion-step) ease-out;
+  }
+
+  .movaro-dialog-content[data-state="closed"] {
+    animation: movaro-dialog-out var(--motion-step) ease-in;
+  }
+}
+
+@keyframes movaro-dialog-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes movaro-dialog-fade-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes movaro-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 6px)) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes movaro-dialog-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 6px)) scale(0.98);
   }
 }

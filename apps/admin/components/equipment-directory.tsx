@@ -11,7 +11,11 @@ import {
   AlertDescription,
   Button,
   Card,
-  CardContent,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Field,
   FieldError,
   FieldLabel,
@@ -95,6 +99,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
   const [failure, setFailure] = useState<Failure | "">("");
   const [saved, setSaved] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
   const locked = useRef(true);
   const addButton = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -123,25 +128,20 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
     return () => controller.abort();
   }, []);
 
-  useEffect(() => {
-    if (editor) editorHeading.current?.focus();
-  }, [editor]);
-
-  useEffect(() => {
-    if (!editor && !pending && editorTrigger.current) {
-      const trigger = editorTrigger.current;
-      editorTrigger.current = null;
-      if (trigger.isConnected && !trigger.disabled) trigger.focus();
-      else if (addButton.current && !addButton.current.disabled)
-        addButton.current.focus();
-      else searchInput.current?.focus();
-    }
-  }, [editor, pending]);
+  function restoreEditorFocus() {
+    const trigger = editorTrigger.current;
+    editorTrigger.current = null;
+    if (trigger?.isConnected && !trigger.disabled) trigger.focus();
+    else if (addButton.current && !addButton.current.disabled)
+      addButton.current.focus();
+    else searchInput.current?.focus();
+  }
 
   function showFailure(value: Failure) {
     setFailure(value);
     if (value === "denied") {
       setPage(null);
+      setEditorOpen(false);
       setEditor(null);
     }
   }
@@ -182,12 +182,13 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
         : { nameRu: "", nameEn: "" },
     );
     setEditor(next);
+    setEditorOpen(true);
     setSaved(false);
     setFailure("");
   }
 
   function closeEditor() {
-    setEditor(null);
+    setEditorOpen(false);
   }
 
   async function mutate(command: Command) {
@@ -198,13 +199,13 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
         return;
       }
       setSaved(true);
-      if (editor) closeEditor();
       await load(applied, true);
+      if (editorOpen) closeEditor();
     });
   }
 
   async function submit(names: Names) {
-    if (!editor) return;
+    if (!editorOpen || !editor) return;
     const command: Command =
       editor.kind === "create"
         ? { action: "create", ...names }
@@ -244,7 +245,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
           <Button
             type="submit"
             variant="outline"
-            disabled={pending || editor !== null}
+            disabled={pending || editorOpen}
           >
             <Search aria-hidden="true" />
             {t.searchAction}
@@ -252,7 +253,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
         </form>
         <Button
           ref={addButton}
-          disabled={pending || editor !== null || !page}
+          disabled={pending || editorOpen || !page}
           onClick={(event) =>
             openEditor({ kind: "create" }, event.currentTarget)
           }
@@ -261,7 +262,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
           {t.add}
         </Button>
       </div>
-      {failure && (
+      {failure && !editorOpen && (
         <Alert variant="destructive">
           <AlertDescription>{t[failure]}</AlertDescription>
         </Alert>
@@ -271,22 +272,46 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
           {t.saved}
         </p>
       )}
-      {editor && (
-        <Card>
-          <CardContent>
-            <h2
-              ref={editorHeading}
-              tabIndex={-1}
-              className="mb-4 font-semibold"
-            >
-              {editor.kind === "create" ? t.add : t.edit}
-            </h2>
+      <Dialog
+        open={editorOpen}
+        onOpenChange={(open) => {
+          if (!open && !locked.current) closeEditor();
+        }}
+      >
+        {editor && (
+          <DialogContent
+            aria-describedby={undefined}
+            closeLabel={t.cancel}
+            closeDisabled={pending}
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              editorHeading.current?.focus();
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              restoreEditorFocus();
+            }}
+            onPointerDownOutside={(event) => event.preventDefault()}
+            onEscapeKeyDown={(event) => {
+              if (locked.current) event.preventDefault();
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle ref={editorHeading} tabIndex={-1}>
+                {editor.kind === "create" ? t.add : t.edit}
+              </DialogTitle>
+            </DialogHeader>
+            {failure && editorOpen && (
+              <Alert variant="destructive" className="mb-3">
+                <AlertDescription>{t[failure]}</AlertDescription>
+              </Alert>
+            )}
             <form
               noValidate
               onSubmit={handleSubmit(submit)}
               className="flex flex-col gap-3"
             >
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3">
                 {(["nameRu", "nameEn"] as const).map((field) => (
                   <Field key={field} data-invalid={Boolean(errors[field])}>
                     <FieldLabel htmlFor={field}>{t[field]}</FieldLabel>
@@ -306,10 +331,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
                   </Field>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={pending}>
-                  {pending ? t.saving : t.save}
-                </Button>
+              <DialogFooter>
                 <Button
                   variant="outline"
                   disabled={pending}
@@ -317,11 +339,14 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
                 >
                   {t.cancel}
                 </Button>
-              </div>
+                <Button type="submit" disabled={pending}>
+                  {pending ? t.saving : t.save}
+                </Button>
+              </DialogFooter>
             </form>
-          </CardContent>
-        </Card>
-      )}
+          </DialogContent>
+        )}
+      </Dialog>
       <Card className="gap-0 py-0">
         <div aria-busy={pending}>
           {page ? (
@@ -365,7 +390,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
                           aria-checked={category.active}
                           aria-label={`${t.status}: ${name}`}
                           className="h-auto min-h-8 max-w-full whitespace-normal text-left"
-                          disabled={pending || editor !== null}
+                          disabled={pending || editorOpen}
                           onClick={() =>
                             void mutate({
                               action: "set-active",
@@ -382,7 +407,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
                           variant="ghost"
                           size="icon-sm"
                           aria-label={`${t.edit}: ${name}`}
-                          disabled={pending || editor !== null}
+                          disabled={pending || editorOpen}
                           onClick={(event) =>
                             openEditor(
                               { kind: "rename", category },
@@ -427,7 +452,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
           <div className="flex justify-end gap-2 border-t border-border p-3">
             <Button
               variant="outline"
-              disabled={pending || editor !== null || applied.offset === 0}
+              disabled={pending || editorOpen || applied.offset === 0}
               onClick={() =>
                 void run(() =>
                   load({
@@ -443,7 +468,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
               variant="outline"
               disabled={
                 pending ||
-                editor !== null ||
+                editorOpen ||
                 !page.hasMore ||
                 applied.offset >= 10000
               }
