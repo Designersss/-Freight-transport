@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { createDatabaseClient } from "@freight/database";
+import {
+  createDatabaseClient,
+  createEquipmentCategory,
+  listEquipmentCategories,
+  renameEquipmentCategory,
+  setEquipmentCategoryActive,
+} from "@freight/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseApiConfig } from "../config/api-config.js";
 
@@ -25,6 +31,84 @@ describe("Equipment category database constraints", () => {
     } finally {
       await client.$disconnect();
     }
+  });
+
+  it("loads the 16 approved categories through migrations", async () => {
+    const expected = [
+      "Экскаватор",
+      "Экскаватор-погрузчик",
+      "Мини-экскаватор",
+      "Автокран",
+      "Манипулятор",
+      "Самосвал",
+      "Бульдозер",
+      "Трактор",
+      "Фронтальный погрузчик",
+      "Автовышка",
+      "Автогрейдер",
+      "Дорожный каток",
+      "Бетононасос",
+      "Автобетоносмеситель",
+      "Вилочный погрузчик",
+      "Трал",
+    ];
+    const page = await listEquipmentCategories(client, true);
+    expect(page.items.map((item) => item.nameRu)).toEqual(
+      expect.arrayContaining(expected),
+    );
+    expect(page.hasMore).toBe(false);
+  });
+
+  it("lists active and disabled categories separately and preserves identity", async () => {
+    const created = await createEquipmentCategory(client, {
+      nameRu: `  ${prefix}  Техника_  `,
+      nameEn: `${prefix} Equipment`,
+    });
+    if (created.outcome !== "saved") throw new Error("Create failed");
+    const { id } = created.category;
+    expect(created.category.nameRu).toBe(`${prefix} Техника_`);
+    expect(
+      (await listEquipmentCategories(client, true, `${prefix} техника_`)).items,
+    ).toEqual([created.category]);
+    const disabled = await setEquipmentCategoryActive(client, id, false);
+    expect(disabled).toMatchObject({
+      outcome: "saved",
+      category: { id, active: false },
+    });
+    expect((await listEquipmentCategories(client, true, `${prefix} техника_`)).items).toEqual(
+      [],
+    );
+    expect(
+      (await listEquipmentCategories(client, false, `${prefix} equipment`))
+        .items,
+    ).toHaveLength(1);
+    expect(
+      await renameEquipmentCategory(client, id, {
+        nameRu: `${prefix} Новая техника`,
+        nameEn: `${prefix} New equipment`,
+      }),
+    ).toMatchObject({
+      outcome: "saved",
+      category: { id, active: false, nameRu: `${prefix} Новая техника` },
+    });
+    expect(await setEquipmentCategoryActive(client, randomUUID(), true)).toEqual(
+      { outcome: "not-found" },
+    );
+  });
+
+  it("maps concurrent duplicate creates to a conflict", async () => {
+    const names = {
+      nameRu: `${prefix} Дубликат`,
+      nameEn: `${prefix} Duplicate`,
+    };
+    const results = await Promise.all([
+      createEquipmentCategory(client, names),
+      createEquipmentCategory(client, names),
+    ]);
+    expect(results.map((result) => result.outcome).sort()).toEqual([
+      "conflict",
+      "saved",
+    ]);
   });
 
   it("preserves category identity when disabled, renamed and enabled", async () => {

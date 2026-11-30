@@ -8,6 +8,12 @@ export function createDatabaseClient(databaseUrl: string): DatabaseClient {
   return new PrismaClient({ datasourceUrl: databaseUrl });
 }
 
+export {
+  createEquipmentCategory,
+  listEquipmentCategories,
+  renameEquipmentCategory,
+  setEquipmentCategoryActive,
+} from "./equipment-categories.js";
 export { searchActiveLocalities, searchActiveRegions } from "./geography.js";
 export { appendOutboxEvent, relayOutboxBatch } from "./outbox.js";
 export {
