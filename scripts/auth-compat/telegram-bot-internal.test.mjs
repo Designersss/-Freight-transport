@@ -680,6 +680,36 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       ).result,
       null,
     );
+    const mutation = {
+      action: "fleet-mutation",
+      actor,
+      input: {
+        action: "equipment-status",
+        equipmentId: "00000000-0000-4000-8000-000000000001",
+        status: "ARCHIVED",
+      },
+    };
+    assert.equal((await send(mutation)).result, null);
+    assert.deepEqual(
+      await send(
+        {
+          ...mutation,
+          input: { ...mutation.input, companyId: mutation.input.equipmentId },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
+    assert.deepEqual(
+      await send(
+        {
+          ...mutation,
+          input: { action: "invitation-create" },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
     const change = {
       action: "profile-update",
       actor,
