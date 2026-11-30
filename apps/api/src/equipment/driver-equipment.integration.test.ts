@@ -6,6 +6,13 @@ import {
   createDatabaseClient,
   createDriverInvitation,
   endCompanyDriverMembership,
+  listDriverCompanies,
+  listOwnedDriverInvitations,
+  listOwnedDrivers,
+  listOwnedEquipment,
+  readDriverCompany,
+  readOwnedDriver,
+  readOwnedEquipment,
   revokeDriverInvitation,
   setCompanyEquipmentStatus,
   setDriverCategoryRate,
@@ -195,6 +202,13 @@ describe("Driver and equipment database foundation", () => {
     });
     const created = await createDriverInvitation(client, owner);
     if (created.outcome !== "created") throw new Error("Invitation failed");
+    const invitations = await listOwnedDriverInvitations(client, owner);
+    expect(invitations).toMatchObject({
+      outcome: "found",
+      items: [{ id: created.invitation.id }],
+    });
+    expect(JSON.stringify(invitations)).not.toContain("tokenHash");
+    expect(JSON.stringify(invitations)).not.toContain(created.token);
     expect(await createDriverInvitation(client, first)).toEqual({
       outcome: "denied",
     });
@@ -266,6 +280,27 @@ describe("Driver and equipment database foundation", () => {
     expect(foreignUpdate.outcome).toBe("not-found");
     const assigned = await assignCompanyDriver(client, owner, driver, id);
     expect(assigned.outcome).toBe("saved");
+
+    const ownFleet = await listOwnedEquipment(client, owner);
+    expect(ownFleet).toMatchObject({
+      outcome: "found",
+      items: [{ id }],
+    });
+    const foreignFleet = await listOwnedEquipment(client, foreign);
+    expect(foreignFleet).toMatchObject({ outcome: "found", items: [] });
+    const ownDrivers = await listOwnedDrivers(client, owner);
+    expect(ownDrivers).toMatchObject({
+      outcome: "found",
+      items: [{ driverUserId: driver }],
+    });
+    const deniedFleet = await listOwnedEquipment(client, driver);
+    expect(deniedFleet.outcome).toBe("denied");
+    const foreignEquipment = await readOwnedEquipment(client, foreign, id);
+    expect(foreignEquipment).toBeNull();
+    const foreignDriver = await readOwnedDriver(client, foreign, driver);
+    expect(foreignDriver).toBeNull();
+    const noRate = await readOwnedDriver(client, owner, driver);
+    expect(noRate?.eligibleCategories).toEqual([]);
     const wrongRate = await setDriverCategoryRate(
       client,
       foreign,
@@ -282,6 +317,33 @@ describe("Driver and equipment database foundation", () => {
       "125.50",
     );
     expect(rate).toEqual({ outcome: "saved", hourlyRate: "125.50" });
+    const withRate = await readOwnedDriver(client, owner, driver);
+    expect(withRate?.eligibleCategories).toMatchObject([{ id: category.id }]);
+    const memberships = await listDriverCompanies(client, driver);
+    expect(memberships).toMatchObject({
+      outcome: "found",
+      items: [{ company: { id: company.id } }],
+    });
+    const selfCard = await readDriverCompany(client, driver, company.id);
+    expect(selfCard?.rates).toMatchObject([{ hourlyRate: "125.50" }]);
+    const unauthorizedCard = await readDriverCompany(client, foreign, company.id);
+    expect(unauthorizedCard).toBeNull();
+
+    await setCompanyEquipmentStatus(client, owner, id, "MAINTENANCE");
+    const maintenance = await readOwnedDriver(client, owner, driver);
+    expect(maintenance?.eligibleCategories).toEqual([]);
+    expect(maintenance?.equipment).toMatchObject([{ id }]);
+    await setCompanyEquipmentStatus(client, owner, id, "ACTIVE");
+    await client.equipmentCategory.update({
+      where: { id: category.id },
+      data: { active: false },
+    });
+    const disabled = await readOwnedDriver(client, owner, driver);
+    expect(disabled?.eligibleCategories).toEqual([]);
+    await client.equipmentCategory.update({
+      where: { id: category.id },
+      data: { active: true },
+    });
     const excessivePrecision = await setDriverCategoryRate(
       client,
       owner,
@@ -292,6 +354,10 @@ describe("Driver and equipment database foundation", () => {
     expect(excessivePrecision.outcome).toBe("invalid");
     const ended = await endCompanyDriverMembership(client, owner, driver);
     expect(ended.outcome).toBe("saved");
+    const endedCard = await readOwnedDriver(client, owner, driver);
+    expect(endedCard?.eligibleCategories).toEqual([]);
+    const endedSelf = await readDriverCompany(client, driver, company.id);
+    expect(endedSelf).toBeNull();
     const link = await client.equipmentDriver.findUniqueOrThrow({
       where: {
         companyId_driverUserId_equipmentId: {
@@ -311,7 +377,12 @@ describe("Driver and equipment database foundation", () => {
       "ARCHIVED",
     );
     expect(archived.outcome).toBe("saved");
-    const restore = await setCompanyEquipmentStatus(client, owner, id, "ACTIVE");
+    const restore = await setCompanyEquipmentStatus(
+      client,
+      owner,
+      id,
+      "ACTIVE",
+    );
     expect(restore.outcome).toBe("archived");
   });
 });

@@ -242,12 +242,19 @@ export async function setDriverCategoryRate(
     if (!membership) return { outcome: "not-found" as const };
     const category = await lockActiveCategory(tx, categoryId);
     if (!category) return { outcome: "invalid-category" as const };
-    const key = { companyId: company.id, driverUserId, categoryId: category.id };
+    const key = {
+      companyId: company.id,
+      driverUserId,
+      categoryId: category.id,
+    };
     const rate = await tx.driverCategoryRate.upsert({
       where: { companyId_driverUserId_categoryId: key },
       create: { ...key, hourlyRate },
       update: { hourlyRate },
     });
-    return { outcome: "saved" as const, hourlyRate: rate.hourlyRate.toFixed(2) };
+    return {
+      outcome: "saved" as const,
+      hourlyRate: rate.hourlyRate.toFixed(2),
+    };
   });
 }
