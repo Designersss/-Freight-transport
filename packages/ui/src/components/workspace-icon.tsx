@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   Building2,
   CalendarDays,
   ChartNoAxesColumn,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 
 const icons = {
+  back: ArrowLeft,
   calendar: CalendarDays,
   chart: ChartNoAxesColumn,
   company: Building2,
