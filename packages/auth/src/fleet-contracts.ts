@@ -199,13 +199,15 @@ export const fleetEquipmentCreatedOutput = z.strictObject({
   equipmentId: id,
 });
 
+export const fleetMyCompaniesOutput = page(
+  z.strictObject({ company, joinedAt: date }),
+).extend({ outcome: z.literal("found") });
+
 export const fleetCommandOutput = z.union([
   fleetEquipmentListOutput,
   fleetDriverListOutput,
   fleetInvitationListOutput,
-  page(z.strictObject({ company, joinedAt: date })).extend({
-    outcome: z.literal("found"),
-  }),
+  fleetMyCompaniesOutput,
   fleetEquipmentReadOutput,
   fleetDriverReadOutput,
   fleetEquipmentCreatedOutput,

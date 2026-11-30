@@ -26,7 +26,7 @@ const sections = {
     ["availableRequests", "inbox"],
     ["jobs", "requests"],
     ["calendar", "calendar"],
-    ["companies", "company"],
+    ["companies", "company", "/companies"],
     ["earnings", "wallet"],
   ],
 } satisfies Record<Profile["role"], readonly Item[]>;

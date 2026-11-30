@@ -35,7 +35,7 @@ export default async function Page({
           </Button>
         </div>
         {access.kind === "allowed" ? (
-          <DriverDetails locale={locale} driver={access.driver} />
+          <DriverDetails locale={locale} driver={access.driver} mode="owner" />
         ) : (
           <Alert variant="destructive">
             <AlertDescription>

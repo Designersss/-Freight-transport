@@ -404,4 +404,5 @@ export {
   fleetInvitationCreatedOutput,
   fleetInvitationJoinedOutput,
   fleetInvitationListOutput,
+  fleetMyCompaniesOutput,
 } from "./fleet-contracts.js";

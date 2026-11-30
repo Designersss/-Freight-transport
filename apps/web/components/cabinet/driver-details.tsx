@@ -26,13 +26,18 @@ type Driver = z.infer<typeof fleetDriverReadOutput>["driver"];
 export function DriverDetails({
   locale,
   driver,
+  mode,
 }: {
   locale: Locale;
   driver: Driver;
+  mode: "owner" | "driver";
 }) {
   const t = messages[locale].workspace;
   const profile = driver.driver;
-  const canEdit = driver.endedAt === null && driver.company.status === "ACTIVE";
+  const canEdit =
+    mode === "owner" &&
+    driver.endedAt === null &&
+    driver.company.status === "ACTIVE";
   const canAssign = canEdit && profile.status === "ACTIVE";
   const initials = (
     (Array.from(profile.firstName)[0] ?? "") +
@@ -105,7 +110,7 @@ export function DriverDetails({
               </div>
             )}
           </dl>
-          {driver.endedAt === null && driver.company.status === "ACTIVE" && (
+          {canEdit && (
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <EndDriverMembership
                 locale={locale}

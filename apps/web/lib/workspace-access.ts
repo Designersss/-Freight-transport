@@ -5,6 +5,7 @@ import {
   fleetDriverReadOutput,
   fleetEquipmentListOutput,
   fleetEquipmentReadOutput,
+  fleetMyCompaniesOutput,
   ownedCompany,
 } from "@freight/auth/contracts";
 import { cache } from "react";
@@ -67,17 +68,18 @@ export async function readWorkspaceDriver(
   }
 }
 
-type EquipmentAccess<T> =
+type FleetReadAccess<T> =
   | { kind: "allowed"; data: T }
   | { kind: "anonymous" | "denied" | "missing" | "limited" | "unavailable" };
 
-async function readFleetEquipment<T extends z.ZodType>(
+async function readFleetResource<T extends z.ZodType>(
   command: unknown,
   output: T,
-): Promise<EquipmentAccess<z.infer<T>>> {
+  role: "COMPANY_OWNER" | "DRIVER",
+): Promise<FleetReadAccess<z.infer<T>>> {
   const access = await readWorkspaceAccess();
   if (access.kind !== "allowed") return { kind: access.kind };
-  if (access.profile.role !== "COMPANY_OWNER") return { kind: "denied" };
+  if (access.profile.role !== role) return { kind: "denied" };
   const input = fleetCommandInput.safeParse(command);
   if (!input.success) return { kind: "missing" };
   try {
@@ -94,15 +96,33 @@ async function readFleetEquipment<T extends z.ZodType>(
 }
 
 export function readWorkspaceEquipmentList(offset: number, archived: boolean) {
-  return readFleetEquipment(
+  return readFleetResource(
     { action: "equipment-list", offset, archived },
     fleetEquipmentListOutput,
+    "COMPANY_OWNER",
   );
 }
 
 export function readWorkspaceEquipment(equipmentId: string, offset = 0) {
-  return readFleetEquipment(
+  return readFleetResource(
     { action: "equipment-read", equipmentId, offset },
     fleetEquipmentReadOutput,
+    "COMPANY_OWNER",
+  );
+}
+
+export function readWorkspaceDriverCompanies(offset: number) {
+  return readFleetResource(
+    { action: "my-companies", offset },
+    fleetMyCompaniesOutput,
+    "DRIVER",
+  );
+}
+
+export function readWorkspaceDriverCompany(companyId: string) {
+  return readFleetResource(
+    { action: "my-company", companyId },
+    fleetDriverReadOutput,
+    "DRIVER",
   );
 }

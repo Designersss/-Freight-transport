@@ -75,7 +75,7 @@ export function AcceptDriverInvitation({ locale }: { locale: Locale }) {
           <>
             <p role="status">{t.driverInviteJoinDone}</p>
             <Button asChild>
-              <Link href="/dashboard">{t.driverInviteDashboard}</Link>
+              <Link href="/companies">{t.companies}</Link>
             </Button>
           </>
         ) : (
