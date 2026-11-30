@@ -122,7 +122,7 @@ export interface TelegramTransport {
     markup: InlineMarkup,
     banner?: boolean,
   ): Promise<boolean>;
-  answerCallback(id: string): Promise<void>;
+  answerCallback(id: string, text?: string): Promise<void>;
 }
 
 // Preserve only a safe numeric retry hint, never a grammY error payload.
@@ -261,10 +261,14 @@ export function createTelegramTransport(token: string): TelegramTransport {
         throw new Error("Telegram transport unavailable");
       }
     },
-    async answerCallback(id) {
+    async answerCallback(id, text) {
       try {
         await withTelegramSignal(AbortSignal.timeout(5000), (requestSignal) =>
-          api.answerCallbackQuery(id, {}, requestSignal),
+          api.answerCallbackQuery(
+            id,
+            text === undefined ? {} : { text },
+            requestSignal,
+          ),
         );
       } catch {
         throw new Error("Telegram transport unavailable");

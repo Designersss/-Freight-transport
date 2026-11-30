@@ -60,9 +60,11 @@ type Prompt =
   | {
       kind: "contact";
       since: number;
+      target?: EditTarget;
       run: (message: PrivateMessage) => Promise<void>;
     };
 type LivePrompt = Prompt & { expiresAt: number };
+type EditTarget = { messageId: number; banner: boolean };
 
 const roles: Role[] = ["COMPANY_OWNER", "DISPATCHER", "DRIVER"];
 const ttl = 5 * 60_000;
@@ -78,7 +80,7 @@ export function createBotHandler(
   const prompts = new Map<string, LivePrompt>();
   // Only a validated, single-use callback can supply an edit target.
   // pollTelegram awaits each update before dispatching the next.
-  const editTargets = new Map<string, { messageId: number; banner: boolean }>();
+  const editTargets = new Map<string, EditTarget>();
   const say = (actor: Actor, text: string) =>
     telegram.sendMessage(actor.chatId, text);
   const remember = (actor: Actor, prompt: Prompt) => {
@@ -167,7 +169,13 @@ export function createBotHandler(
       resize_keyboard: true,
       one_time_keyboard: true,
     });
-    remember(actor, { kind: "contact", since, run });
+    const target = editTargets.get(actor.userId);
+    remember(actor, {
+      kind: "contact",
+      since,
+      ...(target ? { target } : {}),
+      run,
+    });
   }
 
   const find = (actor: Actor) =>
@@ -410,9 +418,7 @@ export function createBotHandler(
       completionResult,
     );
     if (result === "created") {
-      await telegram.sendMessage(actor.chatId, m.created, {
-        inline_keyboard: [[{ text: m.website, url: config.AUTH_WEB_ORIGIN }]],
-      });
+      await cabinet(actor, draft.locale, "home", m.created);
     } else if (result === "username-taken") {
       await say(actor, m.usernameTaken);
       const current = await read(actor, draft.id);
@@ -718,7 +724,11 @@ export function createBotHandler(
           }
         } else {
           const result = await api.send(
-            { action: "profile-update", actor, input: { [field]: parsed.data } },
+            {
+              action: "profile-update",
+              actor,
+              input: { [field]: parsed.data },
+            },
             publicProfile.nullable(),
           );
           if (!result) return accountNotice(actor, locale, "unavailable");
@@ -812,7 +822,15 @@ export function createBotHandler(
     }
     await buttons(
       actor,
-      [m.cabinetTitle, "", name, role, "", m.cabinetHint].join("\n"),
+      [
+        m.cabinetTitle,
+        "",
+        name,
+        role,
+        "",
+        ...(notice ? [notice, ""] : []),
+        m.cabinetHint,
+      ].join("\n"),
       [
         { label: m.profileMenu, run: () => cabinet(actor, locale, "profile") },
         ...(account.role === "COMPANY_OWNER"
@@ -1060,19 +1078,27 @@ export function createBotHandler(
   async function handle(update: TelegramUpdate): Promise<void> {
     const clicked = privateCallback(update.callback_query);
     if (clicked) {
-      await telegram.answerCallback(clicked.callback.id).catch(() => undefined);
       const { actor, message, callback } = clicked;
       const prompt = prompts.get(actor.userId);
-      if (!prompt || prompt.expiresAt <= Date.now()) return;
       const navigation =
-        prompt.kind === "buttons"
+        prompt?.kind === "buttons"
           ? prompt
-          : prompt.kind === "text"
+          : prompt?.kind === "text"
             ? prompt.navigation
             : null;
-      if (!navigation || navigation.messageId !== message.message_id) return;
-      const choice = navigation.choices.get(callback.data ?? "");
-      if (!choice) return;
+      const choice =
+        prompt &&
+        prompt.expiresAt > Date.now() &&
+        navigation?.messageId === message.message_id
+          ? navigation.choices.get(callback.data ?? "")
+          : undefined;
+      if (!choice || !navigation) {
+        await telegram
+          .answerCallback(callback.id, messages.ru.staleButton)
+          .catch(() => undefined);
+        return;
+      }
+      await telegram.answerCallback(callback.id).catch(() => undefined);
       prompts.delete(actor.userId);
       editTargets.set(actor.userId, {
         messageId: navigation.messageId,
@@ -1120,7 +1146,12 @@ export function createBotHandler(
       message.date >= prompt.since
     ) {
       prompts.delete(actor.userId);
-      await prompt.run(incoming);
+      if (prompt.target) editTargets.set(actor.userId, prompt.target);
+      try {
+        await prompt.run(incoming);
+      } finally {
+        editTargets.delete(actor.userId);
+      }
     } else if (
       prompt.kind === "text" &&
       text &&

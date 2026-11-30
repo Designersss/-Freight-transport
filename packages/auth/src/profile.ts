@@ -1,8 +1,8 @@
 import type { Pool } from "pg";
 import type { z } from "zod";
 import {
-  type SettingsAccess,
   lockSettingsAccount,
+  type SettingsAccess,
 } from "./account-settings-access.js";
 import { eligibleAccount } from "./active-account.js";
 import type { EmailAuth } from "./auth.js";
@@ -59,7 +59,9 @@ export async function handleProfile(
 export async function updatePersonalData(
   pool: Pool,
   access: SettingsAccess,
-  input: { [K in keyof z.infer<typeof profileSettingsInput>]?: string | undefined },
+  input: {
+    [K in keyof z.infer<typeof profileSettingsInput>]?: string | undefined;
+  },
 ) {
   const client = await pool.connect();
   try {

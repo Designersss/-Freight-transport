@@ -1,9 +1,9 @@
 import type { PoolClient } from "pg";
 import { eligibleAccount } from "./active-account.js";
 import {
-  type TelegramBotActor,
   activeBotAccount,
   privateTelegramActor,
+  type TelegramBotActor,
 } from "./telegram-bot-requests.js";
 
 export type SettingsAccess =

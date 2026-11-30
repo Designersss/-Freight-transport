@@ -83,6 +83,11 @@ function fixture(
             : null,
         );
       }
+      if (command.action === "draft-complete") {
+        role = current?.role ?? role;
+        current = undefined;
+        return schema.parse("created");
+      }
       if (command.action === "cabinet-read") {
         return schema.parse(
           role
@@ -99,30 +104,28 @@ function fixture(
       const result =
         command.action === "draft-search-regions"
           ? { items: testRegions, hasMore: false }
-          : command.action === "draft-complete"
-            ? "created"
-            : command.action === "claim"
-              ? {
-                  id: requestId,
-                  intent: "login",
-                  locale: "en",
-                  displayCode: "123456",
-                  expiresAt: new Date(Date.now() + 300000).toISOString(),
-                  needsContact: false,
-                  accountState: "active",
-                }
-              : command.action === "approve"
-                ? proof
-                : command.action === "draft-find" ||
-                    command.action === "draft-read"
-                  ? (current ?? null)
-                  : command.action === "draft-cancel"
-                    ? true
-                    : command.action === "account-state"
-                      ? role
-                        ? "active"
-                        : "unregistered"
-                      : null;
+          : command.action === "claim"
+            ? {
+                id: requestId,
+                intent: "login",
+                locale: "en",
+                displayCode: "123456",
+                expiresAt: new Date(Date.now() + 300000).toISOString(),
+                needsContact: false,
+                accountState: "active",
+              }
+            : command.action === "approve"
+              ? proof
+              : command.action === "draft-find" ||
+                  command.action === "draft-read"
+                ? (current ?? null)
+                : command.action === "draft-cancel"
+                  ? true
+                  : command.action === "account-state"
+                    ? role
+                      ? "active"
+                      : "unregistered"
+                    : null;
       return schema.parse(result);
     },
   };
@@ -283,7 +286,9 @@ describe("Telegram private chat handler", () => {
       const markup = screen?.markup;
       if (!screen || !markup || !("inline_keyboard" in markup))
         throw new Error("Expected menu");
-      const button = markup.inline_keyboard.flat().find((b) => b.text === label);
+      const button = markup.inline_keyboard
+        .flat()
+        .find((b) => b.text === label);
       if (!button || !("callback_data" in button))
         throw new Error("Expected callback");
       await handle({
@@ -383,7 +388,7 @@ describe("Telegram private chat handler", () => {
   });
 
   it("does not accept an approval callback after a process restart", async () => {
-    const { handle, commands } = fixture();
+    const { handle, commands, telegram } = fixture();
     await handle({
       update_id: 1,
       callback_query: {
@@ -394,6 +399,10 @@ describe("Telegram private chat handler", () => {
       },
     });
     expect(commands).toHaveLength(0);
+    expect(telegram.answerCallback).toHaveBeenCalledWith(
+      "callback",
+      expect.stringContaining("Кнопка устарела"),
+    );
   });
 
   it("uses Russian for chat commands when the draft started on the English website", async () => {
@@ -614,10 +623,17 @@ describe("Telegram private chat handler", () => {
     });
     await click("Продолжить");
     await click("Создать аккаунт");
-    expect(commands.at(-1)).toMatchObject({
-      action: "draft-complete",
-      revision: 6,
-    });
+    expect(
+      commands.filter((command) => command.action === "draft-complete"),
+    ).toEqual([
+      { action: "draft-complete", actor, draftId: draft.id, revision: 6 },
+    ]);
+    expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.stringContaining("Аккаунт создан"),
+      expect.anything(),
+      true,
+    );
   });
 
   it("reports an uncertain failure without repeating the mutation", async () => {

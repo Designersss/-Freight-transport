@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import {
-  type SettingsAccess,
   lockSettingsAccount,
+  type SettingsAccess,
 } from "./account-settings-access.js";
 import { eligibleAccount } from "./active-account.js";
 import type { EmailAuth } from "./auth.js";

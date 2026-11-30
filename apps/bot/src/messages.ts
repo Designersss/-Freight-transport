@@ -8,6 +8,7 @@ const ru = {
   aboutText:
     "MOVARO · О сервисе\n\nПлатформа для управления арендой спецтехники.\nРаботайте с единым аккаунтом на сайте и в Telegram.",
   back: "⬅️ Назад",
+  staleButton: "Кнопка устарела. Откройте /start. Button expired.",
   register: "Зарегистрироваться",
   signIn: "Войти",
   accountExists: "У вас уже есть аккаунт MOVARO. Продолжить вход?",
@@ -77,7 +78,7 @@ const ru = {
   cancel: "Отменить регистрацию",
   cancelled: "Регистрация отменена.",
   created:
-    "Аккаунт создан. Для входа на сайт начните новую авторизацию через Telegram.",
+    "✅ Аккаунт создан. Можно продолжить работу в Telegram.",
   conflict: "Не удалось создать аккаунт. Проверьте данные или войдите на сайт.",
   usernameTaken: "Username занят. Выберите другой.",
   invalid: "Данные не приняты. Проверьте формат и повторите.",
@@ -97,6 +98,7 @@ const en: typeof ru = {
   aboutText:
     "MOVARO · About\n\nA platform for managing equipment rentals.\nUse one account on the website and in Telegram.",
   back: "⬅️ Back",
+  staleButton: "This button expired. Open /start.",
   register: "Register",
   signIn: "Sign in",
   accountExists: "You already have a MOVARO account. Continue signing in?",
@@ -169,7 +171,7 @@ const en: typeof ru = {
   cancel: "Cancel registration",
   cancelled: "Registration cancelled.",
   created:
-    "Account created. To sign in on the website, start a new Telegram sign-in.",
+    "✅ Account created. You can continue in Telegram.",
   conflict:
     "Could not create the account. Check your details or sign in on the website.",
   usernameTaken: "Username is taken. Choose another.",
