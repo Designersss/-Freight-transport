@@ -326,7 +326,11 @@ describe("Driver and equipment database foundation", () => {
     });
     const selfCard = await readDriverCompany(client, driver, company.id);
     expect(selfCard?.rates).toMatchObject([{ hourlyRate: "125.50" }]);
-    const unauthorizedCard = await readDriverCompany(client, foreign, company.id);
+    const unauthorizedCard = await readDriverCompany(
+      client,
+      foreign,
+      company.id,
+    );
     expect(unauthorizedCard).toBeNull();
 
     await setCompanyEquipmentStatus(client, owner, id, "MAINTENANCE");

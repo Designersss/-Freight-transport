@@ -1,3 +1,4 @@
+import type { FleetActor, FleetCommand } from "@freight/auth/contracts";
 import {
   createDatabaseClient,
   createEquipmentCategory,
@@ -11,6 +12,7 @@ import {
   updateOwnedCompany,
 } from "@freight/database";
 import type { OnModuleDestroy } from "@nestjs/common";
+import { executeFleetCommand } from "../equipment/fleet-service.js";
 
 export class DatabaseService implements OnModuleDestroy {
   private readonly client: DatabaseClient;
@@ -52,6 +54,10 @@ export class DatabaseService implements OnModuleDestroy {
     input: { name: string; regionIds: string[] },
   ) {
     return updateOwnedCompany(this.client, ownerUserId, input);
+  }
+
+  executeFleet(actor: FleetActor, command: FleetCommand) {
+    return executeFleetCommand(this.client, actor, command);
   }
 
   async checkReadiness(): Promise<void> {

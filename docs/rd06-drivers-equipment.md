@@ -192,3 +192,29 @@ https://www.postgresql.org/docs/17/explicit-locking.html .
 Источники: https://www.prisma.io/docs/orm/v6/prisma-client/queries/select-fields ;
 https://www.prisma.io/docs/orm/v6/prisma-client/queries/pagination ;
 https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions .
+
+## RD-06.5a — контракт и подготовка HTTP-адаптера
+
+Добавлены строгий Zod-контракт 17 операций, матрица ролей, явное
+разделение чтения и записи, схема публичного ответа и dispatch в API
+через существующий DatabaseService. Предлагаемый POST /api/v1/auth/fleet
+использует action в JSON, аналогично существующему поиску категорий.
+GET не используется для изменения; чтение не меняет бизнес-данные.
+Подготовленный HTTP handler проверяет Origin, Content-Type, отсутствие
+query, действующую сессию и роль, применяет существующий rate limit
+компаний (общий бюджет с настройками компании), отображает ошибки
+400/401/403/404/409/429/503. FLEET_CONFLICT — предлагаемый новый код.
+Ответ валидируется до отправки, токен возвращается только при создании.
+Действия бота позднее используют тот же dispatch после проверки actor.
+
+Маршрут намеренно ещё не зарегистрирован: OpenAPI/Orval должны быть
+сгенерированы штатной командой, а локальное окружение недоступно
+(Node 22 вместо 24, pnpm нет, DNS GitHub не работает). Не править
+сгенерированные файлы вручную и не ослаблять api:check. Следующий
+срез — регистрация маршрута и получение generated diff штатным CI
+или локальным окружением, HTTP-тесты реальных сессий, интеграция бота.
+Добавлены unit-тесты границ контракта, пока не выполнены. Исправлен
+предыдущий lint по job 142100142518. Новых миграций/зависимостей нет.
+
+Источники: https://zod.dev/api ; https://docs.nestjs.com/openapi/introduction ;
+https://fastify.dev/docs/v5.5.x/Reference/Routes/ .

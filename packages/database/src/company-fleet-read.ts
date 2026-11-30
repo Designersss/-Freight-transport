@@ -169,7 +169,9 @@ function formatDriverCard(card: DriverCard) {
   const equipment = assignments.map((assignment) => assignment.equipment);
   const activeCategories = new Set(
     equipment
-      .filter((machine) => machine.status === "ACTIVE" && machine.category.active)
+      .filter(
+        (machine) => machine.status === "ACTIVE" && machine.category.active,
+      )
       .map((machine) => machine.category.id),
   );
   const canWork =
