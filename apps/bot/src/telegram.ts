@@ -220,9 +220,11 @@ export function createTelegramTransport(token: string): TelegramTransport {
     },
     async editScreen(chatId, messageId, text, markup, banner = false) {
       try {
-        await withTelegramSignal(AbortSignal.timeout(10000), (requestSignal) =>
-          banner
-            ? api.editMessageCaption(
+        await withTelegramSignal(
+          AbortSignal.timeout(10000),
+          async (requestSignal) => {
+            if (banner) {
+              await api.editMessageCaption(
                 chatId,
                 messageId,
                 {
@@ -231,8 +233,9 @@ export function createTelegramTransport(token: string): TelegramTransport {
                   reply_markup: markup,
                 },
                 requestSignal,
-              )
-            : api.editMessageText(
+              );
+            } else {
+              await api.editMessageText(
                 chatId,
                 messageId,
                 text,
@@ -242,7 +245,9 @@ export function createTelegramTransport(token: string): TelegramTransport {
                   link_preview_options: { is_disabled: true },
                 },
                 requestSignal,
-              ),
+              );
+            }
+          },
         );
         return true;
       } catch (error) {

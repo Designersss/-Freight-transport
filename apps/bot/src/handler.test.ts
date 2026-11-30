@@ -83,7 +83,8 @@ function fixture(failApproval = false, draft?: Draft, canEdit = true) {
                 }
               : command.action === "approve"
                 ? proof
-                : command.action === "draft-find"
+                : command.action === "draft-find" ||
+                    command.action === "draft-read"
                   ? (current ?? null)
                   : command.action === "draft-cancel"
                     ? true
@@ -287,6 +288,8 @@ describe("Telegram private chat handler", () => {
       "Введите дату рождения в формате ГГГГ-ММ-ДД.",
       { force_reply: true, selective: false },
     );
+    const prompt = sent.at(-1);
+    if (!prompt) throw new Error("Expected date prompt");
     await handle({
       update_id: 2,
       message: { ...message(), text: "/web" },
@@ -300,8 +303,6 @@ describe("Telegram private chat handler", () => {
         ],
       },
     );
-    const prompt = sent[0];
-    if (!prompt) throw new Error("Expected date prompt");
     await handle({
       update_id: 3,
       message: {

@@ -27,6 +27,10 @@ const ru = {
     "Чтобы продолжить на сайте, откройте регистрацию и подтвердите новый запрос Telegram. Команда /web доступна на любом шаге.",
   login: "Вход",
   registration: "Регистрация",
+  registrationTitle: "MOVARO · Регистрация",
+  registrationProgress:
+    "Данные сохраняются автоматически. ✓ — заполнено, ○ — требуется ввод. Выберите поле или продолжите регистрацию.",
+  securityCode: "Код подтверждения",
   link: "Привязка Telegram",
   verify: "Проверьте код на сайте. Не подтверждайте чужой запрос.",
   return: "Откройте ссылку в исходном браузере. Никому её не пересылайте.",
@@ -101,6 +105,10 @@ const en: typeof ru = {
     "To continue on the website, open registration and confirm a new Telegram request. Use /web at any step.",
   login: "Sign in",
   registration: "Registration",
+  registrationTitle: "MOVARO · Registration",
+  registrationProgress:
+    "Your details are saved automatically. ✓ — complete, ○ — incomplete. Select a field or continue registration.",
+  securityCode: "Confirmation code",
   link: "Link Telegram",
   verify:
     "Check the code on the website. Never approve someone else's request.",
