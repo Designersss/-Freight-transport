@@ -658,10 +658,14 @@ test.describe("Independent company owner", () => {
     await expect(page.getByRole("status")).toContainText(
       "Настройки компании сохранены.",
     );
+    await expect(name).toHaveValue("Updated synthetic company");
+    await expect(
+      page.getByRole("banner").getByRole("button", { name: "Меню аккаунта" }),
+    ).toHaveCount(0);
     await expect(
       page
-        .locator(".movaro-workspace-identity")
-        .getByText("Updated synthetic company"),
+        .locator("#workspace-sidebar")
+        .getByRole("button", { name: "Меню аккаунта" }),
     ).toBeVisible();
     await page.reload();
     await expect(page.getByRole("banner")).toHaveCount(1);

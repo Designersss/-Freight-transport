@@ -11,9 +11,19 @@ export async function checkWorkspaceMobile(
     await expect(
       page.getByRole("navigation", { name: "Мобильная навигация" }),
     ).toBeVisible();
+    const account = page
+      .getByRole("navigation", { name: "Мобильная навигация" })
+      .getByRole("button", { name: "Меню аккаунта" });
+    await expect(account).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Меню аккаунта" }),
+      page.getByRole("banner").getByRole("button", { name: "Меню аккаунта" }),
+    ).toHaveCount(0);
+    await account.click();
+    await expect(
+      page.getByRole("dialog", { name: "Меню аккаунта" }),
     ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(account).toBeFocused();
     await expect
       .poll(() =>
         page.evaluate(

@@ -49,7 +49,6 @@ export function AdminWorkspace({
       locale={locale}
       initialTheme={initialTheme}
       initialCollapsed={initialCollapsed}
-      workspaceName={t.admin.title}
       userName={name}
       initials={initials}
       roleLabel={t.admin.role}

@@ -1,6 +1,6 @@
 "use client";
 
-import { type Locale, messages } from "@freight/i18n";
+import type { Locale } from "@freight/i18n";
 import { type Theme, type WorkspaceSection, WorkspaceShell } from "@freight/ui";
 import {
   createContext,
@@ -37,7 +37,6 @@ export function CabinetShell({
   locale,
   initialTheme,
   initialCollapsed,
-  workspaceName,
   userName,
   initials,
   roleLabel,
@@ -47,7 +46,6 @@ export function CabinetShell({
   locale: Locale;
   initialTheme: Theme;
   initialCollapsed: boolean;
-  workspaceName: string;
   userName: string;
   initials: string;
   roleLabel: string;
@@ -68,7 +66,6 @@ export function CabinetShell({
         locale={locale}
         initialTheme={initialTheme}
         initialCollapsed={initialCollapsed}
-        workspaceName={workspaceName || messages[locale].workspace.workspace}
         userName={userName}
         initials={initials}
         roleLabel={roleLabel}

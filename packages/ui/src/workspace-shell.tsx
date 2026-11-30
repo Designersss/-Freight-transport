@@ -2,7 +2,6 @@
 
 import { type Locale, messages } from "@freight/i18n";
 import {
-  Building2,
   ChevronDown,
   House,
   Lock,
@@ -33,7 +32,6 @@ interface WorkspaceShellProps {
   locale: Locale;
   initialTheme: Theme;
   initialCollapsed: boolean;
-  workspaceName: string;
   userName: string;
   initials: string;
   roleLabel: string;
@@ -50,7 +48,6 @@ export function WorkspaceShell({
   locale,
   initialTheme,
   initialCollapsed,
-  workspaceName,
   userName,
   initials,
   roleLabel,
@@ -66,13 +63,13 @@ export function WorkspaceShell({
   const auth = messages[locale].auth;
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [hintsDismissed, setHintsDismissed] = useState(false);
   const pathname = usePathname();
   const { overviewHref, settingsHref } = navigation;
   const onOverview = pathname === overviewHref;
   const onAccount = pathname === settingsHref;
-  const currentSection = sections.find((section) => section.href === pathname);
 
   useEffect(() => {
     if (!collapsed) return;
@@ -92,50 +89,63 @@ export function WorkspaceShell({
     document.cookie = `${workspaceSidebarCookie}=${next ? "collapsed" : "expanded"}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
   }
 
-  const accountMenu = (
-    <Popover open={accountOpen} onOpenChange={setAccountOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          aria-label={t.accountMenu}
-          className="movaro-workspace-user"
-          variant="ghost"
-          size="sm"
-        >
-          <span className="movaro-workspace-avatar">{avatar ?? initials}</span>
-          <span className="movaro-workspace-user-details" aria-hidden="true">
-            <span className="truncate font-semibold">{userName}</span>
-            <span className="truncate text-muted-foreground text-xs">
-              {roleLabel}
-            </span>
-          </span>
-          <ChevronDown aria-hidden="true" size={14} />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="movaro-workspace-popover w-72"
-        aria-label={t.accountMenu}
-      >
-        <div className="mb-2 min-w-0 border-border border-b pb-3">
-          <p className="break-words font-semibold">{userName}</p>
-          <p className="text-muted-foreground text-xs">{roleLabel}</p>
-        </div>
-        {settingsHref && (
-          <Button asChild variant="ghost" className="w-full justify-start">
-            <Link
-              href={settingsHref}
-              prefetch={false}
-              onClick={() => setAccountOpen(false)}
+  function accountMenu(mobile = false) {
+    const open = mobile ? mobileAccountOpen : accountOpen;
+    const setOpen = mobile ? setMobileAccountOpen : setAccountOpen;
+
+    return (
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          {mobile ? (
+            <Button aria-label={t.accountMenu} variant="ghost">
+              <UserRound aria-hidden="true" size={18} />
+              {t.profile}
+            </Button>
+          ) : (
+            <Button
+              aria-label={t.accountMenu}
+              className="movaro-workspace-user"
+              variant="ghost"
+              size="sm"
             >
-              <Settings aria-hidden="true" />
-              {auth.cabinetSettings}
-            </Link>
-          </Button>
-        )}
-        {accountAction}
-      </PopoverContent>
-    </Popover>
-  );
+              <span className="movaro-workspace-avatar">{avatar ?? initials}</span>
+              <span className="movaro-workspace-user-details" aria-hidden="true">
+                <span className="truncate font-semibold">{userName}</span>
+                <span className="truncate text-muted-foreground text-xs">
+                  {roleLabel}
+                </span>
+              </span>
+              <ChevronDown aria-hidden="true" size={14} />
+            </Button>
+          )}
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          side={mobile ? "top" : "right"}
+          className="movaro-workspace-popover w-72"
+          aria-label={t.accountMenu}
+        >
+          <div className="mb-2 min-w-0 border-border border-b pb-3">
+            <p className="break-words font-semibold">{userName}</p>
+            <p className="text-muted-foreground text-xs">{roleLabel}</p>
+          </div>
+          {settingsHref && (
+            <Button asChild variant="ghost" className="w-full justify-start">
+              <Link
+                href={settingsHref}
+                prefetch={false}
+                onClick={() => setOpen(false)}
+              >
+                <Settings aria-hidden="true" />
+                {auth.cabinetSettings}
+              </Link>
+            </Button>
+          )}
+          {accountAction}
+        </PopoverContent>
+      </Popover>
+    );
+  }
 
   function sectionLinks() {
     return sections.map((section) =>
@@ -195,15 +205,8 @@ export function WorkspaceShell({
                 >
                   <PanelLeft aria-hidden="true" />
                 </Button>
-                <span className="movaro-workspace-breadcrumb">
-                  {workspaceName} /{" "}
-                  {onAccount
-                    ? t.settings
-                    : (currentSection?.label ?? t.overview)}
-                </span>
               </>
             }
-            trailing={accountMenu}
             {...(saveLocale ? { saveLocale } : {})}
           />
           <aside
@@ -211,21 +214,6 @@ export function WorkspaceShell({
             data-hints-dismissed={hintsDismissed}
             id="workspace-sidebar"
           >
-            <div className="movaro-workspace-identity">
-              <span className="movaro-workspace-avatar">
-                {workspaceName === roleLabel ? (
-                  <UserRound aria-hidden="true" size={16} />
-                ) : (
-                  <Building2 aria-hidden="true" size={16} />
-                )}
-              </span>
-              <div className="movaro-workspace-nav-label min-w-0">
-                <p className="truncate font-semibold">{workspaceName}</p>
-                <p className="truncate text-muted-foreground text-xs">
-                  {roleLabel}
-                </p>
-              </div>
-            </div>
             <nav
               aria-label={messages[locale].common.navigation}
               onPointerOver={() => setHintsDismissed(false)}
@@ -267,6 +255,7 @@ export function WorkspaceShell({
                 </Link>
               )}
             </nav>
+            <div className="movaro-workspace-account">{accountMenu()}</div>
           </aside>
         </>
       )}
@@ -319,6 +308,7 @@ export function WorkspaceShell({
               {sectionLinks()}
             </PopoverContent>
           </Popover>
+          {accountMenu(true)}
         </nav>
       )}
     </div>
