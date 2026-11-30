@@ -13,15 +13,17 @@ export function WorkspaceMetricCard({
 }) {
   return (
     <Card>
-      <CardContent className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 text-muted-foreground">
+      <CardContent className="flex items-center gap-3">
+        <span className="movaro-workspace-metric-icon">
           <WorkspaceIcon name={icon} />
+        </span>
+        <div className="min-w-0 flex-1">
           <h2 className="text-sm font-medium">{label}</h2>
+          <p aria-hidden="true" className="text-2xl font-semibold tabular-nums">
+            —
+          </p>
+          <p className="text-muted-foreground text-xs">{status}</p>
         </div>
-        <p aria-hidden="true" className="text-2xl font-semibold">
-          —
-        </p>
-        <p className="text-muted-foreground text-xs">{status}</p>
       </CardContent>
     </Card>
   );
