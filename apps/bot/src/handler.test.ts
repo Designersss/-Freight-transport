@@ -90,7 +90,7 @@ function fixture(
           locale: "ru",
           revision: 0,
           expiresAt: new Date(Date.now() + 300000).toISOString(),
-          firstName: command.names.firstName,
+          firstName: command.names.firstName ?? null,
           lastName: command.names.lastName ?? null,
           role: null,
           birthDate: null,
@@ -292,8 +292,9 @@ describe("Telegram private chat handler", () => {
       false,
     );
     expect(sent.at(-1)?.id).toBeGreaterThan(contactPrompt.id);
-    expect(commands.filter((command) => command.action === "draft-begin-bot"))
-      .toHaveLength(1);
+    expect(
+      commands.filter((command) => command.action === "draft-begin-bot"),
+    ).toHaveLength(1);
   });
 
   it.each(["COMPANY_OWNER", "DISPATCHER", "DRIVER"] as const)(
