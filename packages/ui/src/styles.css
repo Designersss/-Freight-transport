@@ -388,7 +388,7 @@ body {
   --workspace-selected: #294eaa;
   --workspace-selected-foreground: #ffffff;
   --workspace-icon-surface: #263b60;
-  --font-body: 14px;
+  font-size: 14px;
 }
 
 .movaro-workspace-shell {
@@ -550,7 +550,7 @@ body {
 }
 
 .movaro-workspace-shell[data-collapsed="true"] .movaro-workspace-sidebar {
-  overflow: visible;
+  overflow-y: auto;
 }
 
 .movaro-workspace-shell[data-collapsed="true"] .movaro-workspace-identity,
@@ -761,6 +761,17 @@ body {
     min-width: 28px;
     min-height: 32px;
   }
+
+  .movaro-workspace-header .movaro-workspace-avatar {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+  }
+
+  .movaro-workspace-metric-content {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 @media (max-width: 360px) {
@@ -772,12 +783,6 @@ body {
 @media (prefers-reduced-motion: no-preference) {
   .movaro-workspace-shell {
     transition: grid-template-columns var(--motion-progress) ease;
-  }
-
-  .movaro-workspace-nav-item {
-    transition:
-      background-color var(--motion-option) ease,
-      color var(--motion-option) ease;
   }
 }
 

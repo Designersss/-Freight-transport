@@ -13,7 +13,7 @@ export function WorkspaceMetricCard({
 }) {
   return (
     <Card>
-      <CardContent className="flex items-center gap-3">
+      <CardContent className="movaro-workspace-metric-content flex items-center gap-3">
         <span className="movaro-workspace-metric-icon">
           <WorkspaceIcon name={icon} />
         </span>
