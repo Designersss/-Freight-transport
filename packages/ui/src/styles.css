@@ -494,12 +494,12 @@ body {
   font-weight: 750;
 }
 
-
 .movaro-workspace-user .movaro-workspace-avatar {
   overflow: hidden;
   border-radius: 50%;
   background: var(--workspace-icon-surface);
 }
+
 .movaro-workspace-sidebar {
   position: sticky;
   top: 84px;
@@ -877,10 +877,10 @@ body {
   color: var(--primary);
 }
 
-
 .movaro-workspace-empty > .movaro-workspace-metric-icon {
   margin-bottom: 4px;
 }
+
 .movaro-workspace-metric-icon svg {
   width: 22px;
   height: 22px;
