@@ -47,18 +47,36 @@ test("Internal bot commands validate ownership and require browser confirmation"
       input: { action: "my-companies", offset: 0 },
     };
     assert.equal((await send(list)).result, null);
-    assert.deepEqual(await send({
-      ...list,
-      input: { action: "invitation-create" },
-    }, 400), { code: "INVALID_REQUEST" });
-    assert.deepEqual(await send({
-      ...list,
-      input: { ...list.input, companyId: browser },
-    }, 400), { code: "INVALID_REQUEST" });
-    assert.deepEqual(await send({
-      ...list,
-      actor: { ...actor, chatId: otherId },
-    }, 400), { code: "INVALID_REQUEST" });
+    assert.deepEqual(
+      await send(
+        {
+          ...list,
+          input: { action: "invitation-create" },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
+    assert.deepEqual(
+      await send(
+        {
+          ...list,
+          input: { ...list.input, companyId: browser },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
+    assert.deepEqual(
+      await send(
+        {
+          ...list,
+          actor: { ...actor, chatId: otherId },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
     const request = await startTelegramBotRequest(pool, browser, {
       intent: "register",
       locale: "ru",

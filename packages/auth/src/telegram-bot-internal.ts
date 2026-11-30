@@ -3,8 +3,8 @@ import { z } from "zod";
 import {
   geographySearchInput,
   geographySearchOutput,
-  publicRole,
   profileSettingsInput,
+  publicRole,
   telegramDraftMutationInput,
   usernameChangeInput,
 } from "./contracts.js";
@@ -178,9 +178,7 @@ async function readBotFleetPrincipal(
   );
   const row = result.rows[0];
   const role = publicRole.safeParse(row?.role);
-  return row && role.success
-    ? { userId: row.userId, role: role.data }
-    : null;
+  return row && role.success ? { userId: row.userId, role: role.data } : null;
 }
 
 async function readBotFleetList(
@@ -226,7 +224,13 @@ async function execute(
   const access = { channel: "bot" as const, actor: command.actor };
   switch (command.action) {
     case "fleet-list":
-      return readBotFleetList(pool, command.actor, command.input, secret, fleet);
+      return readBotFleetList(
+        pool,
+        command.actor,
+        command.input,
+        secret,
+        fleet,
+      );
     case "account-state":
       return readTelegramBotAccountState(pool, command.actor);
     case "cabinet-read":

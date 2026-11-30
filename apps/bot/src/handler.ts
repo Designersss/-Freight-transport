@@ -768,7 +768,10 @@ export function createBotHandler(
     let hasMore = false;
     let available = false;
     if (input.action === "equipment-list") {
-      const result = await api.send(command, fleetEquipmentListOutput.nullable());
+      const result = await api.send(
+        command,
+        fleetEquipmentListOutput.nullable(),
+      );
       if (result) {
         available = true;
         hasMore = result.hasMore;
@@ -778,7 +781,8 @@ export function createBotHandler(
           ARCHIVED: m.equipmentArchived,
         };
         rows = result.items.map(
-          (item) => `${item.brand} ${item.model} · ${item.registrationNumber} · ${status[item.status]}`,
+          (item) =>
+            `${item.brand} ${item.model} · ${item.registrationNumber} · ${status[item.status]}`,
         );
       }
     } else if (input.action === "driver-list") {
@@ -787,9 +791,10 @@ export function createBotHandler(
         available = true;
         hasMore = result.hasMore;
         rows = result.items.map(
-          ({ driver }) => `${driver.firstName} ${driver.lastName}${
-            driver.user.username ? ` · @${driver.user.username}` : ""
-          }`,
+          ({ driver }) =>
+            `${driver.firstName} ${driver.lastName}${
+              driver.user.username ? ` · @${driver.user.username}` : ""
+            }`,
         );
       }
     } else {
@@ -804,18 +809,21 @@ export function createBotHandler(
     if (available && input.offset > 0) {
       choices.push({
         label: m.previousRegions,
-        run: () => fleetList(actor, locale, { ...input, offset: input.offset - 50 }),
+        run: () =>
+          fleetList(actor, locale, { ...input, offset: input.offset - 50 }),
       });
     }
     if (available && hasMore && input.offset < 10000) {
       choices.push({
         label: m.nextRegions,
-        run: () => fleetList(actor, locale, { ...input, offset: input.offset + 50 }),
+        run: () =>
+          fleetList(actor, locale, { ...input, offset: input.offset + 50 }),
       });
     }
     choices.push(back);
-    const compact = rows.map((row) =>
-      `• ${Array.from(row.replace(/\s+/gu, " ")).slice(0, 60).join("")}`,
+    const compact = rows.map(
+      (row) =>
+        `• ${Array.from(row.replace(/\s+/gu, " ")).slice(0, 60).join("")}`,
     );
     await buttons(
       actor,
@@ -829,7 +837,14 @@ export function createBotHandler(
             : [m.fleetEmpty]),
       ].join("\n"),
       choices,
-      [[{ text: m.website, url: new URL(section.path, config.AUTH_WEB_ORIGIN).href }]],
+      [
+        [
+          {
+            text: m.website,
+            url: new URL(section.path, config.AUTH_WEB_ORIGIN).href,
+          },
+        ],
+      ],
     );
   }
 
@@ -930,29 +945,34 @@ export function createBotHandler(
           ? [
               {
                 label: m.equipmentMenu,
-                run: () => fleetList(actor, locale, {
-                  action: "equipment-list",
-                  archived: false,
-                  offset: 0,
-                }),
+                run: () =>
+                  fleetList(actor, locale, {
+                    action: "equipment-list",
+                    archived: false,
+                    offset: 0,
+                  }),
               },
               {
                 label: m.driversMenu,
-                run: () => fleetList(actor, locale, {
-                  action: "driver-list",
-                  ended: false,
-                  offset: 0,
-                }),
+                run: () =>
+                  fleetList(actor, locale, {
+                    action: "driver-list",
+                    ended: false,
+                    offset: 0,
+                  }),
               },
             ]
           : account.role === "DRIVER"
-            ? [{
-                label: m.companiesMenu,
-                run: () => fleetList(actor, locale, {
-                  action: "my-companies",
-                  offset: 0,
-                }),
-              }]
+            ? [
+                {
+                  label: m.companiesMenu,
+                  run: () =>
+                    fleetList(actor, locale, {
+                      action: "my-companies",
+                      offset: 0,
+                    }),
+                },
+              ]
             : []),
         ...(account.role === "COMPANY_OWNER"
           ? [
