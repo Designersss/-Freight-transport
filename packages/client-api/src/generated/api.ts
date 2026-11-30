@@ -185,6 +185,420 @@ export type UpdateOwnedCompanySettings503 = {
   nextChangeAt?: string;
 };
 
+export type ExecuteFleetCommandBody = {
+  action: 'equipment-list';
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+  archived: boolean;
+} | {
+  action: 'equipment-read';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  equipmentId: string;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+} | {
+  action: 'equipment-create';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  categoryId: string;
+  /** @maxLength 120 */
+  brand: string;
+  /** @maxLength 120 */
+  model: string;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  registrationNumber: string | null;
+} | {
+  action: 'equipment-update';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  equipmentId: string;
+  /** @maxLength 120 */
+  brand: string;
+  /** @maxLength 120 */
+  model: string;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  registrationNumber: string | null;
+} | {
+  action: 'equipment-status';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  equipmentId: string;
+  status: 'ACTIVE' | 'MAINTENANCE' | 'ARCHIVED';
+} | {
+  action: 'driver-list';
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+  ended: boolean;
+} | {
+  action: 'driver-read';
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  driverUserId: string;
+} | {
+  action: 'driver-end';
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  driverUserId: string;
+} | {
+  action: 'driver-assign';
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  driverUserId: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  equipmentId: string;
+} | {
+  action: 'driver-unassign';
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  driverUserId: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  equipmentId: string;
+} | {
+  action: 'driver-rate';
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  driverUserId: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  categoryId: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  hourlyRate: string;
+} | {
+  action: 'invitation-list';
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+} | {
+  action: 'invitation-create';
+} | {
+  action: 'invitation-revoke';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  invitationId: string;
+} | {
+  action: 'invitation-accept';
+  /** @pattern ^[A-Za-z0-9_-]{43}$ */
+  token: string;
+} | {
+  action: 'my-companies';
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+} | {
+  action: 'my-company';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  companyId: string;
+};
+
+export type ExecuteFleetCommand200 = {
+  /** @maxItems 50 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  brand: string;
+  model: string;
+  /** @nullable */
+  registrationNumber: string | null;
+  status: 'ACTIVE' | 'MAINTENANCE' | 'ARCHIVED';
+  category: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+};
+})[];
+  hasMore: boolean;
+  outcome: 'found';
+  companyStatus: 'ACTIVE' | 'BLOCKED';
+} | {
+  /** @maxItems 50 */
+  items: ({
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  driverUserId: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  joinedAt: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  endedAt: string | null;
+  driver: {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  userId: string;
+  firstName: string;
+  lastName: string;
+  status: 'ACTIVE' | 'DEACTIVATED';
+  user: {
+  /** @nullable */
+  username: string | null;
+};
+};
+})[];
+  hasMore: boolean;
+  outcome: 'found';
+  companyStatus: 'ACTIVE' | 'BLOCKED';
+} | {
+  /** @maxItems 50 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  expiresAt: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  revokedAt: string | null;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  acceptedAt: string | null;
+})[];
+  hasMore: boolean;
+  outcome: 'found';
+  companyStatus: 'ACTIVE' | 'BLOCKED';
+} | {
+  /** @maxItems 50 */
+  items: ({
+  company: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  name: string;
+};
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  joinedAt: string;
+})[];
+  hasMore: boolean;
+  outcome: 'found';
+} | {
+  outcome: 'found';
+  equipment: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  brand: string;
+  model: string;
+  /** @nullable */
+  registrationNumber: string | null;
+  status: 'ACTIVE' | 'MAINTENANCE' | 'ARCHIVED';
+  category: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+};
+  companyStatus: 'ACTIVE' | 'BLOCKED';
+  drivers: {
+  /** @maxItems 50 */
+  items: ({
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  driverUserId: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  joinedAt: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  endedAt: string | null;
+  driver: {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  userId: string;
+  firstName: string;
+  lastName: string;
+  status: 'ACTIVE' | 'DEACTIVATED';
+  user: {
+  /** @nullable */
+  username: string | null;
+};
+};
+})[];
+  hasMore: boolean;
+};
+};
+} | {
+  outcome: 'found';
+  driver: {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  driverUserId: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  joinedAt: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  endedAt: string | null;
+  driver: {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  userId: string;
+  firstName: string;
+  lastName: string;
+  status: 'ACTIVE' | 'DEACTIVATED';
+  user: {
+  /** @nullable */
+  username: string | null;
+};
+};
+  company: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  name: string;
+  status: 'ACTIVE' | 'BLOCKED';
+};
+  equipment: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  brand: string;
+  model: string;
+  /** @nullable */
+  registrationNumber: string | null;
+  status: 'ACTIVE' | 'MAINTENANCE' | 'ARCHIVED';
+  category: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+};
+})[];
+  rates: ({
+  category: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+};
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  hourlyRate: string;
+})[];
+  eligibleCategories: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+})[];
+};
+} | {
+  outcome: 'saved';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  equipmentId: string;
+} | {
+  outcome: 'saved';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  hourlyRate: string;
+} | {
+  outcome: 'saved' | 'revoked';
+} | {
+  outcome: 'joined';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  companyId: string;
+} | {
+  outcome: 'created';
+  invitation: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  expiresAt: string;
+};
+  /** @pattern ^[A-Za-z0-9_-]{43}$ */
+  token: string;
+};
+
+export type ExecuteFleetCommand400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteFleetCommand401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteFleetCommand403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteFleetCommand404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteFleetCommand405 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteFleetCommand409 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteFleetCommand429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteFleetCommand503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
 export type SearchEquipmentCategoriesBody = {
   /** @maxLength 100 */
   query: string;
@@ -2118,6 +2532,111 @@ const res = await (fetchFn ?? fetch)(getUpdateOwnedCompanySettingsUrl(),
 
   const data: updateOwnedCompanySettingsResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as updateOwnedCompanySettingsResponse
+}
+
+
+
+export type executeFleetCommandResponse200 = {
+  data: ExecuteFleetCommand200
+  status: 200
+}
+
+export type executeFleetCommandResponse400 = {
+  data: ExecuteFleetCommand400
+  status: 400
+}
+
+export type executeFleetCommandResponse401 = {
+  data: ExecuteFleetCommand401
+  status: 401
+}
+
+export type executeFleetCommandResponse403 = {
+  data: ExecuteFleetCommand403
+  status: 403
+}
+
+export type executeFleetCommandResponse404 = {
+  data: ExecuteFleetCommand404
+  status: 404
+}
+
+export type executeFleetCommandResponse405 = {
+  data: ExecuteFleetCommand405
+  status: 405
+}
+
+export type executeFleetCommandResponse409 = {
+  data: ExecuteFleetCommand409
+  status: 409
+}
+
+export type executeFleetCommandResponse429 = {
+  data: ExecuteFleetCommand429
+  status: 429
+}
+
+export type executeFleetCommandResponse503 = {
+  data: ExecuteFleetCommand503
+  status: 503
+}
+
+export type executeFleetCommandResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 405 | 409 | 429 | 503>
+}
+
+export type executeFleetCommandResponseSuccess = (executeFleetCommandResponse200) & {
+  headers: Headers;
+};
+export type executeFleetCommandResponseError = (executeFleetCommandResponse400 | executeFleetCommandResponse401 | executeFleetCommandResponse403 | executeFleetCommandResponse404 | executeFleetCommandResponse405 | executeFleetCommandResponse409 | executeFleetCommandResponse429 | executeFleetCommandResponse503 | executeFleetCommandResponseDefault) & {
+  headers: Headers;
+};
+
+export type executeFleetCommandResponse = (executeFleetCommandResponseSuccess | executeFleetCommandResponseError)
+
+export const getExecuteFleetCommandUrl = () => {
+
+
+
+
+  return `/api/v1/auth/fleet`
+}
+
+/**
+ * Requires a live public session and configured Web Origin. Owner commands are scoped to the owner's company. Drivers can accept invitations and read their own memberships. Dispatchers are denied. Reads do not mutate business data. Invitation token returned only on creation; do not retry create commands automatically.
+ * @summary Manage fleet and driver memberships
+ */
+export const executeFleetCommand = async (executeFleetCommandBody: ExecuteFleetCommandBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<executeFleetCommandResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getExecuteFleetCommandUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(executeFleetCommandBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: executeFleetCommandResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as executeFleetCommandResponse
 }
 
 

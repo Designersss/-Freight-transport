@@ -239,3 +239,12 @@ job 142103301372. Новых миграций/зависимостей нет.
 
 Источники: https://zod.dev/json-schema ;
 https://fastify.dev/docs/latest/Guides/Testing/ .
+
+Штатная генерация OpenAPI и Orval успешно выполнена runner Quick Checks
+46491764692 (job 142105924352); api:check закономерно обнаружил изменения
+двух tracked generated файлов. Полный unified diff из лога применён
+механически с проверкой исходных строк, размеров hunks и Git blob SHA
+против результата генерации. Ручного редактирования generated нет.
+Web bridge разрешает fleet только POST; прежние проверки Origin,
+лимита тела, cookie и proxy assertion сохраняются. Повторный api:check
+на актуальном head ещё требуется.

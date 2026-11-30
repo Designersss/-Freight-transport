@@ -26,6 +26,7 @@ const paths = new Set([
   "geography/search",
   "equipment-categories/search",
   "company",
+  "fleet",
 ]);
 const maxBody = 16_384;
 const maxPhotoBody = 2 * 1024 * 1024;
