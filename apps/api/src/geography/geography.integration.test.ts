@@ -30,6 +30,33 @@ describe("Geography database constraints", () => {
     }
   });
 
+  it("loads the committed GeoNames seed through database migrations", async () => {
+    const where = { source: "geonames" };
+    expect(await client.region.count({ where })).toBe(83);
+    expect(await client.locality.count({ where })).toBe(188925);
+    const region = await client.region.findUniqueOrThrow({
+      where: { source_sourceId: { source: "geonames", sourceId: "500059" } },
+    });
+    expect(region.name).toBe("Рязанская область");
+    const locality = await client.locality.findUniqueOrThrow({
+      where: { source_sourceId: { source: "geonames", sourceId: "500096" } },
+    });
+    expect(locality.regionId).toBe(region.id);
+    expect(locality.name).toBe("Рязань");
+    const regions = await searchActiveRegions(client, "рязанская");
+    expect(regions.items).toContainEqual({
+      id: region.id,
+      name: region.name,
+      countryCode: "RU",
+    });
+    const cities = await searchActiveLocalities(client, region.id, "рязань");
+    expect(cities.items).toContainEqual({
+      id: locality.id,
+      name: locality.name,
+      regionId: region.id,
+    });
+  });
+
   it("preserves internal keys and links on updates and deactivation", async () => {
     const data = {
       countryCode: "RU",

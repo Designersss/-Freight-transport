@@ -8,6 +8,7 @@ import { type AuthConfig, parseAuthConfig, telegramEnabled } from "./config.js";
 import { authBodies as bodies } from "./contracts.js";
 import { handleDeactivation } from "./deactivation-http.js";
 import { handleEmailChange } from "./email-change-http.js";
+import { type GeographyReader, handleGeographySearch } from "./geography-http.js";
 import { reserveMailRequest } from "./mail-rate-limit.js";
 import { handleProfile, handleProfileSettings } from "./profile.js";
 import { handleProfileLocale } from "./profile-locale.js";
@@ -35,6 +36,7 @@ export {
   type StorageConfig,
 } from "@freight/storage";
 export { type AuthConfig, parseAuthConfig } from "./config.js";
+export type { GeographyReader } from "./geography-http.js";
 
 export interface AuthHttpRuntime {
   handle(request: Request): Promise<Response>;
@@ -54,6 +56,7 @@ export function createAuthHttpRuntime(
   config: AuthConfig,
   databaseUrl: string,
   storageConfig?: StorageConfig,
+  geography?: GeographyReader,
 ): AuthHttpRuntime {
   const pool = new Pool({
     connectionString: databaseUrl,
@@ -85,6 +88,10 @@ export function createAuthHttpRuntime(
           : failure(404, "NOT_FOUND");
       if (path.startsWith("/registration/email/"))
         return handleEmailRegistration(request, config, auth, pool, mailer);
+      if (path === "/geography/search")
+        return geography
+          ? handleGeographySearch(request, config, auth, pool, geography)
+          : failure(503, "AUTH_REQUEST_FAILED");
       if (path === "/account/deactivate")
         return handleDeactivation(request, config, auth, pool);
       const requiredRole = cabinetRole(path);

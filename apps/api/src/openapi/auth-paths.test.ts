@@ -13,6 +13,24 @@ describe("Auth OpenAPI contract", () => {
     return result;
   }
 
+  it("documents bounded geography search without exposing proof hashes", () => {
+    const search = document().paths["/api/v1/auth/geography/search"]?.post;
+    expect(search?.operationId).toBe("searchGeography");
+    expect(search?.requestBody).toMatchObject({
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            required: ["access", "query", "offset"],
+            additionalProperties: false,
+          },
+        },
+      },
+    });
+    expect(search?.responses[403]).toBeDefined();
+    expect(search?.responses[429]).toBeDefined();
+  });
+
   it("publishes only public DTOs and separates admin and browser operations", () => {
     const { paths } = document();
     const complete = paths["/api/v1/auth/registration/email/complete"]?.post;

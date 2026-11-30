@@ -1,4 +1,9 @@
-import { createDatabaseClient, type DatabaseClient } from "@freight/database";
+import {
+  createDatabaseClient,
+  type DatabaseClient,
+  searchActiveLocalities,
+  searchActiveRegions,
+} from "@freight/database";
 import type { OnModuleDestroy } from "@nestjs/common";
 
 export class DatabaseService implements OnModuleDestroy {
@@ -6,6 +11,14 @@ export class DatabaseService implements OnModuleDestroy {
 
   constructor(databaseUrl: string) {
     this.client = createDatabaseClient(databaseUrl);
+  }
+
+  searchRegions(query: string, offset: number) {
+    return searchActiveRegions(this.client, query, offset);
+  }
+
+  searchLocalities(regionId: string, query: string, offset: number) {
+    return searchActiveLocalities(this.client, regionId, query, offset);
   }
 
   async checkReadiness(): Promise<void> {

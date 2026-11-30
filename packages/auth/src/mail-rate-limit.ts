@@ -203,6 +203,25 @@ export function reserveEmailChangeRequest(
   );
 }
 
+
+export function reserveGeographyRequest(
+  pool: Pool,
+  secret: string,
+  ip: string | null,
+): Promise<number | null> {
+  const digest = createHmac("sha256", secret)
+    .update(rateLimitClient(ip))
+    .digest("hex");
+  return reserveBuckets(
+    pool,
+    [
+      { key: "geography:global:minute", seconds: 60, max: 1200 },
+      { key: `geography:ip:${digest}`, seconds: 60, max: 120 },
+    ],
+    "geography",
+  );
+}
+
 async function reserveBuckets(
   pool: Pool,
   buckets: Bucket[],
@@ -212,7 +231,8 @@ async function reserveBuckets(
     | "photo"
     | "telegram"
     | "email-change"
-    | "registration",
+    | "registration"
+    | "geography",
 ): Promise<number | null> {
   const client = await pool.connect();
   try {
@@ -243,7 +263,7 @@ async function reserveBuckets(
     }
     // Global buckets serialize admitted requests, and expired state is bounded.
     await client.query(
-      "DELETE FROM auth_mail_rate_limits WHERE expires_at <= now() AND CASE WHEN key LIKE 'username:%' THEN 'username' WHEN key LIKE 'photo:%' THEN 'photo' WHEN key LIKE 'telegram:%' THEN 'telegram' WHEN key LIKE 'email-change:%' THEN 'email-change' WHEN key LIKE 'registration:%' THEN 'registration' ELSE 'mail' END = $1",
+      "DELETE FROM auth_mail_rate_limits WHERE expires_at <= now() AND CASE WHEN key LIKE 'username:%' THEN 'username' WHEN key LIKE 'photo:%' THEN 'photo' WHEN key LIKE 'telegram:%' THEN 'telegram' WHEN key LIKE 'email-change:%' THEN 'email-change' WHEN key LIKE 'registration:%' THEN 'registration' WHEN key LIKE 'geography:%' THEN 'geography' ELSE 'mail' END = $1",
       [scope],
     );
     await client.query("COMMIT");

@@ -6,6 +6,8 @@ import {
   emailChangeInput,
   emailChangeResponse,
   emailChangeTokenInput,
+  geographySearchInput,
+  geographySearchOutput,
   profileLocaleInput,
   profileSettingsInput,
   publicActiveSessions,
@@ -205,6 +207,17 @@ export function addAuthPaths(document: OpenAPIObject): void {
     item[method] = value;
     document.paths[full] = item;
   };
+  add(
+    "/geography/search",
+    "post",
+    operation("searchGeography", "Search active geography", {
+      body: geographySearchInput,
+      output: geographySearchOutput,
+      statuses: [400, 401, 403, 404, 409, 429, 503],
+      description:
+        "Requires a valid public session or a browser-bound registration proof. Registration can read regions only. RegionId filters localities for signed-in accounts. Origin required.",
+    }),
+  );
   add(
     "/sign-in/email",
     "post",

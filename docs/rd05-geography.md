@@ -54,3 +54,21 @@ VPS не изменялся.
 
 Источники: https://www.geonames.org/export/codes.html ,
 https://www.postgresql.org/docs/17/sql-insert.html .
+
+## HTTP чтение
+
+POST /api/v1/auth/geography/search проходит существующий AuthService и
+проверку Origin/браузерной сессии. Тело: access (session, email с token,
+telegram с draftId), query, offset, опциональный regionId. Секреты
+не передаются в URL. Для регистрации доступен только поиск регионов:
+email proof проверяется вместе с cookie, существующий email отклоняется;
+Telegram draft проверяется по cookie, роли владельца и активному web-каналу.
+Сессия проверяется существующим readVerifiedSession. Административная
+сессия не является публичной. Лимиты поиска изолированы от SMTP:
+120 запросов в минуту на IP, 1200 глобально (начальные значения).
+Это только чтение глобального справочника, не право на компанию.
+Nest DI передаёт общий DatabaseService в AuthService; новых подключений
+Prisma и npm-зависимостей нет. Telegram-чат через внутренний API,
+Admin, выбор регионов и проверка их активности при записи — следующий срез.
+Добавлен тест наполнения после миграций (83/188925, Рязанская область
+и Рязань). Runtime PostgreSQL ещё не проверен.
