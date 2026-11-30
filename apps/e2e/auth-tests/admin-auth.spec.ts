@@ -55,7 +55,7 @@ test("administrator uses the isolated admin application and can sign out", async
     page.getByRole("button", { name: "Развернуть меню" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Развернуть меню" }).click();
-  await checkWorkspaceMobile(page);
+  await checkWorkspaceMobile(page, "Разделы");
   expect(await (await page.request.get(localePath)).json()).toEqual({
     locale: "ru",
   });
@@ -117,6 +117,7 @@ test("administrator uses the isolated admin application and can sign out", async
   await expect(
     page.getByRole("switch", { name: "Статус: Экскаватор", exact: true }),
   ).toHaveAttribute("aria-checked", "true");
+  await checkWorkspaceMobile(page, "Разделы");
   const suffix = randomBytes(5).toString("hex");
   const name = `Тест ${suffix}`;
   await page.getByRole("button", { name: "Добавить категорию" }).click();

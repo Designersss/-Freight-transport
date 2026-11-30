@@ -1,6 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 
-export async function checkWorkspaceMobile(page: Page) {
+export async function checkWorkspaceMobile(
+  page: Page,
+  dialogName = "Будущие разделы",
+) {
   const desktop = page.viewportSize();
   if (!desktop) throw new Error("Expected viewport");
   try {
@@ -27,11 +30,11 @@ export async function checkWorkspaceMobile(page: Page) {
     const more = page.getByRole("button", { name: "Ещё", exact: true });
     await more.click();
     await expect(
-      page.getByRole("dialog", { name: "Будущие разделы" }),
+      page.getByRole("dialog", { name: dialogName }),
     ).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(
-      page.getByRole("dialog", { name: "Будущие разделы" }),
+      page.getByRole("dialog", { name: dialogName }),
     ).toHaveCount(0);
     await expect(more).toBeFocused();
   } finally {

@@ -55,7 +55,9 @@ async function requestCategory(
       redirect: "error",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(parsed.data),
-      signal: signal ?? AbortSignal.timeout(25000),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(25000)])
+        : AbortSignal.timeout(25000),
     });
     if (!response.ok) {
       const failure =
@@ -95,6 +97,8 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const locked = useRef(true);
   const addButton = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const editorTrigger = useRef<HTMLButtonElement | null>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const {
     register,
@@ -123,6 +127,17 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
     if (editor) editorHeading.current?.focus();
   }, [editor]);
 
+  useEffect(() => {
+    if (!editor && !pending && editorTrigger.current) {
+      const trigger = editorTrigger.current;
+      editorTrigger.current = null;
+      if (trigger.isConnected && !trigger.disabled) trigger.focus();
+      else if (addButton.current && !addButton.current.disabled)
+        addButton.current.focus();
+      else searchInput.current?.focus();
+    }
+  }, [editor, pending]);
+
   function showFailure(value: Failure) {
     setFailure(value);
     if (value === "denied") {
@@ -131,12 +146,13 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
     }
   }
 
-  async function load(next: typeof applied) {
+  async function load(next: typeof applied, clearOnFailure = false) {
     const result = await requestCategory({ action: "search", ...next });
     if (result.ok && result.data.outcome === "page") {
       setPage(result.data);
       setApplied(next);
     } else {
+      if (clearOnFailure) setPage(null);
       showFailure(result.ok ? "failure" : result.failure);
     }
   }
@@ -155,7 +171,8 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
     }
   }
 
-  function openEditor(next: Editor) {
+  function openEditor(next: Editor, trigger: HTMLButtonElement) {
+    editorTrigger.current = trigger;
     reset(
       next.kind === "rename"
         ? {
@@ -171,7 +188,6 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
 
   function closeEditor() {
     setEditor(null);
-    addButton.current?.focus();
   }
 
   async function mutate(command: Command) {
@@ -183,7 +199,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
       }
       setSaved(true);
       if (editor) closeEditor();
-      await load(applied);
+      await load(applied, true);
     });
   }
 
@@ -219,6 +235,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
             <FieldLabel htmlFor="equipment-search">{t.search}</FieldLabel>
             <Input
               id="equipment-search"
+              ref={searchInput}
               value={query}
               maxLength={100}
               onChange={(event) => setQuery(event.target.value)}
@@ -236,7 +253,9 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
         <Button
           ref={addButton}
           disabled={pending || editor !== null || !page}
-          onClick={() => openEditor({ kind: "create" })}
+          onClick={(event) =>
+            openEditor({ kind: "create" }, event.currentTarget)
+          }
         >
           <Plus aria-hidden="true" />
           {t.add}
@@ -345,7 +364,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
                           role="switch"
                           aria-checked={category.active}
                           aria-label={`${t.status}: ${name}`}
-                          className="h-auto min-h-8 whitespace-normal text-left"
+                          className="h-auto min-h-8 max-w-full whitespace-normal text-left"
                           disabled={pending || editor !== null}
                           onClick={() =>
                             void mutate({
@@ -364,8 +383,8 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
                           size="icon-sm"
                           aria-label={`${t.edit}: ${name}`}
                           disabled={pending || editor !== null}
-                          onClick={() =>
-                            openEditor({ kind: "rename", category })
+                          onClick={(event) =>
+                            openEditor({ kind: "rename", category }, event.currentTarget)
                           }
                         >
                           <Pencil aria-hidden="true" />
