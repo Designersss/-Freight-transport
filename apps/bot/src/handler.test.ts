@@ -105,6 +105,19 @@ function fixture(
         current = undefined;
         return schema.parse("created");
       }
+      if (command.action === "fleet-invitation") {
+        return schema.parse(
+          command.input.action === "invitation-create"
+            ? {
+                url: `https://t.me/movaro_test_bot?start=invite_${deepLink}`,
+                expiresAt: new Date(Date.now() + 604800000).toISOString(),
+              }
+            : { outcome: "joined", companyId: requestId },
+        );
+      }
+      if (command.action === "fleet-card") {
+        return schema.parse(null);
+      }
       if (command.action === "fleet-list") {
         return schema.parse(
           command.input.action === "my-companies"
@@ -364,6 +377,62 @@ describe("Telegram private chat handler", () => {
       );
     },
   );
+
+  it("accepts a driver invitation only after a live confirmation", async () => {
+    const { handle, sent, commands } = fixture(
+      false,
+      undefined,
+      true,
+      "DRIVER",
+    );
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: `/start invite_${deepLink}` },
+    });
+    expect(commands.some((command) => command.action === "claim")).toBe(
+      false,
+    );
+    expect(
+      commands.some((command) => command.action === "fleet-invitation"),
+    ).toBe(false);
+    const screen = sent.at(-1);
+    const markup = screen?.markup;
+    if (!screen || !markup || !("inline_keyboard" in markup))
+      throw new Error("Expected invitation confirmation");
+    const button = markup.inline_keyboard
+      .flat()
+      .find((item) => item.text === "Принять приглашение");
+    if (!button || !("callback_data" in button))
+      throw new Error("Expected confirmation button");
+    const callback = {
+      id: "invite",
+      from: user,
+      message: { ...message(), message_id: screen.id },
+      data: button.callback_data,
+    };
+    await handle({ update_id: 2, callback_query: callback });
+    await handle({ update_id: 3, callback_query: callback });
+    expect(
+      commands.filter((command) => command.action === "fleet-invitation"),
+    ).toEqual([
+      {
+        action: "fleet-invitation",
+        actor,
+        input: { action: "invitation-accept", token: deepLink },
+      },
+    ]);
+  });
+
+  it("does not accept an invitation for a dispatcher", async () => {
+    const { handle, commands } = fixture(false, undefined, true, "DISPATCHER");
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: `/start invite_${deepLink}` },
+    });
+    expect(
+      commands.some((command) => command.action === "fleet-invitation"),
+    ).toBe(false);
+  });
 
   it("edits one profile field and returns to the settings menu", async () => {
     const { handle, sent, commands, telegram } = fixture(
