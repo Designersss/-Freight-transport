@@ -3164,7 +3164,7 @@
         "tags": [
           "Auth"
         ],
-        "description": "Consumes proof atomically. signedIn reports whether the browser session was issued; false means the account was created and a fresh sign-in is required. companyName required only for COMPANY_OWNER; birthDate cannot be in the future UTC.",
+        "description": "Consumes proof atomically. signedIn reports whether the browser session was issued; false means the account was created and a fresh sign-in is required. companyName and regionIds required only for COMPANY_OWNER; birthDate cannot be in the future UTC.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6899,6 +6899,7 @@
                             "role",
                             "birthDate",
                             "companyName",
+                            "regionIds",
                             "username"
                           ],
                           "properties": {
@@ -6955,6 +6956,15 @@
                             "companyName": {
                               "nullable": true,
                               "type": "string"
+                            },
+                            "regionIds": {
+                              "maxItems": 200,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
                             },
                             "username": {
                               "nullable": true,
@@ -6987,6 +6997,7 @@
                             "role",
                             "birthDate",
                             "companyName",
+                            "regionIds",
                             "username"
                           ],
                           "properties": {
@@ -7043,6 +7054,15 @@
                             "companyName": {
                               "nullable": true,
                               "type": "string"
+                            },
+                            "regionIds": {
+                              "maxItems": 200,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
                             },
                             "username": {
                               "nullable": true,
