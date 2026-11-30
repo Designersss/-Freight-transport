@@ -279,48 +279,123 @@ export function EquipmentForm({
         >
           {equipment ? (
             <Field>
-              <FieldLabel htmlFor="equipment-category">{t.equipmentCategory}</FieldLabel>
-              <Input id="equipment-category" readOnly value={locale === "ru" ? equipment.category.nameRu : equipment.category.nameEn} />
-              <p className="text-muted-foreground text-xs">{t.equipmentCategoryFixed}</p>
+              <FieldLabel htmlFor="equipment-category">
+                {t.equipmentCategory}
+              </FieldLabel>
+              <Input
+                id="equipment-category"
+                readOnly
+                value={
+                  locale === "ru"
+                    ? equipment.category.nameRu
+                    : equipment.category.nameEn
+                }
+              />
+              <p className="text-muted-foreground text-xs">
+                {t.equipmentCategoryFixed}
+              </p>
             </Field>
           ) : (
-            <Controller control={control} name="categoryId" render={({ field }) => (
-              <Field data-invalid={Boolean(errors.categoryId)}>
-                <FieldLabel htmlFor="equipment-category">{t.equipmentCategory}</FieldLabel>
-                <CategoryPicker
-                  locale={locale}
-                  value={field.value}
-                  onChange={field.onChange}
-                  disabled={isSubmitting || saved}
-                  invalid={Boolean(errors.categoryId)}
-                />
-                <FieldError id="equipment-category-error">{errors.categoryId?.message}</FieldError>
-              </Field>
-            )} />
+            <Controller
+              control={control}
+              name="categoryId"
+              render={({ field }) => (
+                <Field data-invalid={Boolean(errors.categoryId)}>
+                  <FieldLabel htmlFor="equipment-category">
+                    {t.equipmentCategory}
+                  </FieldLabel>
+                  <CategoryPicker
+                    locale={locale}
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={isSubmitting || saved}
+                    invalid={Boolean(errors.categoryId)}
+                  />
+                  <FieldError id="equipment-category-error">
+                    {errors.categoryId?.message}
+                  </FieldError>
+                </Field>
+              )}
+            />
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field data-invalid={Boolean(errors.brand)}>
-              <FieldLabel htmlFor="equipment-brand">{t.equipmentBrand}</FieldLabel>
-              <Input id="equipment-brand" required maxLength={120} disabled={isSubmitting || saved} aria-invalid={Boolean(errors.brand)} aria-describedby={errors.brand ? "equipment-brand-error" : undefined} {...register("brand")} />
-              <FieldError id="equipment-brand-error">{errors.brand?.message}</FieldError>
+              <FieldLabel htmlFor="equipment-brand">
+                {t.equipmentBrand}
+              </FieldLabel>
+              <Input
+                id="equipment-brand"
+                required
+                maxLength={120}
+                disabled={isSubmitting || saved}
+                aria-invalid={Boolean(errors.brand)}
+                aria-describedby={errors.brand ? "equipment-brand-error" : undefined}
+                {...register("brand")}
+              />
+              <FieldError id="equipment-brand-error">
+                {errors.brand?.message}
+              </FieldError>
             </Field>
             <Field data-invalid={Boolean(errors.model)}>
-              <FieldLabel htmlFor="equipment-model">{t.equipmentModel}</FieldLabel>
-              <Input id="equipment-model" required maxLength={120} disabled={isSubmitting || saved} aria-invalid={Boolean(errors.model)} aria-describedby={errors.model ? "equipment-model-error" : undefined} {...register("model")} />
-              <FieldError id="equipment-model-error">{errors.model?.message}</FieldError>
+              <FieldLabel htmlFor="equipment-model">
+                {t.equipmentModel}
+              </FieldLabel>
+              <Input
+                id="equipment-model"
+                required
+                maxLength={120}
+                disabled={isSubmitting || saved}
+                aria-invalid={Boolean(errors.model)}
+                aria-describedby={errors.model ? "equipment-model-error" : undefined}
+                {...register("model")}
+              />
+              <FieldError id="equipment-model-error">
+                {errors.model?.message}
+              </FieldError>
             </Field>
           </div>
           <Field data-invalid={Boolean(errors.registrationNumber)}>
-            <FieldLabel htmlFor="equipment-number">{t.equipmentNumber}</FieldLabel>
-            <Input id="equipment-number" maxLength={40} disabled={isSubmitting || saved} aria-invalid={Boolean(errors.registrationNumber)} aria-describedby="equipment-number-hint" {...register("registrationNumber")} />
-            <p id="equipment-number-hint" className="text-muted-foreground text-xs">{t.equipmentNumberHint}</p>
-            <FieldError>{errors.registrationNumber?.message}</FieldError>
+            <FieldLabel htmlFor="equipment-number">
+              {t.equipmentNumber}
+            </FieldLabel>
+            <Input
+              id="equipment-number"
+              maxLength={40}
+              disabled={isSubmitting || saved}
+              aria-invalid={Boolean(errors.registrationNumber)}
+              aria-describedby={
+                errors.registrationNumber
+                  ? "equipment-number-hint equipment-number-error"
+                  : "equipment-number-hint"
+              }
+              {...register("registrationNumber")}
+            />
+            <p
+              id="equipment-number-hint"
+              className="text-muted-foreground text-xs"
+            >
+              {t.equipmentNumberHint}
+            </p>
+            <FieldError id="equipment-number-error">
+              {errors.registrationNumber?.message}
+            </FieldError>
           </Field>
-          {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={isSubmitting || saved}>{isSubmitting ? auth.submitting : t.equipmentSave}</Button>
+            <Button type="submit" disabled={isSubmitting || saved}>
+              {isSubmitting ? auth.submitting : t.equipmentSave}
+            </Button>
             <Button asChild variant="outline">
-              <Link href={equipment ? `/equipment/${equipment.id}` : "/equipment"} prefetch={false}>{auth.cancelAction}</Link>
+              <Link
+                href={equipment ? `/equipment/${equipment.id}` : "/equipment"}
+                prefetch={false}
+              >
+                {auth.cancelAction}
+              </Link>
             </Button>
           </div>
         </form>
