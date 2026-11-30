@@ -67,6 +67,7 @@ test("Telegram settings allow one permanent connection", async ({ page }) => {
         role: "DRIVER",
         birthDate: "1998-05-15",
         companyName: null,
+        regionIds: [],
       },
     }),
   );
@@ -151,6 +152,7 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
     role: null,
     birthDate: null,
     companyName: null,
+    regionIds: [],
     username: null,
   };
   const currentDraft = () => ({
@@ -347,6 +349,7 @@ test("Telegram registration reports completion only after a verified receipt", a
     role: "DRIVER",
     birthDate: "1990-01-01",
     companyName: null,
+    regionIds: [],
     username: "synthetic_driver",
   };
   await page.route("**/api/auth/telegram-bot/browser", (route) => {
@@ -400,6 +403,7 @@ test("Telegram return recovers a consumed request for an existing draft", async 
     role: null,
     birthDate: null,
     companyName: null,
+    regionIds: [],
     username: null,
   };
   await page.route("**/api/auth/telegram-bot/browser", (route) => {

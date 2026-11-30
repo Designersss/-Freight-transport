@@ -169,6 +169,7 @@ describe("Telegram private chat handler", () => {
       role: "DRIVER",
       birthDate: null,
       companyName: null,
+      regionIds: [],
       username: null,
     };
     const { handle, commands, telegram, sent } = fixture(false, draft);

@@ -31,13 +31,36 @@ export const birthDateInput = z.iso
       value >= "0001-01-01" && value <= new Date().toISOString().slice(0, 10),
   );
 
+export const companyNameInput = z
+  .string()
+  .refine((value) => !/\p{Cc}/u.test(value))
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((value) => value.length <= 200);
+
+const distinctRegionIds = (ids: string[]) =>
+  new Set(ids.map((id) => id.toLowerCase())).size === ids.length;
+
+export const companyRegionIdsInput = z
+  .array(z.uuid())
+  .min(1)
+  .max(200)
+  .refine(distinctRegionIds);
+
+export const draftRegionIdsInput = z
+  .array(z.uuid())
+  .max(200)
+  .refine(distinctRegionIds);
+
 export const profileInput = z
   .strictObject({
     firstName: profileName,
     lastName: profileName,
     role: publicRole,
     birthDate: birthDateInput,
-    companyName: profileName.optional(),
+    companyName: companyNameInput.optional(),
+    regionIds: companyRegionIdsInput.optional(),
   })
   .refine(
     (value) =>
@@ -45,6 +68,12 @@ export const profileInput = z
         ? value.companyName !== undefined
         : value.companyName === undefined,
     { path: ["companyName"] },
+  )
+  .refine(
+    (value) => value.role === "COMPANY_OWNER"
+      ? value.regionIds !== undefined
+      : value.regionIds === undefined,
+    { path: ["regionIds"] },
   );
 
 export const publicCabinet = z.object({ role: publicRole });
@@ -192,7 +221,8 @@ const editInput = z.strictObject({
   lastName: profileSettingsInput.shape.lastName.optional(),
   role: publicRole.optional(),
   birthDate: birthDateInput.optional(),
-  companyName: profileSettingsInput.shape.firstName.nullable().optional(),
+  companyName: companyNameInput.nullable().optional(),
+  regionIds: draftRegionIdsInput.optional(),
   username: usernameInput.optional(),
 });
 export const telegramDraftMutationInput = z.discriminatedUnion("action", [
@@ -337,22 +367,6 @@ export const equipmentCategoryAdminOutput = z.discriminatedUnion("outcome", [
     category: equipmentCategoryOutput,
   }),
 ]);
-
-export const companyNameInput = z
-  .string()
-  .refine((value) => !/\p{Cc}/u.test(value))
-  .trim()
-  .min(1)
-  .max(200)
-  .refine((value) => value.length <= 200);
-
-export const companyRegionIdsInput = z
-  .array(z.uuid())
-  .min(1)
-  .max(200)
-  .refine(
-    (ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length,
-  );
 
 export const companySettingsInput = z.strictObject({
   name: companyNameInput,

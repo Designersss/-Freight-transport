@@ -33,6 +33,7 @@ export const draftResult = z
     role: role.nullable(),
     birthDate: z.string().nullable(),
     companyName: z.string().nullable(),
+    regionIds: z.array(z.uuid()).max(200),
     username: z.string().nullable(),
   })
   .strict()

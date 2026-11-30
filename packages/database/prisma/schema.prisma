@@ -295,6 +295,7 @@ model TelegramRegistrationDraft {
   role           String?
   birthDate      DateTime? @map("birth_date") @db.Date
   companyName    String?  @map("company_name")
+  regionIds      String[] @default([]) @map("region_ids") @db.Uuid
   username       String?
 
   @@index([expiresAt], map: "telegram_registration_drafts_expiry_idx")

@@ -125,3 +125,23 @@ email trigger и Telegram completion transaction, обновить DTO и draft
 Источники: https://www.postgresql.org/docs/17/plpgsql-statements.html ,
 https://www.postgresql.org/docs/17/explicit-locking.html ,
 https://www.postgresql.org/docs/17/functions-array.html .
+
+## RD-05.5 — серверное завершение регистрации
+
+Миграция 20261130140000 добавляет region_ids UUID[] в короткоживущий
+Telegram draft и заменяет finalize_email_registration в новой миграции.
+Оба потока вызывают create_registration_company в существующей
+транзакции завершения. Обязательные name/regionIds для COMPANY_OWNER,
+у других ролей companyName/regionIds запрещены. Email проверяет регионы
+после доказательства владения почтой; trigger повторяет проверку с locks.
+Telegram edit хранит массив в общем revision-bound draft, очищает его
+при смене роли, проверяет выбор и вновь проверяет в completion. При
+невалидном регионе rollback возвращает черновик, не создаёт аккаунт.
+Readiness дополнена актуальными миграциями, таблицами, ограничениями
+и SQL-функциями. Web/бот strict parsers понимают новое поле, но интерфейс
+выбора ещё не подключён: регистрация владельца через UI не готова.
+Пока сохранена прежняя колонка user_profiles.company_name, используемая
+личным профилем и тестами; удалить при следующем согласованном срезе,
+без чтения/переноса старых пользовательских данных. Это промежуточный
+Draft PR, не развёртывать. Добавлены реальные auth-compat сценарии email
+и Telegram. Полный PostgreSQL/E2E пока не запущен.

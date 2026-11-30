@@ -28,6 +28,14 @@ import {
 } from "./registration-email-token.js";
 import { registrationLoginContext } from "./registration-login.js";
 
+async function validCompanyRegions(pool: Pool, regionIds: string[]) {
+  const result = await pool.query<{ valid: boolean }>(
+    "SELECT lock_active_company_regions($1::uuid[]) AS valid",
+    [regionIds],
+  );
+  return result.rows[0]?.valid === true;
+}
+
 async function emailOwner(pool: Pool, email: string) {
   const result = await pool.query<{ id: string }>(
     'SELECT id FROM "user" WHERE email = $1',
@@ -159,6 +167,8 @@ export async function handleEmailRegistration(
     if (await emailOwner(pool, email)) return fail(409, "AUTH_REQUEST_FAILED");
     if (await usernameOwner(pool, registration.username))
       return fail(409, "USERNAME_TAKEN");
+    if (registration.profile.regionIds && !(await validCompanyRegions(pool, registration.profile.regionIds)))
+      return fail(400, "INVALID_REGIONS");
 
     const upstreamHeaders = new Headers(request.headers);
     upstreamHeaders.delete("content-length");
@@ -195,6 +205,8 @@ export async function handleEmailRegistration(
         return fail(409, "AUTH_REQUEST_FAILED");
       if (!(await readRegistrationEmailProof(pool, token, browser)))
         return fail(400, "INVALID_REQUEST");
+      if (registration.profile.regionIds && !(await validCompanyRegions(pool, registration.profile.regionIds)))
+        return fail(400, "INVALID_REGIONS");
       return fail(response.status, "AUTH_REQUEST_FAILED");
     }
     // Better Auth returns opaque synthetic success on duplicate signup.

@@ -261,6 +261,37 @@ test("registration creates only the mailbox owner account", async () => {
     );
     assert.equal(otherSource.status, 400);
 
+    const ownerEmail = `${randomBytes(12).toString("hex")}@example.test`;
+    const ownerToken = await issueRegistrationEmailProof(pool, ownerEmail, browser, password);
+    const { rows: regions } = await pool.query("SELECT id FROM regions WHERE country_code = 'RU' AND active ORDER BY id LIMIT 2");
+    const regionIds = regions.map((region) => region.id);
+    assert.equal(regionIds.length, 2);
+    const owner = {
+      username: `company_${randomBytes(8).toString("hex")}`,
+      profile: { ...registration.profile, role: "COMPANY_OWNER", companyName: "New Company" },
+    };
+    const completeOwner = (profile) => call(
+      "registration/email/complete",
+      { token: ownerToken, registration: { ...owner, profile }, locale: "en" },
+      "192.0.2.97",
+    );
+    assert.equal((await completeOwner(owner.profile)).status, 400);
+    const invalidRegion = await completeOwner({ ...owner.profile, regionIds: ["7c5e1ba2-3f65-4122-875d-55a1c03a0d42"] });
+    assert.equal(invalidRegion.status, 400);
+    assert.deepEqual(await invalidRegion.json(), { code: "INVALID_REGIONS" });
+    assert.equal((await pool.query('SELECT id FROM "user" WHERE email = $1', [ownerEmail])).rowCount, 0);
+    assert.equal(await readRegistrationEmailProof(pool, ownerToken, browser), ownerEmail);
+    const ownerResult = await completeOwner({ ...owner.profile, regionIds });
+    assert.equal(ownerResult.status, 200);
+    const company = await pool.query(
+      `SELECT c.name, array_agg(cr.region_id ORDER BY cr.region_id) AS regions
+       FROM "user" u JOIN companies c ON c.owner_user_id = u.id
+       JOIN company_regions cr ON cr.company_id = c.id
+       WHERE u.email = $1 GROUP BY c.id`,
+      [ownerEmail],
+    );
+    assert.deepEqual(company.rows, [{ name: "New Company", regions: [...regionIds].sort() }]);
+
     // Independent links for the same mailbox must not create two accounts.
     const anotherEmail = `${randomBytes(12).toString("hex")}@example.test`;
     const passwords = [

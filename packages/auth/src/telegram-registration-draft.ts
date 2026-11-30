@@ -35,13 +35,14 @@ interface DraftView {
   role: z.infer<typeof publicRole> | null;
   birthDate: string | null;
   companyName: string | null;
+  regionIds: string[];
   username: string | null;
 }
 
 // Do not return phone, Telegram ID or capability hashes to either client.
 const fields = `id, channel, locale, revision, expires_at AS "expiresAt",
   first_name AS "firstName", last_name AS "lastName", role,
-  birth_date::text AS "birthDate", company_name AS "companyName", username`;
+  birth_date::text AS "birthDate", company_name AS "companyName", region_ids AS "regionIds", username`;
 
 function ownership(access: DraftAccess) {
   if (access.channel === "web") {
@@ -372,14 +373,14 @@ export async function updateTelegramRegistrationDraft(
     );
     return result.rows[0] ?? null;
   }
-  const { firstName, lastName, role, birthDate, companyName, username } =
-    change;
+  const { firstName, lastName, role, birthDate, companyName, regionIds, username } = change;
   if (
     firstName === undefined &&
     lastName === undefined &&
     role === undefined &&
     birthDate === undefined &&
     companyName === undefined &&
+    regionIds === undefined &&
     username === undefined
   )
     return null;
@@ -392,11 +393,18 @@ export async function updateTelegramRegistrationDraft(
        company_name = CASE
          WHEN COALESCE($8, role) IS DISTINCT FROM 'COMPANY_OWNER' THEN NULL
          WHEN $10::boolean THEN $11 ELSE company_name END,
+       region_ids = CASE
+         WHEN COALESCE($8, role) IS DISTINCT FROM 'COMPANY_OWNER' THEN ARRAY[]::uuid[]
+         ELSE COALESCE($13::uuid[], region_ids) END,
        username = COALESCE($12, username), revision = revision + 1,
        expires_at = LEAST(created_at + interval '2 hours',
          clock_timestamp() + interval '30 minutes')
      WHERE ${owned} AND revision = $4 AND channel = $5
        AND ($11::text IS NULL OR COALESCE($8, role) = 'COMPANY_OWNER')
+       AND CASE
+         WHEN $13::uuid[] IS NULL OR cardinality($13::uuid[]) = 0 THEN true
+         WHEN COALESCE($8, role) = 'COMPANY_OWNER' THEN lock_active_company_regions($13::uuid[])
+         ELSE false END
      RETURNING ${fields}`,
     [
       id,
@@ -411,6 +419,7 @@ export async function updateTelegramRegistrationDraft(
       companyName !== undefined,
       companyName ?? null,
       username ?? null,
+      regionIds ?? null,
     ],
   );
   return result.rows[0] ?? null;
@@ -506,6 +515,7 @@ export async function completeTelegramRegistrationDraft(
         role: row.role,
         birthDate: row.birthDate,
         ...(row.companyName === null ? {} : { companyName: row.companyName }),
+        ...(row.role === "COMPANY_OWNER" ? { regionIds: row.regionIds } : {}),
       },
       username: row.username,
     });
@@ -545,6 +555,12 @@ export async function completeTelegramRegistrationDraft(
         language.data,
       ],
     );
+    if (profile.role === "COMPANY_OWNER") {
+      await client.query(
+        "SELECT create_registration_company($1, $2, $3::uuid[])",
+        [userId, profile.companyName, profile.regionIds],
+      );
+    }
     // Chat completion publishes a receipt only. Web completion additionally
     // binds a one-time grant to the newly created Telegram account.
     if (row.browser_hash !== null) {
@@ -563,6 +579,11 @@ export async function completeTelegramRegistrationDraft(
   } catch (error) {
     await client.query("ROLLBACK");
     failed = false;
+    if (
+      error instanceof Error && "code" in error && error.code === "23514" &&
+      "constraint" in error &&
+      ["registration_company_regions_check", "registration_company_name_check"].includes(String(error.constraint))
+    ) return "invalid";
     const conflict = registrationConflict(error);
     if (conflict) return conflict;
     throw error;

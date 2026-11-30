@@ -91,14 +91,21 @@ describe("Company database foundation", () => {
         ${ownerId}, 'Duplicate company', ARRAY[${first.id}::uuid]
       )
     `).rejects.toMatchObject({ code: "P2010", meta: { code: "23505" } });
-    expect(await client.company.count({ where: { ownerUserId: ownerId } })).toBe(1);
+    expect(
+      await client.company.count({ where: { ownerUserId: ownerId } }),
+    ).toBe(1);
   });
 
   it("rejects incomplete or unauthorized company creation without persisting changes", async () => {
     const ownerId = await createProfile("COMPANY_OWNER");
     const driverId = await createProfile("DRIVER");
     const region = await client.region.create({
-      data: { countryCode: "RU", source, sourceId: randomUUID(), name: "Active" },
+      data: {
+        countryCode: "RU",
+        source,
+        sourceId: randomUUID(),
+        name: "Active",
+      },
     });
     const inactive = await client.region.create({
       data: {
@@ -110,7 +117,12 @@ describe("Company database foundation", () => {
       },
     });
     const foreign = await client.region.create({
-      data: { countryCode: "BY", source, sourceId: randomUUID(), name: "Foreign" },
+      data: {
+        countryCode: "BY",
+        source,
+        sourceId: randomUUID(),
+        name: "Foreign",
+      },
     });
     for (const id of [inactive.id, foreign.id, randomUUID()]) {
       await expect(client.$queryRaw`
@@ -140,14 +152,21 @@ describe("Company database foundation", () => {
       )
     `).rejects.toMatchObject({ code: "P2010", meta: { code: "23514" } });
     expect(await readOwnedCompany(client, ownerId)).toBeNull();
-    expect(await client.company.count({ where: { ownerUserId: driverId } })).toBe(0);
+    expect(
+      await client.company.count({ where: { ownerUserId: driverId } }),
+    ).toBe(0);
   });
 
   it("rolls back profile, company and region links together on completion failure", async () => {
     const id = randomUUID();
     users.push(id);
     const region = await client.region.create({
-      data: { countryCode: "RU", source, sourceId: randomUUID(), name: "Active" },
+      data: {
+        countryCode: "RU",
+        source,
+        sourceId: randomUUID(),
+        name: "Active",
+      },
     });
     await expect(
       client.$transaction(async (tx) => {
@@ -178,7 +197,9 @@ describe("Company database foundation", () => {
     ).rejects.toThrow("Synthetic completion failure");
     expect(await client.user.findUnique({ where: { id } })).toBeNull();
     expect(await client.company.count({ where: { ownerUserId: id } })).toBe(0);
-    expect(await client.companyRegion.count({ where: { regionId: region.id } })).toBe(0);
+    expect(
+      await client.companyRegion.count({ where: { regionId: region.id } }),
+    ).toBe(0);
   });
 
   it("allows identical company names but not two companies per owner", async () => {
