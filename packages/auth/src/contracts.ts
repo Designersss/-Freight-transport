@@ -350,7 +350,9 @@ export const companyRegionIdsInput = z
   .array(z.uuid())
   .min(1)
   .max(200)
-  .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length);
+  .refine(
+    (ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length,
+  );
 
 export const companySettingsInput = z.strictObject({
   name: companyNameInput,

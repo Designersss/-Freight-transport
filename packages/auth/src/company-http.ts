@@ -30,7 +30,10 @@ export async function handleOwnedCompany(
   if (new URL(request.url).search) return fail(400, "INVALID_REQUEST");
   if (write && request.headers.get("origin") !== config.AUTH_WEB_ORIGIN)
     return fail(403, "INVALID_ORIGIN");
-  if (write && request.headers.get("content-type")?.split(";")[0] !== "application/json")
+  if (
+    write &&
+    request.headers.get("content-type")?.split(";")[0] !== "application/json"
+  )
     return fail(400, "INVALID_REQUEST");
 
   try {

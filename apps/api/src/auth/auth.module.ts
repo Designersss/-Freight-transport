@@ -69,7 +69,14 @@ export class AuthModule {
           provide: AuthService,
           inject: [DatabaseService],
           useFactory: (database: DatabaseService) =>
-            new AuthService(config, databaseUrl, storage, database, database, database),
+            new AuthService(
+              config,
+              databaseUrl,
+              storage,
+              database,
+              database,
+              database,
+            ),
         },
       ],
       exports: [AuthService],

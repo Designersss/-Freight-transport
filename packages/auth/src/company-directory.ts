@@ -6,7 +6,14 @@ type Settings = z.infer<typeof companySettingsInput>;
 
 type Mutation =
   | { outcome: "saved"; company: Company }
-  | { outcome: "invalid-name" | "invalid-regions" | "denied" | "not-found" | "blocked" };
+  | {
+      outcome:
+        | "invalid-name"
+        | "invalid-regions"
+        | "denied"
+        | "not-found"
+        | "blocked";
+    };
 
 export interface CompanyDirectory {
   readCompany(ownerUserId: string): Promise<Company | null>;

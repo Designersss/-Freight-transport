@@ -40,8 +40,8 @@ export {
   parseStorageConfig,
   type StorageConfig,
 } from "@freight/storage";
-export { type AuthConfig, parseAuthConfig } from "./config.js";
 export type { CompanyDirectory } from "./company-directory.js";
+export { type AuthConfig, parseAuthConfig } from "./config.js";
 export type { EquipmentDirectory } from "./equipment-directory.js";
 export type { GeographyReader } from "./geography-reader.js";
 

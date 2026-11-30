@@ -102,7 +102,10 @@ test("public cabinets require a live completed profile of the exact role", async
     const regionIds = regions.map((region) => region.id);
     const companySettings = { name: "Updated equipment", regionIds };
     assert.equal((await call("/company")).status, 401);
-    assert.equal((await call("/company", undefined, companySettings)).status, 401);
+    assert.equal(
+      (await call("/company", undefined, companySettings)).status,
+      401,
+    );
     assert.equal(
       (await call("/equipment-categories/search", undefined, search)).status,
       401,
@@ -158,7 +161,14 @@ test("public cabinets require a live completed profile of the exact role", async
           { status: "BLOCKED" },
         ]) {
           assert.equal(
-            (await call("/company", cookie, { ...companySettings, ...extra }, ip)).status,
+            (
+              await call(
+                "/company",
+                cookie,
+                { ...companySettings, ...extra },
+                ip,
+              )
+            ).status,
             400,
           );
         }
@@ -167,7 +177,10 @@ test("public cabinets require a live completed profile of the exact role", async
         const saved = await updated.json();
         assert.equal(saved.id, companyId);
         assert.equal(saved.name, companySettings.name);
-        assert.deepEqual(saved.regions.map((region) => region.id).sort(), [...regionIds].sort());
+        assert.deepEqual(
+          saved.regions.map((region) => region.id).sort(),
+          [...regionIds].sort(),
+        );
         const invalid = await call(
           "/company",
           cookie,
@@ -176,15 +189,30 @@ test("public cabinets require a live completed profile of the exact role", async
         );
         assert.equal(invalid.status, 400);
         assert.deepEqual(await invalid.json(), { code: "INVALID_REGIONS" });
-        assert.deepEqual(await (await call("/company", cookie, undefined, ip)).json(), saved);
-        await pool.query("UPDATE companies SET status = 'BLOCKED' WHERE id = $1", [companyId]);
+        assert.deepEqual(
+          await (await call("/company", cookie, undefined, ip)).json(),
+          saved,
+        );
+        await pool.query(
+          "UPDATE companies SET status = 'BLOCKED' WHERE id = $1",
+          [companyId],
+        );
         const blocked = await call("/company", cookie, companySettings, ip);
         assert.equal(blocked.status, 403);
         assert.deepEqual(await blocked.json(), { code: "COMPANY_BLOCKED" });
-        assert.equal((await (await call("/company", cookie, undefined, ip)).json()).status, "BLOCKED");
+        assert.equal(
+          (await (await call("/company", cookie, undefined, ip)).json()).status,
+          "BLOCKED",
+        );
       } else {
-        assert.equal((await call("/company", cookie, undefined, ip)).status, 403);
-        assert.equal((await call("/company", cookie, companySettings, ip)).status, 403);
+        assert.equal(
+          (await call("/company", cookie, undefined, ip)).status,
+          403,
+        );
+        assert.equal(
+          (await call("/company", cookie, companySettings, ip)).status,
+          403,
+        );
       }
       for (const [required, path] of roles) {
         const result = await call(path, cookie, undefined, ip);
@@ -375,8 +403,13 @@ test("public cabinets require a live completed profile of the exact role", async
     );
   } finally {
     try {
-      await pool.query("DELETE FROM company_regions WHERE company_id = ANY($1::uuid[])", [companyIds]);
-      await pool.query("DELETE FROM companies WHERE id = ANY($1::uuid[])", [companyIds]);
+      await pool.query(
+        "DELETE FROM company_regions WHERE company_id = ANY($1::uuid[])",
+        [companyIds],
+      );
+      await pool.query("DELETE FROM companies WHERE id = ANY($1::uuid[])", [
+        companyIds,
+      ]);
     } finally {
       await runtime.close();
       await database.onModuleDestroy();

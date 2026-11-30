@@ -253,7 +253,11 @@ export function reserveCompanyRequest(
     pool,
     [
       { key: `company:${action}:global`, seconds: 60, max: write ? 200 : 1200 },
-      { key: `company:${action}:user:${digest}`, seconds: 60, max: write ? 20 : 60 },
+      {
+        key: `company:${action}:user:${digest}`,
+        seconds: 60,
+        max: write ? 20 : 60,
+      },
     ],
     "company",
   );

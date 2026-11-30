@@ -43,6 +43,148 @@ export type GetReadiness503 = {
   error: GetReadiness503Error;
 };
 
+export type GetOwnedCompany200Status = typeof GetOwnedCompany200Status[keyof typeof GetOwnedCompany200Status];
+
+
+export const GetOwnedCompany200Status = {
+  ACTIVE: 'ACTIVE',
+  BLOCKED: 'BLOCKED',
+} as const;
+
+export type GetOwnedCompany200RegionsItem = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  name: string;
+  countryCode: string;
+  active: boolean;
+};
+
+export type GetOwnedCompany200 = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  status: GetOwnedCompany200Status;
+  regions: GetOwnedCompany200RegionsItem[];
+};
+
+export type GetOwnedCompany400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetOwnedCompany401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetOwnedCompany403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetOwnedCompany404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetOwnedCompany429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetOwnedCompany503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateOwnedCompanySettingsBody = {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     * @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  regionIds: string[];
+};
+
+export type UpdateOwnedCompanySettings200Status = typeof UpdateOwnedCompanySettings200Status[keyof typeof UpdateOwnedCompanySettings200Status];
+
+
+export const UpdateOwnedCompanySettings200Status = {
+  ACTIVE: 'ACTIVE',
+  BLOCKED: 'BLOCKED',
+} as const;
+
+export type UpdateOwnedCompanySettings200RegionsItem = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  name: string;
+  countryCode: string;
+  active: boolean;
+};
+
+export type UpdateOwnedCompanySettings200 = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  status: UpdateOwnedCompanySettings200Status;
+  regions: UpdateOwnedCompanySettings200RegionsItem[];
+};
+
+export type UpdateOwnedCompanySettings400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateOwnedCompanySettings401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateOwnedCompanySettings403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateOwnedCompanySettings404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateOwnedCompanySettings429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateOwnedCompanySettings503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
 export type SearchEquipmentCategoriesBody = {
   /** @maxLength 100 */
   query: string;
@@ -1806,6 +1948,182 @@ export const getReadiness = async ( options?: RequestInit, fetchFn?: typeof glob
 
   const data: getReadinessResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as getReadinessResponse
+}
+
+
+
+export type getOwnedCompanyResponse200 = {
+  data: GetOwnedCompany200
+  status: 200
+}
+
+export type getOwnedCompanyResponse400 = {
+  data: GetOwnedCompany400
+  status: 400
+}
+
+export type getOwnedCompanyResponse401 = {
+  data: GetOwnedCompany401
+  status: 401
+}
+
+export type getOwnedCompanyResponse403 = {
+  data: GetOwnedCompany403
+  status: 403
+}
+
+export type getOwnedCompanyResponse404 = {
+  data: GetOwnedCompany404
+  status: 404
+}
+
+export type getOwnedCompanyResponse429 = {
+  data: GetOwnedCompany429
+  status: 429
+}
+
+export type getOwnedCompanyResponse503 = {
+  data: GetOwnedCompany503
+  status: 503
+}
+
+export type getOwnedCompanyResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 429 | 503>
+}
+
+export type getOwnedCompanyResponseSuccess = (getOwnedCompanyResponse200) & {
+  headers: Headers;
+};
+export type getOwnedCompanyResponseError = (getOwnedCompanyResponse400 | getOwnedCompanyResponse401 | getOwnedCompanyResponse403 | getOwnedCompanyResponse404 | getOwnedCompanyResponse429 | getOwnedCompanyResponse503 | getOwnedCompanyResponseDefault) & {
+  headers: Headers;
+};
+
+export type getOwnedCompanyResponse = (getOwnedCompanyResponseSuccess | getOwnedCompanyResponseError)
+
+export const getGetOwnedCompanyUrl = () => {
+
+
+
+
+  return `/api/v1/auth/company`
+}
+
+/**
+ * Requires an active company owner session. Includes disabled regions and blocked company status.
+ * @summary Read own company
+ */
+export const getOwnedCompany = async ( options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<getOwnedCompanyResponse> => {
+
+  const res = await (fetchFn ?? fetch)(getGetOwnedCompanyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getOwnedCompanyResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getOwnedCompanyResponse
+}
+
+
+
+export type updateOwnedCompanySettingsResponse200 = {
+  data: UpdateOwnedCompanySettings200
+  status: 200
+}
+
+export type updateOwnedCompanySettingsResponse400 = {
+  data: UpdateOwnedCompanySettings400
+  status: 400
+}
+
+export type updateOwnedCompanySettingsResponse401 = {
+  data: UpdateOwnedCompanySettings401
+  status: 401
+}
+
+export type updateOwnedCompanySettingsResponse403 = {
+  data: UpdateOwnedCompanySettings403
+  status: 403
+}
+
+export type updateOwnedCompanySettingsResponse404 = {
+  data: UpdateOwnedCompanySettings404
+  status: 404
+}
+
+export type updateOwnedCompanySettingsResponse429 = {
+  data: UpdateOwnedCompanySettings429
+  status: 429
+}
+
+export type updateOwnedCompanySettingsResponse503 = {
+  data: UpdateOwnedCompanySettings503
+  status: 503
+}
+
+export type updateOwnedCompanySettingsResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 429 | 503>
+}
+
+export type updateOwnedCompanySettingsResponseSuccess = (updateOwnedCompanySettingsResponse200) & {
+  headers: Headers;
+};
+export type updateOwnedCompanySettingsResponseError = (updateOwnedCompanySettingsResponse400 | updateOwnedCompanySettingsResponse401 | updateOwnedCompanySettingsResponse403 | updateOwnedCompanySettingsResponse404 | updateOwnedCompanySettingsResponse429 | updateOwnedCompanySettingsResponse503 | updateOwnedCompanySettingsResponseDefault) & {
+  headers: Headers;
+};
+
+export type updateOwnedCompanySettingsResponse = (updateOwnedCompanySettingsResponseSuccess | updateOwnedCompanySettingsResponseError)
+
+export const getUpdateOwnedCompanySettingsUrl = () => {
+
+
+
+
+  return `/api/v1/auth/company`
+}
+
+/**
+ * Owner session and Web Origin required. Full name and active RU region set replacement; blocked company writes denied. No owner ID or status input.
+ * @summary Save own company settings
+ */
+export const updateOwnedCompanySettings = async (updateOwnedCompanySettingsBody: UpdateOwnedCompanySettingsBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<updateOwnedCompanySettingsResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getUpdateOwnedCompanySettingsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateOwnedCompanySettingsBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateOwnedCompanySettingsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as updateOwnedCompanySettingsResponse
 }
 
 

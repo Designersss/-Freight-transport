@@ -220,7 +220,8 @@ export function addAuthPaths(document: OpenAPIObject): void {
       output: ownedCompany,
       access: "public",
       statuses: [400, 401, 403, 404, 429, 503],
-      description: "Requires an active company owner session. Includes disabled regions and blocked company status.",
+      description:
+        "Requires an active company owner session. Includes disabled regions and blocked company status.",
     }),
   );
   add(
@@ -231,7 +232,8 @@ export function addAuthPaths(document: OpenAPIObject): void {
       output: ownedCompany,
       access: "public",
       statuses: [400, 401, 403, 404, 429, 503],
-      description: "Owner session and Web Origin required. Full name and active RU region set replacement; blocked company writes denied. No owner ID or status input.",
+      description:
+        "Owner session and Web Origin required. Full name and active RU region set replacement; blocked company writes denied. No owner ID or status input.",
     }),
   );
   add(

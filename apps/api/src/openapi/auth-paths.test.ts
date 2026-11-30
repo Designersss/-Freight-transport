@@ -53,10 +53,7 @@ describe("Auth OpenAPI contract", () => {
 
   it("exposes only the authenticated owner's company settings", () => {
     const company = document().paths["/api/v1/auth/company"];
-    const security = [
-      { publicSession: [] },
-      { publicSecureSession: [] },
-    ];
+    const security = [{ publicSession: [] }, { publicSecureSession: [] }];
     expect(company?.get?.security).toEqual(security);
     expect(company?.post?.security).toEqual(security);
     expect(company?.post?.requestBody).toMatchObject({

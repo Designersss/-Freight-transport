@@ -47,7 +47,10 @@ export class DatabaseService implements OnModuleDestroy {
     return readOwnedCompany(this.client, ownerUserId);
   }
 
-  updateCompany(ownerUserId: string, input: { name: string; regionIds: string[] }) {
+  updateCompany(
+    ownerUserId: string,
+    input: { name: string; regionIds: string[] },
+  ) {
     return updateOwnedCompany(this.client, ownerUserId, input);
   }
 
