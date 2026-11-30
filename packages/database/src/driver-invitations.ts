@@ -97,6 +97,7 @@ export async function acceptDriverInvitation(
     if (!locator) return { outcome: "invalid" as const };
 
     const ownerUserId = locator.company.ownerUserId;
+    if (driverUserId === ownerUserId) return { outcome: "denied" as const };
     const profiles = await tx.$queryRaw<{ user_id: string }[]>`
       SELECT user_id FROM user_profiles
       WHERE status = 'ACTIVE' AND (

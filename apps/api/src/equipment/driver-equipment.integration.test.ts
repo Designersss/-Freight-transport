@@ -198,6 +198,9 @@ describe("Driver and equipment database foundation", () => {
     expect(await acceptDriverInvitation(client, foreign, created.token)).toEqual(
       { outcome: "denied" },
     );
+    expect(await acceptDriverInvitation(client, owner, created.token)).toEqual({
+      outcome: "denied",
+    });
     const results = await Promise.all([
       acceptDriverInvitation(client, first, created.token),
       acceptDriverInvitation(client, second, created.token),
