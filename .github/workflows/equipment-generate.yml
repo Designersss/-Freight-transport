@@ -1,4 +1,4 @@
-name: One-time equipment API generation
+name: One-time equipment UI verification
 
 on:
   push:
@@ -20,17 +20,17 @@ jobs:
           node-version-file: .nvmrc
       - run: npm install --global pnpm@10.34.8
       - run: pnpm install --frozen-lockfile
-      - name: Format and generate
+      - name: Format and verify
         run: |
-          pnpm exec biome check --write packages/auth/src/contracts.ts packages/auth/src/runtime.ts packages/auth/src/mail-rate-limit.ts apps/api/src/auth/auth.module.ts apps/api/src/database/database.service.ts apps/api/src/openapi/auth-paths.ts apps/api/src/openapi/auth-paths.test.ts apps/admin/lib/admin-proxy.ts apps/web/lib/auth-proxy.ts apps/api/src/equipment/equipment-categories.integration.test.ts scripts/auth-compat/cabinet-access.test.mjs packages/auth/src/equipment-directory.ts packages/auth/src/equipment-http.ts
-          pnpm api:generate
+          pnpm exec biome check --write 'packages/ui/src/workspace-shell.tsx' 'apps/admin/components/admin-workspace.tsx' 'packages/i18n/src/index.ts' 'apps/e2e/auth-tests/admin-auth.spec.ts' 'apps/admin/app/(localized)/directories/equipment/page.tsx' 'apps/admin/components/equipment-directory.tsx'
+          pnpm api:check
           pnpm lint
           pnpm typecheck
-      - name: Commit only formatting and generated API
+      - name: Commit only formatting
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- packages/auth/src/contracts.ts packages/auth/src/runtime.ts packages/auth/src/mail-rate-limit.ts apps/api/src/auth/auth.module.ts apps/api/src/database/database.service.ts apps/api/src/openapi/auth-paths.ts apps/api/src/openapi/auth-paths.test.ts apps/admin/lib/admin-proxy.ts apps/web/lib/auth-proxy.ts apps/api/src/equipment/equipment-categories.integration.test.ts scripts/auth-compat/cabinet-access.test.mjs packages/auth/src/equipment-directory.ts packages/auth/src/equipment-http.ts packages/client-api/openapi.json packages/client-api/src/generated
+          git add -- 'packages/ui/src/workspace-shell.tsx' 'apps/admin/components/admin-workspace.tsx' 'packages/i18n/src/index.ts' 'apps/e2e/auth-tests/admin-auth.spec.ts' 'apps/admin/app/(localized)/directories/equipment/page.tsx' 'apps/admin/components/equipment-directory.tsx'
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m "chore: generate equipment API contract and client"
+          git commit -m "style: format equipment directory UI"
           git push origin HEAD:refs/heads/feat/rd-05-companies-directories

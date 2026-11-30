@@ -26,6 +26,7 @@ import { workspaceSidebarCookie } from "./workspace-preferences";
 export interface WorkspaceSection {
   label: string;
   icon: WorkspaceIconName;
+  href?: string;
 }
 
 interface WorkspaceShellProps {
@@ -65,11 +66,13 @@ export function WorkspaceShell({
   const auth = messages[locale].auth;
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [hintsDismissed, setHintsDismissed] = useState(false);
   const pathname = usePathname();
   const { overviewHref, settingsHref } = navigation;
   const onOverview = pathname === overviewHref;
   const onAccount = pathname === settingsHref;
+  const currentSection = sections.find((section) => section.href === pathname);
 
   useEffect(() => {
     if (!collapsed) return;
@@ -128,8 +131,22 @@ export function WorkspaceShell({
     </Popover>
   );
 
-  function plannedSections() {
-    return sections.map((section) => (
+  function sectionLinks() {
+    return sections.map((section) => section.href ? (
+      <Link
+        key={section.label}
+        href={section.href}
+        prefetch={false}
+        aria-current={pathname === section.href ? "page" : undefined}
+        aria-label={section.label}
+        className="movaro-workspace-nav-item"
+        onClick={() => setMoreOpen(false)}
+      >
+        <WorkspaceIcon name={section.icon} />
+        <span className="movaro-workspace-nav-label">{section.label}</span>
+        <span aria-hidden="true" className="movaro-workspace-hint">{section.label}</span>
+      </Link>
+    ) : (
       <div
         key={section.label}
         className="movaro-workspace-nav-item movaro-workspace-planned"
@@ -169,7 +186,7 @@ export function WorkspaceShell({
                   <PanelLeft aria-hidden="true" />
                 </Button>
                 <span className="movaro-workspace-breadcrumb">
-                  {workspaceName} / {onAccount ? t.settings : t.overview}
+                  {workspaceName} / {onAccount ? t.settings : currentSection?.label ?? t.overview}
                 </span>
               </>
             }
@@ -213,8 +230,8 @@ export function WorkspaceShell({
                   {t.overview}
                 </span>
               </Link>
-              <p className="movaro-workspace-nav-heading">{t.upcoming}</p>
-              {plannedSections()}
+              <p className="movaro-workspace-nav-heading">{sections.some((section) => section.href) ? t.sections : t.upcoming}</p>
+              {sectionLinks()}
               {settingsHref && (
                 <Link
                   aria-current={onAccount ? "page" : undefined}
@@ -260,7 +277,7 @@ export function WorkspaceShell({
               {t.settings}
             </Link>
           )}
-          <Popover>
+          <Popover open={moreOpen} onOpenChange={setMoreOpen}>
             <PopoverTrigger asChild>
               <Button variant="ghost">
                 <Menu aria-hidden="true" size={18} />
@@ -271,10 +288,10 @@ export function WorkspaceShell({
               align="end"
               side="top"
               className="movaro-workspace-popover w-64"
-              aria-label={t.upcoming}
+              aria-label={t.sections}
             >
-              <p className="mb-2 text-muted-foreground text-xs">{t.upcoming}</p>
-              {plannedSections()}
+              <p className="mb-2 text-muted-foreground text-xs">{sections.some((section) => section.href) ? t.sections : t.upcoming}</p>
+              {sectionLinks()}
             </PopoverContent>
           </Popover>
         </nav>

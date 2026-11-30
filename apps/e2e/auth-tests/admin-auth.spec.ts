@@ -109,6 +109,29 @@ test("administrator uses the isolated admin application and can sign out", async
   }
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await page.getByRole("link", { name: "Категории спецтехники" }).click();
+  await expect(page).toHaveURL(`${origin}/directories/equipment`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Категории спецтехники");
+  await expect(page.getByRole("switch", { name: "Статус: Экскаватор", exact: true })).toHaveAttribute("aria-checked", "true");
+  const suffix = randomBytes(5).toString("hex");
+  const name = `Тест ${suffix}`;
+  await page.getByRole("button", { name: "Добавить категорию" }).click();
+  await page.getByLabel("Название (RU)").fill(name);
+  await page.getByLabel("Название (EN)").fill(`Test ${suffix}`);
+  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+  const toggle = page.getByRole("switch", { name: `Статус: ${name}` });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("button", { name: `Редактировать: ${name}` }).click();
+  await page.getByLabel("Название (RU)").fill(`Новая ${suffix}`);
+  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await page.getByLabel("Поиск по названию").fill(suffix);
+  await page.getByRole("button", { name: "Найти", exact: true }).click();
+  await expect(page.getByRole("switch", { name: `Статус: Новая ${suffix}` })).toHaveAttribute("aria-checked", "false");
+  await page.reload();
+  await expect(page.getByRole("switch", { name: `Статус: Новая ${suffix}` })).toHaveAttribute("aria-checked", "false");
+  await page.goto(origin);
   const cookies = await page.context().cookies(origin);
   const admin = cookies.find((cookie) =>
     cookie.name.endsWith("movaro-admin.session_token"),
