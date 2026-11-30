@@ -1139,9 +1139,13 @@ export function createBotHandler(
         await retire(actor, previous.navigation.messageId, previous.messageId);
       } else if (previous?.kind === "contact") {
         await retire(actor, ...previous.messageIds);
-        await telegram.sendMessage(actor.chatId, messages[locale].contactClosed, {
-          remove_keyboard: true,
-        });
+        await telegram.sendMessage(
+          actor.chatId,
+          messages[locale].contactClosed,
+          {
+            remove_keyboard: true,
+          },
+        );
       }
       if (text === "/web") {
         const draft = await find(actor);
