@@ -98,7 +98,11 @@ const fleetCardInput = z.discriminatedUnion("action", [
   }),
   z.strictObject({
     action: z.literal("driver-read"),
-    driverUserId: z.string().min(1).max(128).refine((value) => !value.includes("\0")),
+    driverUserId: z
+      .string()
+      .min(1)
+      .max(128)
+      .refine((value) => !value.includes("\0")),
   }),
   z.strictObject({ action: z.literal("my-company"), companyId: z.uuid() }),
 ]);
@@ -128,8 +132,16 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
     actor,
     input: fleetListInput,
   }),
-  z.strictObject({ action: z.literal("fleet-card"), actor, input: fleetCardInput }),
-  z.strictObject({ action: z.literal("fleet-invitation"), actor, input: fleetInvitationInput }),
+  z.strictObject({
+    action: z.literal("fleet-card"),
+    actor,
+    input: fleetCardInput,
+  }),
+  z.strictObject({
+    action: z.literal("fleet-invitation"),
+    actor,
+    input: fleetInvitationInput,
+  }),
   z.strictObject({
     action: z.literal("claim"),
     actor,
