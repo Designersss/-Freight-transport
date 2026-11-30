@@ -40,7 +40,9 @@ test("administrator uses the isolated admin application and can sign out", async
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page).toHaveURL(`${origin}/`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Обзор");
-  await expect(page.getByText("Test Administrator")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("Test Administrator"),
+  ).toBeVisible();
   await expect(
     page.getByRole("main").getByText("Глобальный администратор"),
   ).toBeVisible();
@@ -131,7 +133,9 @@ test("administrator uses the isolated admin application and can sign out", async
   await expect(createDialog).toBeVisible();
   await createDialog.getByLabel("Название (RU)").fill(name);
   await createDialog.getByLabel("Название (EN)").fill(`Test ${suffix}`);
-  await createDialog.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await createDialog
+    .getByRole("button", { name: "Сохранить", exact: true })
+    .click();
   await expect(createDialog).toHaveCount(0);
   const toggle = page.getByRole("switch", { name: `Статус: ${name}` });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
@@ -144,7 +148,9 @@ test("administrator uses the isolated admin application and can sign out", async
   });
   await expect(editDialog).toBeVisible();
   await editDialog.getByLabel("Название (RU)").fill(`Новая ${suffix}`);
-  await editDialog.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await editDialog
+    .getByRole("button", { name: "Сохранить", exact: true })
+    .click();
   await expect(editDialog).toHaveCount(0);
   await page.getByLabel("Поиск по названию").fill(suffix);
   await page.getByRole("button", { name: "Найти", exact: true }).click();
@@ -174,7 +180,9 @@ test("administrator uses the isolated admin application and can sign out", async
   );
   expect(publicLocale.status()).toBe(401);
   await page.reload();
-  await expect(page.getByText("Test Administrator")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("Test Administrator"),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Меню аккаунта" }).click();
   await page.getByRole("button", { name: "Выйти", exact: true }).click();
   await expect(page).toHaveURL(`${origin}/login`);

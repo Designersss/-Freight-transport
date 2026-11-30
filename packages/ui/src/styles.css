@@ -389,6 +389,8 @@ body {
   --workspace-selected: #294eaa;
   --workspace-selected-foreground: #ffffff;
   --workspace-icon-surface: #263b60;
+  --workspace-field: #17212d;
+  --workspace-field-border: #64748b;
   font-size: 14px;
 }
 
@@ -411,16 +413,16 @@ body {
   z-index: 10;
   display: grid;
   grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   min-height: 64px;
-  padding: 0 24px;
-  gap: 8px;
+  padding: 0 28px;
+  gap: 20px;
   background: var(--workspace-header);
 }
 
 .movaro-workspace-header .movaro-controls {
   justify-self: end;
-  gap: 8px;
+  gap: 12px;
 }
 
 .movaro-workspace-header .movaro-header-error {
@@ -439,7 +441,9 @@ body {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 12px;
 }
 
 .movaro-workspace-breadcrumb {
@@ -451,7 +455,35 @@ body {
 }
 
 .movaro-workspace-user {
-  padding: 0 4px;
+  height: 44px;
+  gap: 10px;
+  padding: 0 6px;
+  text-align: start;
+}
+
+.movaro-workspace-user-details {
+  display: flex;
+  min-width: 0;
+  max-width: 180px;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.4;
+}
+
+.movaro-workspace-user-details > span {
+  max-width: 100%;
+}
+
+.movaro-workspace-user .movaro-workspace-avatar {
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--workspace-icon-surface);
+}
+
+@media (max-width: 1200px) {
+  .movaro-workspace-user-details {
+    display: none;
+  }
 }
 
 .movaro-workspace-avatar {
@@ -754,13 +786,19 @@ body {
   }
 
   .movaro-workspace-mobile > a[aria-current="page"] {
-    background: var(--muted);
-    color: var(--primary);
+    background: var(--workspace-selected);
+    color: var(--workspace-selected-foreground);
   }
 
   .movaro-workspace-header .movaro-language button {
     min-width: 28px;
     min-height: 32px;
+  }
+
+  .movaro-workspace-user {
+    height: 36px;
+    gap: 4px;
+    padding: 0 4px;
   }
 
   .movaro-workspace-header .movaro-workspace-avatar {
@@ -806,6 +844,8 @@ body {
   --workspace-selected: #e1eaff;
   --workspace-selected-foreground: #234fc3;
   --workspace-icon-surface: #e8efff;
+  --workspace-field: #f1f4f9;
+  --workspace-field-border: #8492a5;
 }
 
 /* Workspace actions use a solid cobalt fill; the brighter primary remains
@@ -962,5 +1002,74 @@ body {
   to {
     opacity: 0;
     transform: translate(-50%, calc(-50% + 6px)) scale(0.98);
+  }
+}
+
+:where(
+    .movaro-workspace-shell,
+    .movaro-workspace-popover,
+    .movaro-workspace-dialog
+  )
+  :is([data-slot="input"], [data-slot="textarea"]) {
+  background: var(--workspace-field);
+  border-color: var(--workspace-field-border);
+  box-shadow: none;
+}
+
+:where(
+    .movaro-workspace-shell,
+    .movaro-workspace-popover,
+    .movaro-workspace-dialog
+  )
+  :is([data-slot="input"], [data-slot="textarea"]):focus {
+  border-color: var(--ring);
+}
+
+:where(
+    .movaro-workspace-shell,
+    .movaro-workspace-popover,
+    .movaro-workspace-dialog
+  )
+  :is([data-slot="input"], [data-slot="textarea"])[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+.movaro-workspace-shell [data-slot="table-head"] {
+  height: 42px;
+  color: var(--muted-foreground);
+  font-size: var(--font-small);
+}
+
+.movaro-workspace-shell [data-slot="table-cell"] {
+  padding-block: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="table-row"] {
+    transition: background-color var(--motion-option) ease;
+  }
+
+  [data-slot="popover-content"][data-state="closed"] {
+    animation: movaro-popover-out var(--motion-option) ease-in;
+  }
+
+  .movaro-workspace-user > svg {
+    transition: transform var(--motion-option) ease;
+  }
+
+  .movaro-workspace-user[aria-expanded="true"] > svg {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes movaro-popover-out {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+
+  to {
+    opacity: 0;
+    scale: 0.98;
   }
 }

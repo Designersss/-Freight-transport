@@ -75,15 +75,15 @@ export function Header({
         centeredBrand && "movaro-workspace-header",
       )}
     >
-      {centeredBrand && (
-        <div className="movaro-workspace-header-leading">{leading}</div>
-      )}
       {showBrand ? (
         <Link className="movaro-wordmark" href="/">
           MOVARO
         </Link>
       ) : (
         <span aria-hidden="true" />
+      )}
+      {centeredBrand && (
+        <div className="movaro-workspace-header-leading">{leading}</div>
       )}
       <div className="movaro-controls">
         <fieldset

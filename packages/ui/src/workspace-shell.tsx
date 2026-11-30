@@ -102,12 +102,18 @@ export function WorkspaceShell({
           size="sm"
         >
           <span className="movaro-workspace-avatar">{avatar ?? initials}</span>
+          <span className="movaro-workspace-user-details" aria-hidden="true">
+            <span className="truncate font-semibold">{userName}</span>
+            <span className="truncate text-muted-foreground text-xs">
+              {roleLabel}
+            </span>
+          </span>
           <ChevronDown aria-hidden="true" size={14} />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="movaro-workspace-popover w-60"
+        className="movaro-workspace-popover w-72"
         aria-label={t.accountMenu}
       >
         <div className="mb-2 min-w-0 border-border border-b pb-3">

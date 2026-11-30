@@ -365,7 +365,9 @@ test("username settings handle validation, conflicts and server cooldown", async
   await saveDetails.click();
   await expect(personal.getByText("Personal details saved.")).toBeVisible();
   await expect(saveDetails).toBeDisabled();
-  await expect(page.getByText("Updated Driver", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("Updated Driver", { exact: true }),
+  ).toBeVisible();
   expect(profileWrites).toBe(2);
   const username = page.getByLabel("Username", { exact: true });
   const save = page.getByRole("button", { name: "Save username" });
