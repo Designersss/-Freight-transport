@@ -1124,7 +1124,7 @@ body {
 .movaro-workspace-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 24px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1150,6 +1150,26 @@ body {
 .movaro-workspace-flat-table [data-slot="table-head"],
 .movaro-workspace-flat-table [data-slot="table-cell"] {
   padding-inline: 8px;
+}
+
+.movaro-workspace-flat-table [data-slot="table-head"] {
+  height: 40px;
+}
+
+.movaro-workspace-flat-table [data-slot="table-head"]:first-child,
+.movaro-workspace-flat-table [data-slot="table-cell"]:first-child {
+  padding-inline-start: 0;
+}
+
+.movaro-workspace-flat-table [data-slot="table-head"]:last-child,
+.movaro-workspace-flat-table [data-slot="table-cell"]:last-child {
+  padding-inline-end: 0;
+}
+
+.movaro-workspace-flat-table .movaro-workspace-avatar {
+  width: 36px;
+  height: 36px;
+  flex-basis: 36px;
 }
 
 .movaro-workspace-flat-table [data-slot="table-row"]:last-child {

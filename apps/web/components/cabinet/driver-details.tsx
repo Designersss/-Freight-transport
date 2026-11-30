@@ -51,7 +51,7 @@ export function DriverDetails({
           <AlertDescription>{t.companyBlockedHint}</AlertDescription>
         </Alert>
       )}
-      <Card className="min-w-0 border-0 p-2">
+      <Card className="min-w-0 border-0">
         <CardHeader>
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             <span
@@ -182,7 +182,9 @@ export function DriverDetails({
           </CardHeader>
           <CardContent className="min-w-0">
             {driver.eligibleCategories.length === 0 ? (
-              <p className="text-muted-foreground">{t.driverEligibilityEmpty}</p>
+              <p className="text-muted-foreground">
+                {t.driverEligibilityEmpty}
+              </p>
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {driver.eligibleCategories.map((category) => (

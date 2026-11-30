@@ -25,9 +25,9 @@ export default async function Page({
   if (access.kind === "anonymous") redirect("/login");
   return (
     <PageLayout title={t.driverCard}>
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-6">
         <div>
-          <Button asChild variant="ghost">
+          <Button asChild variant="ghost" className="px-0">
             <Link href="/drivers" prefetch={false}>
               <WorkspaceIcon name="back" />
               {t.workspaceBack}

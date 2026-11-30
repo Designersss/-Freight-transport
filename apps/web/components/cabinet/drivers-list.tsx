@@ -99,7 +99,7 @@ export function DriversList({ locale }: { locale: Locale }) {
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-6">
       <p className="-mt-2 text-muted-foreground">{t.driverListDescription}</p>
       <div className="flex min-w-0 flex-col gap-4">
         <div className="movaro-workspace-tabs">
