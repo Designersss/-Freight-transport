@@ -305,6 +305,10 @@ const ru = {
     equipmentArchiveTitle: "Архивировать технику?",
     equipmentArchiveHint: "Действующие закрепления будут завершены. Вернуть технику из архива нельзя.",
     equipmentStatusFailed: "Не удалось изменить состояние техники.",
+    equipmentMaintenanceHint:
+      "Техника будет недоступна для новых назначений. Закрепления водителей сохранятся.",
+    equipmentActivateHint: "Техника снова будет доступна для назначений.",
+    equipmentStatusSaved: "Состояние техники изменено.",
     drivers: "Водители",
     driverListDescription: "Управляйте составом водителей вашей компании.",
     driverCurrent: "Действующие",
@@ -783,6 +787,10 @@ const en: typeof ru = {
     equipmentArchiveTitle: "Archive equipment?",
     equipmentArchiveHint: "Current assignments will end. Archived equipment cannot be restored.",
     equipmentStatusFailed: "Could not change equipment condition.",
+    equipmentMaintenanceHint:
+      "The machine will be unavailable for new assignments. Driver assignments are retained.",
+    equipmentActivateHint: "The machine will be available for assignments again.",
+    equipmentStatusSaved: "Equipment condition updated.",
     drivers: "Drivers",
     driverListDescription: "Manage your company's drivers.",
     driverCurrent: "Current",

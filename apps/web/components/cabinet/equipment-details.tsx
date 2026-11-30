@@ -18,6 +18,7 @@ import {
 } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
+import { EquipmentStatusActions } from "./equipment-status-actions";
 
 export function EquipmentDetails({
   locale,
@@ -76,6 +77,13 @@ export function EquipmentDetails({
                   {t.equipmentEdit}
                 </Link>
               </Button>
+              <EquipmentStatusActions
+                key={equipment.status}
+                locale={locale}
+                equipmentId={equipment.id}
+                status={equipment.status}
+                categoryActive={equipment.category.active}
+              />
             </div>
           )}
         </CardContent>

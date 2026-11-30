@@ -164,10 +164,18 @@ export function EquipmentForm({
       registrationNumber: equipment?.registrationNumber ?? "",
     },
   });
-  const { register, control, handleSubmit, setError: setFieldError, formState: { errors, isSubmitting } } = form;
+  const {
+    register,
+    control,
+    handleSubmit,
+    clearErrors,
+    setError: setFieldError,
+    formState: { errors, isSubmitting },
+  } = form;
   async function submit(values: Values) {
     if (busy.current || saved) return;
     setError("");
+    clearErrors();
     const details = {
       brand: values.brand.trim(),
       model: values.model.trim(),
