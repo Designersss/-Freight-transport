@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import pg from "pg";
 import { registerTelegramBotInternalRoute } from "../../apps/api/dist/auth/register-telegram-bot-internal-route.js";
+import { DatabaseService } from "../../apps/api/dist/database/database.service.js";
 import { createBotHandler } from "../../apps/bot/dist/handler.js";
 import { createBotInternalApi } from "../../apps/bot/dist/internal-api.js";
 import { handleTelegramBotCommand } from "../../packages/auth/dist/telegram-bot-internal.js";
@@ -130,6 +131,168 @@ test("Internal bot commands validate ownership and require browser confirmation"
     assert.equal((await send(read)).result, null);
   } finally {
     await pool.end();
+  }
+});
+
+test("Region search requires the live owner draft in the bot channel", async () => {
+  const databaseUrl = process.env.AUTH_COMPAT_DATABASE_URL;
+  assert.ok(databaseUrl);
+  const target = new URL(databaseUrl);
+  assert.equal(target.hostname, "127.0.0.1");
+  assert.equal(target.pathname, "/freight_auth_compat");
+  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const database = new DatabaseService(databaseUrl);
+  const userId = String(randomBytes(6).readUIntBE(0, 6) + 1);
+  const actor = { chatType: "private", chatId: userId, userId };
+  const otherId = String(Number(userId) + 1);
+  const other = { chatType: "private", chatId: otherId, userId: otherId };
+  const browser = createTelegramBrowserCapability();
+  const secret = randomBytes(32).toString("hex");
+
+  async function send(command, status = 200) {
+    const response = await handleTelegramBotCommand(
+      pool,
+      command,
+      secret,
+      database,
+    );
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    return response.json();
+  }
+
+  let draftId;
+  try {
+    const request = await startTelegramBotRequest(pool, browser, {
+      intent: "register",
+      locale: "ru",
+    });
+    draftId = request.id;
+    assert.ok(
+      (
+        await send({
+          action: "claim",
+          actor,
+          deepLink: request.deepLink,
+          names: { firstName: "Synthetic", lastName: "Owner" },
+        })
+      ).result,
+    );
+    assert.equal(
+      (
+        await send({
+          action: "contact",
+          actor,
+          requestId: draftId,
+          contact: {
+            userId,
+            phoneNumber: "+12025550123",
+            forwarded: false,
+          },
+        })
+      ).result,
+      true,
+    );
+    const proof = (
+        await send({
+        action: "approve",
+        actor,
+        requestId: draftId,
+      })).result;
+      assert.equal(
+        await confirmTelegramBotApproval(pool, browser, draftId, proof),
+        true,
+      );
+      assert.equal(
+        (await send({
+          action: "draft-begin",
+          actor,
+          requestId: draftId,
+          channel: "bot",
+        })
+      ).result,
+      draftId,
+    );
+    const search = {
+      action: "draft-search-regions",
+      actor,
+      draftId,
+      query: "рязанская",
+      offset: 0,
+    };
+    assert.equal((await send(search)).result, null);
+    assert.equal(
+      (
+        await send({
+          action: "draft-update",
+          actor,
+          draftId,
+          mutation: { action: "edit", revision: 0, role: "COMPANY_OWNER" },
+        })
+      ).result.revision,
+      1,
+    );
+    const page = (await send(search)).result;
+    const region = page.items.find((item) => item.name === "Рязанская область");
+    assert.ok(region);
+    assert.equal(region.countryCode, "RU");
+    assert.deepEqual(Object.keys(region).sort(), ["countryCode", "id", "name"]);
+    assert.equal(page.hasMore, false);
+    assert.equal((await send({ ...search, actor: other })).result, null);
+    assert.equal(
+      (await send({ ...search, offset: 200 })).result.items.length,
+      0,
+    );
+    for (const invalid of [
+      { ...search, query: "x".repeat(101) },
+      { ...search, offset: -1 },
+      { ...search, regionId: region.id },
+    ]) {
+      assert.deepEqual(await send(invalid, 400), {
+        code: "INVALID_REQUEST",
+      });
+    }
+    assert.equal(
+      (
+        await send({
+          action: "draft-update",
+          actor,
+          draftId,
+          mutation: { action: "switch", revision: 1, channel: "web" },
+        })
+      ).result.channel,
+      "web",
+    );
+    assert.equal((await send(search)).result, null);
+    assert.equal(
+      (
+        await send({
+          action: "draft-update",
+          actor,
+          draftId,
+          mutation: { action: "switch", revision: 2, channel: "bot" },
+        })
+      ).result.channel,
+      "bot",
+    );
+    assert.deepEqual((await send(search)).result, page);
+    await pool.query(
+      "UPDATE telegram_registration_drafts SET expires_at = clock_timestamp() - interval '1 second' WHERE id = $1",
+      [draftId],
+    );
+    assert.equal((await send(search)).result, null);
+  } finally {
+    try {
+      if (draftId) {
+        await pool.query(
+          "DELETE FROM telegram_registration_drafts WHERE id = $1",
+          [draftId],
+        );
+      }
+    } finally {
+      await database.onModuleDestroy();
+      await pool.end();
+    }
   }
 });
 
