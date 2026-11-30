@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { DatabaseClient, DatabaseTransaction } from "./index.js";
+import { lockOwnedCompany } from "./company-access.js";
+import type { DatabaseClient } from "./index.js";
 
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const uuidPattern =
@@ -11,21 +12,6 @@ function hashToken(token: string): string {
 }
 
 // All callers must derive the actor from an authenticated session or bot identity.
-async function lockOwnedCompany(tx: DatabaseTransaction, ownerUserId: string) {
-  const [owner] = await tx.$queryRaw<{ user_id: string }[]>`
-    SELECT user_id FROM user_profiles
-    WHERE user_id = ${ownerUserId}
-      AND role = 'COMPANY_OWNER' AND status = 'ACTIVE'
-    FOR UPDATE
-  `;
-  if (!owner) return null;
-  const [company] = await tx.$queryRaw<{ id: string }[]>`
-    SELECT id FROM companies
-    WHERE owner_user_id = ${ownerUserId} AND status = 'ACTIVE'
-    FOR UPDATE
-  `;
-  return company ?? null;
-}
 
 export async function createDriverInvitation(
   database: DatabaseClient,

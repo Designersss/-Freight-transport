@@ -10,6 +10,15 @@ export function createDatabaseClient(databaseUrl: string): DatabaseClient {
 
 export { readOwnedCompany, updateOwnedCompany } from "./companies.js";
 export {
+  assignCompanyDriver,
+  createCompanyEquipment,
+  endCompanyDriverMembership,
+  setCompanyEquipmentStatus,
+  setDriverCategoryRate,
+  unassignCompanyDriver,
+  updateCompanyEquipment,
+} from "./company-fleet.js";
+export {
   acceptDriverInvitation,
   createDriverInvitation,
   revokeDriverInvitation,

@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
 import {
   acceptDriverInvitation,
+  assignCompanyDriver,
+  createCompanyEquipment,
   createDatabaseClient,
   createDriverInvitation,
+  endCompanyDriverMembership,
   revokeDriverInvitation,
+  setCompanyEquipmentStatus,
+  setDriverCategoryRate,
+  updateCompanyEquipment,
 } from "@freight/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseApiConfig } from "../config/api-config.js";
@@ -195,9 +201,9 @@ describe("Driver and equipment database foundation", () => {
     expect(
       await revokeDriverInvitation(client, foreign, created.invitation.id),
     ).toEqual({ outcome: "not-found" });
-    expect(await acceptDriverInvitation(client, foreign, created.token)).toEqual(
-      { outcome: "denied" },
-    );
+    expect(
+      await acceptDriverInvitation(client, foreign, created.token),
+    ).toEqual({ outcome: "denied" });
     expect(await acceptDriverInvitation(client, owner, created.token)).toEqual({
       outcome: "denied",
     });
@@ -222,5 +228,90 @@ describe("Driver and equipment database foundation", () => {
     expect(await acceptDriverInvitation(client, first, revoked.token)).toEqual({
       outcome: "invalid",
     });
+  });
+
+  it("scopes fleet mutations to the owner and ends assignments with membership", async () => {
+    const owner = await createProfile("COMPANY_OWNER");
+    const foreign = await createProfile("COMPANY_OWNER");
+    const driver = await createProfile("DRIVER");
+    const company = await client.company.create({
+      data: { ownerUserId: owner, name: "Managed fleet" },
+    });
+    await client.company.create({
+      data: { ownerUserId: foreign, name: "Other fleet" },
+    });
+    await client.companyDriver.create({
+      data: { companyId: company.id, driverUserId: driver },
+    });
+    const category = await client.equipmentCategory.create({
+      data: { nameRu: `${prefix} Машина`, nameEn: `${prefix} Machine` },
+    });
+    const details = {
+      brand: "Test",
+      model: "Machine",
+      registrationNumber: null,
+    };
+    const created = await createCompanyEquipment(client, owner, {
+      ...details,
+      categoryId: category.id,
+    });
+    if (created.outcome !== "saved") throw new Error("Equipment failed");
+    const id = created.equipment.id;
+    const foreignUpdate = await updateCompanyEquipment(
+      client,
+      foreign,
+      id,
+      details,
+    );
+    expect(foreignUpdate.outcome).toBe("not-found");
+    const assigned = await assignCompanyDriver(client, owner, driver, id);
+    expect(assigned.outcome).toBe("saved");
+    const wrongRate = await setDriverCategoryRate(
+      client,
+      foreign,
+      driver,
+      category.id,
+      "125.50",
+    );
+    expect(wrongRate.outcome).toBe("not-found");
+    const rate = await setDriverCategoryRate(
+      client,
+      owner,
+      driver,
+      category.id,
+      "125.50",
+    );
+    expect(rate).toEqual({ outcome: "saved", hourlyRate: "125.50" });
+    const excessivePrecision = await setDriverCategoryRate(
+      client,
+      owner,
+      driver,
+      category.id,
+      "125.501",
+    );
+    expect(excessivePrecision.outcome).toBe("invalid");
+    const ended = await endCompanyDriverMembership(client, owner, driver);
+    expect(ended.outcome).toBe("saved");
+    const link = await client.equipmentDriver.findUniqueOrThrow({
+      where: {
+        companyId_driverUserId_equipmentId: {
+          companyId: company.id,
+          driverUserId: driver,
+          equipmentId: id,
+        },
+      },
+    });
+    expect(link.endedAt).not.toBeNull();
+    const afterEnd = await assignCompanyDriver(client, owner, driver, id);
+    expect(afterEnd.outcome).toBe("not-found");
+    const archived = await setCompanyEquipmentStatus(
+      client,
+      owner,
+      id,
+      "ARCHIVED",
+    );
+    expect(archived.outcome).toBe("saved");
+    const restore = await setCompanyEquipmentStatus(client, owner, id, "ACTIVE");
+    expect(restore.outcome).toBe("archived");
   });
 });
