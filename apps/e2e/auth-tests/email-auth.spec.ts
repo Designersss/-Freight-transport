@@ -582,7 +582,8 @@ test.describe("Independent company owner", () => {
     const search = page.getByRole("textbox", { name: "Поиск региона" });
     await search.fill("Москва");
     await page.getByRole("button", { name: "Москва", exact: true }).click();
-    await page.keyboard.press("Escape");
+    await expect(search).toBeHidden();
+    await expect(picker).toHaveAttribute("aria-expanded", "false");
     await next.click();
     await expect(page).toHaveURL("/signup/username");
     await page
@@ -651,7 +652,8 @@ test.describe("Independent company owner", () => {
     await page
       .getByRole("button", { name: "Рязанская область", exact: true })
       .click();
-    await page.keyboard.press("Escape");
+    await expect(search).toBeHidden();
+    await expect(picker).toHaveAttribute("aria-expanded", "false");
     await page.getByRole("button", { name: "Сохранить изменения" }).click();
     await expect(page.getByRole("status")).toContainText(
       "Настройки компании сохранены.",

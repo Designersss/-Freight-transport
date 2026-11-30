@@ -165,9 +165,18 @@ test("registration wizard preserves profile after conflict and network failure",
   const regionPicker = page.getByRole("button", { name: "Work regions" });
   await regionPicker.click();
   await page.getByRole("button", { name: "Москва" }).click();
-  await page.getByRole("textbox", { name: "Search regions" }).fill("Рязан");
+  const regionSearch = page.getByRole("textbox", { name: "Search regions" });
+  await expect(regionSearch).toBeHidden();
+  await expect(regionPicker).toHaveAttribute("aria-expanded", "false");
+  await expect(regionPicker).toBeFocused();
+  await regionPicker.click();
+  await expect(page.getByRole("button", { name: "Москва" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await regionSearch.fill("Рязан");
   await page.getByRole("button", { name: "Рязанская область" }).click();
-  await page.keyboard.press("Escape");
+  await expect(regionSearch).toBeHidden();
   await expect(regionPicker).toContainText("Regions selected: 2");
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");

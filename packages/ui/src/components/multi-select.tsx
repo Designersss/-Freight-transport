@@ -56,6 +56,7 @@ export function MultiSelect({
   max,
 }: MultiSelectProps) {
   const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
   const selected = new Set(value);
   const visible = items?.filter((item) =>
     item.name.toLowerCase().includes(query.trim().toLowerCase()),
@@ -66,8 +67,18 @@ export function MultiSelect({
     ? `${selectedLabel} ${value.length}`
     : placeholder;
 
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    setQuery("");
+  }
+
+  function select(next: string[]) {
+    onChange(next);
+    changeOpen(false);
+  }
+
   return (
-    <Popover onOpenChange={() => setQuery("")}>
+    <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
         <Button
           id={id}
@@ -120,7 +131,7 @@ export function MultiSelect({
                 <Button
                   variant="outline"
                   disabled={disabled}
-                  onClick={() => onChange(value.filter((id) => active.has(id)))}
+                  onClick={() => select(value.filter((id) => active.has(id)))}
                 >
                   {clearUnavailableLabel}
                 </Button>
@@ -144,7 +155,7 @@ export function MultiSelect({
                       aria-pressed={checked}
                       disabled={disabled || (!checked && value.length >= max)}
                       onClick={() =>
-                        onChange(
+                        select(
                           checked
                             ? value.filter((id) => id !== item.id)
                             : [...value, item.id],
