@@ -108,8 +108,13 @@ export function WorkspaceShell({
               variant="ghost"
               size="sm"
             >
-              <span className="movaro-workspace-avatar">{avatar ?? initials}</span>
-              <span className="movaro-workspace-user-details" aria-hidden="true">
+              <span className="movaro-workspace-avatar">
+                {avatar ?? initials}
+              </span>
+              <span
+                className="movaro-workspace-user-details"
+                aria-hidden="true"
+              >
                 <span className="truncate font-semibold">{userName}</span>
                 <span className="truncate text-muted-foreground text-xs">
                   {roleLabel}
@@ -194,18 +199,16 @@ export function WorkspaceShell({
             initialTheme={initialTheme}
             centeredBrand
             leading={
-              <>
-                <Button
-                  aria-controls="workspace-sidebar"
-                  aria-expanded={!collapsed}
-                  aria-label={collapsed ? t.expand : t.collapse}
-                  size="icon"
-                  variant="ghost"
-                  onClick={toggleSidebar}
-                >
-                  <PanelLeft aria-hidden="true" />
-                </Button>
-              </>
+              <Button
+                aria-controls="workspace-sidebar"
+                aria-expanded={!collapsed}
+                aria-label={collapsed ? t.expand : t.collapse}
+                size="icon"
+                variant="ghost"
+                onClick={toggleSidebar}
+              >
+                <PanelLeft aria-hidden="true" />
+              </Button>
             }
             {...(saveLocale ? { saveLocale } : {})}
           />

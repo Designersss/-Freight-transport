@@ -152,6 +152,7 @@ function fixture(
         return true;
       },
     ),
+    deleteMessages: vi.fn(async () => undefined),
     answerCallback: vi.fn(async () => undefined),
   };
   return {
@@ -316,13 +317,17 @@ describe("Telegram private chat handler", () => {
     expect(commands.filter((c) => c.action === "profile-update")).toEqual([
       { action: "profile-update", actor, input: { firstName: "Updated" } },
     ]);
-    expect(telegram.editScreen).toHaveBeenLastCalledWith(
+    expect(telegram.deleteMessages).toHaveBeenLastCalledWith(
       actor.chatId,
-      expect.any(Number),
+      [sent[0]?.id, prompt.id],
+    );
+    expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+      actor.chatId,
       expect.stringContaining("Изменения сохранены"),
       expect.anything(),
-      true,
+      false,
     );
+    expect(sent.at(-1)?.id).toBeGreaterThan(prompt.id);
   });
 
   it("binds approval to the live actor and message, and returns a fragment", async () => {
@@ -523,6 +528,9 @@ describe("Telegram private chat handler", () => {
       }),
       false,
     );
+    expect(telegram.deleteMessages).toHaveBeenCalledWith(actor.chatId, [
+      reply.id,
+    ]);
     await handle({
       update_id: 3,
       message: {
@@ -598,6 +606,11 @@ describe("Telegram private chat handler", () => {
         reply_to_message: { message_id: search.id },
       },
     });
+    expect(sent.at(-1)?.id).toBeGreaterThan(search.id);
+    expect(telegram.deleteMessages).toHaveBeenLastCalledWith(
+      actor.chatId,
+      [sent[0]?.id, search.id],
+    );
     await click("Рязанская область");
     expect(commands.at(-1)).toMatchObject({
       action: "draft-update",

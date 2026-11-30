@@ -83,6 +83,10 @@ export function createBotHandler(
   const editTargets = new Map<string, EditTarget>();
   const say = (actor: Actor, text: string) =>
     telegram.sendMessage(actor.chatId, text);
+  // Only retire bot messages whose IDs were recorded for this private actor.
+  // Cleanup is cosmetic: a failed deletion must not repeat a mutation.
+  const retire = (actor: Actor, ...messageIds: number[]) =>
+    telegram.deleteMessages(actor.chatId, messageIds).catch(() => undefined);
   const remember = (actor: Actor, prompt: Prompt) => {
     const now = Date.now();
     for (const [key, value] of prompts) {
@@ -128,6 +132,8 @@ export function createBotHandler(
       ))
         ? target.messageId
         : await telegram.sendMessage(actor.chatId, text, markup, banner);
+    if (target && target.messageId !== messageId)
+      await retire(actor, target.messageId);
     const prompt: ButtonPrompt = {
       kind: "buttons",
       messageId,
@@ -147,7 +153,7 @@ export function createBotHandler(
     title = messages[locale].registrationTitle,
   ) {
     const m = messages[locale];
-    const navigation = await buttons(actor, `${title}\n\n${text}`, [
+    const navigation = await buttons(actor, title, [
       { label: m.back, run: back },
     ]);
     const messageId = await telegram.sendMessage(actor.chatId, text, {
@@ -399,8 +405,6 @@ export function createBotHandler(
         `${currentPage + 1}/${pages}`,
         ...(unavailable ? [m.unavailableRegions] : []),
         ...(visible.length === 0 ? [m.noRegions] : []),
-        "GeoNames: https://www.geonames.org/",
-        "CC BY 4.0: https://creativecommons.org/licenses/by/4.0/",
       ].join("\n"),
       choices,
     );
@@ -669,9 +673,11 @@ export function createBotHandler(
 
   async function about(actor: Actor, locale: Locale) {
     const m = messages[locale];
-    await buttons(actor, m.aboutText, [
-      { label: m.back, run: () => resume(actor, locale) },
-    ]);
+    await buttons(
+      actor,
+      `${m.aboutText}\n\nGeoNames: https://www.geonames.org/\nCC BY 4.0: https://creativecommons.org/licenses/by/4.0/`,
+      [{ label: m.back, run: () => resume(actor, locale) }],
+    );
   }
 
   const readCabinet = (actor: Actor) =>
@@ -1100,6 +1106,7 @@ export function createBotHandler(
       }
       await telegram.answerCallback(callback.id).catch(() => undefined);
       prompts.delete(actor.userId);
+      if (prompt?.kind === "text") await retire(actor, prompt.messageId);
       editTargets.set(actor.userId, {
         messageId: navigation.messageId,
         banner: navigation.banner,
@@ -1124,7 +1131,13 @@ export function createBotHandler(
       text === "/cancel" ||
       text === "/web"
     ) {
+      const previous = prompts.get(actor.userId);
       prompts.delete(actor.userId);
+      if (previous?.kind === "buttons") {
+        await retire(actor, previous.messageId);
+      } else if (previous?.kind === "text") {
+        await retire(actor, previous.navigation.messageId, previous.messageId);
+      }
       if (text === "/web") {
         const draft = await find(actor);
         if (draft) await sendWebRegistration(actor);
@@ -1159,15 +1172,10 @@ export function createBotHandler(
       message.reply_to_message?.message_id === prompt.messageId
     ) {
       prompts.delete(actor.userId);
-      editTargets.set(actor.userId, {
-        messageId: prompt.navigation.messageId,
-        banner: prompt.navigation.banner,
-      });
-      try {
-        await prompt.run(text);
-      } finally {
-        editTargets.delete(actor.userId);
-      }
+      // A user reply is newer than the menu. Start the next screen below it
+      // rather than editing a message above the current viewport.
+      await retire(actor, prompt.navigation.messageId, prompt.messageId);
+      await prompt.run(text);
     }
   }
 

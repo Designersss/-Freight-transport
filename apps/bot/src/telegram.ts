@@ -122,6 +122,7 @@ export interface TelegramTransport {
     markup: InlineMarkup,
     banner?: boolean,
   ): Promise<boolean>;
+  deleteMessages(chatId: string, messageIds: number[]): Promise<void>;
   answerCallback(id: string, text?: string): Promise<void>;
 }
 
@@ -258,6 +259,17 @@ export function createTelegramTransport(token: string): TelegramTransport {
           )
             return false;
         }
+        throw new Error("Telegram transport unavailable");
+      }
+    },
+    async deleteMessages(chatId, messageIds) {
+      try {
+        await withTelegramSignal(
+          AbortSignal.timeout(5000),
+          (requestSignal) =>
+            api.deleteMessages(chatId, messageIds, requestSignal),
+        );
+      } catch {
         throw new Error("Telegram transport unavailable");
       }
     },

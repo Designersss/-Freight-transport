@@ -508,8 +508,13 @@ body {
 }
 
 .movaro-workspace-account {
+  display: flex;
   min-width: 0;
   flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-top: auto;
   padding: 8px;
   border-radius: var(--radius);
@@ -591,7 +596,7 @@ body {
 }
 
 .movaro-workspace-shell[data-collapsed="true"] .movaro-workspace-user-details,
-.movaro-workspace-shell[data-collapsed="true"] .movaro-workspace-user > svg {
+.movaro-workspace-shell[data-collapsed="true"] .movaro-workspace-user > :where(svg) {
   display: none;
 }
 
@@ -671,14 +676,6 @@ body {
   gap: 8px;
   padding: 16px 0;
   text-align: center;
-}
-
-.movaro-workspace-account {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
 }
 
 .movaro-workspace-popover {
