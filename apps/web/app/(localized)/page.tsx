@@ -23,6 +23,13 @@ export default async function Page() {
           </Link>
         </Button>
       </div>
+      <Link
+        href="/licenses"
+        locale={locale}
+        className="mt-6 inline-block text-muted-foreground text-xs underline underline-offset-2"
+      >
+        {messages[locale].web.dataLicenses}
+      </Link>
     </PageLayout>
   );
 }

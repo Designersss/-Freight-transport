@@ -317,10 +317,10 @@ describe("Telegram private chat handler", () => {
     expect(commands.filter((c) => c.action === "profile-update")).toEqual([
       { action: "profile-update", actor, input: { firstName: "Updated" } },
     ]);
-    expect(telegram.deleteMessages).toHaveBeenLastCalledWith(
-      actor.chatId,
-      [sent[0]?.id, prompt.id],
-    );
+    expect(telegram.deleteMessages).toHaveBeenLastCalledWith(actor.chatId, [
+      sent[0]?.id,
+      prompt.id,
+    ]);
     expect(telegram.sendMessage).toHaveBeenLastCalledWith(
       actor.chatId,
       expect.stringContaining("Изменения сохранены"),
@@ -607,10 +607,10 @@ describe("Telegram private chat handler", () => {
       },
     });
     expect(sent.at(-1)?.id).toBeGreaterThan(search.id);
-    expect(telegram.deleteMessages).toHaveBeenLastCalledWith(
-      actor.chatId,
-      [sent[0]?.id, search.id],
-    );
+    expect(telegram.deleteMessages).toHaveBeenLastCalledWith(actor.chatId, [
+      sent[0]?.id,
+      search.id,
+    ]);
     await click("Рязанская область");
     expect(commands.at(-1)).toMatchObject({
       action: "draft-update",

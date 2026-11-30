@@ -264,10 +264,8 @@ export function createTelegramTransport(token: string): TelegramTransport {
     },
     async deleteMessages(chatId, messageIds) {
       try {
-        await withTelegramSignal(
-          AbortSignal.timeout(5000),
-          (requestSignal) =>
-            api.deleteMessages(chatId, messageIds, requestSignal),
+        await withTelegramSignal(AbortSignal.timeout(5000), (requestSignal) =>
+          api.deleteMessages(chatId, messageIds, requestSignal),
         );
       } catch {
         throw new Error("Telegram transport unavailable");

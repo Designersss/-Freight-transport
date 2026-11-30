@@ -325,6 +325,10 @@ const ru = {
     title: "Управление арендой техники",
     description:
       "MOVARO — платформа для управления бизнесом по сдаче техники в аренду.",
+    dataLicenses: "Источники данных и лицензии",
+    geographySource: "Географические данные: GeoNames.",
+    geographyChanges:
+      "Данные отфильтрованы, названия адаптированы, полнота и точность не гарантируются.",
   },
   admin: {
     title: "Администрирование",
@@ -689,6 +693,10 @@ const en: typeof ru = {
     title: "Equipment rental management",
     description:
       "MOVARO is a platform for managing an equipment rental business.",
+    dataLicenses: "Data sources and licenses",
+    geographySource: "Geographic data: GeoNames.",
+    geographyChanges:
+      "Data has been filtered and names adapted. Completeness and accuracy are not guaranteed.",
   },
   admin: {
     title: "Administration",

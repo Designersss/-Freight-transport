@@ -596,7 +596,9 @@ body {
 }
 
 .movaro-workspace-shell[data-collapsed="true"] .movaro-workspace-user-details,
-.movaro-workspace-shell[data-collapsed="true"] .movaro-workspace-user > :where(svg) {
+.movaro-workspace-shell[data-collapsed="true"]
+  .movaro-workspace-user
+  > :where(svg) {
   display: none;
 }
 
