@@ -313,10 +313,11 @@ describe("Driver and equipment database foundation", () => {
     expect(assigned.outcome).toBe("saved");
 
     const ownFleet = await listOwnedEquipment(client, owner);
-    expect(ownFleet).toMatchObject({
-      outcome: "found",
-      items: [{ id }],
-    });
+    expect(ownFleet.outcome).toBe("found");
+    if (ownFleet.outcome !== "found") throw new Error("Fleet read failed");
+    expect(ownFleet.items.map((item) => item.id).sort()).toEqual(
+      [id, duplicate.equipment.id].sort(),
+    );
     const foreignFleet = await listOwnedEquipment(client, foreign);
     expect(foreignFleet).toMatchObject({ outcome: "found", items: [] });
     const ownDrivers = await listOwnedDrivers(client, owner);

@@ -704,7 +704,6 @@
                         "maxLength": 120
                       },
                       "registrationNumber": {
-                        "nullable": true,
                         "type": "string",
                         "maxLength": 40
                       }
@@ -741,7 +740,6 @@
                         "maxLength": 120
                       },
                       "registrationNumber": {
-                        "nullable": true,
                         "type": "string",
                         "maxLength": 40
                       }
@@ -1097,8 +1095,8 @@
                                 "type": "string"
                               },
                               "registrationNumber": {
-                                "nullable": true,
-                                "type": "string"
+                                "type": "string",
+                                "maxLength": 40
                               },
                               "status": {
                                 "type": "string",
@@ -1428,8 +1426,8 @@
                               "type": "string"
                             },
                             "registrationNumber": {
-                              "nullable": true,
-                              "type": "string"
+                              "type": "string",
+                              "maxLength": 40
                             },
                             "status": {
                               "type": "string",
@@ -1704,8 +1702,8 @@
                                     "type": "string"
                                   },
                                   "registrationNumber": {
-                                    "nullable": true,
-                                    "type": "string"
+                                    "type": "string",
+                                    "maxLength": 40
                                   },
                                   "status": {
                                     "type": "string",

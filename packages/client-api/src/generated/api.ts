@@ -210,11 +210,8 @@ export type ExecuteFleetCommandBody = {
   brand: string;
   /** @maxLength 120 */
   model: string;
-  /**
-     * @maxLength 40
-     * @nullable
-     */
-  registrationNumber: string | null;
+  /** @maxLength 40 */
+  registrationNumber: string;
 } | {
   action: 'equipment-update';
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
@@ -223,11 +220,8 @@ export type ExecuteFleetCommandBody = {
   brand: string;
   /** @maxLength 120 */
   model: string;
-  /**
-     * @maxLength 40
-     * @nullable
-     */
-  registrationNumber: string | null;
+  /** @maxLength 40 */
+  registrationNumber: string;
 } | {
   action: 'equipment-status';
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
@@ -321,8 +315,8 @@ export type ExecuteFleetCommand200 = {
   id: string;
   brand: string;
   model: string;
-  /** @nullable */
-  registrationNumber: string | null;
+  /** @maxLength 40 */
+  registrationNumber: string;
   status: 'ACTIVE' | 'MAINTENANCE' | 'ARCHIVED';
   category: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
@@ -411,8 +405,8 @@ export type ExecuteFleetCommand200 = {
   id: string;
   brand: string;
   model: string;
-  /** @nullable */
-  registrationNumber: string | null;
+  /** @maxLength 40 */
+  registrationNumber: string;
   status: 'ACTIVE' | 'MAINTENANCE' | 'ARCHIVED';
   category: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
@@ -495,8 +489,8 @@ export type ExecuteFleetCommand200 = {
   id: string;
   brand: string;
   model: string;
-  /** @nullable */
-  registrationNumber: string | null;
+  /** @maxLength 40 */
+  registrationNumber: string;
   status: 'ACTIVE' | 'MAINTENANCE' | 'ARCHIVED';
   category: {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
