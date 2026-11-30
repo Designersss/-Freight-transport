@@ -1137,7 +1137,8 @@ body {
   color: var(--muted-foreground);
 }
 
-.movaro-workspace-tabs [aria-pressed="true"] {
+.movaro-workspace-tabs [aria-pressed="true"],
+.movaro-workspace-tabs [aria-current="page"] {
   border-bottom-color: var(--primary);
   color: var(--foreground);
 }

@@ -186,22 +186,29 @@ export const fleetInvitationJoinedOutput = z.strictObject({
   companyId: id,
 });
 
+export const fleetEquipmentListOutput = ownedPage(equipment);
+export const fleetEquipmentReadOutput = z.strictObject({
+  outcome: z.literal("found"),
+  equipment: equipment.extend({
+    companyStatus,
+    drivers: page(membership),
+  }),
+});
+export const fleetEquipmentCreatedOutput = z.strictObject({
+  outcome: z.literal("saved"),
+  equipmentId: id,
+});
+
 export const fleetCommandOutput = z.union([
-  ownedPage(equipment),
+  fleetEquipmentListOutput,
   fleetDriverListOutput,
   fleetInvitationListOutput,
   page(z.strictObject({ company, joinedAt: date })).extend({
     outcome: z.literal("found"),
   }),
-  z.strictObject({
-    outcome: z.literal("found"),
-    equipment: equipment.extend({
-      companyStatus,
-      drivers: page(membership),
-    }),
-  }),
+  fleetEquipmentReadOutput,
   fleetDriverReadOutput,
-  z.strictObject({ outcome: z.literal("saved"), equipmentId: id }),
+  fleetEquipmentCreatedOutput,
   z.strictObject({ outcome: z.literal("saved"), hourlyRate: rate }),
   z.strictObject({ outcome: z.enum(["saved", "revoked"]) }),
   fleetInvitationJoinedOutput,

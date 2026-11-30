@@ -43,6 +43,8 @@ export function WebHeader({
     (pathname === "/dashboard" ||
       pathname === "/account" ||
       pathname === "/company" ||
+      pathname === "/equipment" ||
+      pathname.startsWith("/equipment/") ||
       pathname === "/drivers" ||
       pathname.startsWith("/drivers/") ||
       pathname === "/join-company")

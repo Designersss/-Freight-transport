@@ -2,6 +2,8 @@ import {
   ArrowLeft,
   Building2,
   CalendarDays,
+  Check,
+  ChevronDown,
   ChartNoAxesColumn,
   ClipboardList,
   Inbox,
@@ -14,6 +16,8 @@ import {
 const icons = {
   back: ArrowLeft,
   calendar: CalendarDays,
+  check: Check,
+  chevronDown: ChevronDown,
   chart: ChartNoAxesColumn,
   company: Building2,
   equipment: Truck,
