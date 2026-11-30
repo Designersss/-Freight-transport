@@ -344,3 +344,15 @@ model Locality {
   @@index([regionId, active, name], map: "localities_region_active_name_idx")
   @@map("localities")
 }
+
+// Platform-wide equipment types, not individual company machines.
+model EquipmentCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  nameRu    String   @map("name_ru") @db.VarChar(120)
+  nameEn    String   @map("name_en") @db.VarChar(120)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("equipment_categories")
+}
