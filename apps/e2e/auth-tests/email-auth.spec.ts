@@ -584,7 +584,9 @@ test("owner creates a company and updates its own settings", async ({
   await expect(page).toHaveURL("/dashboard");
   await page.getByRole("link", { name: "Моя компания" }).click();
   await expect(page).toHaveURL("/company");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Моя компания");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Моя компания",
+  );
   const name = page.getByLabel("Название компании");
   await expect(name).toHaveValue("Synthetic company");
   const initial = await page.request.get("/api/auth/company");
@@ -606,7 +608,9 @@ test("owner creates a company and updates its own settings", async ({
     "Настройки компании сохранены.",
   );
   await expect(
-    page.locator(".movaro-workspace-identity").getByText("Updated synthetic company"),
+    page
+      .locator(".movaro-workspace-identity")
+      .getByText("Updated synthetic company"),
   ).toBeVisible();
   await page.reload();
   await expect(name).toHaveValue("Updated synthetic company");
@@ -617,5 +621,7 @@ test("owner creates a company and updates its own settings", async ({
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page).toHaveURL("/company");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("My company");
-  await expect(page.getByLabel("Company name")).toHaveValue("Updated synthetic company");
+  await expect(page.getByLabel("Company name")).toHaveValue(
+    "Updated synthetic company",
+  );
 });

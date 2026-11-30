@@ -23,7 +23,10 @@ export const readWorkspaceCompany = cache(async (): Promise<CompanyAccess> => {
     if (response.status === 404) return { kind: "missing" };
     if (response.status === 429) return { kind: "limited" };
     if (!response.ok) return { kind: "unavailable" };
-    return { kind: "allowed", company: ownedCompany.parse(await response.json()) };
+    return {
+      kind: "allowed",
+      company: ownedCompany.parse(await response.json()),
+    };
   } catch {
     return { kind: "unavailable" };
   }

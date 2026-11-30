@@ -34,9 +34,11 @@ const sections = {
 export function cabinetSections(locale: Locale, role: Profile["role"]) {
   const t = messages[locale].workspace;
   const items: readonly Item[] = sections[role];
-  return items.map(([key, icon, href]): WorkspaceSection => ({
-    label: t[key],
-    icon,
-    ...(href ? { href } : {}),
-  }));
+  return items.map(
+    ([key, icon, href]): WorkspaceSection => ({
+      label: t[key],
+      icon,
+      ...(href ? { href } : {}),
+    }),
+  );
 }

@@ -46,7 +46,9 @@ export default async function Layout({ children }: { children: ReactNode }) {
       initialCollapsed={
         browserCookies.get(workspaceSidebarCookie)?.value === "collapsed"
       }
-      workspaceName={company?.kind === "allowed" ? company.company.name : roleLabel}
+      workspaceName={
+        company?.kind === "allowed" ? company.company.name : roleLabel
+      }
       userName={`${profile.firstName} ${profile.lastName}`}
       initials={initials}
       roleLabel={roleLabel}

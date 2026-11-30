@@ -89,7 +89,10 @@ export function CompanySettings({
         headers: { "content-type": "application/json" },
         cache: "no-store",
         redirect: "error",
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(25000),
+        ]),
         body: JSON.stringify(parsed.data),
       });
       if (controller.signal.aborted) return;
@@ -143,7 +146,9 @@ export function CompanySettings({
       <CardHeader>
         <h2 className="font-semibold">{t.companyDetails}</h2>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground text-xs">{t.companyStatus}</span>
+          <span className="text-muted-foreground text-xs">
+            {t.companyStatus}
+          </span>
           <Badge variant={blocked ? "destructive" : "secondary"}>
             {blocked ? t.companyBlocked : t.companyActive}
           </Badge>
