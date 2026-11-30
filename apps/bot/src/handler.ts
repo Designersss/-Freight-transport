@@ -60,7 +60,7 @@ type Prompt =
   | {
       kind: "contact";
       since: number;
-      target?: EditTarget;
+      messageIds: number[];
       run: (message: PrivateMessage) => Promise<void>;
     };
 type LivePrompt = Prompt & { expiresAt: number };
@@ -170,7 +170,7 @@ export function createBotHandler(
   ) {
     const m = messages[locale];
     const since = Math.floor(Date.now() / 1000);
-    await telegram.sendMessage(actor.chatId, m.share, {
+    const messageId = await telegram.sendMessage(actor.chatId, m.share, {
       keyboard: [[{ text: m.contact, request_contact: true }]],
       resize_keyboard: true,
       one_time_keyboard: true,
@@ -179,7 +179,7 @@ export function createBotHandler(
     remember(actor, {
       kind: "contact",
       since,
-      ...(target ? { target } : {}),
+      messageIds: target ? [target.messageId, messageId] : [messageId],
       run,
     });
   }
@@ -662,7 +662,7 @@ export function createBotHandler(
         },
         draftIdResult,
       );
-      await telegram.sendMessage(actor.chatId, messages[locale].startAgain, {
+      await telegram.sendMessage(actor.chatId, messages[locale].contactClosed, {
         remove_keyboard: true,
       });
       const draft = id ? await read(actor, id) : await find(actor);
@@ -1071,7 +1071,7 @@ export function createBotHandler(
       );
       await telegram.sendMessage(
         actor.chatId,
-        messages[claim.locale].startAgain,
+        messages[claim.locale].contactClosed,
         {
           remove_keyboard: true,
         },
@@ -1137,6 +1137,11 @@ export function createBotHandler(
         await retire(actor, previous.messageId);
       } else if (previous?.kind === "text") {
         await retire(actor, previous.navigation.messageId, previous.messageId);
+      } else if (previous?.kind === "contact") {
+        await retire(actor, ...previous.messageIds);
+        await telegram.sendMessage(actor.chatId, messages[locale].contactClosed, {
+          remove_keyboard: true,
+        });
       }
       if (text === "/web") {
         const draft = await find(actor);
@@ -1159,12 +1164,10 @@ export function createBotHandler(
       message.date >= prompt.since
     ) {
       prompts.delete(actor.userId);
-      if (prompt.target) editTargets.set(actor.userId, prompt.target);
-      try {
-        await prompt.run(incoming);
-      } finally {
-        editTargets.delete(actor.userId);
-      }
+      // A contact reply is also newer than the menu. Retire only tracked
+      // bot messages and open the next screen below the user's reply.
+      await retire(actor, ...prompt.messageIds);
+      await prompt.run(incoming);
     } else if (
       prompt.kind === "text" &&
       text &&

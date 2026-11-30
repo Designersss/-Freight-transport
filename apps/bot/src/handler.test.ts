@@ -83,6 +83,23 @@ function fixture(
             : null,
         );
       }
+      if (command.action === "draft-begin-bot") {
+        current = {
+          id: requestId,
+          channel: "bot",
+          locale: "ru",
+          revision: 0,
+          expiresAt: new Date(Date.now() + 300000).toISOString(),
+          firstName: command.names.firstName,
+          lastName: command.names.lastName ?? null,
+          role: null,
+          birthDate: null,
+          companyName: null,
+          regionIds: [],
+          username: null,
+        };
+        return schema.parse(current.id);
+      }
       if (command.action === "draft-complete") {
         role = current?.role ?? role;
         current = undefined;
@@ -222,6 +239,62 @@ describe("Telegram private chat handler", () => {
       expect(click("➕ Создать аккаунт")).toBeDefined();
     });
   }
+
+  it("opens registration below the contact reply and retires old bot messages", async () => {
+    const { handle, sent, commands, telegram } = fixture();
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: "/start" },
+    });
+    const welcome = sent[0];
+    const markup = welcome?.markup;
+    if (!welcome || !markup || !("inline_keyboard" in markup))
+      throw new Error("Expected welcome");
+    const register = markup.inline_keyboard
+      .flat()
+      .find((button) => button.text === "➕ Создать аккаунт");
+    if (!register || !("callback_data" in register))
+      throw new Error("Expected register callback");
+    await handle({
+      update_id: 2,
+      callback_query: {
+        id: "register",
+        from: user,
+        message: { ...message(), message_id: welcome.id },
+        data: register.callback_data,
+      },
+    });
+    const contactPrompt = sent.at(-1);
+    if (!contactPrompt) throw new Error("Expected contact prompt");
+    expect(contactPrompt.markup).toHaveProperty("keyboard");
+    const contactReply = {
+      ...message(),
+      message_id: 200,
+      from: { ...user, last_name: "User" },
+      contact: { user_id: user.id, phone_number: "+12025550123" },
+    };
+    await handle({ update_id: 3, message: contactReply });
+    await handle({ update_id: 4, message: contactReply });
+    expect(telegram.deleteMessages).toHaveBeenLastCalledWith(actor.chatId, [
+      welcome.id,
+      contactPrompt.id,
+    ]);
+    expect(telegram.editScreen).not.toHaveBeenCalled();
+    expect(telegram.sendMessage).toHaveBeenCalledWith(
+      actor.chatId,
+      "Запрос контакта завершён.",
+      { remove_keyboard: true },
+    );
+    expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.stringContaining("Выберите роль"),
+      expect.anything(),
+      false,
+    );
+    expect(sent.at(-1)?.id).toBeGreaterThan(contactPrompt.id);
+    expect(commands.filter((command) => command.action === "draft-begin-bot"))
+      .toHaveLength(1);
+  });
 
   it.each(["COMPANY_OWNER", "DISPATCHER", "DRIVER"] as const)(
     "shows only available sections for %s",
