@@ -15,6 +15,10 @@ import {
   TableRow,
 } from "@freight/ui";
 import type { z } from "zod";
+import {
+  DriverAssignmentAction,
+  DriverRateAction,
+} from "./driver-fleet-actions";
 import { EndDriverMembership } from "./end-driver-membership";
 
 type Driver = z.infer<typeof fleetDriverReadOutput>["driver"];
@@ -28,6 +32,8 @@ export function DriverDetails({
 }) {
   const t = messages[locale].workspace;
   const profile = driver.driver;
+  const canEdit = driver.endedAt === null && driver.company.status === "ACTIVE";
+  const canAssign = canEdit && profile.status === "ACTIVE";
   const initials = (
     (Array.from(profile.firstName)[0] ?? "") +
     (Array.from(profile.lastName)[0] ?? "")
@@ -110,7 +116,16 @@ export function DriverDetails({
         </CardContent>
       </Card>
       <section className="flex min-w-0 flex-col gap-3">
-        <h2 className="font-semibold text-base">{t.driverEquipment}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-semibold text-base">{t.driverEquipment}</h2>
+          {canAssign && (
+            <DriverAssignmentAction
+              locale={locale}
+              driverUserId={driver.driverUserId}
+              assignedIds={driver.equipment.map((item) => item.id)}
+            />
+          )}
+        </div>
         <div className="min-w-0">
           {driver.equipment.length === 0 ? (
             <p className="text-muted-foreground">{t.driverEquipmentEmpty}</p>
@@ -122,6 +137,7 @@ export function DriverDetails({
                   <TableHead>{t.driverCategory}</TableHead>
                   <TableHead>{t.driverRegistrationNumber}</TableHead>
                   <TableHead>{t.driverStatus}</TableHead>
+                  {canEdit && <TableHead />}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -144,6 +160,16 @@ export function DriverDetails({
                         {equipmentStatus[item.status]}
                       </Badge>
                     </TableCell>
+                    {canEdit && (
+                      <TableCell className="text-right">
+                        <DriverAssignmentAction
+                          locale={locale}
+                          driverUserId={driver.driverUserId}
+                          equipmentId={item.id}
+                          assignedIds={[]}
+                        />
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -153,7 +179,19 @@ export function DriverDetails({
       </section>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <section className="flex min-w-0 flex-col gap-3">
-          <h2 className="font-semibold text-base">{t.driverRates}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-semibold text-base">{t.driverRates}</h2>
+            {canAssign && (
+              <DriverRateAction
+                locale={locale}
+                driverUserId={driver.driverUserId}
+                rates={driver.rates.map(({ category, hourlyRate }) => ({
+                  categoryId: category.id,
+                  hourlyRate,
+                }))}
+              />
+            )}
+          </div>
           <div className="min-w-0">
             {driver.rates.length === 0 ? (
               <p className="text-muted-foreground">{t.driverRatesEmpty}</p>
