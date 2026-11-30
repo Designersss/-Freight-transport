@@ -23,6 +23,8 @@ const paths = new Set([
   "username",
   "username/settings",
   "sessions",
+  "geography/search",
+  "equipment-categories/search",
 ]);
 const maxBody = 16_384;
 const maxPhotoBody = 2 * 1024 * 1024;

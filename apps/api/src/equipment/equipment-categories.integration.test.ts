@@ -75,9 +75,9 @@ describe("Equipment category database constraints", () => {
       outcome: "saved",
       category: { id, active: false },
     });
-    expect((await listEquipmentCategories(client, true, `${prefix} техника_`)).items).toEqual(
-      [],
-    );
+    expect(
+      (await listEquipmentCategories(client, true, `${prefix} техника_`)).items,
+    ).toEqual([]);
     expect(
       (await listEquipmentCategories(client, false, `${prefix} equipment`))
         .items,
@@ -91,9 +91,9 @@ describe("Equipment category database constraints", () => {
       outcome: "saved",
       category: { id, active: false, nameRu: `${prefix} Новая техника` },
     });
-    expect(await setEquipmentCategoryActive(client, randomUUID(), true)).toEqual(
-      { outcome: "not-found" },
-    );
+    expect(
+      await setEquipmentCategoryActive(client, randomUUID(), true),
+    ).toEqual({ outcome: "not-found" });
   });
 
   it("maps concurrent duplicate creates to a conflict", async () => {

@@ -1,0 +1,36 @@
+name: One-time equipment API generation
+
+on:
+  push:
+    branches: [feat/rd-05-companies-directories]
+    paths: [.github/workflows/equipment-generate.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    if: github.repository == 'Designersss/-Freight-transport'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global pnpm@10.34.8
+      - run: pnpm install --frozen-lockfile
+      - name: Format and generate
+        run: |
+          pnpm exec biome check --write packages/auth/src/contracts.ts packages/auth/src/runtime.ts packages/auth/src/mail-rate-limit.ts apps/api/src/auth/auth.module.ts apps/api/src/database/database.service.ts apps/api/src/openapi/auth-paths.ts apps/api/src/openapi/auth-paths.test.ts apps/admin/lib/admin-proxy.ts apps/web/lib/auth-proxy.ts apps/api/src/equipment/equipment-categories.integration.test.ts scripts/auth-compat/cabinet-access.test.mjs packages/auth/src/equipment-directory.ts packages/auth/src/equipment-http.ts
+          pnpm api:generate
+          pnpm lint
+          pnpm typecheck
+      - name: Commit only formatting and generated API
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- packages/auth/src/contracts.ts packages/auth/src/runtime.ts packages/auth/src/mail-rate-limit.ts apps/api/src/auth/auth.module.ts apps/api/src/database/database.service.ts apps/api/src/openapi/auth-paths.ts apps/api/src/openapi/auth-paths.test.ts apps/admin/lib/admin-proxy.ts apps/web/lib/auth-proxy.ts apps/api/src/equipment/equipment-categories.integration.test.ts scripts/auth-compat/cabinet-access.test.mjs packages/auth/src/equipment-directory.ts packages/auth/src/equipment-http.ts packages/client-api/openapi.json packages/client-api/src/generated
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "chore: generate equipment API contract and client"
+          git push origin HEAD:refs/heads/feat/rd-05-companies-directories

@@ -56,10 +56,25 @@ createEquipmentCategory, renameEquipmentCategory, setEquipmentCategoryActive.
 Имена нормализуются, управляющие символы запрещены. Переименование и
 изменение активности разделены, чтобы не перезаписать другое поле.
 P2002 -> conflict, P2025 -> not-found, прочие ошибки не скрываются.
-Права проверяются будущим серверным HTTP-слоем, операции пока не доступны
-клиентам. Сохранены тесты ограничений, добавлены smoke seed, поиск,
-выключение и конфликт конкурентного создания. Следующий срез — admin
-session и HTTP/OpenAPI/Orval, затем UI.
+Права проверяются серверным HTTP-слоем. Сохранены тесты ограничений, добавлены smoke seed, поиск,
+выключение и конфликт конкурентного создания. Следующий срез — UI после проверки HTTP/OpenAPI/Orval.
 Источники по схеме: https://www.postgresql.org/docs/17/ddl-constraints.html ,
 https://www.prisma.io/docs/orm/v6/reference/prisma-schema-reference ,
 https://www.prisma.io/docs/orm/v6/reference/database-features .
+
+## HTTP API
+
+POST /api/v1/auth/equipment-categories/search: активные категории,
+только действующая публичная сессия; query/offset. POST
+/api/v1/auth/admin/equipment-categories: search/create/rename/set-active,
+только действующая отдельная admin-сессия и Admin Origin. Нет удаления,
+произвольных полей или доступа к неактивным категориям через публичный API.
+Два независимых admission budget: admin 60/IP и 120 глобально в минуту,
+public 120/IP и 1200 глобально в минуту (начальные значения). Конфликт
+имени 409 CATEGORY_CONFLICT, неизвестный ID 404, ошибка БД 503.
+Прокси Web/Admin разрешают только конкретные новые маршруты; исправлен
+также отсутствовавший allowlist geography/search. Существующий
+DatabaseService передаётся в runtime без новой БД/зависимостей.
+Проверки авторизации расширены в cabinet-access.test.mjs. Полный CI и
+реальная БД ещё не проверены; конкурентный отзыв admin-сессии между
+проверкой и записью остаётся обычным окном in-flight запроса.

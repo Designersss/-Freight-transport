@@ -221,6 +221,27 @@ export function reserveGeographyRequest(
   );
 }
 
+
+export function reserveEquipmentRequest(
+  pool: Pool,
+  secret: string,
+  ip: string | null,
+  admin: boolean,
+): Promise<number | null> {
+  const digest = createHmac("sha256", secret)
+    .update(rateLimitClient(ip))
+    .digest("hex");
+  const scope = admin ? "equipment-admin" : "equipment-public";
+  return reserveBuckets(
+    pool,
+    [
+      { key: `${scope}:global`, seconds: 60, max: admin ? 120 : 1200 },
+      { key: `${scope}:ip:${digest}`, seconds: 60, max: admin ? 60 : 120 },
+    ],
+    scope,
+  );
+}
+
 async function reserveBuckets(
   pool: Pool,
   buckets: Bucket[],
@@ -231,7 +252,9 @@ async function reserveBuckets(
     | "telegram"
     | "email-change"
     | "registration"
-    | "geography",
+    | "geography"
+    | "equipment-admin"
+    | "equipment-public",
 ): Promise<number | null> {
   const client = await pool.connect();
   try {
@@ -262,7 +285,7 @@ async function reserveBuckets(
     }
     // Global buckets serialize admitted requests, and expired state is bounded.
     await client.query(
-      "DELETE FROM auth_mail_rate_limits WHERE expires_at <= now() AND CASE WHEN key LIKE 'username:%' THEN 'username' WHEN key LIKE 'photo:%' THEN 'photo' WHEN key LIKE 'telegram:%' THEN 'telegram' WHEN key LIKE 'email-change:%' THEN 'email-change' WHEN key LIKE 'registration:%' THEN 'registration' WHEN key LIKE 'geography:%' THEN 'geography' ELSE 'mail' END = $1",
+      "DELETE FROM auth_mail_rate_limits WHERE expires_at <= now() AND CASE WHEN key LIKE 'username:%' THEN 'username' WHEN key LIKE 'photo:%' THEN 'photo' WHEN key LIKE 'telegram:%' THEN 'telegram' WHEN key LIKE 'email-change:%' THEN 'email-change' WHEN key LIKE 'registration:%' THEN 'registration' WHEN key LIKE 'geography:%' THEN 'geography' WHEN key LIKE 'equipment-admin:%' THEN 'equipment-admin' WHEN key LIKE 'equipment-public:%' THEN 'equipment-public' ELSE 'mail' END = $1",
       [scope],
     );
     await client.query("COMMIT");

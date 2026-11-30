@@ -284,3 +284,52 @@ export const geographySearchOutput = z.object({
     .max(200),
   hasMore: z.boolean(),
 });
+
+export const equipmentCategorySearchInput = z.strictObject({
+  query: geographySearchInput.shape.query.refine((value) => value.length <= 100),
+  offset: geographySearchInput.shape.offset,
+});
+
+const equipmentCategoryName = z
+  .string()
+  .max(120)
+  .refine((value) => value.length <= 120 && !!value.trim() && !/\p{Cc}/u.test(value));
+
+const equipmentCategoryNames = z.strictObject({
+  nameRu: equipmentCategoryName,
+  nameEn: equipmentCategoryName,
+});
+
+export const equipmentCategoryAdminInput = z.discriminatedUnion("action", [
+  equipmentCategorySearchInput.extend({ action: z.literal("search") }),
+  equipmentCategoryNames.extend({ action: z.literal("create") }),
+  equipmentCategoryNames.extend({
+    action: z.literal("rename"),
+    id: z.uuid(),
+  }),
+  z.strictObject({
+    action: z.literal("set-active"),
+    id: z.uuid(),
+    active: z.boolean(),
+  }),
+]);
+
+export const equipmentCategoryOutput = z.strictObject({
+  id: z.uuid(),
+  nameRu: z.string(),
+  nameEn: z.string(),
+  active: z.boolean(),
+});
+
+export const equipmentCategoryPage = z.strictObject({
+  items: z.array(equipmentCategoryOutput).max(100),
+  hasMore: z.boolean(),
+});
+
+export const equipmentCategoryAdminOutput = z.discriminatedUnion("outcome", [
+  equipmentCategoryPage.extend({ outcome: z.literal("page") }),
+  z.strictObject({
+    outcome: z.literal("saved"),
+    category: equipmentCategoryOutput,
+  }),
+]);

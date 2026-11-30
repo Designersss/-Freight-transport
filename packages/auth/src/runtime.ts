@@ -8,6 +8,8 @@ import { type AuthConfig, parseAuthConfig, telegramEnabled } from "./config.js";
 import { authBodies as bodies } from "./contracts.js";
 import { handleDeactivation } from "./deactivation-http.js";
 import { handleEmailChange } from "./email-change-http.js";
+import type { EquipmentDirectory } from "./equipment-directory.js";
+import { handleEquipmentDirectory } from "./equipment-http.js";
 import { handleGeographySearch } from "./geography-http.js";
 import type { GeographyReader } from "./geography-reader.js";
 import { reserveMailRequest } from "./mail-rate-limit.js";
@@ -37,6 +39,7 @@ export {
   type StorageConfig,
 } from "@freight/storage";
 export { type AuthConfig, parseAuthConfig } from "./config.js";
+export type { EquipmentDirectory } from "./equipment-directory.js";
 export type { GeographyReader } from "./geography-reader.js";
 
 export interface AuthHttpRuntime {
@@ -58,6 +61,7 @@ export function createAuthHttpRuntime(
   databaseUrl: string,
   storageConfig?: StorageConfig,
   geography?: GeographyReader,
+  equipment?: EquipmentDirectory,
 ): AuthHttpRuntime {
   const pool = new Pool({
     connectionString: databaseUrl,
@@ -83,6 +87,16 @@ export function createAuthHttpRuntime(
         return failure(404, "NOT_FOUND");
       }
       const path = url.pathname.slice(AUTH_BASE_PATH.length);
+      if (path === "/admin/equipment-categories")
+        return admin
+          ? equipment
+            ? handleEquipmentDirectory(request, config, admin, pool, equipment, true)
+            : failure(503, "AUTH_REQUEST_FAILED")
+          : failure(404, "NOT_FOUND");
+      if (path === "/equipment-categories/search")
+        return equipment
+          ? handleEquipmentDirectory(request, config, auth, pool, equipment, false)
+          : failure(503, "AUTH_REQUEST_FAILED");
       if (path.startsWith("/admin/"))
         return admin
           ? handleAdminAuth(request, config, admin, pool)

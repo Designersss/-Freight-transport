@@ -31,6 +31,24 @@ describe("Auth OpenAPI contract", () => {
     expect(search?.responses[429]).toBeDefined();
   });
 
+  it("separates active category search from administrator mutations", () => {
+    const { paths } = document();
+    const search = paths["/api/v1/auth/equipment-categories/search"]?.post;
+    const manage = paths["/api/v1/auth/admin/equipment-categories"]?.post;
+    expect(search?.security).toEqual([
+      { publicSession: [] },
+      { publicSecureSession: [] },
+    ]);
+    expect(manage?.security).toEqual([
+      { adminSession: [] },
+      { adminSecureSession: [] },
+    ]);
+    expect(JSON.stringify(manage?.requestBody)).toContain("set-active");
+    expect(JSON.stringify(search?.requestBody)).not.toContain("activeOnly");
+    expect(manage?.responses[409]).toBeDefined();
+    expect(paths["/api/v1/auth/admin/equipment-categories"]?.delete).toBeUndefined();
+  });
+
   it("publishes only public DTOs and separates admin and browser operations", () => {
     const { paths } = document();
     const complete = paths["/api/v1/auth/registration/email/complete"]?.post;

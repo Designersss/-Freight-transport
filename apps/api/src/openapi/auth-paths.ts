@@ -6,6 +6,10 @@ import {
   emailChangeInput,
   emailChangeResponse,
   emailChangeTokenInput,
+  equipmentCategoryAdminInput,
+  equipmentCategoryAdminOutput,
+  equipmentCategoryPage,
+  equipmentCategorySearchInput,
   geographySearchInput,
   geographySearchOutput,
   profileLocaleInput,
@@ -207,6 +211,27 @@ export function addAuthPaths(document: OpenAPIObject): void {
     item[method] = value;
     document.paths[full] = item;
   };
+  add(
+    "/equipment-categories/search",
+    "post",
+    operation("searchEquipmentCategories", "Search active equipment categories", {
+      body: equipmentCategorySearchInput,
+      output: equipmentCategoryPage,
+      access: "public",
+      statuses: [400, 401, 403, 429, 503],
+    }),
+  );
+  add(
+    "/admin/equipment-categories",
+    "post",
+    operation("manageEquipmentCategories", "Manage global equipment categories", {
+      body: equipmentCategoryAdminInput,
+      output: equipmentCategoryAdminOutput,
+      access: "admin",
+      statuses: [400, 401, 403, 404, 409, 429, 503],
+      description: "Admin session and Origin required. Search includes disabled categories. Creation conflicts return 409; no delete operation.",
+    }),
+  );
   add(
     "/geography/search",
     "post",
