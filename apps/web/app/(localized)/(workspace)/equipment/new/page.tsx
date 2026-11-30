@@ -1,5 +1,11 @@
 import { isLocale, messages } from "@freight/i18n";
-import { Alert, AlertDescription, Button, PageLayout, WorkspaceIcon } from "@freight/ui";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  PageLayout,
+  WorkspaceIcon,
+} from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";

@@ -73,7 +73,9 @@ export function EquipmentStatusActions({
         return;
       }
       if (!response.ok) {
-        setError(response.status === 429 ? auth.limited : t.equipmentStatusFailed);
+        setError(
+          response.status === 429 ? auth.limited : t.equipmentStatusFailed,
+        );
         router.refresh();
         return;
       }

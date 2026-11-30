@@ -30,7 +30,12 @@ import { requestFleet } from "../../lib/fleet-request";
 
 type Equipment = z.infer<typeof fleetEquipmentReadOutput>["equipment"];
 type Category = z.infer<typeof equipmentCategoryPage>["items"][number];
-type Values = { categoryId: string; brand: string; model: string; registrationNumber: string };
+type Values = {
+  categoryId: string;
+  brand: string;
+  model: string;
+  registrationNumber: string;
+};
 const savedOutput = z.strictObject({ outcome: z.literal("saved") });
 
 async function readCategories(signal: AbortSignal) {
@@ -50,7 +55,8 @@ async function readCategories(signal: AbortSignal) {
     items.push(...page.items.filter((item) => item.active));
     if (!page.hasMore) return items;
     offset += page.items.length;
-    if (!page.items.length || offset > 10000) throw new Error("Invalid category page");
+    if (!page.items.length || offset > 10000)
+      throw new Error("Invalid category page");
   }
 }
 
@@ -71,10 +77,15 @@ function CategoryPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ attempt: number; items: Category[] | null } | null>(null);
+  const [result, setResult] = useState<{
+    attempt: number;
+    items: Category[] | null;
+  } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    void readCategories(AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]))
+    void readCategories(
+      AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
+    )
       .then((items) => {
         if (!controller.signal.aborted) setResult({ attempt, items });
       })
@@ -84,11 +95,20 @@ function CategoryPicker({
     return () => controller.abort();
   }, [attempt]);
   const current = result?.attempt === attempt ? result : null;
-  const name = (item: Category) => locale === "ru" ? item.nameRu : item.nameEn;
+  const name = (item: Category) =>
+    locale === "ru" ? item.nameRu : item.nameEn;
   const selected = current?.items?.find((item) => item.id === value);
-  const filtered = current?.items?.filter((item) => name(item).toLowerCase().includes(query.trim().toLowerCase()));
+  const filtered = current?.items?.filter((item) =>
+    name(item).toLowerCase().includes(query.trim().toLowerCase()),
+  );
   return (
-    <Popover open={open} onOpenChange={(next) => { setOpen(next); setQuery(""); }}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setQuery("");
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           id="equipment-category"
@@ -98,11 +118,16 @@ function CategoryPicker({
           aria-describedby={invalid ? "equipment-category-error" : undefined}
           disabled={disabled}
         >
-          <span className="truncate">{selected ? name(selected) : t.equipmentCategoryChoose}</span>
+          <span className="truncate">
+            {selected ? name(selected) : t.equipmentCategoryChoose}
+          </span>
           <WorkspaceIcon name="chevronDown" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)]" aria-label={t.equipmentCategory}>
+      <PopoverContent
+        className="w-[var(--radix-popover-trigger-width)]"
+        aria-label={t.equipmentCategory}
+      >
         <div className="flex flex-col gap-2">
           <Input
             aria-label={t.equipmentCategorySearch}
@@ -116,20 +141,29 @@ function CategoryPicker({
           ) : !current.items ? (
             <>
               <p role="alert">{t.equipmentCategoryFailed}</p>
-              <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>
+              <Button
+                variant="outline"
+                onClick={() => setAttempt((n) => n + 1)}
+              >
                 {messages[locale].auth.retry}
               </Button>
             </>
           ) : (
             <div className="max-h-56 overflow-y-auto">
-              {filtered?.length === 0 && <p role="status">{t.equipmentCategoryEmpty}</p>}
+              {filtered?.length === 0 && (
+                <p role="status">{t.equipmentCategoryEmpty}</p>
+              )}
               {filtered?.map((item) => (
                 <Button
                   key={item.id}
                   variant="ghost"
                   className="h-auto min-h-9 w-full justify-between whitespace-normal text-left"
                   aria-pressed={item.id === value}
-                  onClick={() => { onChange(item.id); setOpen(false); setQuery(""); }}
+                  onClick={() => {
+                    onChange(item.id);
+                    setOpen(false);
+                    setQuery("");
+                  }}
                 >
                   {name(item)}
                   {item.id === value && <WorkspaceIcon name="check" />}
@@ -184,12 +218,21 @@ export function EquipmentForm({
     const parsed = fleetCommandInput.safeParse(
       equipment
         ? { action: "equipment-update", equipmentId: equipment.id, ...details }
-        : { action: "equipment-create", categoryId: values.categoryId, ...details },
+        : {
+            action: "equipment-create",
+            categoryId: values.categoryId,
+            ...details,
+          },
     );
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         const field = issue.path[0];
-        if (field === "brand" || field === "model" || field === "categoryId" || field === "registrationNumber") {
+        if (
+          field === "brand" ||
+          field === "model" ||
+          field === "categoryId" ||
+          field === "registrationNumber"
+        ) {
           setFieldError(field, { message: t.equipmentInvalid });
         }
       }
@@ -203,7 +246,9 @@ export function EquipmentForm({
         return;
       }
       if (!response.ok) {
-        setError(response.status === 429 ? auth.limited : t.equipmentSaveFailed);
+        setError(
+          response.status === 429 ? auth.limited : t.equipmentSaveFailed,
+        );
         return;
       }
       const raw: unknown = await response.json();
@@ -227,7 +272,11 @@ export function EquipmentForm({
   return (
     <Card className="max-w-2xl border-0">
       <CardContent>
-        <form noValidate onSubmit={handleSubmit(submit)} className="flex flex-col gap-4">
+        <form
+          noValidate
+          onSubmit={handleSubmit(submit)}
+          className="flex flex-col gap-4"
+        >
           {equipment ? (
             <Field>
               <FieldLabel htmlFor="equipment-category">{t.equipmentCategory}</FieldLabel>

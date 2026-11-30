@@ -38,11 +38,25 @@ export function EquipmentList({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="movaro-workspace-tabs">
-        <Button asChild variant="ghost" data-active={!archived} aria-current={!archived ? "page" : undefined}>
-          <Link href="/equipment" prefetch={false}>{t.equipmentCurrent}</Link>
+        <Button
+          asChild
+          variant="ghost"
+          data-active={!archived}
+          aria-current={!archived ? "page" : undefined}
+        >
+          <Link href="/equipment" prefetch={false}>
+            {t.equipmentCurrent}
+          </Link>
         </Button>
-        <Button asChild variant="ghost" data-active={archived} aria-current={archived ? "page" : undefined}>
-          <Link href="/equipment?archived=1" prefetch={false}>{t.equipmentArchive}</Link>
+        <Button
+          asChild
+          variant="ghost"
+          data-active={archived}
+          aria-current={archived ? "page" : undefined}
+        >
+          <Link href="/equipment?archived=1" prefetch={false}>
+            {t.equipmentArchive}
+          </Link>
         </Button>
       </div>
       {page.companyStatus === "BLOCKED" && (
@@ -77,10 +91,14 @@ export function EquipmentList({
                   </Link>
                 </TableCell>
                 <TableCell>
-                  {locale === "ru" ? item.category.nameRu : item.category.nameEn}
+                  {locale === "ru"
+                    ? item.category.nameRu
+                    : item.category.nameEn}
                 </TableCell>
                 <TableCell>{item.registrationNumber ?? "—"}</TableCell>
-                <TableCell><Badge variant="outline">{status[item.status]}</Badge></TableCell>
+                <TableCell>
+                  <Badge variant="outline">{status[item.status]}</Badge>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -94,12 +112,16 @@ export function EquipmentList({
           <div className="flex gap-2">
             {offset > 0 && (
               <Button asChild variant="outline">
-                <Link href={href(offset - 50)} prefetch={false}>{t.driverPrevious}</Link>
+                <Link href={href(offset - 50)} prefetch={false}>
+                  {t.driverPrevious}
+                </Link>
               </Button>
             )}
             {page.hasMore && offset < 10000 && (
               <Button asChild variant="outline">
-                <Link href={href(offset + 50)} prefetch={false}>{t.driverNext}</Link>
+                <Link href={href(offset + 50)} prefetch={false}>
+                  {t.driverNext}
+                </Link>
               </Button>
             )}
           </div>

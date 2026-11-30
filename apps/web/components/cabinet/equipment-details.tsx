@@ -36,7 +36,8 @@ export function EquipmentDetails({
     MAINTENANCE: t.driverEquipmentMaintenance,
     ARCHIVED: t.driverEquipmentArchived,
   };
-  const category = locale === "ru" ? equipment.category.nameRu : equipment.category.nameEn;
+  const category =
+    locale === "ru" ? equipment.category.nameRu : equipment.category.nameEn;
   return (
     <>
       {blocked && (
@@ -59,14 +60,20 @@ export function EquipmentDetails({
         <CardContent>
           <dl className="grid gap-3 sm:grid-cols-2">
             <div>
-              <dt className="text-muted-foreground text-xs">{t.equipmentCategory}</dt>
+              <dt className="text-muted-foreground text-xs">
+                {t.equipmentCategory}
+              </dt>
               <dd>{category}</dd>
               {!equipment.category.active && (
-                <dd className="text-muted-foreground text-xs">{t.driverCategoryInactive}</dd>
+                <dd className="text-muted-foreground text-xs">
+                  {t.driverCategoryInactive}
+                </dd>
               )}
             </div>
             <div>
-              <dt className="text-muted-foreground text-xs">{t.equipmentNumber}</dt>
+              <dt className="text-muted-foreground text-xs">
+                {t.equipmentNumber}
+              </dt>
               <dd>{equipment.registrationNumber ?? "—"}</dd>
             </div>
           </dl>
@@ -113,8 +120,14 @@ export function EquipmentDetails({
                       {driver.firstName} {driver.lastName}
                     </Link>
                   </TableCell>
-                  <TableCell>{driver.user.username ? `@${driver.user.username}` : "—"}</TableCell>
-                  <TableCell>{driver.status === "ACTIVE" ? t.driverActive : t.driverInactive}</TableCell>
+                  <TableCell>
+                    {driver.user.username ? `@${driver.user.username}` : "—"}
+                  </TableCell>
+                  <TableCell>
+                    {driver.status === "ACTIVE"
+                      ? t.driverActive
+                      : t.driverInactive}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -124,14 +137,20 @@ export function EquipmentDetails({
           <div className="flex flex-wrap gap-2">
             {offset > 0 && (
               <Button asChild variant="outline">
-                <Link href={`/equipment/${equipment.id}?offset=${offset - 50}`} prefetch={false}>
+                <Link
+                  href={`/equipment/${equipment.id}?offset=${offset - 50}`}
+                  prefetch={false}
+                >
                   {t.driverPrevious}
                 </Link>
               </Button>
             )}
             {equipment.drivers.hasMore && offset < 10000 && (
               <Button asChild variant="outline">
-                <Link href={`/equipment/${equipment.id}?offset=${offset + 50}`} prefetch={false}>
+                <Link
+                  href={`/equipment/${equipment.id}?offset=${offset + 50}`}
+                  prefetch={false}
+                >
                   {t.driverNext}
                 </Link>
               </Button>

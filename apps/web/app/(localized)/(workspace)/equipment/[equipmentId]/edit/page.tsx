@@ -1,5 +1,11 @@
 import { isLocale, messages } from "@freight/i18n";
-import { Alert, AlertDescription, Button, PageLayout, WorkspaceIcon } from "@freight/ui";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  PageLayout,
+  WorkspaceIcon,
+} from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
@@ -22,7 +28,10 @@ export default async function Page({
       <div className="flex min-w-0 flex-col gap-6">
         <div>
           <Button asChild variant="ghost" className="px-0">
-            <Link href={`/equipment/${encodeURIComponent(equipmentId)}`} prefetch={false}>
+            <Link
+              href={`/equipment/${encodeURIComponent(equipmentId)}`}
+              prefetch={false}
+            >
               <WorkspaceIcon name="back" />
               {t.workspaceBack}
             </Link>

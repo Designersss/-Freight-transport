@@ -303,7 +303,8 @@ const ru = {
     equipmentStatusActivate: "Вернуть в работу",
     equipmentStatusArchive: "Архивировать",
     equipmentArchiveTitle: "Архивировать технику?",
-    equipmentArchiveHint: "Действующие закрепления будут завершены. Вернуть технику из архива нельзя.",
+    equipmentArchiveHint:
+      "Действующие закрепления будут завершены. Вернуть технику из архива нельзя.",
     equipmentStatusFailed: "Не удалось изменить состояние техники.",
     equipmentMaintenanceHint:
       "Техника будет недоступна для новых назначений. Закрепления водителей сохранятся.",
@@ -776,7 +777,8 @@ const en: typeof ru = {
     equipmentCategorySearch: "Search categories",
     equipmentCategoryEmpty: "No matching categories",
     equipmentCategoryFailed: "Could not load categories.",
-    equipmentCategoryFixed: "The category of an existing machine cannot be changed.",
+    equipmentCategoryFixed:
+      "The category of an existing machine cannot be changed.",
     equipmentNumberHint: "Optional field.",
     equipmentSave: "Save",
     equipmentDrivers: "Assigned drivers",
@@ -785,11 +787,13 @@ const en: typeof ru = {
     equipmentStatusActivate: "Return to service",
     equipmentStatusArchive: "Archive",
     equipmentArchiveTitle: "Archive equipment?",
-    equipmentArchiveHint: "Current assignments will end. Archived equipment cannot be restored.",
+    equipmentArchiveHint:
+      "Current assignments will end. Archived equipment cannot be restored.",
     equipmentStatusFailed: "Could not change equipment condition.",
     equipmentMaintenanceHint:
       "The machine will be unavailable for new assignments. Driver assignments are retained.",
-    equipmentActivateHint: "The machine will be available for assignments again.",
+    equipmentActivateHint:
+      "The machine will be available for assignments again.",
     equipmentStatusSaved: "Equipment condition updated.",
     drivers: "Drivers",
     driverListDescription: "Manage your company's drivers.",
