@@ -245,8 +245,8 @@ test("public cabinets require a live completed profile of the exact role", async
     const prefix = randomUUID();
     const create = {
       action: "create",
-      nameRu: prefix + " Тест",
-      nameEn: prefix + " Test",
+      nameRu: `${prefix} Тест`,
+      nameEn: `${prefix} Test`,
     };
     try {
       const saved = await adminCall(path, create, cookie);
@@ -273,8 +273,8 @@ test("public cabinets require a live completed profile of the exact role", async
         {
           action: "rename",
           id: category.id,
-          nameRu: prefix + " Новая",
-          nameEn: prefix + " New",
+          nameRu: `${prefix} Новая`,
+          nameEn: `${prefix} New`,
         },
         cookie,
       );
@@ -303,7 +303,7 @@ test("public cabinets require a live completed profile of the exact role", async
     } finally {
       await pool.query(
         "DELETE FROM equipment_categories WHERE name_ru LIKE $1",
-        [prefix + "%"],
+        [`${prefix}%`],
       );
     }
     assert.equal((await adminCall("/sign-out", {}, cookie)).status, 200);

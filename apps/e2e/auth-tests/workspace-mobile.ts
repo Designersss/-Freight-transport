@@ -29,13 +29,9 @@ export async function checkWorkspaceMobile(
     expect(Math.abs(bounds.x + bounds.width / 2 - 160)).toBeLessThan(2);
     const more = page.getByRole("button", { name: "Ещё", exact: true });
     await more.click();
-    await expect(
-      page.getByRole("dialog", { name: dialogName }),
-    ).toBeVisible();
+    await expect(page.getByRole("dialog", { name: dialogName })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(
-      page.getByRole("dialog", { name: dialogName }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: dialogName })).toHaveCount(0);
     await expect(more).toBeFocused();
   } finally {
     await page.setViewportSize(desktop);

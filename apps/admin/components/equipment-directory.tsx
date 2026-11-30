@@ -384,7 +384,10 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
                           aria-label={`${t.edit}: ${name}`}
                           disabled={pending || editor !== null}
                           onClick={(event) =>
-                            openEditor({ kind: "rename", category }, event.currentTarget)
+                            openEditor(
+                              { kind: "rename", category },
+                              event.currentTarget,
+                            )
                           }
                         >
                           <Pencil aria-hidden="true" />

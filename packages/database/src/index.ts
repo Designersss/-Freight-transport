@@ -8,6 +8,7 @@ export function createDatabaseClient(databaseUrl: string): DatabaseClient {
   return new PrismaClient({ datasourceUrl: databaseUrl });
 }
 
+export { readOwnedCompany } from "./companies.js";
 export {
   createEquipmentCategory,
   listEquipmentCategories,

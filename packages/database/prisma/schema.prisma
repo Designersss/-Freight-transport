@@ -219,6 +219,8 @@ model UserProfile {
   updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user        User       @relation(fields: [userId], references: [id], onDelete: Restrict)
 
+  company     Company?
+
   @@map("user_profiles")
 }
 
@@ -323,6 +325,7 @@ model Region {
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   localities  Locality[]
+  companies   CompanyRegion[]
 
   @@unique([source, sourceId], map: "regions_source_uidx")
   @@index([countryCode, active, name], map: "regions_country_active_name_idx")
@@ -355,4 +358,37 @@ model EquipmentCategory {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("equipment_categories")
+}
+
+// One legal owner account per company; company status is separate from account status.
+enum CompanyStatus {
+  ACTIVE
+  BLOCKED
+
+  @@map("company_status")
+}
+
+model Company {
+  id          String        @id @default(uuid()) @db.Uuid
+  ownerUserId String        @unique(map: "companies_owner_user_uidx") @map("owner_user_id")
+  name        String        @db.VarChar(200)
+  status      CompanyStatus @default(ACTIVE)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  owner       UserProfile   @relation(fields: [ownerUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "companies_owner_user_fkey")
+  regions     CompanyRegion[]
+
+  @@index([status, name, id], map: "companies_status_name_idx")
+  @@map("companies")
+}
+
+model CompanyRegion {
+  companyId String  @map("company_id") @db.Uuid
+  regionId  String  @map("region_id") @db.Uuid
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "company_regions_company_fkey")
+  region    Region  @relation(fields: [regionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "company_regions_region_fkey")
+
+  @@id([companyId, regionId], map: "company_regions_pkey")
+  @@index([regionId, companyId], map: "company_regions_region_idx")
+  @@map("company_regions")
 }

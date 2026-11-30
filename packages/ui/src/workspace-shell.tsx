@@ -299,7 +299,11 @@ export function WorkspaceShell({
               align="end"
               side="top"
               className="movaro-workspace-popover w-64"
-              aria-label={sections.some((section) => section.href) ? t.sections : t.upcoming}
+              aria-label={
+                sections.some((section) => section.href)
+                  ? t.sections
+                  : t.upcoming
+              }
             >
               <p className="mb-2 text-muted-foreground text-xs">
                 {sections.some((section) => section.href)
