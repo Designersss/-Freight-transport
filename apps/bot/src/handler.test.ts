@@ -389,9 +389,7 @@ describe("Telegram private chat handler", () => {
       update_id: 1,
       message: { ...message(), text: `/start invite_${deepLink}` },
     });
-    expect(commands.some((command) => command.action === "claim")).toBe(
-      false,
-    );
+    expect(commands.some((command) => command.action === "claim")).toBe(false);
     expect(
       commands.some((command) => command.action === "fleet-invitation"),
     ).toBe(false);
