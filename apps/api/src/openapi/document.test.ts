@@ -72,6 +72,11 @@ describe("OpenAPI contract", () => {
         "GET /admin/get-session",
         "GET /admin/profile/locale",
         "POST /admin/profile/locale",
+        "GET /company",
+        "POST /company",
+        "POST /geography/search",
+        "POST /equipment-categories/search",
+        "POST /admin/equipment-categories",
       ]
         .map((entry) =>
           entry.includes(" /api/v1/")

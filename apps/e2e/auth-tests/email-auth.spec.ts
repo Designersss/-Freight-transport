@@ -209,9 +209,10 @@ test("real signup, email ownership, login and session revocation", async ({
   await checkWorkspaceMobile(page);
   expect((await page.request.get("/api/auth/company")).status()).toBe(403);
   await page.goto("/company");
-  await expect(page.getByRole("alert")).toHaveText(
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Раздел доступен только владельцу компании.",
   );
+  await expect(page.getByRole("banner")).toHaveCount(1);
   await expect(page.getByLabel("Название компании")).toHaveCount(0);
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "EN", exact: true }).click();
@@ -584,6 +585,7 @@ test("owner creates a company and updates its own settings", async ({
   await expect(page).toHaveURL("/dashboard");
   await page.getByRole("link", { name: "Моя компания" }).click();
   await expect(page).toHaveURL("/company");
+  await expect(page.getByRole("banner")).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Моя компания",
   );
@@ -613,6 +615,7 @@ test("owner creates a company and updates its own settings", async ({
       .getByText("Updated synthetic company"),
   ).toBeVisible();
   await page.reload();
+  await expect(page.getByRole("banner")).toHaveCount(1);
   await expect(name).toHaveValue("Updated synthetic company");
   await expect(picker).toContainText("Выбрано регионов: 2");
   await name.fill("Cancelled");
