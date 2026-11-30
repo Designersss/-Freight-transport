@@ -213,7 +213,7 @@ export function EquipmentForm({
     const details = {
       brand: values.brand.trim(),
       model: values.model.trim(),
-      registrationNumber: values.registrationNumber.trim() || null,
+      registrationNumber: values.registrationNumber.trim(),
     };
     const parsed = fleetCommandInput.safeParse(
       equipment
@@ -329,7 +329,9 @@ export function EquipmentForm({
                 maxLength={120}
                 disabled={isSubmitting || saved}
                 aria-invalid={Boolean(errors.brand)}
-                aria-describedby={errors.brand ? "equipment-brand-error" : undefined}
+                aria-describedby={
+                  errors.brand ? "equipment-brand-error" : undefined
+                }
                 {...register("brand")}
               />
               <FieldError id="equipment-brand-error">
@@ -346,7 +348,9 @@ export function EquipmentForm({
                 maxLength={120}
                 disabled={isSubmitting || saved}
                 aria-invalid={Boolean(errors.model)}
-                aria-describedby={errors.model ? "equipment-model-error" : undefined}
+                aria-describedby={
+                  errors.model ? "equipment-model-error" : undefined
+                }
                 {...register("model")}
               />
               <FieldError id="equipment-model-error">
@@ -360,22 +364,15 @@ export function EquipmentForm({
             </FieldLabel>
             <Input
               id="equipment-number"
+              required
               maxLength={40}
               disabled={isSubmitting || saved}
               aria-invalid={Boolean(errors.registrationNumber)}
               aria-describedby={
-                errors.registrationNumber
-                  ? "equipment-number-hint equipment-number-error"
-                  : "equipment-number-hint"
+                errors.registrationNumber ? "equipment-number-error" : undefined
               }
               {...register("registrationNumber")}
             />
-            <p
-              id="equipment-number-hint"
-              className="text-muted-foreground text-xs"
-            >
-              {t.equipmentNumberHint}
-            </p>
             <FieldError id="equipment-number-error">
               {errors.registrationNumber?.message}
             </FieldError>

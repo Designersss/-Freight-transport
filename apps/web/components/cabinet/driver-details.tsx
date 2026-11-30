@@ -138,7 +138,7 @@ export function DriverDetails({
                         </p>
                       )}
                     </TableCell>
-                    <TableCell>{item.registrationNumber ?? "—"}</TableCell>
+                    <TableCell>{item.registrationNumber}</TableCell>
                     <TableCell>
                       <Badge variant="outline">
                         {equipmentStatus[item.status]}

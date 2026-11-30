@@ -95,7 +95,7 @@ export function EquipmentList({
                     ? item.category.nameRu
                     : item.category.nameEn}
                 </TableCell>
-                <TableCell>{item.registrationNumber ?? "—"}</TableCell>
+                <TableCell>{item.registrationNumber}</TableCell>
                 <TableCell>
                   <Badge variant="outline">{status[item.status]}</Badge>
                 </TableCell>

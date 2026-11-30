@@ -7,7 +7,7 @@ const uuidPattern =
 interface EquipmentDetails {
   brand: string;
   model: string;
-  registrationNumber: string | null;
+  registrationNumber: string;
 }
 
 function cleanField(value: string, limit: number) {
@@ -20,15 +20,8 @@ function cleanField(value: string, limit: number) {
 function cleanDetails(input: EquipmentDetails) {
   const brand = cleanField(input.brand, 120);
   const model = cleanField(input.model, 120);
-  const registrationNumber =
-    input.registrationNumber === null
-      ? null
-      : cleanField(input.registrationNumber, 40);
-  if (
-    !brand ||
-    !model ||
-    (input.registrationNumber !== null && !registrationNumber)
-  ) {
+  const registrationNumber = cleanField(input.registrationNumber, 40);
+  if (!brand || !model || !registrationNumber) {
     return null;
   }
   return { brand, model, registrationNumber };

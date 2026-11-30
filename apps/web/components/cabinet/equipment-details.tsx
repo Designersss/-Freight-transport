@@ -74,7 +74,7 @@ export function EquipmentDetails({
               <dt className="text-muted-foreground text-xs">
                 {t.equipmentNumber}
               </dt>
-              <dd>{equipment.registrationNumber ?? "—"}</dd>
+              <dd>{equipment.registrationNumber}</dd>
             </div>
           </dl>
           {!blocked && equipment.status !== "ARCHIVED" && (

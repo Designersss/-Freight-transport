@@ -22,7 +22,7 @@ const field = (max: number) =>
 const details = {
   brand: field(120),
   model: field(120),
-  registrationNumber: field(40).nullable(),
+  registrationNumber: field(40),
 };
 
 export const fleetCommandInput = z.discriminatedUnion("action", [
@@ -134,7 +134,7 @@ const equipment = z.strictObject({
   id,
   brand: z.string(),
   model: z.string(),
-  registrationNumber: z.string().nullable(),
+  registrationNumber: field(40),
   status,
   category,
 });

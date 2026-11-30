@@ -432,7 +432,7 @@ model CompanyEquipment {
   categoryId         String          @map("category_id") @db.Uuid
   brand              String          @db.VarChar(120)
   model              String          @db.VarChar(120)
-  registrationNumber String?         @map("registration_number") @db.VarChar(40)
+  registrationNumber String          @map("registration_number") @db.VarChar(40)
   status             EquipmentStatus @default(ACTIVE)
   createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)

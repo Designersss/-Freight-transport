@@ -113,7 +113,12 @@ describe("Driver and equipment database foundation", () => {
       2,
     );
 
-    const data = { categoryId: category.id, brand: "Test", model: "Machine" };
+    const data = {
+      categoryId: category.id,
+      brand: "Test",
+      model: "Machine",
+      registrationNumber: "A 123 / test",
+    };
     const machine = await client.companyEquipment.create({
       data: { ...data, companyId: first.id },
     });
@@ -263,7 +268,7 @@ describe("Driver and equipment database foundation", () => {
     const details = {
       brand: "Test",
       model: "Machine",
-      registrationNumber: null,
+      registrationNumber: "Free text / 123",
     };
     const created = await createCompanyEquipment(client, owner, {
       ...details,
@@ -271,6 +276,32 @@ describe("Driver and equipment database foundation", () => {
     });
     if (created.outcome !== "saved") throw new Error("Equipment failed");
     const id = created.equipment.id;
+    const duplicate = await createCompanyEquipment(client, owner, {
+      ...details,
+      categoryId: category.id,
+    });
+    expect(duplicate.outcome).toBe("saved");
+    if (duplicate.outcome !== "saved") throw new Error("Duplicate failed");
+    expect(duplicate.equipment.id).not.toBe(id);
+    expect(duplicate.equipment.registrationNumber).toBe(
+      details.registrationNumber,
+    );
+    const invalid = await createCompanyEquipment(client, owner, {
+      ...details,
+      categoryId: category.id,
+      registrationNumber: "   ",
+    });
+    expect(invalid.outcome).toBe("invalid");
+    await expect(
+      client.companyEquipment.create({
+        data: {
+          ...details,
+          categoryId: category.id,
+          companyId: company.id,
+          registrationNumber: "   ",
+        },
+      }),
+    ).rejects.toThrow();
     const foreignUpdate = await updateCompanyEquipment(
       client,
       foreign,

@@ -33,6 +33,28 @@ describe("Fleet contract", () => {
     }
   });
 
+  it("requires a nonblank free-text registration number", () => {
+    const details = { brand: "Test", model: "Machine" };
+    for (const command of [
+      { action: "equipment-create", categoryId: id },
+      { action: "equipment-update", equipmentId: id },
+    ]) {
+      const input = { ...command, ...details };
+      expect(fleetCommandInput.safeParse(input).success).toBe(false);
+      for (const registrationNumber of [null, "", "   ", "a".repeat(41)]) {
+        expect(
+          fleetCommandInput.safeParse({ ...input, registrationNumber }).success,
+        ).toBe(false);
+      }
+      expect(
+        fleetCommandInput.safeParse({
+          ...input,
+          registrationNumber: "Свободный номер / 123",
+        }).success,
+      ).toBe(true);
+    }
+  });
+
   it("separates company-owner and driver commands", () => {
     const owner = { userId: "owner", role: "COMPANY_OWNER" as const };
     const driver = { userId: "driver", role: "DRIVER" as const };

@@ -23,7 +23,7 @@ CREATE TABLE company_equipment (
   category_id UUID NOT NULL,
   brand VARCHAR(120) NOT NULL,
   model VARCHAR(120) NOT NULL,
-  registration_number VARCHAR(40),
+  registration_number VARCHAR(40) NOT NULL,
   status equipment_status NOT NULL DEFAULT 'ACTIVE',
   created_at TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
@@ -33,7 +33,7 @@ CREATE TABLE company_equipment (
     REFERENCES equipment_categories(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT company_equipment_brand_check CHECK (btrim(brand) <> ''),
   CONSTRAINT company_equipment_model_check CHECK (btrim(model) <> ''),
-  CONSTRAINT company_equipment_number_check CHECK (registration_number IS NULL OR btrim(registration_number) <> '')
+  CONSTRAINT company_equipment_number_check CHECK (registration_number ~ '[^[:space:]]')
 );
 
 CREATE UNIQUE INDEX company_equipment_company_id_uidx ON company_equipment(company_id, id);

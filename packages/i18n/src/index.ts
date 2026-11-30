@@ -295,7 +295,6 @@ const ru = {
     equipmentCategoryEmpty: "Нет подходящих категорий",
     equipmentCategoryFailed: "Не удалось загрузить категории.",
     equipmentCategoryFixed: "Категория существующей машины не изменяется.",
-    equipmentNumberHint: "Необязательное поле.",
     equipmentSave: "Сохранить",
     equipmentDrivers: "Закреплённые водители",
     equipmentDriversEmpty: "Нет закреплённых водителей",
@@ -779,7 +778,6 @@ const en: typeof ru = {
     equipmentCategoryFailed: "Could not load categories.",
     equipmentCategoryFixed:
       "The category of an existing machine cannot be changed.",
-    equipmentNumberHint: "Optional field.",
     equipmentSave: "Save",
     equipmentDrivers: "Assigned drivers",
     equipmentDriversEmpty: "No assigned drivers",
