@@ -77,8 +77,6 @@ export function DriverInvitations({
       const raw: unknown = await response.json();
       if (invitationId) {
         revokedOutput.parse(raw);
-        setLink("");
-        setCopyStatus("");
       } else {
         const created = fleetInvitationCreatedOutput.parse(raw);
         const url = new URL("/join-company", window.location.origin);
@@ -153,7 +151,7 @@ export function DriverInvitations({
                     setCopyStatus("");
                   }}
                 >
-                  {auth.cancelAction}
+                  {messages[locale].common.close}
                 </Button>
               </div>
             </Field>
@@ -203,7 +201,7 @@ export function DriverInvitations({
                     {active && (
                       <Button
                         variant="ghost"
-                        disabled={pending || blocked}
+                        disabled={pending || blocked || !!link}
                         onClick={() => void mutate(item.id)}
                       >
                         {t.driverInviteRevoke}

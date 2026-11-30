@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@freight/ui";
 import type { z } from "zod";
+import { EndDriverMembership } from "./end-driver-membership";
 
 type Driver = z.infer<typeof fleetDriverReadOutput>["driver"];
 
@@ -98,6 +99,14 @@ export function DriverDetails({
               </div>
             )}
           </dl>
+          {driver.endedAt === null && driver.company.status === "ACTIVE" && (
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <EndDriverMembership
+                locale={locale}
+                driverUserId={driver.driverUserId}
+              />
+            </div>
+          )}
         </CardContent>
       </Card>
       <section className="flex min-w-0 flex-col gap-3">
