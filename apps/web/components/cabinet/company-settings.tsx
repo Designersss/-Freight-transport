@@ -43,8 +43,11 @@ export function CompanySettings({
   const auth = messages[locale].auth;
   const router = useRouter();
   const [current, setCurrent] = useState(company);
-  const [blocked, setBlocked] = useState(company.status === "BLOCKED");
-  const [failure, setFailure] = useState<"failed" | "denied" | "limited" | "missing" | "">("");
+  const [blockedOnSave, setBlockedOnSave] = useState(false);
+  const blocked = blockedOnSave || company.status === "BLOCKED";
+  const [failure, setFailure] = useState<
+    "failed" | "denied" | "limited" | "missing" | ""
+  >("");
   const [saved, setSaved] = useState(false);
   const operation = useRef<AbortController | null>(null);
   const form = useForm<Values>({ defaultValues: values(company) });
@@ -70,7 +73,11 @@ export function CompanySettings({
         if (issue.path[0] === "name")
           setError("name", { message: "invalid" }, { shouldFocus: true });
         if (issue.path[0] === "regionIds")
-          setError("regionIds", { message: "invalidRegions" }, { shouldFocus: true });
+          setError(
+            "regionIds",
+            { message: "invalidRegions" },
+            { shouldFocus: true },
+          );
       }
       return;
     }
@@ -95,10 +102,17 @@ export function CompanySettings({
       if (!response.ok) {
         const error = errorResponse.safeParse(raw);
         if (error.success && error.data.code === "COMPANY_BLOCKED") {
-          setBlocked(true);
+          setBlockedOnSave(true);
+          router.refresh();
         } else if (error.success && error.data.code === "INVALID_REGIONS") {
-          setError("regionIds", { message: "invalidRegions" }, { shouldFocus: true });
+          setError(
+            "regionIds",
+            { message: "invalidRegions" },
+            { shouldFocus: true },
+          );
         } else {
+          if (response.status === 403 || response.status === 404)
+            router.refresh();
           setFailure(
             response.status === 403
               ? "denied"
@@ -113,7 +127,7 @@ export function CompanySettings({
       }
       const updated = ownedCompany.parse(raw);
       setCurrent(updated);
-      setBlocked(updated.status === "BLOCKED");
+      setBlockedOnSave(updated.status === "BLOCKED");
       reset(values(updated));
       setSaved(true);
       router.refresh();
@@ -186,6 +200,7 @@ export function CompanySettings({
                   disabled={disabled}
                   access={{ type: "session" }}
                   value={field.value}
+                  selectedItems={current.regions}
                   onChange={(value) => {
                     field.onChange(value);
                     clearErrors("regionIds");

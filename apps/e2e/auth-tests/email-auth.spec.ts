@@ -537,3 +537,85 @@ test("real signup, email ownership, login and session revocation", async ({
     "Ссылка недействительна или устарела.",
   );
 });
+
+test("owner creates a company and updates its own settings", async ({
+  page,
+  playwright,
+}) => {
+  const email = `${randomBytes(12).toString("hex")}@example.test`;
+  const password = randomBytes(24).toString("hex");
+  await page.goto("/company");
+  await expect(page).toHaveURL("/login");
+  await page.goto("/signup");
+  await page.getByLabel("Электронная почта").fill(email);
+  await page.getByLabel("Пароль", { exact: true }).fill(password);
+  const next = page.getByRole("button", { name: "Продолжить", exact: true });
+  await next.click();
+  await expect(page).toHaveURL("/signup/wait");
+  const mail = await playwright.request.newContext({ extraHTTPHeaders: {} });
+  const link = await (async () => {
+    try {
+      return await verificationLink(mail, email);
+    } finally {
+      await mail.dispose();
+    }
+  })();
+  await page.goto(link.href);
+  await expect(page).toHaveURL("/signup/role");
+  await page.getByRole("button", { name: /^Владелец компании / }).click();
+  await page.getByLabel("Имя", { exact: true }).fill("Test");
+  await page.getByLabel("Фамилия", { exact: true }).fill("Owner");
+  await page.getByLabel("Дата рождения").fill("15.05.1998");
+  await page.getByLabel("Название компании").fill("Synthetic company");
+  const picker = page.getByRole("button", {
+    name: "Регионы выполнения работ",
+  });
+  await picker.click();
+  const search = page.getByRole("textbox", { name: "Поиск региона" });
+  await search.fill("Москва");
+  await page.getByRole("button", { name: "Москва", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await next.click();
+  await expect(page).toHaveURL("/signup/username");
+  await page
+    .getByLabel("Username", { exact: true })
+    .fill(`owner_${randomBytes(8).toString("hex")}`);
+  await page.getByRole("button", { name: "Создать аккаунт" }).click();
+  await expect(page).toHaveURL("/dashboard");
+  await page.getByRole("link", { name: "Моя компания" }).click();
+  await expect(page).toHaveURL("/company");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Моя компания");
+  const name = page.getByLabel("Название компании");
+  await expect(name).toHaveValue("Synthetic company");
+  const initial = await page.request.get("/api/auth/company");
+  expect(initial.status()).toBe(200);
+  expect(await initial.json()).toMatchObject({
+    name: "Synthetic company",
+    status: "ACTIVE",
+    regions: [{ name: "Москва" }],
+  });
+  await name.fill("Updated synthetic company");
+  await picker.click();
+  await search.fill("Рязан");
+  await page
+    .getByRole("button", { name: "Рязанская область", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Настройки компании сохранены.",
+  );
+  await expect(
+    page.locator(".movaro-workspace-identity").getByText("Updated synthetic company"),
+  ).toBeVisible();
+  await page.reload();
+  await expect(name).toHaveValue("Updated synthetic company");
+  await expect(picker).toContainText("Выбрано регионов: 2");
+  await name.fill("Cancelled");
+  await page.getByRole("button", { name: "Отмена", exact: true }).click();
+  await expect(name).toHaveValue("Updated synthetic company");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page).toHaveURL("/company");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("My company");
+  await expect(page.getByLabel("Company name")).toHaveValue("Updated synthetic company");
+});

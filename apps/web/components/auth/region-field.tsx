@@ -2,7 +2,7 @@
 
 import { geographySearchOutput } from "@freight/auth/contracts";
 import { getAuthMessage, type Locale, messages } from "@freight/i18n";
-import { Field, FieldError, FieldLabel, MultiSelect } from "@freight/ui";
+import { Badge, Field, FieldError, FieldLabel, MultiSelect } from "@freight/ui";
 import { type Ref, useEffect, useState } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 import type { ProfileValues } from "./profile-fields";
@@ -50,6 +50,7 @@ export function RegionPicker({
   onBlur,
   inputRef,
   error,
+  selectedItems = [],
 }: {
   locale: Locale;
   disabled: boolean;
@@ -59,6 +60,7 @@ export function RegionPicker({
   onBlur: () => void;
   inputRef: Ref<HTMLButtonElement>;
   error: string | undefined;
+  selectedItems?: Region[];
 }) {
   const t = messages[locale].auth;
   const [result, setResult] = useState<{
@@ -97,6 +99,10 @@ export function RegionPicker({
     return () => controller.abort();
   }, [type, credential, attempt]);
 
+  const items = result?.attempt === attempt ? result.items : null;
+  const known = new Map(
+    [...selectedItems, ...(items ?? [])].map((item) => [item.id, item.name]),
+  );
   return (
     <Field data-invalid={Boolean(error)}>
       <FieldLabel htmlFor="regionIds">{t.companyRegions}</FieldLabel>
@@ -111,7 +117,7 @@ export function RegionPicker({
         retryLabel={t.retry}
         clearUnavailableLabel={t.regionsClearUnavailable}
         selectedLabel={t.regionsSelected}
-        items={result?.attempt === attempt ? result.items : null}
+        items={items}
         failed={result?.attempt === attempt && result.failed}
         onRetry={() => setAttempt((value) => value + 1)}
         value={value}
@@ -123,6 +129,21 @@ export function RegionPicker({
         errorId="region-ids-error"
         max={200}
       />
+      {value.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5" aria-label={t.companyRegions}>
+          {value.map((id) => {
+            const name = known.get(id);
+            if (!name) return null;
+            return (
+              <li key={id}>
+                <Badge variant="outline" className="whitespace-normal">
+                  {name}
+                </Badge>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <FieldError id="region-ids-error">
         {getAuthMessage(locale, error)}
       </FieldError>
