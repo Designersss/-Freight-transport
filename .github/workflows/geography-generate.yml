@@ -22,7 +22,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Format and generate
         run: |
-          pnpm exec biome format --write packages/auth/src/runtime.ts packages/auth/src/contracts.ts packages/auth/src/mail-rate-limit.ts apps/api/src/auth/auth.module.ts apps/api/src/database/database.service.ts apps/api/src/app.module.ts apps/api/src/openapi/auth-paths.ts apps/api/src/openapi/auth-paths.test.ts apps/api/src/geography/geography.integration.test.ts packages/auth/src/geography-http.ts
+          pnpm exec biome check --write packages/auth/src/runtime.ts packages/auth/src/contracts.ts packages/auth/src/mail-rate-limit.ts apps/api/src/auth/auth.module.ts apps/api/src/database/database.service.ts apps/api/src/app.module.ts apps/api/src/openapi/auth-paths.ts apps/api/src/openapi/auth-paths.test.ts apps/api/src/geography/geography.integration.test.ts packages/auth/src/geography-http.ts packages/auth/src/geography-reader.ts
           pnpm api:generate
           pnpm lint
           pnpm typecheck
@@ -30,7 +30,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- packages/auth/src/runtime.ts packages/auth/src/contracts.ts packages/auth/src/mail-rate-limit.ts apps/api/src/auth/auth.module.ts apps/api/src/database/database.service.ts apps/api/src/app.module.ts apps/api/src/openapi/auth-paths.ts apps/api/src/openapi/auth-paths.test.ts apps/api/src/geography/geography.integration.test.ts packages/auth/src/geography-http.ts packages/client-api/openapi.json packages/client-api/src/generated
+          git add -- packages/auth/src/runtime.ts packages/auth/src/contracts.ts packages/auth/src/mail-rate-limit.ts apps/api/src/auth/auth.module.ts apps/api/src/database/database.service.ts apps/api/src/app.module.ts apps/api/src/openapi/auth-paths.ts apps/api/src/openapi/auth-paths.test.ts apps/api/src/geography/geography.integration.test.ts packages/auth/src/geography-http.ts packages/auth/src/geography-reader.ts packages/client-api/openapi.json packages/client-api/src/generated
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "chore: generate geography API contract and client"
           git push origin HEAD:refs/heads/feat/rd-05-companies-directories

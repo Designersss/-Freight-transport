@@ -1,8 +1,8 @@
 import type { Pool } from "pg";
-import type { z } from "zod";
 import type { EmailAuth } from "./auth.js";
 import { type AuthConfig, telegramEnabled } from "./config.js";
 import { geographySearchInput, geographySearchOutput } from "./contracts.js";
+import type { GeographyReader } from "./geography-reader.js";
 import { reserveGeographyRequest } from "./mail-rate-limit.js";
 import {
   readRegistrationBrowser,
@@ -11,17 +11,6 @@ import {
 import { readTelegramBrowserCookie } from "./telegram-browser-http.js";
 import { readTelegramRegistrationDraft } from "./telegram-registration-draft.js";
 import { readAuthSession, readVerifiedSession } from "./verified-session.js";
-
-type SearchOutput = z.infer<typeof geographySearchOutput>;
-
-export interface GeographyReader {
-  searchRegions(query: string, offset: number): Promise<SearchOutput>;
-  searchLocalities(
-    regionId: string,
-    query: string,
-    offset: number,
-  ): Promise<SearchOutput>;
-}
 
 export async function handleGeographySearch(
   request: Request,

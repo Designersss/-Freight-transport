@@ -8,7 +8,8 @@ import { type AuthConfig, parseAuthConfig, telegramEnabled } from "./config.js";
 import { authBodies as bodies } from "./contracts.js";
 import { handleDeactivation } from "./deactivation-http.js";
 import { handleEmailChange } from "./email-change-http.js";
-import { type GeographyReader, handleGeographySearch } from "./geography-http.js";
+import { handleGeographySearch } from "./geography-http.js";
+import type { GeographyReader } from "./geography-reader.js";
 import { reserveMailRequest } from "./mail-rate-limit.js";
 import { handleProfile, handleProfileSettings } from "./profile.js";
 import { handleProfileLocale } from "./profile-locale.js";
@@ -36,7 +37,7 @@ export {
   type StorageConfig,
 } from "@freight/storage";
 export { type AuthConfig, parseAuthConfig } from "./config.js";
-export type { GeographyReader } from "./geography-http.js";
+export type { GeographyReader } from "./geography-reader.js";
 
 export interface AuthHttpRuntime {
   handle(request: Request): Promise<Response>;
