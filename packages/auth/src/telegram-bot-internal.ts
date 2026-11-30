@@ -11,6 +11,7 @@ import {
 import {
   type FleetActor,
   type FleetDirectory,
+  type FleetOwnerMutation,
   fleetCommandAllowed,
   fleetCommandWrites,
   fleetDriverListOutput,
@@ -20,6 +21,7 @@ import {
   fleetInvitationCreatedOutput,
   fleetInvitationJoinedOutput,
   fleetMyCompaniesOutput,
+  fleetOwnerMutationInput,
 } from "./fleet-contracts.js";
 import type { GeographyReader } from "./geography-reader.js";
 import {
@@ -117,6 +119,12 @@ const fleetInvitationInput = z.discriminatedUnion("action", [
 ]);
 type TelegramFleetInvitation = z.infer<typeof fleetInvitationInput>;
 
+export type TelegramFleetMutation = FleetOwnerMutation;
+export const telegramFleetSavedOutput = z.union([
+  z.strictObject({ outcome: z.literal("saved") }),
+  z.strictObject({ outcome: z.literal("saved"), hourlyRate: z.string() }),
+]);
+
 export const telegramEquipmentCardOutput = fleetEquipmentReadOutput;
 export const telegramDriverCardOutput = fleetDriverReadOutput.extend({
   truncated: z.boolean(),
@@ -141,6 +149,11 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
     action: z.literal("fleet-invitation"),
     actor,
     input: fleetInvitationInput,
+  }),
+  z.strictObject({
+    action: z.literal("fleet-mutation"),
+    actor,
+    input: fleetOwnerMutationInput,
   }),
   z.strictObject({
     action: z.literal("claim"),
@@ -235,7 +248,11 @@ async function readBotFleetPrincipal(
 async function executeBotFleet(
   pool: Pool,
   actor: TelegramBotActor,
-  input: TelegramFleetList | TelegramFleetCard | TelegramFleetInvitation,
+  input:
+    | TelegramFleetList
+    | TelegramFleetCard
+    | TelegramFleetInvitation
+    | TelegramFleetMutation,
   secret: string,
   directory?: FleetDirectory,
   botUsername?: string,
@@ -255,6 +272,14 @@ async function executeBotFleet(
     JSON.stringify(await directory.executeFleet(principal, input)),
   );
   switch (input.action) {
+    case "equipment-status":
+    case "driver-end":
+    case "driver-assign":
+    case "driver-unassign":
+    case "driver-rate": {
+      const parsed = telegramFleetSavedOutput.safeParse(raw);
+      return parsed.success ? parsed.data : null;
+    }
     case "equipment-read": {
       const parsed = fleetEquipmentReadOutput.safeParse(raw);
       if (!parsed.success) return null;
@@ -332,6 +357,7 @@ async function execute(
     case "fleet-list":
     case "fleet-card":
     case "fleet-invitation":
+    case "fleet-mutation":
       return executeBotFleet(
         pool,
         command.actor,

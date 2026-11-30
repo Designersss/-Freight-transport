@@ -25,6 +25,41 @@ const details = {
   registrationNumber: field(40),
 };
 
+const equipmentStatusInput = z.strictObject({
+  action: z.literal("equipment-status"),
+  equipmentId: id,
+  status,
+});
+const driverEndInput = z.strictObject({
+  action: z.literal("driver-end"),
+  driverUserId: userId,
+});
+const driverAssignInput = z.strictObject({
+  action: z.literal("driver-assign"),
+  driverUserId: userId,
+  equipmentId: id,
+});
+const driverUnassignInput = z.strictObject({
+  action: z.literal("driver-unassign"),
+  driverUserId: userId,
+  equipmentId: id,
+});
+const driverRateInput = z.strictObject({
+  action: z.literal("driver-rate"),
+  driverUserId: userId,
+  categoryId: id,
+  hourlyRate: rate,
+});
+
+export const fleetOwnerMutationInput = z.discriminatedUnion("action", [
+  equipmentStatusInput,
+  driverEndInput,
+  driverAssignInput,
+  driverUnassignInput,
+  driverRateInput,
+]);
+export type FleetOwnerMutation = z.infer<typeof fleetOwnerMutationInput>;
+
 export const fleetCommandInput = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("equipment-list"),
@@ -46,11 +81,7 @@ export const fleetCommandInput = z.discriminatedUnion("action", [
     equipmentId: id,
     ...details,
   }),
-  z.strictObject({
-    action: z.literal("equipment-status"),
-    equipmentId: id,
-    status,
-  }),
+  equipmentStatusInput,
   z.strictObject({
     action: z.literal("driver-list"),
     offset,
@@ -60,26 +91,10 @@ export const fleetCommandInput = z.discriminatedUnion("action", [
     action: z.literal("driver-read"),
     driverUserId: userId,
   }),
-  z.strictObject({
-    action: z.literal("driver-end"),
-    driverUserId: userId,
-  }),
-  z.strictObject({
-    action: z.literal("driver-assign"),
-    driverUserId: userId,
-    equipmentId: id,
-  }),
-  z.strictObject({
-    action: z.literal("driver-unassign"),
-    driverUserId: userId,
-    equipmentId: id,
-  }),
-  z.strictObject({
-    action: z.literal("driver-rate"),
-    driverUserId: userId,
-    categoryId: id,
-    hourlyRate: rate,
-  }),
+  driverEndInput,
+  driverAssignInput,
+  driverUnassignInput,
+  driverRateInput,
   z.strictObject({ action: z.literal("invitation-list"), offset }),
   z.strictObject({ action: z.literal("invitation-create") }),
   z.strictObject({

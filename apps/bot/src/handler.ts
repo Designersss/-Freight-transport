@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import {
   birthDateInput,
   companyNameInput,
+  fleetCommandInput,
   fleetDriverListOutput,
   fleetEquipmentListOutput,
   fleetInvitationJoinedOutput,
@@ -14,8 +15,10 @@ import {
 import {
   type TelegramFleetCard,
   type TelegramFleetList,
+  type TelegramFleetMutation,
   telegramDriverCardOutput,
   telegramEquipmentCardOutput,
+  telegramFleetSavedOutput,
   telegramInvitationOutput,
 } from "@freight/auth/telegram-bot-internal";
 import { z } from "zod";
@@ -760,6 +763,133 @@ export function createBotHandler(
   const compact = (value: string, limit = 100) =>
     Array.from(value.replace(/\s+/gu, " ")).slice(0, limit).join("");
 
+  async function confirmFleetMutation(
+    actor: Actor,
+    locale: Locale,
+    input: TelegramFleetMutation,
+    description: string,
+    back: () => Promise<void>,
+  ) {
+    const m = messages[locale];
+    await buttons(actor, description, [
+      {
+        label: m.fleetConfirm,
+        run: async () => {
+          const result = await api.send(
+            { action: "fleet-mutation", actor, input },
+            telegramFleetSavedOutput.nullable(),
+          );
+          await say(actor, result ? m.fleetSaved : m.fleetSaveFailed);
+          await back();
+        },
+      },
+      { label: m.back, run: back },
+    ]);
+  }
+
+  async function chooseFleetEquipment(
+    actor: Actor,
+    locale: Locale,
+    driverUserId: string,
+    assignedIds: string[],
+    back: () => Promise<void>,
+    offset = 0,
+    subpage = 0,
+  ): Promise<void> {
+    const m = messages[locale];
+    const page = await api.send(
+      {
+        action: "fleet-list",
+        actor,
+        input: { action: "equipment-list", archived: false, offset },
+      },
+      fleetEquipmentListOutput.nullable(),
+    );
+    const choices: Choice[] = [];
+    if (page?.companyStatus === "ACTIVE") {
+      const items = page.items.slice(subpage * 10, (subpage + 1) * 10);
+      for (const item of items) {
+        if (
+          item.status !== "ACTIVE" ||
+          !item.category.active ||
+          assignedIds.includes(item.id)
+        ) continue;
+        const name = compact(`${item.brand} ${item.model} · ${item.registrationNumber}`, 60);
+        choices.push({
+          label: name,
+          run: () => confirmFleetMutation(
+            actor,
+            locale,
+            { action: "driver-assign", driverUserId, equipmentId: item.id },
+            `${m.fleetAssignConfirm}\n\n${name}`,
+            back,
+          ),
+        });
+      }
+      if (subpage > 0 || offset > 0) {
+        choices.push({
+          label: m.previousRegions,
+          run: () => chooseFleetEquipment(
+            actor, locale, driverUserId, assignedIds, back,
+            subpage > 0 ? offset : offset - 50,
+            subpage > 0 ? subpage - 1 : 4,
+          ),
+        });
+      }
+      if (page.items.length > (subpage + 1) * 10 || (page.hasMore && offset < 10000)) {
+        choices.push({
+          label: m.nextRegions,
+          run: () => chooseFleetEquipment(
+            actor, locale, driverUserId, assignedIds, back,
+            page.items.length > (subpage + 1) * 10 ? offset : offset + 50,
+            page.items.length > (subpage + 1) * 10 ? subpage + 1 : 0,
+          ),
+        });
+      }
+    }
+    choices.push({ label: m.back, run: back });
+    await buttons(actor, m.fleetChooseEquipment, choices);
+  }
+
+  async function enterFleetRate(
+    actor: Actor,
+    locale: Locale,
+    driverUserId: string,
+    categoryId: string,
+    categoryName: string,
+    current: string | undefined,
+    back: () => Promise<void>,
+  ): Promise<void> {
+    const m = messages[locale];
+    await askText(
+      actor,
+      [m.fleetEnterRate, categoryName, current ? `${current} ${m.fleetRateUnit}` : ""].filter(Boolean).join("\n"),
+      back,
+      async (value) => {
+        const parsed = fleetCommandInput.safeParse({
+          action: "driver-rate",
+          driverUserId,
+          categoryId,
+          hourlyRate: value.trim().replace(",", "."),
+        });
+        if (!parsed.success || parsed.data.action !== "driver-rate") {
+          await say(actor, m.invalid);
+          await enterFleetRate(actor, locale, driverUserId, categoryId, categoryName, current, back);
+          return;
+        }
+        await confirmFleetMutation(
+          actor,
+          locale,
+          parsed.data,
+          `${m.fleetRateConfirm}\n\n${categoryName} · ${parsed.data.hourlyRate} ${m.fleetRateUnit}`,
+          back,
+        );
+      },
+      locale,
+      m.fleetRates,
+    );
+  }
+
   async function fleetCard(
     actor: Actor,
     locale: Locale,
@@ -776,6 +906,8 @@ export function createBotHandler(
     const category = (item: { nameRu: string; nameEn: string }) =>
       compact(locale === "ru" ? item.nameRu : item.nameEn);
     const lines: string[] = [];
+    const actions: Choice[] = [];
+    const refresh = () => fleetCard(actor, locale, input, back);
     let path: string;
     if (input.action === "equipment-read") {
       path = `/equipment/${input.equipmentId}`;
@@ -799,6 +931,44 @@ export function createBotHandler(
         if (!item.drivers.items.length) lines.push(m.fleetEmpty);
         if (item.drivers.hasMore) lines.push(m.fleetMore);
         if (item.companyStatus === "BLOCKED") lines.push(m.companyUnavailable);
+        if (item.companyStatus === "ACTIVE" && item.status !== "ARCHIVED") {
+          const targets: ("ACTIVE" | "MAINTENANCE" | "ARCHIVED")[] =
+            item.status === "ACTIVE"
+              ? ["MAINTENANCE", "ARCHIVED"]
+              : item.category.active
+                ? ["ACTIVE", "ARCHIVED"]
+                : ["ARCHIVED"];
+          for (const target of targets) {
+            const description =
+              target === "ARCHIVED"
+                ? m.fleetArchiveConfirm
+                : target === "MAINTENANCE"
+                  ? m.fleetMaintenanceConfirm
+                  : m.fleetActivateConfirm;
+            actions.push({
+              label: target === "ARCHIVED" ? m.fleetArchiveAction : target === "MAINTENANCE" ? m.fleetMaintenanceAction : m.fleetActivateAction,
+              run: () => confirmFleetMutation(
+                actor,
+                locale,
+                { action: "equipment-status", equipmentId: item.id, status: target },
+                `${description}\n\n${compact(`${item.brand} ${item.model} · ${item.registrationNumber}`)}`,
+                refresh,
+              ),
+            });
+          }
+          for (const member of item.drivers.items) {
+            const name = compact(`${member.driver.firstName} ${member.driver.lastName}`, 45);
+            actions.push({
+              label: `${m.fleetUnassign}: ${name}`,
+              run: () => confirmFleetMutation(
+                actor, locale,
+                { action: "driver-unassign", driverUserId: member.driverUserId, equipmentId: item.id },
+                `${m.fleetUnassignConfirm}\n\n${name}`,
+                refresh,
+              ),
+            });
+          }
+        }
       }
     } else {
       path =
@@ -844,6 +1014,67 @@ export function createBotHandler(
         if (!card.eligibleCategories.length) lines.push(m.fleetEmpty);
         if (result.truncated) lines.push(m.fleetMore);
         if (card.company.status === "BLOCKED") lines.push(m.companyUnavailable);
+        if (
+          input.action === "driver-read" &&
+          card.company.status === "ACTIVE" &&
+          !card.endedAt
+        ) {
+          const driverUserId = card.driverUserId;
+          if (card.driver.status === "ACTIVE") {
+            actions.push({
+              label: m.fleetAssign,
+              run: () => chooseFleetEquipment(
+                actor, locale, driverUserId,
+                card.equipment.map((item) => item.id),
+                refresh,
+              ),
+            });
+            const categories = new Map(
+              [...card.equipment.map((item) => item.category), ...card.rates.map((item) => item.category)]
+                .filter((item) => item.active)
+                .map((item) => [item.id, item]),
+            );
+            if (categories.size) {
+              actions.push({
+                label: m.fleetSetRate,
+                run: async () => {
+                  await buttons(actor, m.fleetCategory, [
+                    ...Array.from(categories.values(), (item) => ({
+                      label: category(item),
+                      run: () => enterFleetRate(
+                        actor, locale, driverUserId, item.id, category(item),
+                        card.rates.find((rate) => rate.category.id === item.id)?.hourlyRate,
+                        refresh,
+                      ),
+                    })),
+                    { label: m.back, run: refresh },
+                  ]);
+                },
+              });
+            }
+          }
+          for (const item of card.equipment) {
+            const name = compact(`${item.brand} ${item.model} · ${item.registrationNumber}`, 45);
+            actions.push({
+              label: `${m.fleetUnassign}: ${name}`,
+              run: () => confirmFleetMutation(
+                actor, locale,
+                { action: "driver-unassign", driverUserId, equipmentId: item.id },
+                `${m.fleetUnassignConfirm}\n\n${name}`,
+                refresh,
+              ),
+            });
+          }
+          actions.push({
+            label: m.fleetRemoveDriver,
+            run: () => confirmFleetMutation(
+              actor, locale,
+              { action: "driver-end", driverUserId },
+              `${m.fleetRemoveConfirm}\n\n${compact(`${card.driver.firstName} ${card.driver.lastName}`)}`,
+              refresh,
+            ),
+          });
+        }
       }
     }
     await buttons(
@@ -851,7 +1082,7 @@ export function createBotHandler(
       [m.fleetDetails, "", ...(lines.length ? lines : [m.unavailable])].join(
         "\n",
       ),
-      [{ label: m.back, run: back }],
+      [...actions, { label: m.back, run: back }],
       [[{ text: m.website, url: new URL(path, config.AUTH_WEB_ORIGIN).href }]],
     );
   }
