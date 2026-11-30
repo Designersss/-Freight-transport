@@ -26,20 +26,22 @@ const pageSchema = z.strictObject({
   outcome: z.literal("found"),
   companyStatus: z.enum(["ACTIVE", "BLOCKED"]),
   hasMore: z.boolean(),
-  items: z.array(
-    z.strictObject({
-      driverUserId: z.string(),
-      joinedAt: z.iso.datetime(),
-      endedAt: z.iso.datetime().nullable(),
-      driver: z.strictObject({
-        userId: z.string(),
-        firstName: z.string(),
-        lastName: z.string(),
-        status: z.enum(["ACTIVE", "DEACTIVATED"]),
-        user: z.strictObject({ username: z.string().nullable() }),
+  items: z
+    .array(
+      z.strictObject({
+        driverUserId: z.string(),
+        joinedAt: z.iso.datetime(),
+        endedAt: z.iso.datetime().nullable(),
+        driver: z.strictObject({
+          userId: z.string(),
+          firstName: z.string(),
+          lastName: z.string(),
+          status: z.enum(["ACTIVE", "DEACTIVATED"]),
+          user: z.strictObject({ username: z.string().nullable() }),
+        }),
       }),
-    }),
-  ).max(50),
+    )
+    .max(50),
 });
 
 type Page = z.infer<typeof pageSchema>;
@@ -53,9 +55,8 @@ export function DriversList({ locale }: { locale: Locale }) {
   const t = messages[locale].workspace;
   const auth = messages[locale].auth;
   const router = useRouter();
-  const [ended, setEnded] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const [revision, setRevision] = useState(0);
+  const [requestKey, setRequestKey] = useState({ offset: 0, ended: false });
+  const { offset, ended } = requestKey;
   const [load, setLoad] = useState<Load>({ kind: "loading" });
 
   useEffect(() => {
@@ -64,8 +65,8 @@ export function DriversList({ locale }: { locale: Locale }) {
       try {
         const input = fleetCommandInput.parse({
           action: "driver-list",
-          offset,
-          ended,
+          offset: requestKey.offset,
+          ended: requestKey.ended,
         });
         const response = await fetch("/api/auth/fleet", {
           method: "POST",
@@ -97,24 +98,26 @@ export function DriversList({ locale }: { locale: Locale }) {
     }
     void read();
     return () => controller.abort();
-  }, [ended, locale, offset, revision, router]);
+  }, [locale, requestKey, router]);
 
   function changePage(next: number) {
     setLoad({ kind: "loading" });
-    setOffset(next);
+    setRequestKey({ offset: next, ended });
   }
 
   function changeArchive(next: boolean) {
     if (next === ended) return;
     setLoad({ kind: "loading" });
-    setOffset(0);
-    setEnded(next);
+    setRequestKey({ offset: 0, ended: next });
   }
 
-  const formatter = new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "en-GB", {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  });
+  const formatter = new Intl.DateTimeFormat(
+    locale === "ru" ? "ru-RU" : "en-GB",
+    {
+      dateStyle: "medium",
+      timeZone: "UTC",
+    },
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -158,7 +161,7 @@ export function DriversList({ locale }: { locale: Locale }) {
                 variant="outline"
                 onClick={() => {
                   setLoad({ kind: "loading" });
-                  setRevision((value) => value + 1);
+                  setRequestKey({ offset, ended });
                 }}
               >
                 {locale === "ru" ? "Повторить" : "Try again"}
@@ -202,7 +205,10 @@ export function DriversList({ locale }: { locale: Locale }) {
                         <TableRow key={item.driverUserId}>
                           <TableCell>
                             <div className="flex items-center gap-3">
-                              <span className="movaro-workspace-avatar" aria-hidden="true">
+                              <span
+                                className="movaro-workspace-avatar"
+                                aria-hidden="true"
+                              >
                                 {initials}
                               </span>
                               <span className="font-semibold">
@@ -211,10 +217,18 @@ export function DriversList({ locale }: { locale: Locale }) {
                             </div>
                           </TableCell>
                           <TableCell className="text-muted-foreground">
-                            {driver.user.username ? `@${driver.user.username}` : "—"}
+                            {driver.user.username
+                              ? `@${driver.user.username}`
+                              : "—"}
                           </TableCell>
                           <TableCell>
-                            <Badge variant={item.endedAt || driver.status !== "ACTIVE" ? "outline" : "secondary"}>
+                            <Badge
+                              variant={
+                                item.endedAt || driver.status !== "ACTIVE"
+                                  ? "outline"
+                                  : "secondary"
+                              }
+                            >
                               {item.endedAt
                                 ? t.driverFormer
                                 : driver.status === "ACTIVE"
@@ -222,9 +236,15 @@ export function DriversList({ locale }: { locale: Locale }) {
                                   : t.driverInactive}
                             </Badge>
                           </TableCell>
-                          <TableCell>{formatter.format(new Date(item.joinedAt))}</TableCell>
+                          <TableCell>
+                            {formatter.format(new Date(item.joinedAt))}
+                          </TableCell>
                           {ended && (
-                            <TableCell>{item.endedAt ? formatter.format(new Date(item.endedAt)) : "—"}</TableCell>
+                            <TableCell>
+                              {item.endedAt
+                                ? formatter.format(new Date(item.endedAt))
+                                : "—"}
+                            </TableCell>
                           )}
                         </TableRow>
                       );
@@ -238,10 +258,18 @@ export function DriversList({ locale }: { locale: Locale }) {
                     {t.driverPage} {offset / 50 + 1}
                   </p>
                   <div className="flex gap-2">
-                    <Button variant="outline" disabled={offset === 0} onClick={() => changePage(offset - 50)}>
+                    <Button
+                      variant="outline"
+                      disabled={offset === 0}
+                      onClick={() => changePage(offset - 50)}
+                    >
                       {t.driverPrevious}
                     </Button>
-                    <Button variant="outline" disabled={!load.page.hasMore || offset >= 10000} onClick={() => changePage(offset + 50)}>
+                    <Button
+                      variant="outline"
+                      disabled={!load.page.hasMore || offset >= 10000}
+                      onClick={() => changePage(offset + 50)}
+                    >
                       {t.driverNext}
                     </Button>
                   </div>
