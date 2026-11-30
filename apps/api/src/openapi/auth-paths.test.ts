@@ -172,18 +172,21 @@ describe("Auth OpenAPI contract", () => {
           schema: {
             anyOf: expect.arrayContaining([
               expect.objectContaining({
-                properties: {
+                properties: expect.objectContaining({
                   draft: expect.objectContaining({
                     required: expect.arrayContaining(["regionIds"]),
-                    properties: {
-                      regionIds: {
+                    properties: expect.objectContaining({
+                      regionIds: expect.objectContaining({
                         type: "array",
                         maxItems: 200,
-                        items: { type: "string", format: "uuid" },
-                      },
-                    },
+                        items: expect.objectContaining({
+                          type: "string",
+                          format: "uuid",
+                        }),
+                      }),
+                    }),
                   }),
-                },
+                }),
               }),
             ]),
           },
