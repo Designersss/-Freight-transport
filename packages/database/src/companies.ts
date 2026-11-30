@@ -89,15 +89,12 @@ export async function updateOwnedCompany(
       if (!company) return { outcome: "not-found" as const };
       if (company.status !== "ACTIVE") return { outcome: "blocked" as const };
 
-      // FOR SHARE also conflicts with updates to the active flag.
-      const regions = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM regions
-        WHERE id IN (${Prisma.join(regionIds.map((id) => Prisma.sql`${id}::uuid`))})
-          AND country_code = 'RU' AND active
-        ORDER BY id
-        FOR SHARE
+      const [selection] = await tx.$queryRaw<{ valid: boolean }[]>`
+        SELECT lock_active_company_regions(
+          ARRAY[${Prisma.join(regionIds.map((id) => Prisma.sql`${id}::uuid`))}]::uuid[]
+        ) AS valid
       `;
-      if (regions.length !== regionIds.length) {
+      if (!selection?.valid) {
         return { outcome: "invalid-regions" as const };
       }
 

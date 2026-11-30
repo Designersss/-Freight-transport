@@ -63,6 +63,124 @@ describe("Company database foundation", () => {
     return id;
   }
 
+  it("creates a company and all selected regions in the calling transaction", async () => {
+    const ownerId = await createProfile("COMPANY_OWNER");
+    const first = await client.region.create({
+      data: { countryCode: "RU", source, sourceId: randomUUID(), name: "One" },
+    });
+    const second = await client.region.create({
+      data: { countryCode: "RU", source, sourceId: randomUUID(), name: "Two" },
+    });
+    const [created] = await client.$queryRaw<{ id: string }[]>`
+      SELECT create_registration_company(
+        ${ownerId}, 'Registered company', ARRAY[${first.id}::uuid, ${second.id}::uuid]
+      ) AS id
+    `;
+    expect(created?.id).toBeDefined();
+    const company = await readOwnedCompany(client, ownerId);
+    expect(company).toMatchObject({
+      id: created?.id,
+      name: "Registered company",
+      status: "ACTIVE",
+    });
+    expect(company?.regions.map((region) => region.id).sort()).toEqual(
+      [first.id, second.id].sort(),
+    );
+    await expect(client.$queryRaw`
+      SELECT create_registration_company(
+        ${ownerId}, 'Duplicate company', ARRAY[${first.id}::uuid]
+      )
+    `).rejects.toMatchObject({ code: "P2010", meta: { code: "23505" } });
+    expect(await client.company.count({ where: { ownerUserId: ownerId } })).toBe(1);
+  });
+
+  it("rejects incomplete or unauthorized company creation without persisting changes", async () => {
+    const ownerId = await createProfile("COMPANY_OWNER");
+    const driverId = await createProfile("DRIVER");
+    const region = await client.region.create({
+      data: { countryCode: "RU", source, sourceId: randomUUID(), name: "Active" },
+    });
+    const inactive = await client.region.create({
+      data: {
+        countryCode: "RU",
+        source,
+        sourceId: randomUUID(),
+        name: "Inactive",
+        active: false,
+      },
+    });
+    const foreign = await client.region.create({
+      data: { countryCode: "BY", source, sourceId: randomUUID(), name: "Foreign" },
+    });
+    for (const id of [inactive.id, foreign.id, randomUUID()]) {
+      await expect(client.$queryRaw`
+        SELECT create_registration_company(
+          ${ownerId}, 'Invalid company', ARRAY[${region.id}::uuid, ${id}::uuid]
+        )
+      `).rejects.toMatchObject({ code: "P2010", meta: { code: "23514" } });
+    }
+    await expect(client.$queryRaw`
+      SELECT create_registration_company(
+        ${ownerId}, 'Invalid company', ARRAY[]::uuid[]
+      )
+    `).rejects.toMatchObject({ code: "P2010", meta: { code: "23514" } });
+    await expect(client.$queryRaw`
+      SELECT create_registration_company(
+        ${ownerId}, 'Invalid company', ARRAY[${region.id}::uuid, ${region.id}::uuid]
+      )
+    `).rejects.toMatchObject({ code: "P2010", meta: { code: "23514" } });
+    await expect(client.$queryRaw`
+      SELECT create_registration_company(
+        ${driverId}, 'Invalid company', ARRAY[${region.id}::uuid]
+      )
+    `).rejects.toMatchObject({ code: "P2010", meta: { code: "23514" } });
+    await expect(client.$queryRaw`
+      SELECT create_registration_company(
+        ${ownerId}, '   ', ARRAY[${region.id}::uuid]
+      )
+    `).rejects.toMatchObject({ code: "P2010", meta: { code: "23514" } });
+    expect(await readOwnedCompany(client, ownerId)).toBeNull();
+    expect(await client.company.count({ where: { ownerUserId: driverId } })).toBe(0);
+  });
+
+  it("rolls back profile, company and region links together on completion failure", async () => {
+    const id = randomUUID();
+    users.push(id);
+    const region = await client.region.create({
+      data: { countryCode: "RU", source, sourceId: randomUUID(), name: "Active" },
+    });
+    await expect(
+      client.$transaction(async (tx) => {
+        await tx.user.create({
+          data: {
+            id,
+            name: "Synthetic Owner",
+            email: `${id}@example.test`,
+            emailVerified: true,
+            profile: {
+              create: {
+                firstName: "Synthetic",
+                lastName: "Owner",
+                role: "COMPANY_OWNER",
+                birthDate: new Date("1998-05-15T00:00:00.000Z"),
+                companyName: "Test Company",
+              },
+            },
+          },
+        });
+        await tx.$queryRaw`
+          SELECT create_registration_company(
+            ${id}, 'Test Company', ARRAY[${region.id}::uuid]
+          )
+        `;
+        throw new Error("Synthetic completion failure");
+      }),
+    ).rejects.toThrow("Synthetic completion failure");
+    expect(await client.user.findUnique({ where: { id } })).toBeNull();
+    expect(await client.company.count({ where: { ownerUserId: id } })).toBe(0);
+    expect(await client.companyRegion.count({ where: { regionId: region.id } })).toBe(0);
+  });
+
   it("allows identical company names but not two companies per owner", async () => {
     const first = await createProfile("COMPANY_OWNER");
     const second = await createProfile("COMPANY_OWNER");
