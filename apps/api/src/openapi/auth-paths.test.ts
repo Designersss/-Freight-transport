@@ -166,9 +166,30 @@ describe("Auth OpenAPI contract", () => {
         },
       },
     });
-    const response = JSON.stringify(browser?.responses[200]);
-    expect(response).toContain('"regionIds":{"type":"array"');
-    expect(response).toContain('"maxItems":200');
+    expect(browser?.responses[200]).toMatchObject({
+      content: {
+        "application/json": {
+          schema: {
+            anyOf: expect.arrayContaining([
+              expect.objectContaining({
+                properties: {
+                  draft: expect.objectContaining({
+                    required: expect.arrayContaining(["regionIds"]),
+                    properties: {
+                      regionIds: {
+                        type: "array",
+                        maxItems: 200,
+                        items: { type: "string", format: "uuid" },
+                      },
+                    },
+                  }),
+                },
+              }),
+            ]),
+          },
+        },
+      },
+    });
     expect(JSON.stringify(browser?.requestBody)).toContain("draft-state");
     expect(JSON.stringify(browser?.requestBody)).toContain("confirm");
     expect(JSON.stringify(browser?.requestBody)).not.toContain("browserHash");

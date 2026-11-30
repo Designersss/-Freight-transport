@@ -319,6 +319,8 @@ export function createBotHandler(
         `${currentPage + 1}/${pages}`,
         ...(unavailable ? [m.unavailableRegions] : []),
         ...(visible.length === 0 ? [m.noRegions] : []),
+        "GeoNames: https://www.geonames.org/",
+        "CC BY 4.0: https://creativecommons.org/licenses/by/4.0/",
       ].join("\n"),
       choices,
     );
