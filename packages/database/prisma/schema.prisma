@@ -359,6 +359,7 @@ model EquipmentCategory {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   equipment CompanyEquipment[]
+  driverRates DriverCategoryRate[]
 
   @@map("equipment_categories")
 }
@@ -382,6 +383,7 @@ model Company {
   regions     CompanyRegion[]
   drivers     CompanyDriver[]
   equipment   CompanyEquipment[]
+  driverInvitations DriverInvitation[]
 
   @@index([status, name, id], map: "companies_status_name_idx")
   @@map("companies")
@@ -407,6 +409,8 @@ model CompanyDriver {
   company      Company   @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "company_drivers_company_fkey")
   driver       UserProfile @relation(fields: [driverUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "company_drivers_driver_fkey")
   assignments  EquipmentDriver[]
+  rates        DriverCategoryRate[]
+  invitations  DriverInvitation[]
 
   @@id([companyId, driverUserId], map: "company_drivers_pkey")
   @@index([driverUserId, companyId], map: "company_drivers_driver_idx")
@@ -455,4 +459,35 @@ model EquipmentDriver {
   @@id([companyId, driverUserId, equipmentId], map: "equipment_drivers_pkey")
   @@index([companyId, equipmentId], map: "equipment_drivers_equipment_idx")
   @@map("equipment_drivers")
+}
+
+model DriverInvitation {
+  id               String    @id @default(uuid()) @db.Uuid
+  companyId        String    @map("company_id") @db.Uuid
+  tokenHash        String    @unique(map: "driver_invitations_token_uidx") @map("token_hash") @db.Char(64)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  acceptedAt       DateTime? @map("accepted_at") @db.Timestamptz(6)
+  acceptedByUserId String?   @map("accepted_by_user_id")
+  company          Company   @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "driver_invitations_company_fkey")
+  membership       CompanyDriver? @relation(fields: [companyId, acceptedByUserId], references: [companyId, driverUserId], onDelete: Restrict, onUpdate: Restrict, map: "driver_invitations_membership_fkey")
+
+  @@index([companyId, createdAt], map: "driver_invitations_company_created_idx")
+  @@map("driver_invitations")
+}
+
+// Current hourly rate, scoped to a driver membership and a global category.
+model DriverCategoryRate {
+  companyId    String   @map("company_id") @db.Uuid
+  driverUserId String   @map("driver_user_id")
+  categoryId   String   @map("category_id") @db.Uuid
+  hourlyRate   Decimal  @map("hourly_rate") @db.Decimal(12, 2)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  membership   CompanyDriver @relation(fields: [companyId, driverUserId], references: [companyId, driverUserId], onDelete: Restrict, onUpdate: Restrict, map: "driver_category_rates_membership_fkey")
+  category     EquipmentCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "driver_category_rates_category_fkey")
+
+  @@id([companyId, driverUserId, categoryId], map: "driver_category_rates_pkey")
+  @@index([categoryId], map: "driver_category_rates_category_idx")
+  @@map("driver_category_rates")
 }

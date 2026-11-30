@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { createDatabaseClient } from "@freight/database";
+import {
+  acceptDriverInvitation,
+  createDatabaseClient,
+  createDriverInvitation,
+  revokeDriverInvitation,
+} from "@freight/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseApiConfig } from "../config/api-config.js";
 
@@ -23,6 +28,10 @@ describe("Driver and equipment database foundation", () => {
       const company = { ownerUserId: { in: users } };
       await client.equipmentDriver.deleteMany({
         where: { equipment: { company } },
+      });
+      await client.driverInvitation.deleteMany({ where: { company } });
+      await client.driverCategoryRate.deleteMany({
+        where: { membership: { company } },
       });
       await client.companyDriver.deleteMany({ where: { company } });
       await client.companyEquipment.deleteMany({ where: { company } });
@@ -87,9 +96,9 @@ describe("Driver and equipment database foundation", () => {
     await client.companyDriver.create({
       data: { companyId: first.id, driverUserId: otherDriver },
     });
-    expect(
-      await client.companyDriver.count({ where: { driverUserId } }),
-    ).toBe(2);
+    expect(await client.companyDriver.count({ where: { driverUserId } })).toBe(
+      2,
+    );
 
     const data = { categoryId: category.id, brand: "Test", model: "Machine" };
     const machine = await client.companyEquipment.create({
@@ -98,6 +107,24 @@ describe("Driver and equipment database foundation", () => {
     const secondMachine = await client.companyEquipment.create({
       data: { ...data, companyId: second.id },
     });
+    await client.driverCategoryRate.create({
+      data: { ...firstLink, categoryId: category.id, hourlyRate: "125.50" },
+    });
+    await expect(
+      client.driverCategoryRate.create({
+        data: { ...secondLink, categoryId: category.id, hourlyRate: "-1" },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      client.driverCategoryRate.create({
+        data: {
+          companyId: second.id,
+          driverUserId: otherDriver,
+          categoryId: category.id,
+          hourlyRate: "100",
+        },
+      }),
+    ).rejects.toMatchObject({ code: "P2003" });
     const assignment = { ...firstLink, equipmentId: machine.id };
     await client.equipmentDriver.create({ data: assignment });
     await client.equipmentDriver.create({
@@ -147,5 +174,50 @@ describe("Driver and equipment database foundation", () => {
     await expect(
       client.companyEquipment.delete({ where: { id: machine.id } }),
     ).rejects.toMatchObject({ code: "P2003" });
+  });
+
+  it("accepts an invitation once and rejects revoked or foreign invitations", async () => {
+    const owner = await createProfile("COMPANY_OWNER");
+    const foreign = await createProfile("COMPANY_OWNER");
+    const first = await createProfile("DRIVER");
+    const second = await createProfile("DRIVER");
+    const company = await client.company.create({
+      data: { ownerUserId: owner, name: "Invite company" },
+    });
+    await client.company.create({
+      data: { ownerUserId: foreign, name: "Foreign company" },
+    });
+    const created = await createDriverInvitation(client, owner);
+    if (created.outcome !== "created") throw new Error("Invitation failed");
+    expect(await createDriverInvitation(client, first)).toEqual({
+      outcome: "denied",
+    });
+    expect(
+      await revokeDriverInvitation(client, foreign, created.invitation.id),
+    ).toEqual({ outcome: "not-found" });
+    expect(await acceptDriverInvitation(client, foreign, created.token)).toEqual(
+      { outcome: "denied" },
+    );
+    const results = await Promise.all([
+      acceptDriverInvitation(client, first, created.token),
+      acceptDriverInvitation(client, second, created.token),
+    ]);
+    expect(results.map((result) => result.outcome).sort()).toEqual([
+      "invalid",
+      "joined",
+    ]);
+    const count = await client.companyDriver.count({
+      where: { companyId: company.id },
+    });
+    expect(count).toBe(1);
+
+    const revoked = await createDriverInvitation(client, owner);
+    if (revoked.outcome !== "created") throw new Error("Invitation failed");
+    expect(
+      await revokeDriverInvitation(client, owner, revoked.invitation.id),
+    ).toEqual({ outcome: "revoked" });
+    expect(await acceptDriverInvitation(client, first, revoked.token)).toEqual({
+      outcome: "invalid",
+    });
   });
 });
