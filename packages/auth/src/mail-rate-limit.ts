@@ -203,7 +203,6 @@ export function reserveEmailChangeRequest(
   );
 }
 
-
 export function reserveGeographyRequest(
   pool: Pool,
   secret: string,

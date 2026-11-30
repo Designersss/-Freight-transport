@@ -264,17 +264,23 @@ export const geographySearchInput = z.strictObject({
     registrationEmailRead.extend({ type: z.literal("email") }),
     z.strictObject({ type: z.literal("telegram"), draftId: z.uuid() }),
   ]),
-  query: z.string().trim().max(100).refine((value) => !value.includes("\0")),
+  query: z
+    .string()
+    .trim()
+    .max(100)
+    .refine((value) => !value.includes("\0")),
   offset: z.number().int().min(0).max(10000),
   regionId: z.uuid().optional(),
 });
 
 export const geographySearchOutput = z.object({
-  items: z.array(
-    z.union([
-      z.object({ id: z.uuid(), name: z.string(), countryCode: z.string() }),
-      z.object({ id: z.uuid(), name: z.string(), regionId: z.uuid() }),
-    ]),
-  ).max(200),
+  items: z
+    .array(
+      z.union([
+        z.object({ id: z.uuid(), name: z.string(), countryCode: z.string() }),
+        z.object({ id: z.uuid(), name: z.string(), regionId: z.uuid() }),
+      ]),
+    )
+    .max(200),
   hasMore: z.boolean(),
 });

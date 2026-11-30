@@ -64,7 +64,8 @@ export async function handleGeographySearch(
       if (session instanceof Response) return session;
     } else {
       const session = await readAuthSession(request, config, auth, headers);
-      if (!(session instanceof Response)) return fail(409, "AUTH_REQUEST_FAILED");
+      if (!(session instanceof Response))
+        return fail(409, "AUTH_REQUEST_FAILED");
       if (session.status !== 401) return session;
 
       if (access.type === "email") {
@@ -72,7 +73,11 @@ export async function handleGeographySearch(
           request.headers,
           config.AUTH_WEB_ORIGIN,
         );
-        const email = await readRegistrationEmailProof(pool, access.token, browser);
+        const email = await readRegistrationEmailProof(
+          pool,
+          access.token,
+          browser,
+        );
         if (!email) return fail(403, "AUTH_REQUEST_FAILED");
         const existing = await pool.query(
           'SELECT id FROM "user" WHERE email = $1',
@@ -81,10 +86,14 @@ export async function handleGeographySearch(
         if (existing.rowCount) return fail(409, "AUTH_REQUEST_FAILED");
       } else {
         if (!telegramEnabled(config)) return fail(404, "NOT_FOUND");
-        const draft = await readTelegramRegistrationDraft(pool, access.draftId, {
-          channel: "web",
-          browserCapability: readTelegramBrowserCookie(request.headers),
-        });
+        const draft = await readTelegramRegistrationDraft(
+          pool,
+          access.draftId,
+          {
+            channel: "web",
+            browserCapability: readTelegramBrowserCookie(request.headers),
+          },
+        );
         if (draft?.channel !== "web" || draft.role !== "COMPANY_OWNER")
           return fail(403, "AUTH_REQUEST_FAILED");
       }

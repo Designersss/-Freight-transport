@@ -22,7 +22,12 @@ export class AuthService implements OnModuleDestroy {
     storage?: StorageConfig,
     geography?: GeographyReader,
   ) {
-    this.runtime = createAuthHttpRuntime(config, databaseUrl, storage, geography);
+    this.runtime = createAuthHttpRuntime(
+      config,
+      databaseUrl,
+      storage,
+      geography,
+    );
   }
 
   handle(request: Request): Promise<Response> {
