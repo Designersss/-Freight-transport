@@ -177,7 +177,9 @@ describe("Company database foundation", () => {
     const foreign = await createRegion("Foreign", true, "BY");
 
     const initial = { name: "  New name  ", regionIds: [first.id, second.id] };
-    expect(await updateOwnedCompany(client, ownerUserId, initial)).toMatchObject({
+    expect(
+      await updateOwnedCompany(client, ownerUserId, initial),
+    ).toMatchObject({
       outcome: "saved",
       company: { id: company.id, name: "New name", status: "ACTIVE" },
     });
@@ -269,6 +271,8 @@ describe("Company database foundation", () => {
     expect(final?.regions.map((region) => region.id)).toEqual(
       expected?.regionIds,
     );
-    expect(await client.companyRegion.count({ where: { companyId: company.id } })).toBe(1);
+    expect(
+      await client.companyRegion.count({ where: { companyId: company.id } }),
+    ).toBe(1);
   });
 });

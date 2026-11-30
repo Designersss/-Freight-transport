@@ -2,6 +2,7 @@ import {
   adminLoginInput,
   adminSession,
   authBodies,
+  companySettingsInput,
   deactivateAccountInput,
   emailChangeInput,
   emailChangeResponse,
@@ -12,6 +13,7 @@ import {
   equipmentCategorySearchInput,
   geographySearchInput,
   geographySearchOutput,
+  ownedCompany,
   profileLocaleInput,
   profileSettingsInput,
   publicActiveSessions,
@@ -211,6 +213,27 @@ export function addAuthPaths(document: OpenAPIObject): void {
     item[method] = value;
     document.paths[full] = item;
   };
+  add(
+    "/company",
+    "get",
+    operation("getOwnedCompany", "Read own company", {
+      output: ownedCompany,
+      access: "public",
+      statuses: [400, 401, 403, 404, 429, 503],
+      description: "Requires an active company owner session. Includes disabled regions and blocked company status.",
+    }),
+  );
+  add(
+    "/company",
+    "post",
+    operation("updateOwnedCompanySettings", "Save own company settings", {
+      body: companySettingsInput,
+      output: ownedCompany,
+      access: "public",
+      statuses: [400, 401, 403, 404, 429, 503],
+      description: "Owner session and Web Origin required. Full name and active RU region set replacement; blocked company writes denied. No owner ID or status input.",
+    }),
+  );
   add(
     "/equipment-categories/search",
     "post",

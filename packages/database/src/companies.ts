@@ -87,8 +87,7 @@ export async function updateOwnedCompany(
         FOR UPDATE
       `;
       if (!company) return { outcome: "not-found" as const };
-      if (company.status !== "ACTIVE")
-        return { outcome: "blocked" as const };
+      if (company.status !== "ACTIVE") return { outcome: "blocked" as const };
 
       // FOR SHARE also conflicts with updates to the active flag.
       const regions = await tx.$queryRaw<{ id: string }[]>`

@@ -25,6 +25,7 @@ const paths = new Set([
   "sessions",
   "geography/search",
   "equipment-categories/search",
+  "company",
 ]);
 const maxBody = 16_384;
 const maxPhotoBody = 2 * 1024 * 1024;
@@ -88,6 +89,7 @@ export async function forwardAuth(
           [
             "get-session",
             "profile",
+            "company",
             "profile/locale",
             "username/settings",
             "sessions",

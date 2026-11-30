@@ -1,6 +1,7 @@
 import {
   type AuthConfig,
   type AuthHttpRuntime,
+  type CompanyDirectory,
   createAuthHttpRuntime,
   type EquipmentDirectory,
   type GeographyReader,
@@ -23,6 +24,7 @@ export class AuthService implements OnModuleDestroy {
     storage?: StorageConfig,
     geography?: GeographyReader,
     equipment?: EquipmentDirectory,
+    company?: CompanyDirectory,
   ) {
     this.runtime = createAuthHttpRuntime(
       config,
@@ -30,6 +32,7 @@ export class AuthService implements OnModuleDestroy {
       storage,
       geography,
       equipment,
+      company,
     );
   }
 
@@ -66,7 +69,7 @@ export class AuthModule {
           provide: AuthService,
           inject: [DatabaseService],
           useFactory: (database: DatabaseService) =>
-            new AuthService(config, databaseUrl, storage, database, database),
+            new AuthService(config, databaseUrl, storage, database, database, database),
         },
       ],
       exports: [AuthService],

@@ -4,6 +4,8 @@ import { eligibleAccount, isRestrictedPublicEmail } from "./active-account.js";
 import { createAdminAuth, handleAdminAuth } from "./admin-auth.js";
 import { AUTH_BASE_PATH, createEmailAuth } from "./auth.js";
 import { cabinetRole, handleCabinet } from "./cabinet-http.js";
+import type { CompanyDirectory } from "./company-directory.js";
+import { handleOwnedCompany } from "./company-http.js";
 import { type AuthConfig, parseAuthConfig, telegramEnabled } from "./config.js";
 import { authBodies as bodies } from "./contracts.js";
 import { handleDeactivation } from "./deactivation-http.js";
@@ -39,6 +41,7 @@ export {
   type StorageConfig,
 } from "@freight/storage";
 export { type AuthConfig, parseAuthConfig } from "./config.js";
+export type { CompanyDirectory } from "./company-directory.js";
 export type { EquipmentDirectory } from "./equipment-directory.js";
 export type { GeographyReader } from "./geography-reader.js";
 
@@ -62,6 +65,7 @@ export function createAuthHttpRuntime(
   storageConfig?: StorageConfig,
   geography?: GeographyReader,
   equipment?: EquipmentDirectory,
+  company?: CompanyDirectory,
 ): AuthHttpRuntime {
   const pool = new Pool({
     connectionString: databaseUrl,
@@ -120,6 +124,10 @@ export function createAuthHttpRuntime(
       if (path === "/geography/search")
         return geography
           ? handleGeographySearch(request, config, auth, pool, geography)
+          : failure(503, "AUTH_REQUEST_FAILED");
+      if (path === "/company")
+        return company
+          ? handleOwnedCompany(request, config, auth, pool, company)
           : failure(503, "AUTH_REQUEST_FAILED");
       if (path === "/account/deactivate")
         return handleDeactivation(request, config, auth, pool);

@@ -85,3 +85,20 @@ HTTP-слой обязан проверять текущую сессию; эт�
 Источники: https://www.postgresql.org/docs/17/explicit-locking.html ;
 https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions ;
 https://www.prisma.io/docs/orm/v6/prisma-client/using-raw-sql/raw-queries .
+
+## HTTP API собственной компании
+
+GET /api/v1/auth/company возвращает собственную Company с регионами;
+POST на тот же путь сохраняет название и полный набор регионов.
+Оба требуют существующей действующей public session и роль COMPANY_OWNER,
+POST также проверяет Web Origin и JSON. Principal выводится из сессии,
+строгий DTO допускает только name/regionIds, нет client owner/company ID,
+status или legacy create/setup. 401 нет сессии, 403 нет прав/COMPANY_BLOCKED,
+400 INVALID_REQUEST/INVALID_REGIONS, 404 нет компании, 429 лимит, 503 сбой.
+Отдельные бюджеты: read 60/user и 1200 global, write 20/user и 200 global
+в минуту (предварительные). Shared DatabaseService, точный Web allowlist,
+OpenAPI/Orval. Проверка сессии на входе и повторная проверка активного
+владельца/компании в транзакции; отзыв сессии после проверки остаётся
+обычным окном in-flight запроса. Интеграционные тесты реальных сессий
+добавлены, но пока не запущены. Telegram UI/запись через бот и регистрация
+предстоят. Старые данные не переносить.

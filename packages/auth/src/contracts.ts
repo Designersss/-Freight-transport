@@ -337,3 +337,36 @@ export const equipmentCategoryAdminOutput = z.discriminatedUnion("outcome", [
     category: equipmentCategoryOutput,
   }),
 ]);
+
+export const companyNameInput = z
+  .string()
+  .refine((value) => !/\p{Cc}/u.test(value))
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((value) => value.length <= 200);
+
+export const companyRegionIdsInput = z
+  .array(z.uuid())
+  .min(1)
+  .max(200)
+  .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length);
+
+export const companySettingsInput = z.strictObject({
+  name: companyNameInput,
+  regionIds: companyRegionIdsInput,
+});
+
+export const ownedCompany = z.strictObject({
+  id: z.uuid(),
+  name: companyNameInput,
+  status: z.enum(["ACTIVE", "BLOCKED"]),
+  regions: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      name: z.string(),
+      countryCode: z.string(),
+      active: z.boolean(),
+    }),
+  ),
+});

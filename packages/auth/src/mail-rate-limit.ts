@@ -241,6 +241,24 @@ export function reserveEquipmentRequest(
   );
 }
 
+export function reserveCompanyRequest(
+  pool: Pool,
+  secret: string,
+  userId: string,
+  write: boolean,
+): Promise<number | null> {
+  const digest = createHmac("sha256", secret).update(userId).digest("hex");
+  const action = write ? "write" : "read";
+  return reserveBuckets(
+    pool,
+    [
+      { key: `company:${action}:global`, seconds: 60, max: write ? 200 : 1200 },
+      { key: `company:${action}:user:${digest}`, seconds: 60, max: write ? 20 : 60 },
+    ],
+    "company",
+  );
+}
+
 async function reserveBuckets(
   pool: Pool,
   buckets: Bucket[],
@@ -253,7 +271,8 @@ async function reserveBuckets(
     | "registration"
     | "geography"
     | "equipment-admin"
-    | "equipment-public",
+    | "equipment-public"
+    | "company",
 ): Promise<number | null> {
   const client = await pool.connect();
   try {
@@ -284,7 +303,7 @@ async function reserveBuckets(
     }
     // Global buckets serialize admitted requests, and expired state is bounded.
     await client.query(
-      "DELETE FROM auth_mail_rate_limits WHERE expires_at <= now() AND CASE WHEN key LIKE 'username:%' THEN 'username' WHEN key LIKE 'photo:%' THEN 'photo' WHEN key LIKE 'telegram:%' THEN 'telegram' WHEN key LIKE 'email-change:%' THEN 'email-change' WHEN key LIKE 'registration:%' THEN 'registration' WHEN key LIKE 'geography:%' THEN 'geography' WHEN key LIKE 'equipment-admin:%' THEN 'equipment-admin' WHEN key LIKE 'equipment-public:%' THEN 'equipment-public' ELSE 'mail' END = $1",
+      "DELETE FROM auth_mail_rate_limits WHERE expires_at <= now() AND CASE WHEN key LIKE 'username:%' THEN 'username' WHEN key LIKE 'photo:%' THEN 'photo' WHEN key LIKE 'telegram:%' THEN 'telegram' WHEN key LIKE 'email-change:%' THEN 'email-change' WHEN key LIKE 'registration:%' THEN 'registration' WHEN key LIKE 'geography:%' THEN 'geography' WHEN key LIKE 'equipment-admin:%' THEN 'equipment-admin' WHEN key LIKE 'equipment-public:%' THEN 'equipment-public' WHEN key LIKE 'company:%' THEN 'company' ELSE 'mail' END = $1",
       [scope],
     );
     await client.query("COMMIT");

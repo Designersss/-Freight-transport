@@ -3,10 +3,12 @@ import {
   createEquipmentCategory,
   type DatabaseClient,
   listEquipmentCategories,
+  readOwnedCompany,
   renameEquipmentCategory,
   searchActiveLocalities,
   searchActiveRegions,
   setEquipmentCategoryActive,
+  updateOwnedCompany,
 } from "@freight/database";
 import type { OnModuleDestroy } from "@nestjs/common";
 
@@ -39,6 +41,14 @@ export class DatabaseService implements OnModuleDestroy {
 
   setCategoryActive(id: string, active: boolean) {
     return setEquipmentCategoryActive(this.client, id, active);
+  }
+
+  readCompany(ownerUserId: string) {
+    return readOwnedCompany(this.client, ownerUserId);
+  }
+
+  updateCompany(ownerUserId: string, input: { name: string; regionIds: string[] }) {
+    return updateOwnedCompany(this.client, ownerUserId, input);
   }
 
   async checkReadiness(): Promise<void> {

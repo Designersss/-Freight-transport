@@ -51,6 +51,33 @@ describe("Auth OpenAPI contract", () => {
     ).toBeUndefined();
   });
 
+  it("exposes only the authenticated owner's company settings", () => {
+    const company = document().paths["/api/v1/auth/company"];
+    const security = [
+      { publicSession: [] },
+      { publicSecureSession: [] },
+    ];
+    expect(company?.get?.security).toEqual(security);
+    expect(company?.post?.security).toEqual(security);
+    expect(company?.post?.requestBody).toMatchObject({
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            required: ["name", "regionIds"],
+            additionalProperties: false,
+          },
+        },
+      },
+    });
+    const body = JSON.stringify(company?.post?.requestBody);
+    for (const hidden of ["ownerUserId", "companyId", "status"]) {
+      expect(body).not.toContain(hidden);
+    }
+    expect(company?.post?.responses[403]).toBeDefined();
+    expect(company?.delete).toBeUndefined();
+  });
+
   it("publishes only public DTOs and separates admin and browser operations", () => {
     const { paths } = document();
     const complete = paths["/api/v1/auth/registration/email/complete"]?.post;
