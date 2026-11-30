@@ -157,24 +157,16 @@ test("Prisma auth migration enforces identity and profile integrity", async () =
       ),
       dbCode("23514"),
     );
-    await assert.rejects(
-      pool.query(
-        "INSERT INTO user_profiles (user_id, first_name, last_name, role, birth_date) VALUES ($1, 'Test', 'Owner', 'COMPANY_OWNER', '1996-02-29')",
-        [otherId],
-      ),
-      dbCode("23514"),
-    );
     const owner = await database.userProfile.create({
       data: {
         userId: otherId,
         firstName: "Test",
         lastName: "Owner",
         role: "COMPANY_OWNER",
-        companyName: "Test Equipment",
         birthDate: new Date("1996-02-29T00:00:00.000Z"),
       },
     });
-    assert.equal(owner.companyName, "Test Equipment");
+    assert.equal(Object.hasOwn(owner, "companyName"), false);
     assert.equal(owner.birthDate.toISOString(), "1996-02-29T00:00:00.000Z");
     await assert.rejects(
       pool.query(
@@ -196,7 +188,7 @@ test("Prisma auth migration enforces identity and profile integrity", async () =
       dispatcher.birthDate.toISOString(),
       "2000-02-29T00:00:00.000Z",
     );
-    assert.equal(dispatcher.companyName, null);
+    assert.equal(Object.hasOwn(dispatcher, "companyName"), false);
 
     // These are synthetic database keys, not objects uploaded to S3.
     const photoKey = `profile-photos/${randomUUID()}`;
@@ -251,33 +243,18 @@ test("Prisma auth migration enforces identity and profile integrity", async () =
         ?.photoKey,
       null,
     );
-    await assert.rejects(
-      pool.query(
-        "UPDATE user_profiles SET company_name = ' ' WHERE user_id = $1",
-        [otherId],
-      ),
-      dbCode("23514"),
+    const obsoleteCompanyColumn = await pool.query(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'user_profiles'
+         AND column_name = 'company_name'`,
     );
-    await assert.rejects(
-      pool.query(
-        "UPDATE user_profiles SET company_name = 'Other company' WHERE user_id = $1",
-        [dispatcherId],
-      ),
-      dbCode("23514"),
-    );
+    assert.equal(obsoleteCompanyColumn.rowCount, 0);
     await assert.rejects(
       pool.query(
         "UPDATE user_profiles SET birth_date = '2001-02-29' WHERE user_id = $1",
         [dispatcherId],
       ),
       dbCode("22008"),
-    );
-    await assert.rejects(
-      pool.query(
-        "UPDATE user_profiles SET company_name = $2 WHERE user_id = $1",
-        [otherId, "a".repeat(201)],
-      ),
-      dbCode("23514"),
     );
     await assert.rejects(
       pool.query('DELETE FROM "user" WHERE id = $1', [userId]),
@@ -311,8 +288,13 @@ test("new registration requires role-specific profile data", () => {
     profileInput.safeParse({
       ...owner,
       companyName: "Test Equipment",
+      regionIds: [randomUUID()],
     }).success,
     true,
+  );
+  assert.equal(
+    profileInput.safeParse({ ...owner, companyName: "Test Equipment" }).success,
+    false,
   );
   for (const profile of [dispatcher, driver]) {
     assert.equal(profileInput.safeParse(profile).success, true);
@@ -336,7 +318,9 @@ test("birth date is required for every new registration role", () => {
     const profile = {
       ...identity,
       role,
-      ...(role === "COMPANY_OWNER" ? { companyName: "Test Equipment" } : {}),
+      ...(role === "COMPANY_OWNER"
+        ? { companyName: "Test Equipment", regionIds: [randomUUID()] }
+        : {}),
     };
     assert.equal(profileInput.safeParse(profile).success, false);
     for (const birthDate of [

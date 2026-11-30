@@ -24,11 +24,10 @@ test("verified registration atomically claims one username", async () => {
   const browser = randomBytes(32).toString("base64url");
   const browserCookie = `movaro-registration-browser=${browser}`;
   const username = `test_${randomBytes(8).toString("hex")}`;
-  const profile = {
+  const personalProfile = {
     firstName: "Test",
     lastName: "Owner",
     role: "COMPANY_OWNER",
-    companyName: "Test Equipment",
     birthDate: "1996-02-29",
   };
   const config = parseAuthConfig({
@@ -63,8 +62,17 @@ test("verified registration atomically claims one username", async () => {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     );
-  const registration = { profile, username };
   try {
+    const { rows: regions } = await pool.query(
+      "SELECT id FROM regions WHERE country_code = 'RU' AND active ORDER BY id LIMIT 1",
+    );
+    assert.equal(regions.length, 1);
+    const profile = {
+      ...personalProfile,
+      companyName: "Test Equipment",
+      regionIds: regions.map((region) => region.id),
+    };
+    const registration = { profile, username };
     const token = await issueRegistrationEmailProof(
       pool,
       email,
@@ -265,7 +273,7 @@ test("verified registration atomically claims one username", async () => {
     assert.match(cookie, /session_token=/);
     const read = await call("/profile", undefined, cookie);
     assert.equal(read.status, 200);
-    assert.deepEqual(await read.json(), profile);
+    assert.deepEqual(await read.json(), personalProfile);
     assert.equal((await profileRows()).rowCount, 1);
     const session = await call("/get-session", undefined, cookie);
     assert.equal(session.status, 200);
@@ -486,7 +494,7 @@ test("verified registration atomically claims one username", async () => {
     assert.equal((await (await listSessions()).json()).sessions.length, 3);
 
     const retained = await call("/profile", undefined, cookie);
-    assert.deepEqual(await retained.json(), profile);
+    assert.deepEqual(await retained.json(), personalProfile);
     assert.equal((await profileRows()).rowCount, 1);
 
     await pool.query(
@@ -523,7 +531,7 @@ test("verified registration atomically claims one username", async () => {
     assert.equal(await sessionCount(), beforeBlockedLogin);
 
     await pool.query(
-      "UPDATE user_profiles SET status = 'ACTIVE', role = 'PLATFORM_ADMIN', company_name = NULL WHERE user_id = $1",
+      "UPDATE user_profiles SET status = 'ACTIVE', role = 'PLATFORM_ADMIN' WHERE user_id = $1",
       [user.id],
     );
     assert.equal((await call("/get-session", undefined, cookie)).status, 403);
@@ -539,8 +547,8 @@ test("verified registration atomically claims one username", async () => {
     assert.equal(adminLogin.headers.get("set-cookie"), null);
     assert.equal(await sessionCount(), beforeBlockedLogin);
     await pool.query(
-      "UPDATE user_profiles SET role = 'COMPANY_OWNER', company_name = $2, status = 'DEACTIVATED' WHERE user_id = $1",
-      [user.id, profile.companyName],
+      "UPDATE user_profiles SET role = 'COMPANY_OWNER', status = 'DEACTIVATED' WHERE user_id = $1",
+      [user.id],
     );
 
     const replacementPassword = randomBytes(24).toString("hex");
