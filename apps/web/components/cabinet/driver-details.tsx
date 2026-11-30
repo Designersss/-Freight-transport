@@ -51,10 +51,13 @@ export function DriverDetails({
           <AlertDescription>{t.companyBlockedHint}</AlertDescription>
         </Alert>
       )}
-      <Card className="min-w-0">
+      <Card className="min-w-0 border-0 p-2">
         <CardHeader>
           <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <span className="movaro-workspace-avatar" aria-hidden="true">
+            <span
+              className="movaro-workspace-avatar movaro-workspace-profile-avatar"
+              aria-hidden="true"
+            >
               {initials}
             </span>
             <div className="min-w-0">
@@ -97,15 +100,13 @@ export function DriverDetails({
           </dl>
         </CardContent>
       </Card>
-      <Card className="min-w-0">
-        <CardHeader>
-          <h2 className="font-semibold">{t.driverEquipment}</h2>
-        </CardHeader>
-        <CardContent className="min-w-0">
+      <section className="flex min-w-0 flex-col gap-3">
+        <h2 className="font-semibold text-base">{t.driverEquipment}</h2>
+        <div className="min-w-0">
           {driver.equipment.length === 0 ? (
             <p className="text-muted-foreground">{t.driverEquipmentEmpty}</p>
           ) : (
-            <Table>
+            <Table className="movaro-workspace-flat-table">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t.driverEquipmentName}</TableHead>
@@ -139,61 +140,61 @@ export function DriverDetails({
               </TableBody>
             </Table>
           )}
-        </CardContent>
-      </Card>
-      <Card className="min-w-0">
-        <CardHeader>
-          <h2 className="font-semibold">{t.driverRates}</h2>
-        </CardHeader>
-        <CardContent className="min-w-0">
-          {driver.rates.length === 0 ? (
-            <p className="text-muted-foreground">{t.driverRatesEmpty}</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t.driverCategory}</TableHead>
-                  <TableHead>{t.driverRate}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {driver.rates.map(({ category, hourlyRate }) => (
-                  <TableRow key={category.id}>
-                    <TableCell>{categoryName(category)}</TableCell>
-                    <TableCell className="tabular-nums">
-                      {locale === "ru"
-                        ? hourlyRate.replace(".", ",")
-                        : hourlyRate}{" "}
-                      {t.driverRateUnit}
-                    </TableCell>
+        </div>
+      </section>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <section className="flex min-w-0 flex-col gap-3">
+          <h2 className="font-semibold text-base">{t.driverRates}</h2>
+          <div className="min-w-0">
+            {driver.rates.length === 0 ? (
+              <p className="text-muted-foreground">{t.driverRatesEmpty}</p>
+            ) : (
+              <Table className="movaro-workspace-flat-table">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t.driverCategory}</TableHead>
+                    <TableHead>{t.driverRate}</TableHead>
                   </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {driver.rates.map(({ category, hourlyRate }) => (
+                    <TableRow key={category.id}>
+                      <TableCell>{categoryName(category)}</TableCell>
+                      <TableCell className="tabular-nums">
+                        {locale === "ru"
+                          ? hourlyRate.replace(".", ",")
+                          : hourlyRate}{" "}
+                        {t.driverRateUnit}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        </section>
+        <Card className="min-w-0 border-0">
+          <CardHeader>
+            <h2 className="font-semibold">{t.driverEligibility}</h2>
+            <p className="text-muted-foreground text-xs">
+              {t.driverEligibilityHint}
+            </p>
+          </CardHeader>
+          <CardContent className="min-w-0">
+            {driver.eligibleCategories.length === 0 ? (
+              <p className="text-muted-foreground">{t.driverEligibilityEmpty}</p>
+            ) : (
+              <ul className="flex flex-wrap gap-2">
+                {driver.eligibleCategories.map((category) => (
+                  <li key={category.id}>
+                    <Badge variant="secondary">{categoryName(category)}</Badge>
+                  </li>
                 ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-      <Card className="min-w-0">
-        <CardHeader>
-          <h2 className="font-semibold">{t.driverEligibility}</h2>
-          <p className="text-muted-foreground text-xs">
-            {t.driverEligibilityHint}
-          </p>
-        </CardHeader>
-        <CardContent className="min-w-0">
-          {driver.eligibleCategories.length === 0 ? (
-            <p className="text-muted-foreground">{t.driverEligibilityEmpty}</p>
-          ) : (
-            <ul className="flex flex-wrap gap-2">
-              {driver.eligibleCategories.map((category) => (
-                <li key={category.id}>
-                  <Badge variant="secondary">{categoryName(category)}</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </>
   );
 }
