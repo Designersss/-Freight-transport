@@ -219,6 +219,7 @@ model UserProfile {
   user        User       @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   company     Company?
+  driverMemberships CompanyDriver[]
 
   @@map("user_profiles")
 }
@@ -357,6 +358,8 @@ model EquipmentCategory {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  equipment CompanyEquipment[]
+
   @@map("equipment_categories")
 }
 
@@ -377,6 +380,8 @@ model Company {
   updatedAt   DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   owner       UserProfile   @relation(fields: [ownerUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "companies_owner_user_fkey")
   regions     CompanyRegion[]
+  drivers     CompanyDriver[]
+  equipment   CompanyEquipment[]
 
   @@index([status, name, id], map: "companies_status_name_idx")
   @@map("companies")
@@ -391,4 +396,63 @@ model CompanyRegion {
   @@id([companyId, regionId], map: "company_regions_pkey")
   @@index([regionId, companyId], map: "company_regions_region_idx")
   @@map("company_regions")
+}
+
+// A driver's participation belongs to a company, not a second account.
+model CompanyDriver {
+  companyId    String    @map("company_id") @db.Uuid
+  driverUserId String    @map("driver_user_id")
+  joinedAt     DateTime  @default(now()) @map("joined_at") @db.Timestamptz(6)
+  endedAt      DateTime? @map("ended_at") @db.Timestamptz(6)
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "company_drivers_company_fkey")
+  driver       UserProfile @relation(fields: [driverUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "company_drivers_driver_fkey")
+  assignments  EquipmentDriver[]
+
+  @@id([companyId, driverUserId], map: "company_drivers_pkey")
+  @@index([driverUserId, companyId], map: "company_drivers_driver_idx")
+  @@map("company_drivers")
+}
+
+// Operational condition, not a reservation or live availability status.
+enum EquipmentStatus {
+  ACTIVE
+  MAINTENANCE
+  ARCHIVED
+
+  @@map("equipment_status")
+}
+
+model CompanyEquipment {
+  id                 String          @id @default(uuid()) @db.Uuid
+  companyId          String          @map("company_id") @db.Uuid
+  categoryId         String          @map("category_id") @db.Uuid
+  brand              String          @db.VarChar(120)
+  model              String          @db.VarChar(120)
+  registrationNumber String?         @map("registration_number") @db.VarChar(40)
+  status             EquipmentStatus @default(ACTIVE)
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  company            Company         @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "company_equipment_company_fkey")
+  category           EquipmentCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "company_equipment_category_fkey")
+  assignments        EquipmentDriver[]
+
+  @@unique([companyId, id], map: "company_equipment_company_id_uidx")
+  @@index([companyId, status, categoryId], map: "company_equipment_status_category_idx")
+  @@index([categoryId], map: "company_equipment_category_idx")
+  @@map("company_equipment")
+}
+
+// Both foreign keys include companyId to reject cross-company assignments.
+model EquipmentDriver {
+  companyId    String    @map("company_id") @db.Uuid
+  driverUserId String    @map("driver_user_id")
+  equipmentId  String    @map("equipment_id") @db.Uuid
+  assignedAt   DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  endedAt      DateTime? @map("ended_at") @db.Timestamptz(6)
+  membership   CompanyDriver @relation(fields: [companyId, driverUserId], references: [companyId, driverUserId], onDelete: Restrict, onUpdate: Restrict, map: "equipment_drivers_membership_fkey")
+  equipment    CompanyEquipment @relation(fields: [companyId, equipmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict, map: "equipment_drivers_equipment_fkey")
+
+  @@id([companyId, driverUserId, equipmentId], map: "equipment_drivers_pkey")
+  @@index([companyId, equipmentId], map: "equipment_drivers_equipment_idx")
+  @@map("equipment_drivers")
 }
