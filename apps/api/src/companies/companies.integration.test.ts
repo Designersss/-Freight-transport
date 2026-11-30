@@ -1,10 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { createDatabaseClient, readOwnedCompany } from "@freight/database";
+import {
+  createDatabaseClient,
+  readOwnedCompany,
+  updateOwnedCompany,
+} from "@freight/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseApiConfig } from "../config/api-config.js";
 
 describe("Company database foundation", () => {
   let client: ReturnType<typeof createDatabaseClient>;
+  let otherClient: ReturnType<typeof createDatabaseClient>;
   const source = `test-${randomUUID()}`;
   const users: string[] = [];
 
@@ -15,6 +20,7 @@ describe("Company database foundation", () => {
       DATABASE_URL: process.env.TEST_DATABASE_URL,
     });
     client = createDatabaseClient(config.DATABASE_URL);
+    otherClient = createDatabaseClient(config.DATABASE_URL);
   });
 
   afterAll(async () => {
@@ -30,7 +36,7 @@ describe("Company database foundation", () => {
       await client.userProfile.deleteMany({ where: { userId: { in: users } } });
       await client.user.deleteMany({ where: { id: { in: users } } });
     } finally {
-      await client.$disconnect();
+      await Promise.all([client.$disconnect(), otherClient.$disconnect()]);
     }
   });
 
@@ -149,5 +155,120 @@ describe("Company database foundation", () => {
     });
     expect(await readOwnedCompany(client, ownerUserId)).toBeNull();
     expect(await client.company.count({ where: { ownerUserId } })).toBe(1);
+  });
+
+  it("updates only the owner's company and rejects invalid regions atomically", async () => {
+    const ownerUserId = await createProfile("COMPANY_OWNER");
+    const anotherOwner = await createProfile("COMPANY_OWNER");
+    const driver = await createProfile("DRIVER");
+    const company = await client.company.create({
+      data: { ownerUserId, name: "Original" },
+    });
+    const another = await client.company.create({
+      data: { ownerUserId: anotherOwner, name: "Another company" },
+    });
+    const createRegion = (name: string, active = true, countryCode = "RU") =>
+      client.region.create({
+        data: { source, sourceId: randomUUID(), countryCode, name, active },
+      });
+    const first = await createRegion("First");
+    const second = await createRegion("Second");
+    const inactive = await createRegion("Inactive", false);
+    const foreign = await createRegion("Foreign", true, "BY");
+
+    const initial = { name: "  New name  ", regionIds: [first.id, second.id] };
+    expect(await updateOwnedCompany(client, ownerUserId, initial)).toMatchObject({
+      outcome: "saved",
+      company: { id: company.id, name: "New name", status: "ACTIVE" },
+    });
+    const before = await readOwnedCompany(client, ownerUserId);
+    expect(before?.regions.map((region) => region.id).sort()).toEqual(
+      [first.id, second.id].sort(),
+    );
+    for (const regionIds of [
+      [],
+      [first.id, first.id.toUpperCase()],
+      [first.id, inactive.id],
+      [first.id, foreign.id],
+      [randomUUID()],
+      ["not-a-uuid"],
+    ]) {
+      expect(
+        await updateOwnedCompany(client, ownerUserId, {
+          name: "Must not change",
+          regionIds,
+        }),
+      ).toEqual({ outcome: "invalid-regions" });
+      expect(await readOwnedCompany(client, ownerUserId)).toEqual(before);
+    }
+    expect(
+      await updateOwnedCompany(client, ownerUserId, {
+        name: " ",
+        regionIds: [first.id],
+      }),
+    ).toEqual({ outcome: "invalid-name" });
+    expect(await updateOwnedCompany(client, driver, initial)).toEqual({
+      outcome: "denied",
+    });
+    expect(await readOwnedCompany(client, anotherOwner)).toMatchObject({
+      id: another.id,
+      name: "Another company",
+      regions: [],
+    });
+
+    await client.company.update({
+      where: { id: company.id },
+      data: { status: "BLOCKED" },
+    });
+    expect(await updateOwnedCompany(client, ownerUserId, initial)).toEqual({
+      outcome: "blocked",
+    });
+    expect(await readOwnedCompany(client, ownerUserId)).toEqual({
+      ...before,
+      status: "BLOCKED",
+    });
+    await client.userProfile.update({
+      where: { userId: ownerUserId },
+      data: { status: "DEACTIVATED" },
+    });
+    expect(await updateOwnedCompany(client, ownerUserId, initial)).toEqual({
+      outcome: "denied",
+    });
+  });
+
+  it("serializes complete settings replacements from independent clients", async () => {
+    const ownerUserId = await createProfile("COMPANY_OWNER");
+    const company = await client.company.create({
+      data: { ownerUserId, name: "Original" },
+    });
+    const first = await client.region.create({
+      data: { source, sourceId: randomUUID(), countryCode: "RU", name: "One" },
+    });
+    const second = await client.region.create({
+      data: { source, sourceId: randomUUID(), countryCode: "RU", name: "Two" },
+    });
+    const edits = [
+      { name: "First edit", regionIds: [first.id] },
+      { name: "Second edit", regionIds: [second.id] },
+    ];
+    const results = await Promise.all([
+      updateOwnedCompany(client, ownerUserId, {
+        name: "First edit",
+        regionIds: [first.id],
+      }),
+      updateOwnedCompany(otherClient, ownerUserId, {
+        name: "Second edit",
+        regionIds: [second.id],
+      }),
+    ]);
+    expect(results.map((result) => result.outcome)).toEqual(["saved", "saved"]);
+    const final = await readOwnedCompany(client, ownerUserId);
+    const expected = edits.find((edit) => edit.name === final?.name);
+    expect(expected).toBeDefined();
+    expect(final?.id).toBe(company.id);
+    expect(final?.regions.map((region) => region.id)).toEqual(
+      expected?.regionIds,
+    );
+    expect(await client.companyRegion.count({ where: { companyId: company.id } })).toBe(1);
   });
 });
