@@ -331,6 +331,70 @@ describe("Telegram private chat handler", () => {
     );
   });
 
+  it("returns from text entry without accepting the abandoned reply", async () => {
+    const draft: Draft = {
+      id: requestId,
+      channel: "bot",
+      locale: "ru",
+      revision: 3,
+      expiresAt: new Date(Date.now() + 300000).toISOString(),
+      firstName: "Synthetic",
+      lastName: "Driver",
+      role: "DRIVER",
+      birthDate: null,
+      companyName: null,
+      regionIds: [],
+      username: null,
+    };
+    const { handle, commands, sent, telegram } = fixture(false, draft);
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: "/start" },
+    });
+    const screen = sent[0];
+    const reply = sent[1];
+    const markup = screen?.markup;
+    if (!screen || !reply || !markup || !("inline_keyboard" in markup))
+      throw new Error("Expected registration navigation");
+    const back = markup.inline_keyboard.flat()[0];
+    if (!back || !("callback_data" in back))
+      throw new Error("Expected back button");
+    expect(back.text).toBe("⬅️ Назад");
+    await handle({
+      update_id: 2,
+      callback_query: {
+        id: "back",
+        from: user,
+        message: { ...message(), message_id: screen.id },
+        data: back.callback_data,
+      },
+    });
+    expect(telegram.editScreen).toHaveBeenLastCalledWith(
+      actor.chatId,
+      screen.id,
+      expect.stringContaining("Данные сохраняются автоматически"),
+      expect.objectContaining({
+        inline_keyboard: expect.arrayContaining([
+          [expect.objectContaining({ text: "✓ Имя" })],
+          [expect.objectContaining({ text: "○ Дата рождения" })],
+        ]),
+      }),
+      false,
+    );
+    await handle({
+      update_id: 3,
+      message: {
+        ...message(),
+        text: "1990-01-01",
+        reply_to_message: { message_id: reply.id },
+      },
+    });
+    expect(commands.map((command) => command.action)).toEqual([
+      "draft-find",
+      "draft-read",
+    ]);
+  });
+
   it("persists multiple company regions and rejects stale buttons", async () => {
     const draft: Draft = {
       id: requestId,
