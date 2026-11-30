@@ -372,7 +372,8 @@ body {
 /* RD-05: workspace surfaces from the approved MOVARO dashboard prototype. */
 .movaro-workspace-shell,
 .movaro-workspace-popover,
-.movaro-workspace-dialog {
+.movaro-workspace-dialog,
+:root:has(.movaro-workspace-shell) [data-slot="popover-content"] {
   --background: #151e2a;
   --foreground: #f3f5f8;
   --card: #202b39;
@@ -825,7 +826,9 @@ body {
 
 :root[data-theme="light"] .movaro-workspace-shell,
 :root[data-theme="light"] .movaro-workspace-popover,
-:root[data-theme="light"] .movaro-workspace-dialog {
+:root[data-theme="light"] .movaro-workspace-dialog,
+:root[data-theme="light"]:has(.movaro-workspace-shell)
+  [data-slot="popover-content"] {
   --background: #f0f3f8;
   --foreground: #182436;
   --card: #ffffff;

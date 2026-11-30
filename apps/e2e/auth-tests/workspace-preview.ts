@@ -16,12 +16,17 @@ export async function captureWorkspace(
   name: WorkspacePreview,
 ) {
   const url = new URL(page.url());
+  const paths = [
+    "/",
+    "/dashboard",
+    "/account",
+    "/company",
+    "/directories/equipment",
+  ];
   if (
     url.hostname !== "127.0.0.1" ||
     !["3110", "3111"].includes(url.port) ||
-    !["/", "/dashboard", "/account", "/company", "/directories/equipment"].includes(
-      url.pathname,
-    ) ||
+    !paths.includes(url.pathname) ||
     url.search ||
     url.hash
   )

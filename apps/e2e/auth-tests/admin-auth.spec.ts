@@ -12,7 +12,7 @@ test("administrator uses the isolated admin application and can sign out", async
   browser,
   page,
   request,
-}, testInfo) => {
+}) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const database = process.env.AUTH_BROWSER_DATABASE_URL;
   if (!database) throw new Error("Isolated browser database required");
@@ -47,7 +47,7 @@ test("administrator uses the isolated admin application and can sign out", async
   await expect(
     page.getByRole("main").getByText("Глобальный администратор"),
   ).toBeVisible();
-  await captureWorkspace(page, testInfo, "admin");
+  await captureWorkspace(page, test.info(), "admin");
   await expect(page.getByRole("link", { name: "Обзор" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -128,7 +128,7 @@ test("administrator uses the isolated admin application and can sign out", async
   const createDialog = page.getByRole("dialog", { name: "Добавить категорию" });
   await addCategory.click();
   await expect(createDialog).toBeVisible();
-  await captureWorkspace(page, testInfo, "dialog");
+  await captureWorkspace(page, test.info(), "dialog");
   await page.keyboard.press("Escape");
   await expect(createDialog).toHaveCount(0);
   await expect(addCategory).toBeFocused();
