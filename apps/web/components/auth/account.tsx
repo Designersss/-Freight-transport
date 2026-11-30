@@ -2,7 +2,7 @@
 
 import { publicProfile, publicSession } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
-import { Button, PageLayout, Skeleton } from "@freight/ui";
+import { Button, Card, CardContent, PageLayout, Skeleton } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -121,7 +121,7 @@ export function Account({
   );
   return (
     <PageLayout title={t.accountTitle}>
-      <div className="max-w-3xl">
+      <div className="movaro-account-settings max-w-3xl">
         {loading && <Skeleton className="h-20 w-full" />}
         {deactivated && <p role="status">{t.deactivationDone}</p>}
         {error && (
@@ -130,22 +130,26 @@ export function Account({
           </p>
         )}
         {session ? (
-          <div className="flex flex-col gap-4">
+          <div className="movaro-account-sections flex flex-col gap-4">
             {profileLoaded && profile && (
-              <div className="break-all rounded-lg border border-border p-3">
-                <p className="font-semibold">
-                  {profile.firstName} {profile.lastName}
-                </p>
-                <p className="text-muted-foreground">
-                  {session.user.email ?? t.telegramIdentity}
-                </p>
-                <p className="mt-2 text-sm">{t.roles[profile.role]}</p>
-                <Button asChild variant="outline" className="mt-3 w-full">
-                  <Link href="/dashboard" prefetch={false}>
-                    {t.cabinetOpen}
-                  </Link>
-                </Button>
-              </div>
+              <Card>
+                <CardContent className="movaro-workspace-account">
+                  <div className="min-w-0">
+                    <p className="break-words font-semibold text-lg">
+                      {profile.firstName} {profile.lastName}
+                    </p>
+                    <p className="break-words text-muted-foreground">
+                      {session.user.email ?? t.telegramIdentity}
+                    </p>
+                    <p className="mt-1 text-sm">{t.roles[profile.role]}</p>
+                  </div>
+                  <Button asChild variant="outline">
+                    <Link href="/dashboard" prefetch={false}>
+                      {t.cabinetOpen}
+                    </Link>
+                  </Button>
+                </CardContent>
+              </Card>
             )}
             {profileLoaded && profile && canManagePhoto && (
               <ProfilePhotoSettings

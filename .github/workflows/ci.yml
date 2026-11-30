@@ -140,6 +140,13 @@ jobs:
           npm --prefix scripts/auth-compat ci --ignore-scripts --no-audit --no-fund
       - name: Better Auth and SSE integration with PostgreSQL Testcontainers
         run: node scripts/auth-compat/testcontainers.mjs
+      - name: Upload synthetic workspace visual previews
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: movaro-workspace-previews
+          path: apps/e2e/test-results/**/movaro-preview-*.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Stop isolated infrastructure
         if: always()
         env:

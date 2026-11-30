@@ -47,9 +47,11 @@ export function WorkspaceEmptyPanel({
       <CardContent>
         <h2 className="font-semibold">{title}</h2>
         <div className="movaro-workspace-empty">
-          <WorkspaceIcon name={icon} />
+          <span className="movaro-workspace-metric-icon">
+            <WorkspaceIcon name={icon} />
+          </span>
           <p className="font-semibold">{message}</p>
-          <p className="text-muted-foreground">{description}</p>
+          <p className="max-w-sm text-muted-foreground">{description}</p>
         </div>
       </CardContent>
     </Card>

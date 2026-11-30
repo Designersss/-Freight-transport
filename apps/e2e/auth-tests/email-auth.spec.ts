@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { ingressHeaders } from "./ingress-headers";
+import { captureWorkspace } from "./workspace-preview";
 import { checkWorkspaceMobile } from "./workspace-mobile";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.10") });
@@ -83,7 +84,7 @@ test("real signup, email ownership, login and session revocation", async ({
   page,
   playwright,
   request,
-}) => {
+}, testInfo) => {
   const email = `${randomBytes(12).toString("hex")}@example.test`;
   const password = randomBytes(24).toString("hex");
 
@@ -327,6 +328,7 @@ test("real signup, email ownership, login and session revocation", async ({
   });
   const personal = page.getByRole("region", { name: "Персональные данные" });
   await expect(personal.getByLabel("Имя")).toHaveValue("Test");
+  await captureWorkspace(page, testInfo, "account");
   await personal.getByLabel("Имя").fill("Updated");
   await personal.getByLabel("Дата рождения").fill("29.02.1996");
   await personal.getByRole("button", { name: "Сохранить данные" }).click();
@@ -547,7 +549,7 @@ test.describe("Independent company owner", () => {
   test("owner creates a company and updates its own settings", async ({
     page,
     playwright,
-  }) => {
+  }, testInfo) => {
     const email = `${randomBytes(12).toString("hex")}@example.test`;
     const password = randomBytes(24).toString("hex");
     await page.goto("/company");
@@ -588,6 +590,26 @@ test.describe("Independent company owner", () => {
       .fill(`owner_${randomBytes(8).toString("hex")}`);
     await page.getByRole("button", { name: "Создать аккаунт" }).click();
     await expect(page).toHaveURL("/dashboard");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Обзор");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await captureWorkspace(page, testInfo, "owner-dark");
+    const theme = page.getByRole("button", { name: "Светлая тема" });
+    await theme.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await captureWorkspace(page, testInfo, "owner-light");
+    await theme.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error("Expected viewport");
+    try {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(
+        page.getByRole("navigation", { name: "Мобильная навигация" }),
+      ).toBeVisible();
+      await captureWorkspace(page, testInfo, "owner-mobile");
+    } finally {
+      await page.setViewportSize(viewport);
+    }
     await page.getByRole("link", { name: "Моя компания" }).click();
     await expect(page).toHaveURL("/company");
     await expect(page.getByRole("banner")).toHaveCount(1);
@@ -615,6 +637,7 @@ test.describe("Independent company owner", () => {
       });
       throw error;
     }
+    await captureWorkspace(page, testInfo, "company");
     const initial = await page.request.get("/api/auth/company");
     expect(initial.status()).toBe(200);
     expect(await initial.json()).toMatchObject({

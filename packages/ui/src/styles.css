@@ -669,10 +669,8 @@ body {
   text-align: center;
 }
 
-.movaro-workspace-empty > svg {
-  width: 24px;
-  height: 24px;
-  color: var(--primary);
+.movaro-workspace-empty > .movaro-workspace-metric-icon {
+  margin-bottom: 4px;
 }
 
 .movaro-workspace-account {
@@ -1071,5 +1069,41 @@ body {
   to {
     opacity: 0;
     scale: 0.98;
+  }
+}
+
+.movaro-account-sections > section {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+
+.movaro-account-sections > section > [data-slot="separator"]:first-child {
+  display: none;
+}
+
+.movaro-account-sections > section > h2 {
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+@media (max-width: 480px) {
+  .movaro-account-sections > section {
+    padding: 14px;
+  }
+
+  .movaro-account-settings .movaro-workspace-account > a {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .movaro-account-sections > section {
+    transition:
+      background-color var(--motion-theme) ease,
+      border-color var(--motion-theme) ease;
   }
 }

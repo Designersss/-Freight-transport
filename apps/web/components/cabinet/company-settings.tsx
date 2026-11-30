@@ -144,9 +144,9 @@ export function CompanySettings({
   }
 
   return (
-    <Card className="max-w-xl">
-      <CardHeader>
-        <h2 className="font-semibold">{t.companyDetails}</h2>
+    <Card className="max-w-2xl">
+      <CardHeader className="border-border border-b pb-4">
+        <h2 className="font-semibold text-lg">{t.companyDetails}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-muted-foreground text-xs">
             {t.companyStatus}
