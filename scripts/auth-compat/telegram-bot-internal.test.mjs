@@ -512,18 +512,13 @@ test("Real bot /start crosses the authenticated HTTP route and PostgreSQL", asyn
       { action: "draft-find", actor },
       { action: "account-state", actor },
     ]);
-    assert.equal(sent.length, 2);
+    assert.equal(sent.length, 1);
     assert.equal(sent[0].chatId, actor.chatId);
+    assert.match(sent[0].text, /Добро пожаловать/);
+    const buttons = sent[0].markup.inline_keyboard.flat();
+    assert.equal(buttons[0].text, "➕ Создать аккаунт");
     assert.equal(
-      sent[0].text,
-      "Добро пожаловать в MOVARO. Зарегистрируйтесь или войдите на сайте.",
-    );
-    assert.equal(
-      sent[0].markup.inline_keyboard[0][0].text,
-      "Зарегистрироваться",
-    );
-    assert.equal(
-      sent[1].markup.inline_keyboard[0][0].url,
+      buttons.find((button) => button.url)?.url,
       config.AUTH_WEB_ORIGIN,
     );
   } finally {
@@ -532,5 +527,95 @@ test("Real bot /start crosses the authenticated HTTP route and PostgreSQL", asyn
     } finally {
       await pool.end();
     }
+  }
+});
+
+test("Cabinet read is limited to the active linked Telegram identity", async () => {
+  const databaseUrl = process.env.AUTH_COMPAT_DATABASE_URL;
+  assert.ok(databaseUrl);
+  const target = new URL(databaseUrl);
+  assert.equal(target.hostname, "127.0.0.1");
+  assert.equal(target.pathname, "/freight_auth_compat");
+  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const userId = String(randomBytes(6).readUIntBE(0, 6) + 1);
+  const actor = { chatType: "private", chatId: userId, userId };
+  const secret = randomBytes(32).toString("hex");
+  const username = `cabinet_${userId}`;
+  async function send(command, status = 200) {
+    const response = await handleTelegramBotCommand(pool, command, secret);
+    assert.equal(response.status, status);
+    return response.json();
+  }
+  const cabinet = { action: "cabinet-read", actor };
+  try {
+    assert.equal((await send(cabinet)).result, null);
+    assert.deepEqual(await send({ ...cabinet, userId }, 400), {
+      code: "INVALID_REQUEST",
+    });
+    const draftId = (
+      await send({
+        action: "draft-begin-bot",
+        actor,
+        contact: {
+          userId,
+          phoneNumber: "+12025550123",
+          forwarded: false,
+        },
+        names: { firstName: "Synthetic", lastName: "Driver" },
+      })
+    ).result;
+    assert.ok(draftId);
+    const draft = (await send({ action: "draft-read", actor, draftId })).result;
+    const updated = (
+      await send({
+        action: "draft-update",
+        actor,
+        draftId,
+        mutation: {
+          action: "edit",
+          revision: draft.revision,
+          role: "DRIVER",
+          birthDate: "1990-01-01",
+          username,
+        },
+      })
+    ).result;
+    assert.ok(updated);
+    assert.equal(
+      (
+        await send({
+          action: "draft-complete",
+          actor,
+          draftId,
+          revision: updated.revision,
+        })
+      ).result,
+      "created",
+    );
+    assert.deepEqual((await send(cabinet)).result, {
+      role: "DRIVER",
+      firstName: "Synthetic",
+      lastName: "Driver",
+      username,
+      companyName: null,
+    });
+    const otherId = String(Number(userId) + 1);
+    assert.equal(
+      (
+        await send({
+          ...cabinet,
+          actor: { chatType: "private", chatId: otherId, userId: otherId },
+        })
+      ).result,
+      null,
+    );
+    await pool.query(
+      `UPDATE user_profiles SET status = 'DEACTIVATED'
+       WHERE user_id = (SELECT id FROM "user" WHERE username = $1)`,
+      [username],
+    );
+    assert.equal((await send(cabinet)).result, null);
+  } finally {
+    await pool.end();
   }
 });

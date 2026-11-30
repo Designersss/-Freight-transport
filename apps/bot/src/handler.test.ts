@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BotConfig } from "./config.js";
 import { createBotHandler } from "./handler.js";
 import type { BotInternalApi } from "./internal-api.js";
-import type { Draft } from "./results.js";
+import type { Draft, Role } from "./results.js";
 import type {
   InlineMarkup,
   ReplyMarkup,
@@ -43,7 +43,12 @@ const testRegions = [
   { id: regionIds[1], name: "Рязанская область", countryCode: "RU" },
 ];
 
-function fixture(failApproval = false, draft?: Draft, canEdit = true) {
+function fixture(
+  failApproval = false,
+  draft?: Draft,
+  canEdit = true,
+  role?: Role,
+) {
   let current = draft;
   const commands: TelegramBotCommand[] = [];
   const api: BotInternalApi = {
@@ -65,6 +70,19 @@ function fixture(failApproval = false, draft?: Draft, canEdit = true) {
           regionIds: command.mutation.regionIds,
         };
         return schema.parse(current);
+      }
+      if (command.action === "cabinet-read") {
+        return schema.parse(
+          role
+            ? {
+                role,
+                firstName: "Synthetic",
+                lastName: "User",
+                username: "synthetic_user",
+                companyName: role === "COMPANY_OWNER" ? "Test Company" : null,
+              }
+            : null,
+        );
       }
       const result =
         command.action === "draft-search-regions"
@@ -89,7 +107,9 @@ function fixture(failApproval = false, draft?: Draft, canEdit = true) {
                   : command.action === "draft-cancel"
                     ? true
                     : command.action === "account-state"
-                      ? "unregistered"
+                      ? role
+                        ? "active"
+                        : "unregistered"
                       : null;
       return schema.parse(result);
     },
@@ -186,6 +206,53 @@ describe("Telegram private chat handler", () => {
       expect(click("➕ Создать аккаунт")).toBeDefined();
     });
   }
+
+  it.each(["COMPANY_OWNER", "DISPATCHER", "DRIVER"] as const)(
+    "shows only available sections for %s",
+    async (role) => {
+      const { handle, sent, commands, telegram } = fixture(
+        false,
+        undefined,
+        true,
+        role,
+      );
+      await handle({
+        update_id: 1,
+        message: { ...message(), text: "/start" },
+      });
+      const screen = sent[0];
+      const markup = screen?.markup;
+      if (!screen || !markup || !("inline_keyboard" in markup))
+        throw new Error("Expected cabinet");
+      const items = markup.inline_keyboard.flat();
+      expect(items.map((item) => item.text)).toContain("👤 Мой профиль");
+      expect(items.some((item) => item.text === "🏢 Моя компания")).toBe(
+        role === "COMPANY_OWNER",
+      );
+      const profile = items.find((item) => item.text === "👤 Мой профиль");
+      if (!profile || !("callback_data" in profile))
+        throw new Error("Expected profile button");
+      await handle({
+        update_id: 2,
+        callback_query: {
+          id: "profile",
+          from: user,
+          message: { ...message(), message_id: screen.id },
+          data: profile.callback_data,
+        },
+      });
+      expect(telegram.editScreen).toHaveBeenLastCalledWith(
+        actor.chatId,
+        screen.id,
+        expect.stringContaining("@synthetic_user"),
+        expect.anything(),
+        true,
+      );
+      expect(commands.filter((c) => c.action === "cabinet-read")).toHaveLength(
+        2,
+      );
+    },
+  );
 
   it("binds approval to the live actor and message, and returns a fragment", async () => {
     const { handle, commands, sent } = fixture();

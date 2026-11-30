@@ -12,6 +12,7 @@ import type { BotInternalApi } from "./internal-api.js";
 import { messages, roleLabel } from "./messages.js";
 import {
   accountStateResult,
+  cabinetResult,
   type Claim,
   claimResult,
   completionResult,
@@ -140,9 +141,11 @@ export function createBotHandler(
     run: (text: string) => Promise<void>,
   ) {
     const m = messages.ru;
-    const navigation = await buttons(actor, `${m.registrationTitle}\n\n${text}`, [
-      { label: m.back, run: back },
-    ]);
+    const navigation = await buttons(
+      actor,
+      `${m.registrationTitle}\n\n${text}`,
+      [{ label: m.back, run: back }],
+    );
     const messageId = await telegram.sendMessage(actor.chatId, text, {
       force_reply: true,
       selective: false,
@@ -431,9 +434,12 @@ export function createBotHandler(
     await say(actor, messages.ru[cancelled ? "cancelled" : "unavailable"]);
   }
 
-  async function registrationMenu(actor: Actor, draftId: string): Promise<void> {
+  async function registrationMenu(
+    actor: Actor,
+    draftId: string,
+  ): Promise<void> {
     const current = await read(actor, draftId);
-    if (!current || current.channel !== "bot") return resume(actor, "ru");
+    if (current?.channel !== "bot") return resume(actor, "ru");
     const draft: Draft = { ...current, locale: "ru" };
     const m = messages.ru;
     const fields: { field: Field; label: string }[] = [
@@ -660,15 +666,99 @@ export function createBotHandler(
     ]);
   }
 
+  const readCabinet = (actor: Actor) =>
+    api.send({ action: "cabinet-read", actor }, cabinetResult);
+
+  async function cabinet(
+    actor: Actor,
+    locale: Locale,
+    screen: "home" | "profile" | "company" = "home",
+  ): Promise<void> {
+    const account = await readCabinet(actor);
+    if (!account) return accountNotice(actor, locale, "unavailable");
+    const m = messages[locale];
+    const role = roleLabel(locale, account.role);
+    const name = `${account.firstName} ${account.lastName}`;
+    const back = { label: m.back, run: () => cabinet(actor, locale) };
+    if (screen === "profile") {
+      await buttons(
+        actor,
+        [
+          m.profileTitle,
+          "",
+          name,
+          `@${account.username}`,
+          `${m.editRole}: ${role}`,
+        ].join("\n"),
+        [back],
+        [
+          [
+            {
+              text: m.accountSettings,
+              url: new URL("/account", config.AUTH_WEB_ORIGIN).href,
+            },
+          ],
+        ],
+      );
+      return;
+    }
+    if (screen === "company" && account.role === "COMPANY_OWNER") {
+      await buttons(
+        actor,
+        [
+          m.companyTitle,
+          "",
+          account.companyName ?? m.companyUnavailable,
+        ].join("\n"),
+        [back],
+        [
+          [
+            {
+              text: m.companySettings,
+              url: new URL("/company", config.AUTH_WEB_ORIGIN).href,
+            },
+          ],
+        ],
+      );
+      return;
+    }
+    await buttons(
+      actor,
+      [m.cabinetTitle, "", name, role, "", m.cabinetHint].join("\n"),
+      [
+        { label: m.profileMenu, run: () => cabinet(actor, locale, "profile") },
+        ...(account.role === "COMPANY_OWNER"
+          ? [
+              {
+                label: m.companyMenu,
+                run: () => cabinet(actor, locale, "company"),
+              },
+            ]
+          : []),
+        { label: m.about, run: () => about(actor, locale) },
+      ],
+      [
+        [
+          {
+            text: m.website,
+            url: new URL("/dashboard", config.AUTH_WEB_ORIGIN).href,
+          },
+        ],
+      ],
+      true,
+    );
+  }
+
   async function accountNotice(
     actor: Actor,
     locale: Locale,
     state: "active" | "unavailable",
   ) {
+    if (state === "active") return cabinet(actor, locale);
     const m = messages[locale];
     await buttons(
       actor,
-      state === "active" ? m.alreadyRegistered : m.accountUnavailable,
+      m.accountUnavailable,
       [{ label: m.about, run: () => about(actor, locale) }],
       [
         [

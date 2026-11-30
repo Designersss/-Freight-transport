@@ -13,6 +13,7 @@ import {
   prepareTelegramBotApproval,
   privateTelegramActor,
   readTelegramBotAccountState,
+  readTelegramBotCabinet,
   rejectTelegramBotRequest,
   saveTelegramBotContact,
 } from "./telegram-bot-requests.js";
@@ -58,6 +59,7 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
     names,
   }),
   z.strictObject({ action: z.literal("account-state"), actor }),
+  z.strictObject({ action: z.literal("cabinet-read"), actor }),
   z.strictObject({
     action: z.literal("change-intent"),
     ...request,
@@ -117,6 +119,8 @@ async function execute(
   switch (command.action) {
     case "account-state":
       return readTelegramBotAccountState(pool, command.actor);
+    case "cabinet-read":
+      return readTelegramBotCabinet(pool, command.actor);
     case "claim": {
       const claimed = await claimTelegramBotRequest(
         pool,

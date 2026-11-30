@@ -8,6 +8,15 @@ export const accountStateResult = z.enum([
 ]);
 export const role = z.enum(["COMPANY_OWNER", "DISPATCHER", "DRIVER"]);
 export type Role = z.infer<typeof role>;
+export const cabinetResult = z
+  .strictObject({
+    role,
+    firstName: z.string(),
+    lastName: z.string(),
+    username: z.string(),
+    companyName: z.string().nullable(),
+  })
+  .nullable();
 export const claimResult = z
   .object({
     id: z.uuid(),

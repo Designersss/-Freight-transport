@@ -171,6 +171,34 @@ export async function readTelegramBotAccountState(
   return !row ? "unregistered" : row.active ? "active" : "unavailable";
 }
 
+interface BotCabinet {
+  role: "COMPANY_OWNER" | "DISPATCHER" | "DRIVER";
+  firstName: string;
+  lastName: string;
+  username: string;
+  companyName: string | null;
+}
+
+// Minimal read-only projection of the authenticated Telegram identity.
+export async function readTelegramBotCabinet(
+  pool: Pool,
+  actor: TelegramBotActor,
+): Promise<BotCabinet | null> {
+  if (!privateTelegramActor(actor)) return null;
+  const result = await pool.query<BotCabinet>(
+    `SELECT p.role, p.first_name AS "firstName", p.last_name AS "lastName",
+       u.username, c.name AS "companyName"
+     FROM "account" a JOIN "user" u ON u.id = a."userId"
+     JOIN user_profiles p ON p.user_id = u.id
+     LEFT JOIN companies c ON c.owner_user_id = p.user_id
+       AND p.role = 'COMPANY_OWNER' AND c.status = 'ACTIVE'
+     WHERE a."providerId" = 'telegram' AND a."accountId" = 'bot:' || $1
+       AND (${activeBotAccount})`,
+    [actor.userId],
+  );
+  return result.rows[0] ?? null;
+}
+
 interface ClaimedRequest {
   id: string;
   intent: TelegramBotIntent;
