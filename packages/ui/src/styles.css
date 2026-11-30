@@ -567,12 +567,12 @@ body {
   flex-shrink: 0;
 }
 
-.movaro-workspace-nav-item[aria-current="page"] {
+.movaro-workspace-nav-item:is([aria-current="page"], [aria-current="location"]) {
   background: var(--workspace-selected);
   color: var(--workspace-selected-foreground);
 }
 
-.movaro-workspace-nav-item[href]:hover:not([aria-current="page"]) {
+.movaro-workspace-nav-item[href]:hover:not([aria-current]) {
   background: var(--muted);
   color: var(--foreground);
 }

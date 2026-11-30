@@ -159,7 +159,13 @@ export function WorkspaceShell({
           key={section.label}
           href={section.href}
           prefetch={false}
-          aria-current={pathname === section.href ? "page" : undefined}
+          aria-current={
+            pathname === section.href
+              ? "page"
+              : pathname.startsWith(`${section.href}/`)
+                ? "location"
+                : undefined
+          }
           aria-label={section.label}
           className="movaro-workspace-nav-item"
           onClick={() => setMoreOpen(false)}

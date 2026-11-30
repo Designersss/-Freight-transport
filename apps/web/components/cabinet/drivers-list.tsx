@@ -1,6 +1,9 @@
 "use client";
 
-import { fleetCommandInput, fleetCommandOutput } from "@freight/auth/contracts";
+import {
+  fleetCommandInput,
+  fleetDriverListOutput,
+} from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
 import {
   Alert,
@@ -18,33 +21,11 @@ import {
   TableRow,
   WorkspaceIcon,
 } from "@freight/ui";
-import { useRouter } from "@freight/ui/navigation";
+import { Link, useRouter } from "@freight/ui/navigation";
 import { useEffect, useState } from "react";
-import { z } from "zod";
+import type { z } from "zod";
 
-const pageSchema = z.strictObject({
-  outcome: z.literal("found"),
-  companyStatus: z.enum(["ACTIVE", "BLOCKED"]),
-  hasMore: z.boolean(),
-  items: z
-    .array(
-      z.strictObject({
-        driverUserId: z.string(),
-        joinedAt: z.iso.datetime(),
-        endedAt: z.iso.datetime().nullable(),
-        driver: z.strictObject({
-          userId: z.string(),
-          firstName: z.string(),
-          lastName: z.string(),
-          status: z.enum(["ACTIVE", "DEACTIVATED"]),
-          user: z.strictObject({ username: z.string().nullable() }),
-        }),
-      }),
-    )
-    .max(50),
-});
-
-type Page = z.infer<typeof pageSchema>;
+type Page = z.infer<typeof fleetDriverListOutput>;
 
 type Load =
   | { kind: "loading" }
@@ -90,7 +71,7 @@ export function DriversList({ locale }: { locale: Locale }) {
         }
         const raw: unknown = await response.json();
         if (controller.signal.aborted) return;
-        const page = pageSchema.parse(fleetCommandOutput.parse(raw));
+        const page = fleetDriverListOutput.parse(raw);
         setLoad({ kind: "ready", page });
       } catch {
         if (!controller.signal.aborted) setLoad({ kind: "error", status: 503 });
@@ -211,9 +192,13 @@ export function DriversList({ locale }: { locale: Locale }) {
                               >
                                 {initials}
                               </span>
-                              <span className="font-semibold">
+                              <Link
+                                className="font-semibold hover:underline"
+                                href={`/drivers/${encodeURIComponent(item.driverUserId)}`}
+                                prefetch={false}
+                              >
                                 {driver.firstName} {driver.lastName}
-                              </span>
+                              </Link>
                             </div>
                           </TableCell>
                           <TableCell className="text-muted-foreground">

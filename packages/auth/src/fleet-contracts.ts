@@ -169,9 +169,15 @@ const invitation = z.strictObject({
   acceptedAt: date.nullable(),
 });
 
+export const fleetDriverListOutput = ownedPage(membership);
+export const fleetDriverReadOutput = z.strictObject({
+  outcome: z.literal("found"),
+  driver: driverCard,
+});
+
 export const fleetCommandOutput = z.union([
   ownedPage(equipment),
-  ownedPage(membership),
+  fleetDriverListOutput,
   ownedPage(invitation),
   page(z.strictObject({ company, joinedAt: date })).extend({
     outcome: z.literal("found"),
@@ -183,7 +189,7 @@ export const fleetCommandOutput = z.union([
       drivers: page(membership),
     }),
   }),
-  z.strictObject({ outcome: z.literal("found"), driver: driverCard }),
+  fleetDriverReadOutput,
   z.strictObject({ outcome: z.literal("saved"), equipmentId: id }),
   z.strictObject({ outcome: z.literal("saved"), hourlyRate: rate }),
   z.strictObject({ outcome: z.enum(["saved", "revoked"]) }),
