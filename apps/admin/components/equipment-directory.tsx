@@ -7,8 +7,21 @@ import {
 } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
 import {
-  Alert, AlertDescription, Button, Card, CardContent, Field, FieldError,
-  FieldLabel, Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Alert,
+  AlertDescription,
+  Button,
+  Card,
+  CardContent,
+  Field,
+  FieldError,
+  FieldLabel,
+  Input,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "@freight/ui";
 import { Pencil, Plus, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -19,10 +32,19 @@ type Category = z.infer<typeof equipmentCategoryOutput>;
 type Command = z.infer<typeof equipmentCategoryAdminInput>;
 type Output = z.infer<typeof equipmentCategoryAdminOutput>;
 type Page = Extract<Output, { outcome: "page" }>;
-type Failure = "invalid" | "conflict" | "missing" | "denied" | "limited" | "failure";
+type Failure =
+  | "invalid"
+  | "conflict"
+  | "missing"
+  | "denied"
+  | "limited"
+  | "failure";
 type Result = { ok: true; data: Output } | { ok: false; failure: Failure };
 
-async function requestCategory(command: Command, signal?: AbortSignal): Promise<Result> {
+async function requestCategory(
+  command: Command,
+  signal?: AbortSignal,
+): Promise<Result> {
   const parsed = equipmentCategoryAdminInput.safeParse(command);
   if (!parsed.success) return { ok: false, failure: "invalid" };
   try {
@@ -37,11 +59,17 @@ async function requestCategory(command: Command, signal?: AbortSignal): Promise<
     });
     if (!response.ok) {
       const failure =
-        response.status === 401 || response.status === 403 ? "denied" :
-        response.status === 409 ? "conflict" :
-        response.status === 404 ? "missing" :
-        response.status === 429 ? "limited" :
-        response.status === 400 ? "invalid" : "failure";
+        response.status === 401 || response.status === 403
+          ? "denied"
+          : response.status === 409
+            ? "conflict"
+            : response.status === 404
+              ? "missing"
+              : response.status === 429
+                ? "limited"
+                : response.status === 400
+                  ? "invalid"
+                  : "failure";
       return { ok: false, failure };
     }
     const data = equipmentCategoryAdminOutput.parse(await response.json());
@@ -69,12 +97,19 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
   const addButton = useRef<HTMLButtonElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const {
-    register, handleSubmit, reset, setError, formState: { errors },
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors },
   } = useForm<Names>({ defaultValues: { nameRu: "", nameEn: "" } });
 
   useEffect(() => {
     const controller = new AbortController();
-    void requestCategory({ action: "search", query: "", offset: 0 }, controller.signal).then((result) => {
+    void requestCategory(
+      { action: "search", query: "", offset: 0 },
+      controller.signal,
+    ).then((result) => {
       if (controller.signal.aborted) return;
       if (result.ok && result.data.outcome === "page") setPage(result.data);
       else setFailure(result.ok ? "failure" : result.failure);
@@ -121,9 +156,14 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
   }
 
   function openEditor(next: Editor) {
-    reset(next.kind === "rename" ? {
-      nameRu: next.category.nameRu, nameEn: next.category.nameEn,
-    } : { nameRu: "", nameEn: "" });
+    reset(
+      next.kind === "rename"
+        ? {
+            nameRu: next.category.nameRu,
+            nameEn: next.category.nameEn,
+          }
+        : { nameRu: "", nameEn: "" },
+    );
     setEditor(next);
     setSaved(false);
     setFailure("");
@@ -149,14 +189,16 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
 
   async function submit(names: Names) {
     if (!editor) return;
-    const command: Command = editor.kind === "create"
-      ? { action: "create", ...names }
-      : { action: "rename", id: editor.category.id, ...names };
+    const command: Command =
+      editor.kind === "create"
+        ? { action: "create", ...names }
+        : { action: "rename", id: editor.category.id, ...names };
     const parsed = equipmentCategoryAdminInput.safeParse(command);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         const field = issue.path[0];
-        if (field === "nameRu" || field === "nameEn") setError(field, { message: t.invalid });
+        if (field === "nameRu" || field === "nameEn")
+          setError(field, { message: t.invalid });
       }
       return;
     }
@@ -166,21 +208,38 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
   return (
     <section className="flex flex-col gap-3" aria-label={t.title}>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <form className="flex min-w-0 flex-1 flex-wrap items-end gap-2" onSubmit={(event) => {
-          event.preventDefault();
-          void run(() => load({ query, offset: 0 }));
-        }}>
+        <form
+          className="flex min-w-0 flex-1 flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() => load({ query, offset: 0 }));
+          }}
+        >
           <Field className="max-w-sm min-w-0 flex-1">
             <FieldLabel htmlFor="equipment-search">{t.search}</FieldLabel>
-            <Input id="equipment-search" value={query} maxLength={100}
-              onChange={(event) => setQuery(event.target.value)} />
+            <Input
+              id="equipment-search"
+              value={query}
+              maxLength={100}
+              onChange={(event) => setQuery(event.target.value)}
+            />
           </Field>
-          <Button type="submit" variant="outline" disabled={pending || editor !== null}>
-            <Search aria-hidden="true" />{t.searchAction}
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={pending || editor !== null}
+          >
+            <Search aria-hidden="true" />
+            {t.searchAction}
           </Button>
         </form>
-        <Button ref={addButton} disabled={pending || editor !== null || !page} onClick={() => openEditor({ kind: "create" })}>
-          <Plus aria-hidden="true" />{t.add}
+        <Button
+          ref={addButton}
+          disabled={pending || editor !== null || !page}
+          onClick={() => openEditor({ kind: "create" })}
+        >
+          <Plus aria-hidden="true" />
+          {t.add}
         </Button>
       </div>
       {failure && (
@@ -188,27 +247,57 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
           <AlertDescription>{t[failure]}</AlertDescription>
         </Alert>
       )}
-      {saved && <p role="status" className="text-muted-foreground">{t.saved}</p>}
+      {saved && (
+        <p role="status" className="text-muted-foreground">
+          {t.saved}
+        </p>
+      )}
       {editor && (
         <Card>
           <CardContent>
-            <h2 ref={editorHeading} tabIndex={-1} className="mb-4 font-semibold">{editor.kind === "create" ? t.add : t.edit}</h2>
-            <form noValidate onSubmit={handleSubmit(submit)} className="flex flex-col gap-3">
+            <h2
+              ref={editorHeading}
+              tabIndex={-1}
+              className="mb-4 font-semibold"
+            >
+              {editor.kind === "create" ? t.add : t.edit}
+            </h2>
+            <form
+              noValidate
+              onSubmit={handleSubmit(submit)}
+              className="flex flex-col gap-3"
+            >
               <div className="grid gap-3 sm:grid-cols-2">
                 {(["nameRu", "nameEn"] as const).map((field) => (
                   <Field key={field} data-invalid={Boolean(errors[field])}>
                     <FieldLabel htmlFor={field}>{t[field]}</FieldLabel>
-                    <Input id={field} maxLength={120} disabled={pending}
+                    <Input
+                      id={field}
+                      maxLength={120}
+                      disabled={pending}
                       aria-invalid={Boolean(errors[field])}
-                      aria-describedby={errors[field] ? `${field}-error` : undefined}
-                      {...register(field)} />
-                    <FieldError id={`${field}-error`}>{errors[field]?.message}</FieldError>
+                      aria-describedby={
+                        errors[field] ? `${field}-error` : undefined
+                      }
+                      {...register(field)}
+                    />
+                    <FieldError id={`${field}-error`}>
+                      {errors[field]?.message}
+                    </FieldError>
                   </Field>
                 ))}
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={pending}>{pending ? t.saving : t.save}</Button>
-                <Button variant="outline" disabled={pending} onClick={closeEditor}>{t.cancel}</Button>
+                <Button type="submit" disabled={pending}>
+                  {pending ? t.saving : t.save}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={pending}
+                  onClick={closeEditor}
+                >
+                  {t.cancel}
+                </Button>
               </div>
             </form>
           </CardContent>
@@ -220,54 +309,130 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
             <Table aria-label={t.title} className="table-fixed">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[45%] whitespace-normal">{locale === "ru" ? t.nameRu : t.nameEn}</TableHead>
-                  <TableHead className="hidden sm:table-cell whitespace-normal">{locale === "ru" ? t.nameEn : t.nameRu}</TableHead>
+                  <TableHead className="w-[45%] whitespace-normal">
+                    {locale === "ru" ? t.nameRu : t.nameEn}
+                  </TableHead>
+                  <TableHead className="hidden sm:table-cell whitespace-normal">
+                    {locale === "ru" ? t.nameEn : t.nameRu}
+                  </TableHead>
                   <TableHead className="w-[34%] sm:w-36">{t.status}</TableHead>
-                  <TableHead className="w-12 sm:w-20"><span className="sr-only">{t.actions}</span></TableHead>
+                  <TableHead className="w-12 sm:w-20">
+                    <span className="sr-only">{t.actions}</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {page.items.map((category) => {
-                  const name = locale === "ru" ? category.nameRu : category.nameEn;
-                  const other = locale === "ru" ? category.nameEn : category.nameRu;
+                  const name =
+                    locale === "ru" ? category.nameRu : category.nameEn;
+                  const other =
+                    locale === "ru" ? category.nameEn : category.nameRu;
                   return (
                     <TableRow key={category.id}>
                       <TableCell className="whitespace-normal break-words">
                         <span className="font-medium">{name}</span>
-                        <span className="block text-xs text-muted-foreground sm:hidden">{other}</span>
+                        <span className="block text-xs text-muted-foreground sm:hidden">
+                          {other}
+                        </span>
                       </TableCell>
-                      <TableCell className="hidden whitespace-normal break-words text-muted-foreground sm:table-cell">{other}</TableCell>
+                      <TableCell className="hidden whitespace-normal break-words text-muted-foreground sm:table-cell">
+                        {other}
+                      </TableCell>
                       <TableCell>
-                        <Button variant={category.active ? "default" : "outline"} size="sm"
-                          role="switch" aria-checked={category.active} aria-label={`${t.status}: ${name}`}
+                        <Button
+                          variant={category.active ? "default" : "outline"}
+                          size="sm"
+                          role="switch"
+                          aria-checked={category.active}
+                          aria-label={`${t.status}: ${name}`}
                           className="h-auto min-h-8 whitespace-normal text-left"
                           disabled={pending || editor !== null}
-                          onClick={() => void mutate({ action: "set-active", id: category.id, active: !category.active })}>
+                          onClick={() =>
+                            void mutate({
+                              action: "set-active",
+                              id: category.id,
+                              active: !category.active,
+                            })
+                          }
+                        >
                           {category.active ? t.active : t.inactive}
                         </Button>
                       </TableCell>
                       <TableCell className="px-1 sm:px-3">
-                        <Button variant="ghost" size="icon-sm" aria-label={`${t.edit}: ${name}`}
-                          disabled={pending || editor !== null} onClick={() => openEditor({ kind: "rename", category })}>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`${t.edit}: ${name}`}
+                          disabled={pending || editor !== null}
+                          onClick={() =>
+                            openEditor({ kind: "rename", category })
+                          }
+                        >
                           <Pencil aria-hidden="true" />
                         </Button>
                       </TableCell>
                     </TableRow>
                   );
                 })}
-                {!page.items.length && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">{t.empty}</TableCell></TableRow>}
+                {!page.items.length && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={4}
+                      className="py-8 text-center text-muted-foreground"
+                    >
+                      {t.empty}
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           ) : (
             <div className="p-6 text-center">
-              {pending ? <p role="status">{t.loading}</p> : <Button variant="outline" onClick={() => void run(() => load(applied))}>{t.retry}</Button>}
+              {pending ? (
+                <p role="status">{t.loading}</p>
+              ) : (
+                <Button
+                  variant="outline"
+                  onClick={() => void run(() => load(applied))}
+                >
+                  {t.retry}
+                </Button>
+              )}
             </div>
           )}
         </div>
         {page && (page.hasMore || applied.offset > 0) && (
           <div className="flex justify-end gap-2 border-t border-border p-3">
-            <Button variant="outline" disabled={pending || editor !== null || applied.offset === 0} onClick={() => void run(() => load({ ...applied, offset: Math.max(0, applied.offset - 100) }))}>{t.previous}</Button>
-            <Button variant="outline" disabled={pending || editor !== null || !page.hasMore || applied.offset >= 10000} onClick={() => void run(() => load({ ...applied, offset: applied.offset + 100 }))}>{t.next}</Button>
+            <Button
+              variant="outline"
+              disabled={pending || editor !== null || applied.offset === 0}
+              onClick={() =>
+                void run(() =>
+                  load({
+                    ...applied,
+                    offset: Math.max(0, applied.offset - 100),
+                  }),
+                )
+              }
+            >
+              {t.previous}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={
+                pending ||
+                editor !== null ||
+                !page.hasMore ||
+                applied.offset >= 10000
+              }
+              onClick={() =>
+                void run(() =>
+                  load({ ...applied, offset: applied.offset + 100 }),
+                )
+              }
+            >
+              {t.next}
+            </Button>
           </div>
         )}
       </Card>

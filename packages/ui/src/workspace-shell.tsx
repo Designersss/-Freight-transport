@@ -132,34 +132,38 @@ export function WorkspaceShell({
   );
 
   function sectionLinks() {
-    return sections.map((section) => section.href ? (
-      <Link
-        key={section.label}
-        href={section.href}
-        prefetch={false}
-        aria-current={pathname === section.href ? "page" : undefined}
-        aria-label={section.label}
-        className="movaro-workspace-nav-item"
-        onClick={() => setMoreOpen(false)}
-      >
-        <WorkspaceIcon name={section.icon} />
-        <span className="movaro-workspace-nav-label">{section.label}</span>
-        <span aria-hidden="true" className="movaro-workspace-hint">{section.label}</span>
-      </Link>
-    ) : (
-      <div
-        key={section.label}
-        className="movaro-workspace-nav-item movaro-workspace-planned"
-      >
-        <WorkspaceIcon name={section.icon} />
-        <span className="movaro-workspace-nav-label">{section.label}</span>
-        <span aria-hidden="true" className="movaro-workspace-hint">
-          {section.label} — {t.planned}
-        </span>
-        <Lock aria-hidden="true" size={12} />
-        <span className="sr-only"> — {t.planned}</span>
-      </div>
-    ));
+    return sections.map((section) =>
+      section.href ? (
+        <Link
+          key={section.label}
+          href={section.href}
+          prefetch={false}
+          aria-current={pathname === section.href ? "page" : undefined}
+          aria-label={section.label}
+          className="movaro-workspace-nav-item"
+          onClick={() => setMoreOpen(false)}
+        >
+          <WorkspaceIcon name={section.icon} />
+          <span className="movaro-workspace-nav-label">{section.label}</span>
+          <span aria-hidden="true" className="movaro-workspace-hint">
+            {section.label}
+          </span>
+        </Link>
+      ) : (
+        <div
+          key={section.label}
+          className="movaro-workspace-nav-item movaro-workspace-planned"
+        >
+          <WorkspaceIcon name={section.icon} />
+          <span className="movaro-workspace-nav-label">{section.label}</span>
+          <span aria-hidden="true" className="movaro-workspace-hint">
+            {section.label} — {t.planned}
+          </span>
+          <Lock aria-hidden="true" size={12} />
+          <span className="sr-only"> — {t.planned}</span>
+        </div>
+      ),
+    );
   }
 
   return (
@@ -186,7 +190,10 @@ export function WorkspaceShell({
                   <PanelLeft aria-hidden="true" />
                 </Button>
                 <span className="movaro-workspace-breadcrumb">
-                  {workspaceName} / {onAccount ? t.settings : currentSection?.label ?? t.overview}
+                  {workspaceName} /{" "}
+                  {onAccount
+                    ? t.settings
+                    : (currentSection?.label ?? t.overview)}
                 </span>
               </>
             }
@@ -230,7 +237,11 @@ export function WorkspaceShell({
                   {t.overview}
                 </span>
               </Link>
-              <p className="movaro-workspace-nav-heading">{sections.some((section) => section.href) ? t.sections : t.upcoming}</p>
+              <p className="movaro-workspace-nav-heading">
+                {sections.some((section) => section.href)
+                  ? t.sections
+                  : t.upcoming}
+              </p>
               {sectionLinks()}
               {settingsHref && (
                 <Link
@@ -290,7 +301,11 @@ export function WorkspaceShell({
               className="movaro-workspace-popover w-64"
               aria-label={t.sections}
             >
-              <p className="mb-2 text-muted-foreground text-xs">{sections.some((section) => section.href) ? t.sections : t.upcoming}</p>
+              <p className="mb-2 text-muted-foreground text-xs">
+                {sections.some((section) => section.href)
+                  ? t.sections
+                  : t.upcoming}
+              </p>
               {sectionLinks()}
             </PopoverContent>
           </Popover>

@@ -1,6 +1,11 @@
 import { adminPreviewAllowed } from "@freight/auth/proxy-ip";
 import { isLocale, messages } from "@freight/i18n";
-import { PageLayout, parseTheme, themeCookie, workspaceSidebarCookie } from "@freight/ui";
+import {
+  PageLayout,
+  parseTheme,
+  themeCookie,
+  workspaceSidebarCookie,
+} from "@freight/ui";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
@@ -20,7 +25,9 @@ export default async function Page() {
     <AdminWorkspace
       locale={locale}
       initialTheme={parseTheme(browserCookies.get(themeCookie)?.value)}
-      initialCollapsed={browserCookies.get(workspaceSidebarCookie)?.value === "collapsed"}
+      initialCollapsed={
+        browserCookies.get(workspaceSidebarCookie)?.value === "collapsed"
+      }
       name={session.data.name}
     >
       <PageLayout title={t.title}>
