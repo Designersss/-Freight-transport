@@ -555,16 +555,28 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
   assert.equal(target.hostname, "127.0.0.1");
   assert.equal(target.pathname, "/freight_auth_compat");
   const pool = new pg.Pool({ connectionString: databaseUrl });
+  const database = new DatabaseService(databaseUrl);
   const userId = String(randomBytes(6).readUIntBE(0, 6) + 1);
   const actor = { chatType: "private", chatId: userId, userId };
   const secret = randomBytes(32).toString("hex");
   const username = `cabinet_${userId}`;
   async function send(command, status = 200) {
-    const response = await handleTelegramBotCommand(pool, command, secret);
+    const response = await handleTelegramBotCommand(
+      pool,
+      command,
+      secret,
+      undefined,
+      database,
+    );
     assert.equal(response.status, status);
     return response.json();
   }
   const cabinet = { action: "cabinet-read", actor };
+  const companies = {
+    action: "fleet-list",
+    actor,
+    input: { action: "my-companies", offset: 0 },
+  };
   try {
     assert.equal((await send(cabinet)).result, null);
     assert.deepEqual(await send({ ...cabinet, userId }, 400), {
@@ -617,7 +629,30 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       username,
       companyName: null,
     });
+    assert.deepEqual((await send(companies)).result, {
+      outcome: "found",
+      items: [],
+      hasMore: false,
+    });
+    assert.equal(
+      (
+        await send({
+          ...companies,
+          input: { action: "equipment-list", archived: false, offset: 0 },
+        })
+      ).result,
+      null,
+    );
     const otherId = String(Number(userId) + 1);
+    assert.equal(
+      (
+        await send({
+          ...companies,
+          actor: { chatType: "private", chatId: otherId, userId: otherId },
+        })
+      ).result,
+      null,
+    );
     assert.equal(
       (
         await send({
@@ -664,9 +699,10 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       [newUsername],
     );
     assert.equal((await send(cabinet)).result, null);
+    assert.equal((await send(companies)).result, null);
     assert.equal((await send(change)).result, null);
     assert.equal((await send(rename)).result.code, "AUTH_REQUEST_FAILED");
   } finally {
-    await pool.end();
+    await Promise.all([pool.end(), database.onModuleDestroy()]);
   }
 });
