@@ -221,7 +221,6 @@ export function reserveGeographyRequest(
   );
 }
 
-
 export function reserveEquipmentRequest(
   pool: Pool,
   secret: string,

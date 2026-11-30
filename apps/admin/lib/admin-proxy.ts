@@ -63,7 +63,11 @@ export async function forwardAdmin(
   const read =
     path === "get-session" || (preference && request.method === "GET");
   if (
-    (!preference && !equipment && !read && path !== "sign-in/email" && path !== "sign-out") ||
+    (!preference &&
+      !equipment &&
+      !read &&
+      path !== "sign-in/email" &&
+      path !== "sign-out") ||
     request.method !== (read ? "GET" : "POST")
   )
     return failure(404);

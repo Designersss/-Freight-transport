@@ -286,14 +286,18 @@ export const geographySearchOutput = z.object({
 });
 
 export const equipmentCategorySearchInput = z.strictObject({
-  query: geographySearchInput.shape.query.refine((value) => value.length <= 100),
+  query: geographySearchInput.shape.query.refine(
+    (value) => value.length <= 100,
+  ),
   offset: geographySearchInput.shape.offset,
 });
 
 const equipmentCategoryName = z
   .string()
   .max(120)
-  .refine((value) => value.length <= 120 && !!value.trim() && !/\p{Cc}/u.test(value));
+  .refine(
+    (value) => value.length <= 120 && !!value.trim() && !/\p{Cc}/u.test(value),
+  );
 
 const equipmentCategoryNames = z.strictObject({
   nameRu: equipmentCategoryName,

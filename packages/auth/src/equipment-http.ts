@@ -52,7 +52,13 @@ export async function handleEquipmentDirectory(
     }
 
     if (!admin) {
-      const session = await readVerifiedSession(request, config, auth, headers, pool);
+      const session = await readVerifiedSession(
+        request,
+        config,
+        auth,
+        headers,
+        pool,
+      );
       if (session instanceof Response) return session;
       const parsed = equipmentCategorySearchInput.safeParse(
         await request.json().catch(() => null),
@@ -60,7 +66,9 @@ export async function handleEquipmentDirectory(
       if (!parsed.success) return fail(400, "INVALID_REQUEST");
       const { query, offset } = parsed.data;
       return Response.json(
-        equipmentCategoryPage.parse(await directory.listCategories(true, query, offset)),
+        equipmentCategoryPage.parse(
+          await directory.listCategories(true, query, offset),
+        ),
         { headers },
       );
     }
@@ -70,9 +78,12 @@ export async function handleEquipmentDirectory(
     sessionHeaders.delete("content-length");
     sessionHeaders.delete("content-type");
     const session = await handleAdminAuth(
-      new Request(new URL("/api/v1/auth/admin/get-session", config.AUTH_BASE_URL), {
-        headers: sessionHeaders,
-      }),
+      new Request(
+        new URL("/api/v1/auth/admin/get-session", config.AUTH_BASE_URL),
+        {
+          headers: sessionHeaders,
+        },
+      ),
       config,
       auth,
       pool,
@@ -89,7 +100,11 @@ export async function handleEquipmentDirectory(
     if (!parsed.success) return fail(400, "INVALID_REQUEST");
     const command = parsed.data;
     if (command.action === "search") {
-      const page = await directory.listCategories(false, command.query, command.offset);
+      const page = await directory.listCategories(
+        false,
+        command.query,
+        command.offset,
+      );
       return Response.json(
         equipmentCategoryAdminOutput.parse({ ...page, outcome: "page" }),
         { headers },
@@ -103,7 +118,9 @@ export async function handleEquipmentDirectory(
           : await directory.setCategoryActive(command.id, command.active);
     if (result.outcome === "conflict") return fail(409, "CATEGORY_CONFLICT");
     if (result.outcome === "not-found") return fail(404, "NOT_FOUND");
-    return Response.json(equipmentCategoryAdminOutput.parse(result), { headers });
+    return Response.json(equipmentCategoryAdminOutput.parse(result), {
+      headers,
+    });
   } catch {
     return fail(503, "AUTH_REQUEST_FAILED");
   }

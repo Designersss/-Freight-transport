@@ -90,12 +90,26 @@ export function createAuthHttpRuntime(
       if (path === "/admin/equipment-categories")
         return admin
           ? equipment
-            ? handleEquipmentDirectory(request, config, admin, pool, equipment, true)
+            ? handleEquipmentDirectory(
+                request,
+                config,
+                admin,
+                pool,
+                equipment,
+                true,
+              )
             : failure(503, "AUTH_REQUEST_FAILED")
           : failure(404, "NOT_FOUND");
       if (path === "/equipment-categories/search")
         return equipment
-          ? handleEquipmentDirectory(request, config, auth, pool, equipment, false)
+          ? handleEquipmentDirectory(
+              request,
+              config,
+              auth,
+              pool,
+              equipment,
+              false,
+            )
           : failure(503, "AUTH_REQUEST_FAILED");
       if (path.startsWith("/admin/"))
         return admin

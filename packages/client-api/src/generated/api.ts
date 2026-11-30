@@ -43,6 +43,154 @@ export type GetReadiness503 = {
   error: GetReadiness503Error;
 };
 
+export type SearchEquipmentCategoriesBody = {
+  /** @maxLength 100 */
+  query: string;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+};
+
+export type SearchEquipmentCategories200ItemsItem = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+};
+
+export type SearchEquipmentCategories200 = {
+  /** @maxItems 100 */
+  items: SearchEquipmentCategories200ItemsItem[];
+  hasMore: boolean;
+};
+
+export type SearchEquipmentCategories400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchEquipmentCategories401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchEquipmentCategories403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchEquipmentCategories429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchEquipmentCategories503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategoriesBody = {
+  /** @maxLength 100 */
+  query: string;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+  action: 'search';
+} | {
+  /** @maxLength 120 */
+  nameRu: string;
+  /** @maxLength 120 */
+  nameEn: string;
+  action: 'create';
+} | {
+  /** @maxLength 120 */
+  nameRu: string;
+  /** @maxLength 120 */
+  nameEn: string;
+  action: 'rename';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+} | {
+  action: 'set-active';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  active: boolean;
+};
+
+export type ManageEquipmentCategories200 = {
+  /** @maxItems 100 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+})[];
+  hasMore: boolean;
+  outcome: 'page';
+} | {
+  outcome: 'saved';
+  category: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+};
+};
+
+export type ManageEquipmentCategories400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategories401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategories403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategories404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategories409 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategories429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategories503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
 export type SearchGeographyBodyAccess = {
   type: 'session';
 } | {
@@ -1658,6 +1806,195 @@ export const getReadiness = async ( options?: RequestInit, fetchFn?: typeof glob
 
   const data: getReadinessResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as getReadinessResponse
+}
+
+
+
+export type searchEquipmentCategoriesResponse200 = {
+  data: SearchEquipmentCategories200
+  status: 200
+}
+
+export type searchEquipmentCategoriesResponse400 = {
+  data: SearchEquipmentCategories400
+  status: 400
+}
+
+export type searchEquipmentCategoriesResponse401 = {
+  data: SearchEquipmentCategories401
+  status: 401
+}
+
+export type searchEquipmentCategoriesResponse403 = {
+  data: SearchEquipmentCategories403
+  status: 403
+}
+
+export type searchEquipmentCategoriesResponse429 = {
+  data: SearchEquipmentCategories429
+  status: 429
+}
+
+export type searchEquipmentCategoriesResponse503 = {
+  data: SearchEquipmentCategories503
+  status: 503
+}
+
+export type searchEquipmentCategoriesResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 429 | 503>
+}
+
+export type searchEquipmentCategoriesResponseSuccess = (searchEquipmentCategoriesResponse200) & {
+  headers: Headers;
+};
+export type searchEquipmentCategoriesResponseError = (searchEquipmentCategoriesResponse400 | searchEquipmentCategoriesResponse401 | searchEquipmentCategoriesResponse403 | searchEquipmentCategoriesResponse429 | searchEquipmentCategoriesResponse503 | searchEquipmentCategoriesResponseDefault) & {
+  headers: Headers;
+};
+
+export type searchEquipmentCategoriesResponse = (searchEquipmentCategoriesResponseSuccess | searchEquipmentCategoriesResponseError)
+
+export const getSearchEquipmentCategoriesUrl = () => {
+
+
+
+
+  return `/api/v1/auth/equipment-categories/search`
+}
+
+/**
+ * @summary Search active equipment categories
+ */
+export const searchEquipmentCategories = async (searchEquipmentCategoriesBody: SearchEquipmentCategoriesBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<searchEquipmentCategoriesResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getSearchEquipmentCategoriesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(searchEquipmentCategoriesBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: searchEquipmentCategoriesResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as searchEquipmentCategoriesResponse
+}
+
+
+
+export type manageEquipmentCategoriesResponse200 = {
+  data: ManageEquipmentCategories200
+  status: 200
+}
+
+export type manageEquipmentCategoriesResponse400 = {
+  data: ManageEquipmentCategories400
+  status: 400
+}
+
+export type manageEquipmentCategoriesResponse401 = {
+  data: ManageEquipmentCategories401
+  status: 401
+}
+
+export type manageEquipmentCategoriesResponse403 = {
+  data: ManageEquipmentCategories403
+  status: 403
+}
+
+export type manageEquipmentCategoriesResponse404 = {
+  data: ManageEquipmentCategories404
+  status: 404
+}
+
+export type manageEquipmentCategoriesResponse409 = {
+  data: ManageEquipmentCategories409
+  status: 409
+}
+
+export type manageEquipmentCategoriesResponse429 = {
+  data: ManageEquipmentCategories429
+  status: 429
+}
+
+export type manageEquipmentCategoriesResponse503 = {
+  data: ManageEquipmentCategories503
+  status: 503
+}
+
+export type manageEquipmentCategoriesResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 409 | 429 | 503>
+}
+
+export type manageEquipmentCategoriesResponseSuccess = (manageEquipmentCategoriesResponse200) & {
+  headers: Headers;
+};
+export type manageEquipmentCategoriesResponseError = (manageEquipmentCategoriesResponse400 | manageEquipmentCategoriesResponse401 | manageEquipmentCategoriesResponse403 | manageEquipmentCategoriesResponse404 | manageEquipmentCategoriesResponse409 | manageEquipmentCategoriesResponse429 | manageEquipmentCategoriesResponse503 | manageEquipmentCategoriesResponseDefault) & {
+  headers: Headers;
+};
+
+export type manageEquipmentCategoriesResponse = (manageEquipmentCategoriesResponseSuccess | manageEquipmentCategoriesResponseError)
+
+export const getManageEquipmentCategoriesUrl = () => {
+
+
+
+
+  return `/api/v1/auth/admin/equipment-categories`
+}
+
+/**
+ * Admin session and Origin required. Search includes disabled categories. Creation conflicts return 409; no delete operation.
+ * @summary Manage global equipment categories
+ */
+export const manageEquipmentCategories = async (manageEquipmentCategoriesBody: ManageEquipmentCategoriesBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<manageEquipmentCategoriesResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getManageEquipmentCategoriesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(manageEquipmentCategoriesBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: manageEquipmentCategoriesResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as manageEquipmentCategoriesResponse
 }
 
 

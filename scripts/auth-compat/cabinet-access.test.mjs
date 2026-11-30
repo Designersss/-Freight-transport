@@ -30,7 +30,13 @@ test("public cabinets require a live completed profile of the exact role", async
     SMTP_FROM: "auth@movaro.test",
   });
   const database = new DatabaseService(target.href);
-  const runtime = createAuthHttpRuntime(config, target.href, undefined, database, database);
+  const runtime = createAuthHttpRuntime(
+    config,
+    target.href,
+    undefined,
+    database,
+    database,
+  );
   const password = "cabinet-access-test-password";
   const passwordHash = await hashPassword(password);
   const roles = [
@@ -87,7 +93,10 @@ test("public cabinets require a live completed profile of the exact role", async
   }
   try {
     const search = { query: "Экскаватор", offset: 0 };
-    assert.equal((await call("/equipment-categories/search", undefined, search)).status, 401);
+    assert.equal(
+      (await call("/equipment-categories/search", undefined, search)).status,
+      401,
+    );
     for (const [, path] of roles) {
       assert.equal((await call(path)).status, 401);
     }
@@ -96,10 +105,29 @@ test("public cabinets require a live completed profile of the exact role", async
       const { id, login, cookie } = await createIdentity(role, ip);
       assert.equal(login.status, 200);
       assert.match(cookie, /session_token=/);
-      const categories = await call("/equipment-categories/search", cookie, search, ip);
+      const categories = await call(
+        "/equipment-categories/search",
+        cookie,
+        search,
+        ip,
+      );
       assert.equal(categories.status, 200);
-      assert.ok((await categories.json()).items.some((item) => item.nameRu === "Экскаватор" && item.active));
-      assert.equal((await call("/equipment-categories/search", cookie, { ...search, activeOnly: false }, ip)).status, 400);
+      assert.ok(
+        (await categories.json()).items.some(
+          (item) => item.nameRu === "Экскаватор" && item.active,
+        ),
+      );
+      assert.equal(
+        (
+          await call(
+            "/equipment-categories/search",
+            cookie,
+            { ...search, activeOnly: false },
+            ip,
+          )
+        ).status,
+        400,
+      );
       for (const [required, path] of roles) {
         const result = await call(path, cookie, undefined, ip);
         assert.equal(result.status, role === required ? 200 : 403);
@@ -203,29 +231,80 @@ test("public cabinets require a live completed profile of the exact role", async
     assert.equal((await adminCall(path, list)).status, 401);
     assert.equal((await adminCall(path, list, incomplete.cookie)).status, 401);
     assert.equal((await adminCall(path, list, cookie, webOrigin)).status, 403);
-    assert.equal((await call("/equipment-categories/search", cookie, search)).status, 401);
+    assert.equal(
+      (await call("/equipment-categories/search", cookie, search)).status,
+      401,
+    );
     const listResponse = await adminCall(path, list, cookie);
     assert.equal(listResponse.status, 200);
-    assert.ok((await listResponse.json()).items.some((item) => item.nameRu === "Экскаватор"));
+    assert.ok(
+      (await listResponse.json()).items.some(
+        (item) => item.nameRu === "Экскаватор",
+      ),
+    );
     const prefix = randomUUID();
-    const create = { action: "create", nameRu: prefix + " Тест", nameEn: prefix + " Test" };
+    const create = {
+      action: "create",
+      nameRu: prefix + " Тест",
+      nameEn: prefix + " Test",
+    };
     try {
       const saved = await adminCall(path, create, cookie);
       assert.equal(saved.status, 200);
       const { category } = await saved.json();
       assert.equal(category.active, true);
       assert.equal((await adminCall(path, create, cookie)).status, 409);
-      assert.equal((await adminCall(path, { ...create, active: false }, cookie)).status, 400);
-      assert.equal((await adminCall(path, { action: "set-active", id: category.id, active: false }, cookie)).status, 200);
-      const renamed = await adminCall(path, { action: "rename", id: category.id, nameRu: prefix + " Новая", nameEn: prefix + " New" }, cookie);
+      assert.equal(
+        (await adminCall(path, { ...create, active: false }, cookie)).status,
+        400,
+      );
+      assert.equal(
+        (
+          await adminCall(
+            path,
+            { action: "set-active", id: category.id, active: false },
+            cookie,
+          )
+        ).status,
+        200,
+      );
+      const renamed = await adminCall(
+        path,
+        {
+          action: "rename",
+          id: category.id,
+          nameRu: prefix + " Новая",
+          nameEn: prefix + " New",
+        },
+        cookie,
+      );
       assert.equal(renamed.status, 200);
       assert.equal((await renamed.json()).category.active, false);
-      const disabled = await adminCall(path, { ...list, query: prefix }, cookie);
+      const disabled = await adminCall(
+        path,
+        { ...list, query: prefix },
+        cookie,
+      );
       assert.equal(disabled.status, 200);
-      assert.deepEqual((await disabled.json()).items.map((item) => [item.id, item.active]), [[category.id, false]]);
-      assert.equal((await adminCall(path, { action: "set-active", id: randomUUID(), active: true }, cookie)).status, 404);
+      assert.deepEqual(
+        (await disabled.json()).items.map((item) => [item.id, item.active]),
+        [[category.id, false]],
+      );
+      assert.equal(
+        (
+          await adminCall(
+            path,
+            { action: "set-active", id: randomUUID(), active: true },
+            cookie,
+          )
+        ).status,
+        404,
+      );
     } finally {
-      await pool.query("DELETE FROM equipment_categories WHERE name_ru LIKE $1", [prefix + "%"]);
+      await pool.query(
+        "DELETE FROM equipment_categories WHERE name_ru LIKE $1",
+        [prefix + "%"],
+      );
     }
     assert.equal((await adminCall("/sign-out", {}, cookie)).status, 200);
     assert.equal((await adminCall(path, list, cookie)).status, 401);

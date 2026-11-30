@@ -12,7 +12,11 @@ type Mutation =
   | { outcome: "conflict" | "not-found" };
 
 export interface EquipmentDirectory {
-  listCategories(activeOnly: boolean, query: string, offset: number): Promise<Page>;
+  listCategories(
+    activeOnly: boolean,
+    query: string,
+    offset: number,
+  ): Promise<Page>;
   createCategory(names: Names): Promise<Mutation>;
   renameCategory(id: string, names: Names): Promise<Mutation>;
   setCategoryActive(id: string, active: boolean): Promise<Mutation>;

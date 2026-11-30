@@ -46,7 +46,9 @@ describe("Auth OpenAPI contract", () => {
     expect(JSON.stringify(manage?.requestBody)).toContain("set-active");
     expect(JSON.stringify(search?.requestBody)).not.toContain("activeOnly");
     expect(manage?.responses[409]).toBeDefined();
-    expect(paths["/api/v1/auth/admin/equipment-categories"]?.delete).toBeUndefined();
+    expect(
+      paths["/api/v1/auth/admin/equipment-categories"]?.delete,
+    ).toBeUndefined();
   });
 
   it("publishes only public DTOs and separates admin and browser operations", () => {
