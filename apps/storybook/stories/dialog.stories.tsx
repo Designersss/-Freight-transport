@@ -28,9 +28,11 @@ export const Default: Story = {
         <DialogTrigger asChild>
           <Button>{ru ? "Открыть окно" : "Open dialog"}</Button>
         </DialogTrigger>
-        <DialogContent closeLabel={close}>
+        <DialogContent closeLabel={ru ? "Закрыть окно" : "Close dialog"}>
           <DialogHeader>
-            <DialogTitle>{ru ? "Сведения о заявке" : "Request details"}</DialogTitle>
+            <DialogTitle>
+              {ru ? "Сведения о заявке" : "Request details"}
+            </DialogTitle>
             <DialogDescription>
               {ru ? "Демонстрационное содержимое." : "Example content."}
             </DialogDescription>

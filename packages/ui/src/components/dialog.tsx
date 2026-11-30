@@ -29,10 +29,7 @@ function DialogContent({
       />
       <DialogPrimitive.Content
         data-slot="dialog-content"
-        className={cn(
-          "movaro-dialog-content movaro-workspace-dialog",
-          className,
-        )}
+        className={cn("movaro-dialog-content movaro-workspace-dialog", className)}
         {...props}
       >
         {children}

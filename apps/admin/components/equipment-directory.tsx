@@ -281,7 +281,7 @@ export function EquipmentDirectory({ locale }: { locale: Locale }) {
         {editor && (
           <DialogContent
             aria-describedby={undefined}
-            closeLabel={t.cancel}
+            closeLabel={messages[locale].common.close}
             closeDisabled={pending}
             onOpenAutoFocus={(event) => {
               event.preventDefault();

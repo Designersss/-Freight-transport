@@ -810,13 +810,21 @@ body {
 
 /* Workspace actions use a solid cobalt fill; the brighter primary remains
  * available for readable links and icons on dark surfaces. */
-:is(.movaro-workspace-shell, .movaro-workspace-popover, .movaro-workspace-dialog)
+:is(
+    .movaro-workspace-shell,
+    .movaro-workspace-popover,
+    .movaro-workspace-dialog
+  )
   [data-slot="button"][data-variant="default"] {
   background: var(--workspace-action);
   color: #ffffff;
 }
 
-:is(.movaro-workspace-shell, .movaro-workspace-popover, .movaro-workspace-dialog)
+:is(
+    .movaro-workspace-shell,
+    .movaro-workspace-popover,
+    .movaro-workspace-dialog
+  )
   [data-slot="button"][data-variant="default"]:hover:not(:disabled) {
   background: var(--workspace-action-hover);
 }

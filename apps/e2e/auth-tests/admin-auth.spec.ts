@@ -138,7 +138,10 @@ test("administrator uses the isolated admin application and can sign out", async
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await page.getByRole("button", { name: `Редактировать: ${name}` }).click();
-  const editDialog = page.getByRole("dialog", { name: "Редактировать", exact: true });
+  const editDialog = page.getByRole("dialog", {
+    name: "Редактировать",
+    exact: true,
+  });
   await expect(editDialog).toBeVisible();
   await editDialog.getByLabel("Название (RU)").fill(`Новая ${suffix}`);
   await editDialog.getByRole("button", { name: "Сохранить", exact: true }).click();

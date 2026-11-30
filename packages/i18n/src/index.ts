@@ -318,6 +318,7 @@ const ru = {
     languageSaveFailed: "Не удалось сохранить язык.",
     navigation: "Основная навигация",
     skip: "Перейти к содержимому",
+    close: "Закрыть",
   },
   web: {
     title: "Управление арендой техники",
@@ -680,6 +681,7 @@ const en: typeof ru = {
     languageSaveFailed: "Could not save your language.",
     navigation: "Main navigation",
     skip: "Skip to content",
+    close: "Close",
   },
   web: {
     title: "Equipment rental management",
