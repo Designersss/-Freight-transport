@@ -100,7 +100,14 @@ export function DriversList({ locale }: { locale: Locale }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <p className="-mt-2 text-muted-foreground">{t.driverListDescription}</p>
+      <div className="-mt-2 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted-foreground">{t.driverListDescription}</p>
+        <Button asChild>
+          <Link href="/drivers/invitations" prefetch={false}>
+            {t.driverInvitations}
+          </Link>
+        </Button>
+      </div>
       <div className="flex min-w-0 flex-col gap-4">
         <div className="movaro-workspace-tabs">
           <Button

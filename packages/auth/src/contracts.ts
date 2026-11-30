@@ -398,4 +398,7 @@ export {
   fleetCommandWrites,
   fleetDriverListOutput,
   fleetDriverReadOutput,
+  fleetInvitationCreatedOutput,
+  fleetInvitationJoinedOutput,
+  fleetInvitationListOutput,
 } from "./fleet-contracts.js";
