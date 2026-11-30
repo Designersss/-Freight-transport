@@ -206,3 +206,14 @@ request-scoped cache; имя кабинета берётся из Company, не 
 email-регистрации владельца, чтения /company, сохранения и обновления
 названия в sidebar, reload, отмены и переключения языка; водитель
 получает 403 API и не видит форму по прямому URL. Тесты не запущены.
+
+## RD-05 review — контрольные исправления
+
+OpenAPI ответ Telegram draft включает regionIds; generated client обновлён
+штатной генерацией. После INVALID_REGIONS обновляется каталог, сохраняется
+ввод; при invalid completion владельца Telegram Web возвращает на профиль.
+В RegionPicker добавлены ссылки атрибуции GeoNames и CC BY 4.0.
+Readiness дополнен таблицами localities/equipment_categories, индексами
+уникальности и FK; негативные тесты на изолированной БД. План ручной
+приёмки: [rd05-manual-acceptance.md](rd05-manual-acceptance.md).
+Полный CI и реальная ручная приёмка пока не подтверждены.

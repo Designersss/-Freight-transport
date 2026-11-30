@@ -448,7 +448,7 @@ function TelegramDraftForm({
     } else {
       if (result.outcome === "invalid" && next.role === "COMPANY_OWNER") {
         onDirectionChange("backward");
-        onChanged(next, "invalidRegions");
+        onChanged(next, "error");
         router.replace(signupPaths.profile, { locale });
         return;
       }
