@@ -12,6 +12,8 @@ import {
   equipmentCategoryAdminOutput,
   equipmentCategoryPage,
   equipmentCategorySearchInput,
+  fleetCommandInput,
+  fleetCommandOutput,
   geographySearchInput,
   geographySearchOutput,
   ownedCompany,
@@ -235,6 +237,18 @@ export function addAuthPaths(document: OpenAPIObject): void {
       statuses: [400, 401, 403, 404, 429, 503],
       description:
         "Owner session and Web Origin required. Full name and active RU region set replacement; blocked company writes denied. No owner ID or status input.",
+    }),
+  );
+  add(
+    "/fleet",
+    "post",
+    operation("executeFleetCommand", "Manage fleet and driver memberships", {
+      body: fleetCommandInput,
+      output: fleetCommandOutput,
+      access: "public",
+      statuses: [400, 401, 403, 404, 405, 409, 429, 503],
+      description:
+        "Requires a live public session and configured Web Origin. Owner commands are scoped to the owner's company. Drivers can accept invitations and read their own memberships. Dispatchers are denied. Reads do not mutate business data. Invitation token returned only on creation; do not retry create commands automatically.",
     }),
   );
   add(

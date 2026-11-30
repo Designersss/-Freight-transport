@@ -91,6 +91,7 @@ try {
       fileURLToPath(new URL("./email-change.test.mjs", import.meta.url)),
       fileURLToPath(new URL("./email-change-http.test.mjs", import.meta.url)),
       fileURLToPath(new URL("./cabinet-access.test.mjs", import.meta.url)),
+      fileURLToPath(new URL("./fleet-http.test.mjs", import.meta.url)),
       fileURLToPath(new URL("./deactivation.test.mjs", import.meta.url)),
       fileURLToPath(new URL("./credential-login.test.mjs", import.meta.url)),
       fileURLToPath(new URL("./proxy-rate-limit.test.mjs", import.meta.url)),

@@ -24,7 +24,7 @@ const failure = z.object({
   ]),
 });
 
-// Prepared adapter; register only with the generated OpenAPI/client contract.
+// All commands require a live public session and an allowed role.
 export async function handleFleet(
   request: Request,
   config: AuthConfig,

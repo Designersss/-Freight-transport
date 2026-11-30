@@ -73,15 +73,15 @@ export async function executeFleetCommand(
     case "driver-list":
       return listOwnedDrivers(database, user, command.offset, command.ended);
     case "driver-read": {
-      const driver = await readOwnedDriver(database, user, command.driverUserId);
-      return driver ? { outcome: "found", driver } : { outcome: "not-found" };
-    }
-    case "driver-end":
-      return endCompanyDriverMembership(
+      const driver = await readOwnedDriver(
         database,
         user,
         command.driverUserId,
       );
+      return driver ? { outcome: "found", driver } : { outcome: "not-found" };
+    }
+    case "driver-end":
+      return endCompanyDriverMembership(database, user, command.driverUserId);
     case "driver-assign":
       return assignCompanyDriver(
         database,

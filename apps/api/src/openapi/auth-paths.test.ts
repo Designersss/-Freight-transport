@@ -75,6 +75,23 @@ describe("Auth OpenAPI contract", () => {
     expect(company?.delete).toBeUndefined();
   });
 
+  it("documents fleet commands with public session security", () => {
+    const operation = document().paths["/api/v1/auth/fleet"]?.post;
+    expect(operation?.operationId).toBe("executeFleetCommand");
+    expect(operation?.security).toEqual([
+      { publicSession: [] },
+      { publicSecureSession: [] },
+    ]);
+    const input = JSON.stringify(operation?.requestBody);
+    expect(input).toContain("invitation-accept");
+    expect(input).toContain("equipment-create");
+    expect(input).not.toContain("ownerUserId");
+    expect(input).not.toContain("tokenHash");
+    expect(JSON.stringify(operation?.responses)).not.toContain("tokenHash");
+    expect(operation?.responses[409]).toBeDefined();
+    expect(operation?.responses[429]).toBeDefined();
+  });
+
   it("publishes only public DTOs and separates admin and browser operations", () => {
     const { paths } = document();
     const complete = paths["/api/v1/auth/registration/email/complete"]?.post;

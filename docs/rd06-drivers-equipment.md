@@ -218,3 +218,24 @@ query, действующую сессию и роль, применяет су�
 
 Источники: https://zod.dev/api ; https://docs.nestjs.com/openapi/introduction ;
 https://fastify.dev/docs/v5.5.x/Reference/Routes/ .
+
+## RD-06.5b — подключение маршрута
+
+Подключён POST /api/v1/auth/fleet через существующий AuthModule,
+AuthHttpRuntime и Fastify forwarding с прежним body limit. OpenAPI
+exporter использует Zod-схемы входа и ответа, public session security
+и существующую форму ошибок. Добавлены проверки состава маршрутов и
+OpenAPI, а также auth-compat HTTP сценарий с реальной регистрацией и
+PostgreSQL: owner/driver/dispatcher, чужой Origin, anonymous, лишние
+поля, одноразовое приглашение, списки и отсутствие секрета в выдаче.
+Тест включён в существующий Testcontainers runner. Этот сценарий
+проверяет auth runtime, не Fastify inject; полноценный сквозной Web
+сценарий ещё предстоит. Повторный create не ретраить автоматически.
+
+Generated OpenAPI/Orval намеренно не редактируются вручную. Необходимо
+получить результат штатной генерации и подтвердить api:check, lint,
+typecheck и integration до приёмки. Предыдущий lint исправлен по логу
+job 142103301372. Новых миграций/зависимостей нет.
+
+Источники: https://zod.dev/json-schema ;
+https://fastify.dev/docs/latest/Guides/Testing/ .
