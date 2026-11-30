@@ -3,8 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { BotConfig } from "./config.js";
 import { createBotHandler } from "./handler.js";
 import type { BotInternalApi } from "./internal-api.js";
-import type { Draft } from "./results.js";
-import type { ReplyMarkup, TelegramTransport } from "./telegram.js";
+import type { Draft, Role } from "./results.js";
+import type {
+  InlineMarkup,
+  ReplyMarkup,
+  TelegramTransport,
+} from "./telegram.js";
 
 const config: BotConfig = {
   NODE_ENV: "test",
@@ -30,7 +34,22 @@ const message = () => ({
   from: user,
 });
 
-function fixture(failApproval = false, draft?: Draft) {
+const regionIds = [
+  "00000000-0000-4000-8000-000000000001",
+  "00000000-0000-4000-8000-000000000002",
+];
+const testRegions = [
+  { id: regionIds[0], name: "Москва", countryCode: "RU" },
+  { id: regionIds[1], name: "Рязанская область", countryCode: "RU" },
+];
+
+function fixture(
+  failApproval = false,
+  draft?: Draft,
+  canEdit = true,
+  role?: Role,
+) {
+  let current = draft;
   const commands: TelegramBotCommand[] = [];
   const api: BotInternalApi = {
     async send(command, schema) {
@@ -38,24 +57,92 @@ function fixture(failApproval = false, draft?: Draft) {
       if (failApproval && command.action === "approve") {
         throw new Error("Synthetic internal failure");
       }
+      if (
+        command.action === "draft-update" &&
+        command.mutation.action === "edit" &&
+        command.mutation.regionIds !== undefined
+      ) {
+        if (!current || command.mutation.revision !== current.revision)
+          return schema.parse(null);
+        current = {
+          ...current,
+          revision: current.revision + 1,
+          regionIds: command.mutation.regionIds,
+        };
+        return schema.parse(current);
+      }
+      if (command.action === "profile-update") {
+        return schema.parse(
+          role
+            ? {
+                role,
+                firstName: command.input.firstName ?? "Synthetic",
+                lastName: command.input.lastName ?? "User",
+                birthDate: command.input.birthDate ?? "1990-01-01",
+              }
+            : null,
+        );
+      }
+      if (command.action === "draft-begin-bot") {
+        current = {
+          id: requestId,
+          channel: "bot",
+          locale: "ru",
+          revision: 0,
+          expiresAt: new Date(Date.now() + 300000).toISOString(),
+          firstName: command.names.firstName ?? null,
+          lastName: command.names.lastName ?? null,
+          role: null,
+          birthDate: null,
+          companyName: null,
+          regionIds: [],
+          username: null,
+        };
+        return schema.parse(current.id);
+      }
+      if (command.action === "draft-complete") {
+        role = current?.role ?? role;
+        current = undefined;
+        return schema.parse("created");
+      }
+      if (command.action === "cabinet-read") {
+        return schema.parse(
+          role
+            ? {
+                role,
+                firstName: "Synthetic",
+                lastName: "User",
+                username: "synthetic_user",
+                companyName: role === "COMPANY_OWNER" ? "Test Company" : null,
+              }
+            : null,
+        );
+      }
       const result =
-        command.action === "claim"
-          ? {
-              id: requestId,
-              intent: "login",
-              locale: "en",
-              displayCode: "123456",
-              expiresAt: new Date(Date.now() + 300000).toISOString(),
-              needsContact: false,
-              accountState: "active",
-            }
-          : command.action === "approve"
-            ? proof
-            : command.action === "draft-find"
-              ? (draft ?? null)
-              : command.action === "draft-cancel"
-                ? true
-                : null;
+        command.action === "draft-search-regions"
+          ? { items: testRegions, hasMore: false }
+          : command.action === "claim"
+            ? {
+                id: requestId,
+                intent: "login",
+                locale: "en",
+                displayCode: "123456",
+                expiresAt: new Date(Date.now() + 300000).toISOString(),
+                needsContact: false,
+                accountState: "active",
+              }
+            : command.action === "approve"
+              ? proof
+              : command.action === "draft-find" ||
+                  command.action === "draft-read"
+                ? (current ?? null)
+                : command.action === "draft-cancel"
+                  ? true
+                  : command.action === "account-state"
+                    ? role
+                      ? "active"
+                      : "unregistered"
+                    : null;
       return schema.parse(result);
     },
   };
@@ -70,6 +157,19 @@ function fixture(failApproval = false, draft?: Draft) {
         return id;
       },
     ),
+    editScreen: vi.fn(
+      async (
+        _chatId: string,
+        id: number,
+        _text: string,
+        markup: InlineMarkup,
+      ) => {
+        if (!canEdit) return false;
+        sent.push({ id, markup });
+        return true;
+      },
+    ),
+    deleteMessages: vi.fn(async () => undefined),
     answerCallback: vi.fn(async () => undefined),
   };
   return {
@@ -81,6 +181,229 @@ function fixture(failApproval = false, draft?: Draft) {
 }
 
 describe("Telegram private chat handler", () => {
+  for (const canEdit of [true, false]) {
+    it(`navigates welcome and back with edit available: ${canEdit}`, async () => {
+      const { handle, sent, telegram, commands } = fixture(
+        false,
+        undefined,
+        canEdit,
+      );
+      await handle({
+        update_id: 1,
+        message: { ...message(), text: "/start" },
+      });
+      const first = sent[0];
+      if (!first) throw new Error("Expected welcome");
+      expect(telegram.sendMessage).toHaveBeenCalledWith(
+        actor.chatId,
+        expect.stringContaining("Добро пожаловать"),
+        expect.anything(),
+        true,
+      );
+      function click(label: string) {
+        const screen = sent.at(-1);
+        const markup = screen?.markup;
+        if (!screen || !markup || !("inline_keyboard" in markup))
+          throw new Error("Expected menu");
+        const button = markup.inline_keyboard
+          .flat()
+          .find((b) => b.text === label);
+        if (!button || !("callback_data" in button))
+          throw new Error("Expected navigation button");
+        return {
+          id: "navigation",
+          from: user,
+          message: { ...message(), message_id: screen.id },
+          data: button.callback_data,
+        };
+      }
+      const about = click("ℹ️ О сервисе");
+      await handle({ update_id: 2, callback_query: about });
+      await handle({ update_id: 3, callback_query: about });
+      expect(telegram.editScreen).toHaveBeenCalledTimes(1);
+      expect(telegram.editScreen).toHaveBeenLastCalledWith(
+        actor.chatId,
+        first.id,
+        expect.stringContaining("MOVARO · О сервисе"),
+        expect.anything(),
+        true,
+      );
+      expect(telegram.sendMessage).toHaveBeenCalledTimes(canEdit ? 1 : 2);
+      await handle({ update_id: 4, callback_query: click("⬅️ Назад") });
+      expect(telegram.editScreen).toHaveBeenCalledTimes(2);
+      expect(telegram.sendMessage).toHaveBeenCalledTimes(canEdit ? 1 : 3);
+      if (canEdit) expect(sent.at(-1)?.id).toBe(first.id);
+      expect(commands.filter((c) => c.action === "account-state")).toHaveLength(
+        2,
+      );
+      expect(click("➕ Создать аккаунт")).toBeDefined();
+    });
+  }
+
+  it("opens registration below the contact reply and retires old bot messages", async () => {
+    const { handle, sent, commands, telegram } = fixture();
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: "/start" },
+    });
+    const welcome = sent[0];
+    const markup = welcome?.markup;
+    if (!welcome || !markup || !("inline_keyboard" in markup))
+      throw new Error("Expected welcome");
+    const register = markup.inline_keyboard
+      .flat()
+      .find((button) => button.text === "➕ Создать аккаунт");
+    if (!register || !("callback_data" in register))
+      throw new Error("Expected register callback");
+    await handle({
+      update_id: 2,
+      callback_query: {
+        id: "register",
+        from: user,
+        message: { ...message(), message_id: welcome.id },
+        data: register.callback_data,
+      },
+    });
+    const contactPrompt = sent.at(-1);
+    if (!contactPrompt) throw new Error("Expected contact prompt");
+    expect(contactPrompt.markup).toHaveProperty("keyboard");
+    const contactReply = {
+      ...message(),
+      message_id: 200,
+      from: { ...user, last_name: "User" },
+      contact: { user_id: user.id, phone_number: "+12025550123" },
+    };
+    await handle({ update_id: 3, message: contactReply });
+    await handle({ update_id: 4, message: contactReply });
+    expect(telegram.deleteMessages).toHaveBeenLastCalledWith(actor.chatId, [
+      welcome.id,
+      contactPrompt.id,
+    ]);
+    expect(telegram.editScreen).not.toHaveBeenCalled();
+    expect(telegram.sendMessage).toHaveBeenCalledWith(
+      actor.chatId,
+      "Запрос контакта завершён.",
+      { remove_keyboard: true },
+    );
+    expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.stringContaining("Выберите роль"),
+      expect.anything(),
+      false,
+    );
+    expect(sent.at(-1)?.id).toBeGreaterThan(contactPrompt.id);
+    expect(
+      commands.filter((command) => command.action === "draft-begin-bot"),
+    ).toHaveLength(1);
+  });
+
+  it.each(["COMPANY_OWNER", "DISPATCHER", "DRIVER"] as const)(
+    "shows only available sections for %s",
+    async (role) => {
+      const { handle, sent, commands, telegram } = fixture(
+        false,
+        undefined,
+        true,
+        role,
+      );
+      await handle({
+        update_id: 1,
+        message: { ...message(), text: "/start" },
+      });
+      const screen = sent[0];
+      const markup = screen?.markup;
+      if (!screen || !markup || !("inline_keyboard" in markup))
+        throw new Error("Expected cabinet");
+      const items = markup.inline_keyboard.flat();
+      expect(items.map((item) => item.text)).toContain("👤 Мой профиль");
+      expect(items.some((item) => item.text === "🏢 Моя компания")).toBe(
+        role === "COMPANY_OWNER",
+      );
+      const profile = items.find((item) => item.text === "👤 Мой профиль");
+      if (!profile || !("callback_data" in profile))
+        throw new Error("Expected profile button");
+      await handle({
+        update_id: 2,
+        callback_query: {
+          id: "profile",
+          from: user,
+          message: { ...message(), message_id: screen.id },
+          data: profile.callback_data,
+        },
+      });
+      expect(telegram.editScreen).toHaveBeenLastCalledWith(
+        actor.chatId,
+        screen.id,
+        expect.stringContaining("@synthetic_user"),
+        expect.anything(),
+        true,
+      );
+      expect(commands.filter((c) => c.action === "cabinet-read")).toHaveLength(
+        2,
+      );
+    },
+  );
+
+  it("edits one profile field and returns to the settings menu", async () => {
+    const { handle, sent, commands, telegram } = fixture(
+      false,
+      undefined,
+      true,
+      "DRIVER",
+    );
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: "/start" },
+    });
+    let updateId = 2;
+    async function click(label: string) {
+      const screen = sent.at(-1);
+      const markup = screen?.markup;
+      if (!screen || !markup || !("inline_keyboard" in markup))
+        throw new Error("Expected menu");
+      const button = markup.inline_keyboard
+        .flat()
+        .find((b) => b.text === label);
+      if (!button || !("callback_data" in button))
+        throw new Error("Expected callback");
+      await handle({
+        update_id: updateId++,
+        callback_query: {
+          id: "settings",
+          from: user,
+          message: { ...message(), message_id: screen.id },
+          data: button.callback_data,
+        },
+      });
+    }
+    await click("⚙️ Настройки");
+    await click("Имя");
+    const prompt = sent.at(-1);
+    if (!prompt) throw new Error("Expected input");
+    await handle({
+      update_id: updateId++,
+      message: {
+        ...message(),
+        text: "Updated",
+        reply_to_message: { message_id: prompt.id },
+      },
+    });
+    expect(commands.filter((c) => c.action === "profile-update")).toEqual([
+      { action: "profile-update", actor, input: { firstName: "Updated" } },
+    ]);
+    expect(telegram.deleteMessages).toHaveBeenLastCalledWith(actor.chatId, [
+      sent[0]?.id,
+      prompt.id,
+    ]);
+    expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.stringContaining("Изменения сохранены"),
+      expect.anything(),
+      false,
+    );
+    expect(sent.at(-1)?.id).toBeGreaterThan(prompt.id);
+  });
+
   it("binds approval to the live actor and message, and returns a fragment", async () => {
     const { handle, commands, sent } = fixture();
     await handle({
@@ -144,7 +467,7 @@ describe("Telegram private chat handler", () => {
   });
 
   it("does not accept an approval callback after a process restart", async () => {
-    const { handle, commands } = fixture();
+    const { handle, commands, telegram } = fixture();
     await handle({
       update_id: 1,
       callback_query: {
@@ -155,6 +478,10 @@ describe("Telegram private chat handler", () => {
       },
     });
     expect(commands).toHaveLength(0);
+    expect(telegram.answerCallback).toHaveBeenCalledWith(
+      "callback",
+      expect.stringContaining("Кнопка устарела"),
+    );
   });
 
   it("uses Russian for chat commands when the draft started on the English website", async () => {
@@ -169,6 +496,7 @@ describe("Telegram private chat handler", () => {
       role: "DRIVER",
       birthDate: null,
       companyName: null,
+      regionIds: [],
       username: null,
     };
     const { handle, commands, telegram, sent } = fixture(false, draft);
@@ -181,6 +509,8 @@ describe("Telegram private chat handler", () => {
       "Введите дату рождения в формате ГГГГ-ММ-ДД.",
       { force_reply: true, selective: false },
     );
+    const prompt = sent.at(-1);
+    if (!prompt) throw new Error("Expected date prompt");
     await handle({
       update_id: 2,
       message: { ...message(), text: "/web" },
@@ -194,8 +524,6 @@ describe("Telegram private chat handler", () => {
         ],
       },
     );
-    const prompt = sent[0];
-    if (!prompt) throw new Error("Expected date prompt");
     await handle({
       update_id: 3,
       message: {
@@ -221,6 +549,177 @@ describe("Telegram private chat handler", () => {
     expect(telegram.sendMessage).toHaveBeenLastCalledWith(
       actor.chatId,
       "Регистрация отменена.",
+    );
+  });
+
+  it("returns from text entry without accepting the abandoned reply", async () => {
+    const draft: Draft = {
+      id: requestId,
+      channel: "bot",
+      locale: "ru",
+      revision: 3,
+      expiresAt: new Date(Date.now() + 300000).toISOString(),
+      firstName: "Synthetic",
+      lastName: "Driver",
+      role: "DRIVER",
+      birthDate: null,
+      companyName: null,
+      regionIds: [],
+      username: null,
+    };
+    const { handle, commands, sent, telegram } = fixture(false, draft);
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: "/start" },
+    });
+    const screen = sent[0];
+    const reply = sent[1];
+    const markup = screen?.markup;
+    if (!screen || !reply || !markup || !("inline_keyboard" in markup))
+      throw new Error("Expected registration navigation");
+    const back = markup.inline_keyboard.flat()[0];
+    if (!back || !("callback_data" in back))
+      throw new Error("Expected back button");
+    expect(back.text).toBe("⬅️ Назад");
+    await handle({
+      update_id: 2,
+      callback_query: {
+        id: "back",
+        from: user,
+        message: { ...message(), message_id: screen.id },
+        data: back.callback_data,
+      },
+    });
+    expect(telegram.editScreen).toHaveBeenLastCalledWith(
+      actor.chatId,
+      screen.id,
+      expect.stringContaining("Данные сохраняются автоматически"),
+      expect.objectContaining({
+        inline_keyboard: expect.arrayContaining([
+          [expect.objectContaining({ text: "✓ Имя" })],
+          [expect.objectContaining({ text: "○ Дата рождения" })],
+        ]),
+      }),
+      false,
+    );
+    expect(telegram.deleteMessages).toHaveBeenCalledWith(actor.chatId, [
+      reply.id,
+    ]);
+    await handle({
+      update_id: 3,
+      message: {
+        ...message(),
+        text: "1990-01-01",
+        reply_to_message: { message_id: reply.id },
+      },
+    });
+    expect(commands.map((command) => command.action)).toEqual([
+      "draft-find",
+      "draft-read",
+    ]);
+  });
+
+  it("persists multiple company regions and rejects stale buttons", async () => {
+    const draft: Draft = {
+      id: requestId,
+      channel: "bot",
+      locale: "en",
+      revision: 3,
+      expiresAt: new Date(Date.now() + 300000).toISOString(),
+      firstName: "Synthetic",
+      lastName: "Owner",
+      role: "COMPANY_OWNER",
+      birthDate: "1990-01-01",
+      companyName: "Test Company",
+      regionIds: [],
+      username: "synthetic_owner",
+    };
+    const { handle, commands, sent, telegram } = fixture(false, draft);
+    let updateId = 1;
+    async function start() {
+      await handle({
+        update_id: updateId++,
+        message: { ...message(), text: "/start" },
+      });
+    }
+    function button(label: string) {
+      const prompt = sent.at(-1);
+      const markup = prompt?.markup;
+      if (!prompt || !markup || !("inline_keyboard" in markup))
+        throw new Error("Expected region keyboard");
+      const item = markup.inline_keyboard.flat().find((b) => b.text === label);
+      if (!item || !("callback_data" in item))
+        throw new Error("Expected region callback");
+      return {
+        id: "region-callback",
+        from: user,
+        message: { ...message(), message_id: prompt.id },
+        data: item.callback_data,
+      };
+    }
+    async function click(label: string) {
+      await handle({ update_id: updateId++, callback_query: button(label) });
+    }
+    await start();
+    expect(() => button("Продолжить")).toThrow();
+    const first = button("Москва");
+    await handle({ update_id: updateId++, callback_query: first });
+    await handle({ update_id: updateId++, callback_query: first });
+    expect(
+      commands.filter((command) => command.action === "draft-update"),
+    ).toHaveLength(1);
+    expect(button("✓ Москва")).toBeDefined();
+    await click("Поиск региона");
+    const search = sent.at(-1);
+    if (!search) throw new Error("Expected search prompt");
+    await handle({
+      update_id: updateId++,
+      message: {
+        ...message(),
+        text: "Рязан",
+        reply_to_message: { message_id: search.id },
+      },
+    });
+    expect(sent.at(-1)?.id).toBeGreaterThan(search.id);
+    expect(telegram.deleteMessages).toHaveBeenLastCalledWith(actor.chatId, [
+      sent[0]?.id,
+      search.id,
+    ]);
+    await click("Рязанская область");
+    expect(commands.at(-1)).toMatchObject({
+      action: "draft-update",
+      mutation: { revision: 4, regionIds },
+    });
+    await click("Все регионы");
+    expect(button("✓ Москва")).toBeDefined();
+    expect(button("✓ Рязанская область")).toBeDefined();
+    await click("Продолжить");
+    expect(telegram.editScreen).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.any(Number),
+      expect.stringContaining("Регионы выполнения работ: 2"),
+      expect.anything(),
+      false,
+    );
+    await start();
+    await click("Регионы выполнения работ");
+    await click("✓ Москва");
+    expect(commands.at(-1)).toMatchObject({
+      action: "draft-update",
+      mutation: { revision: 5, regionIds: [regionIds[1]] },
+    });
+    await click("Продолжить");
+    await click("Создать аккаунт");
+    expect(
+      commands.filter((command) => command.action === "draft-complete"),
+    ).toEqual([
+      { action: "draft-complete", actor, draftId: draft.id, revision: 6 },
+    ]);
+    expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.stringContaining("Аккаунт создан"),
+      expect.anything(),
+      true,
     );
   });
 

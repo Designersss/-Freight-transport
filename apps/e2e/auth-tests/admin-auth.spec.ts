@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { ingressHeaders } from "./ingress-headers";
 import { checkWorkspaceMobile } from "./workspace-mobile";
+import { captureWorkspace } from "./workspace-preview";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.20") });
 
@@ -40,10 +41,13 @@ test("administrator uses the isolated admin application and can sign out", async
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page).toHaveURL(`${origin}/`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Обзор");
-  await expect(page.getByText("Test Administrator")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("Test Administrator"),
+  ).toBeVisible();
   await expect(
     page.getByRole("main").getByText("Глобальный администратор"),
   ).toBeVisible();
+  await captureWorkspace(page, test.info(), "admin");
   await expect(page.getByRole("link", { name: "Обзор" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -55,7 +59,7 @@ test("administrator uses the isolated admin application and can sign out", async
     page.getByRole("button", { name: "Развернуть меню" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Развернуть меню" }).click();
-  await checkWorkspaceMobile(page);
+  await checkWorkspaceMobile(page, "Разделы");
   expect(await (await page.request.get(localePath)).json()).toEqual({
     locale: "ru",
   });
@@ -109,6 +113,58 @@ test("administrator uses the isolated admin application and can sign out", async
   }
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await page.getByRole("link", { name: "Категории спецтехники" }).click();
+  await expect(page).toHaveURL(`${origin}/directories/equipment`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Категории спецтехники",
+  );
+  await expect(
+    page.getByRole("switch", { name: "Статус: Экскаватор", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+  await checkWorkspaceMobile(page, "Разделы");
+  const suffix = randomBytes(5).toString("hex");
+  const name = `Тест ${suffix}`;
+  const addCategory = page.getByRole("button", { name: "Добавить категорию" });
+  const createDialog = page.getByRole("dialog", { name: "Добавить категорию" });
+  await addCategory.click();
+  await expect(createDialog).toBeVisible();
+  await captureWorkspace(page, test.info(), "dialog");
+  await page.keyboard.press("Escape");
+  await expect(createDialog).toHaveCount(0);
+  await expect(addCategory).toBeFocused();
+  await addCategory.click();
+  await expect(createDialog).toBeVisible();
+  await createDialog.getByLabel("Название (RU)").fill(name);
+  await createDialog.getByLabel("Название (EN)").fill(`Test ${suffix}`);
+  await createDialog
+    .getByRole("button", { name: "Сохранить", exact: true })
+    .click();
+  await expect(createDialog).toHaveCount(0);
+  const toggle = page.getByRole("switch", { name: `Статус: ${name}` });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("button", { name: `Редактировать: ${name}` }).click();
+  const editDialog = page.getByRole("dialog", {
+    name: "Редактировать",
+    exact: true,
+  });
+  await expect(editDialog).toBeVisible();
+  await editDialog.getByLabel("Название (RU)").fill(`Новая ${suffix}`);
+  await editDialog
+    .getByRole("button", { name: "Сохранить", exact: true })
+    .click();
+  await expect(editDialog).toHaveCount(0);
+  await page.getByLabel("Поиск по названию").fill(suffix);
+  await page.getByRole("button", { name: "Найти", exact: true }).click();
+  await expect(
+    page.getByRole("switch", { name: `Статус: Новая ${suffix}` }),
+  ).toHaveAttribute("aria-checked", "false");
+  await page.reload();
+  await expect(
+    page.getByRole("switch", { name: `Статус: Новая ${suffix}` }),
+  ).toHaveAttribute("aria-checked", "false");
+  await page.goto(origin);
   const cookies = await page.context().cookies(origin);
   const admin = cookies.find((cookie) =>
     cookie.name.endsWith("movaro-admin.session_token"),
@@ -127,7 +183,9 @@ test("administrator uses the isolated admin application and can sign out", async
   );
   expect(publicLocale.status()).toBe(401);
   await page.reload();
-  await expect(page.getByText("Test Administrator")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("Test Administrator"),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Меню аккаунта" }).click();
   await page.getByRole("button", { name: "Выйти", exact: true }).click();
   await expect(page).toHaveURL(`${origin}/login`);

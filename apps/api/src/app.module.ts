@@ -14,7 +14,7 @@ export class AppModule {
   ): DynamicModule {
     const databaseModule = DatabaseModule.forRoot(config.DATABASE_URL);
     const authModule = auth
-      ? AuthModule.register(auth, config.DATABASE_URL, storage)
+      ? AuthModule.register(auth, config.DATABASE_URL, databaseModule, storage)
       : undefined;
     return {
       module: AppModule,

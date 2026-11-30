@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
 import {
   birthDateInput,
+  companyNameInput,
+  geographySearchOutput,
   profileSettingsInput,
+  publicProfile,
   usernameInput,
 } from "@freight/auth/contracts";
 import { z } from "zod";
@@ -11,6 +14,7 @@ import { messages, roleLabel } from "./messages.js";
 import {
   accountStateResult,
   type Claim,
+  cabinetResult,
   claimResult,
   completionResult,
   type Draft,
@@ -19,9 +23,11 @@ import {
   type Locale,
   proofResult,
   type Role,
+  usernameChangeResult,
   usernameResult,
 } from "./results.js";
 import {
+  type InlineMarkup,
   privateCallback,
   privateMessage,
   type TelegramTransport,
@@ -37,19 +43,34 @@ type Field =
   | "username";
 type Choice = { label: string; run: () => Promise<void> };
 type PrivateMessage = NonNullable<ReturnType<typeof privateMessage>>;
+type ButtonPrompt = {
+  kind: "buttons";
+  messageId: number;
+  banner: boolean;
+  choices: Map<string, Choice>;
+};
 type Prompt =
-  | { kind: "buttons"; messageId: number; choices: Map<string, Choice> }
-  | { kind: "text"; messageId: number; run: (text: string) => Promise<void> }
+  | ButtonPrompt
+  | {
+      kind: "text";
+      messageId: number;
+      navigation: ButtonPrompt;
+      run: (text: string) => Promise<void>;
+    }
   | {
       kind: "contact";
       since: number;
+      messageIds: number[];
       run: (message: PrivateMessage) => Promise<void>;
     };
 type LivePrompt = Prompt & { expiresAt: number };
+type EditTarget = { messageId: number; banner: boolean };
 
 const roles: Role[] = ["COMPANY_OWNER", "DISPATCHER", "DRIVER"];
 const ttl = 5 * 60_000;
 const maxPrompts = 1000;
+const regionsPerPage = 8;
+type Region = { id: string; name: string };
 
 export function createBotHandler(
   config: BotConfig,
@@ -57,8 +78,15 @@ export function createBotHandler(
   telegram: TelegramTransport,
 ) {
   const prompts = new Map<string, LivePrompt>();
+  // Only a validated, single-use callback can supply an edit target.
+  // pollTelegram awaits each update before dispatching the next.
+  const editTargets = new Map<string, EditTarget>();
   const say = (actor: Actor, text: string) =>
     telegram.sendMessage(actor.chatId, text);
+  // Only retire bot messages whose IDs were recorded for this private actor.
+  // Cleanup is cosmetic: a failed deletion must not repeat a mutation.
+  const retire = (actor: Actor, ...messageIds: number[]) =>
+    telegram.deleteMessages(actor.chatId, messageIds).catch(() => undefined);
   const remember = (actor: Actor, prompt: Prompt) => {
     const now = Date.now();
     for (const [key, value] of prompts) {
@@ -72,33 +100,67 @@ export function createBotHandler(
     prompts.set(actor.userId, { ...prompt, expiresAt: now + ttl });
   };
 
-  async function buttons(actor: Actor, text: string, choices: Choice[]) {
+  async function buttons(
+    actor: Actor,
+    text: string,
+    choices: Choice[],
+    links: InlineMarkup["inline_keyboard"] = [],
+    branded = false,
+  ) {
     const entries = choices.map((choice) => ({
       choice,
       key: randomBytes(18).toString("base64url"),
     }));
-    const messageId = await telegram.sendMessage(actor.chatId, text, {
-      inline_keyboard: entries.map(({ key, choice }) => [
-        { text: choice.label, callback_data: key },
-      ]),
-    });
-    remember(actor, {
+    const markup: InlineMarkup = {
+      inline_keyboard: [
+        ...entries.map(({ key, choice }) => [
+          { text: choice.label, callback_data: key },
+        ]),
+        ...links,
+      ],
+    };
+    const target = editTargets.get(actor.userId);
+    const banner = (branded || target?.banner === true) && text.length <= 1024;
+    const messageId =
+      target?.banner === banner &&
+      (await telegram.editScreen(
+        actor.chatId,
+        target.messageId,
+        text,
+        markup,
+        banner,
+      ))
+        ? target.messageId
+        : await telegram.sendMessage(actor.chatId, text, markup, banner);
+    if (target && target.messageId !== messageId)
+      await retire(actor, target.messageId);
+    const prompt: ButtonPrompt = {
       kind: "buttons",
       messageId,
+      banner,
       choices: new Map(entries.map(({ key, choice }) => [key, choice])),
-    });
+    };
+    remember(actor, prompt);
+    return prompt;
   }
 
   async function askText(
     actor: Actor,
     text: string,
+    back: () => Promise<void>,
     run: (text: string) => Promise<void>,
+    locale: Locale = "ru",
+    title = messages[locale].registrationTitle,
   ) {
+    const m = messages[locale];
+    const navigation = await buttons(actor, title, [
+      { label: m.back, run: back },
+    ]);
     const messageId = await telegram.sendMessage(actor.chatId, text, {
       force_reply: true,
       selective: false,
     });
-    remember(actor, { kind: "text", messageId, run });
+    remember(actor, { kind: "text", messageId, navigation, run });
   }
 
   async function askContact(
@@ -108,12 +170,18 @@ export function createBotHandler(
   ) {
     const m = messages[locale];
     const since = Math.floor(Date.now() / 1000);
-    await telegram.sendMessage(actor.chatId, m.share, {
+    const messageId = await telegram.sendMessage(actor.chatId, m.share, {
       keyboard: [[{ text: m.contact, request_contact: true }]],
       resize_keyboard: true,
       one_time_keyboard: true,
     });
-    remember(actor, { kind: "contact", since, run });
+    const target = editTargets.get(actor.userId);
+    remember(actor, {
+      kind: "contact",
+      since,
+      messageIds: target ? [target.messageId, messageId] : [messageId],
+      run,
+    });
   }
 
   const find = (actor: Actor) =>
@@ -145,43 +213,200 @@ export function createBotHandler(
   }
 
   async function fieldPrompt(actor: Actor, draft: Draft, field: Field) {
-    await askText(actor, messages[draft.locale][field], async (value) => {
-      const schema =
-        field === "birthDate"
-          ? birthDateInput
-          : field === "username"
-            ? usernameInput
-            : profileSettingsInput.shape.firstName;
-      const parsed = schema.safeParse(value.trim());
-      if (!parsed.success) {
-        await say(actor, messages[draft.locale].invalid);
-        await fieldPrompt(actor, draft, field);
-        return;
-      }
-      await edit(actor, draft, field, parsed.data);
-    });
+    await askText(
+      actor,
+      messages[draft.locale][field],
+      () => registrationMenu(actor, draft.id),
+      async (value) => {
+        const schema =
+          field === "birthDate"
+            ? birthDateInput
+            : field === "username"
+              ? usernameInput
+              : field === "companyName"
+                ? companyNameInput
+                : profileSettingsInput.shape.firstName;
+        const parsed = schema.safeParse(value.trim());
+        if (!parsed.success) {
+          await say(actor, messages[draft.locale].invalid);
+          await fieldPrompt(actor, draft, field);
+          return;
+        }
+        await edit(actor, draft, field, parsed.data);
+      },
+    );
   }
 
   async function rolePrompt(actor: Actor, draft: Draft) {
     await buttons(
       actor,
-      messages[draft.locale].role,
-      roles.map((role) => ({
-        label: roleLabel(draft.locale, role),
-        run: async () => {
-          const updated = await api.send(
-            {
-              action: "draft-update",
-              actor,
-              draftId: draft.id,
-              mutation: { action: "edit", revision: draft.revision, role },
-            },
-            draftResult,
-          );
-          if (updated) await showDraft(actor, updated);
-          else await resume(actor, draft.locale);
+      `${messages[draft.locale].registrationTitle}\n\n${messages[draft.locale].role}`,
+      [
+        ...roles.map((role) => ({
+          label: roleLabel(draft.locale, role),
+          run: async () => {
+            const updated = await api.send(
+              {
+                action: "draft-update",
+                actor,
+                draftId: draft.id,
+                mutation: { action: "edit", revision: draft.revision, role },
+              },
+              draftResult,
+            );
+            if (updated) await showDraft(actor, updated);
+            else await resume(actor, draft.locale);
+          },
+        })),
+        {
+          label: messages[draft.locale].back,
+          run: () => registrationMenu(actor, draft.id),
         },
-      })),
+      ],
+    );
+  }
+
+  async function readRegions(actor: Actor, draft: Draft) {
+    const regions: Region[] = [];
+    let offset = 0;
+    for (;;) {
+      const result = await api.send(
+        {
+          action: "draft-search-regions",
+          actor,
+          draftId: draft.id,
+          query: "",
+          offset,
+        },
+        geographySearchOutput.nullable(),
+      );
+      if (!result) return null;
+      for (const item of result.items) {
+        if (!("countryCode" in item) || item.countryCode !== "RU")
+          throw new Error("Invalid region");
+        regions.push({ id: item.id, name: item.name });
+      }
+      if (!result.hasMore) return regions;
+      offset += result.items.length;
+      if (result.items.length === 0 || offset > 10000)
+        throw new Error("Invalid region page");
+    }
+  }
+
+  async function regionPrompt(
+    actor: Actor,
+    draft: Draft,
+    regions: Region[],
+    query = "",
+    page = 0,
+  ): Promise<void> {
+    const m = messages.ru;
+    const selected = new Set(draft.regionIds);
+    const available = new Set(regions.map((region) => region.id));
+    const unavailable = draft.regionIds.some((id) => !available.has(id));
+    const visible = regions.filter((region) =>
+      region.name.toLowerCase().includes(query.toLowerCase()),
+    );
+    const pages = Math.max(1, Math.ceil(visible.length / regionsPerPage));
+    const currentPage = Math.min(page, pages - 1);
+
+    async function save(regionIds: string[]) {
+      const updated = await api.send(
+        {
+          action: "draft-update",
+          actor,
+          draftId: draft.id,
+          mutation: { action: "edit", revision: draft.revision, regionIds },
+        },
+        draftResult,
+      );
+      if (updated) {
+        await regionPrompt(actor, updated, regions, query, currentPage);
+      } else {
+        await say(actor, m.invalid);
+        await resume(actor, "ru");
+      }
+    }
+
+    const choices: Choice[] = visible
+      .slice(currentPage * regionsPerPage, (currentPage + 1) * regionsPerPage)
+      .filter(
+        (region) =>
+          !unavailable && (selected.has(region.id) || selected.size < 200),
+      )
+      .map((region) => ({
+        label: selected.has(region.id) ? `✓ ${region.name}` : region.name,
+        run: () =>
+          save(
+            selected.has(region.id)
+              ? draft.regionIds.filter((id) => id !== region.id)
+              : [...draft.regionIds, region.id],
+          ),
+      }));
+    if (currentPage > 0) {
+      choices.push({
+        label: m.previousRegions,
+        run: () => regionPrompt(actor, draft, regions, query, currentPage - 1),
+      });
+    }
+    if (currentPage + 1 < pages) {
+      choices.push({
+        label: m.nextRegions,
+        run: () => regionPrompt(actor, draft, regions, query, currentPage + 1),
+      });
+    }
+    if (unavailable) {
+      choices.push({
+        label: m.clearUnavailableRegions,
+        run: () => save(draft.regionIds.filter((id) => available.has(id))),
+      });
+    }
+    choices.push({
+      label: m.searchRegions,
+      run: () =>
+        askText(
+          actor,
+          m.regionQuery,
+          () => regionPrompt(actor, draft, regions, query, currentPage),
+          async (text) => {
+            const value = text.trim();
+            if (value.length > 100) {
+              await say(actor, m.invalid);
+              await regionPrompt(actor, draft, regions, query, currentPage);
+              return;
+            }
+            await regionPrompt(actor, draft, regions, value);
+          },
+        ),
+    });
+    if (query) {
+      choices.push({
+        label: m.allRegions,
+        run: () => regionPrompt(actor, draft, regions),
+      });
+    }
+    if (selected.size > 0 && !unavailable) {
+      choices.push({
+        label: m.confirmRegions,
+        run: () => resume(actor, "ru"),
+      });
+    }
+    choices.push({
+      label: m.back,
+      run: () => registrationMenu(actor, draft.id),
+    });
+    await buttons(
+      actor,
+      [
+        m.registrationTitle,
+        "",
+        m.regions,
+        `${m.selectedRegions} ${selected.size}`,
+        `${currentPage + 1}/${pages}`,
+        ...(unavailable ? [m.unavailableRegions] : []),
+        ...(visible.length === 0 ? [m.noRegions] : []),
+      ].join("\n"),
+      choices,
     );
   }
 
@@ -197,9 +422,7 @@ export function createBotHandler(
       completionResult,
     );
     if (result === "created") {
-      await telegram.sendMessage(actor.chatId, m.created, {
-        inline_keyboard: [[{ text: m.website, url: config.AUTH_WEB_ORIGIN }]],
-      });
+      await cabinet(actor, draft.locale, "home", m.created);
     } else if (result === "username-taken") {
       await say(actor, m.usernameTaken);
       const current = await read(actor, draft.id);
@@ -221,6 +444,60 @@ export function createBotHandler(
       z.boolean(),
     );
     await say(actor, messages.ru[cancelled ? "cancelled" : "unavailable"]);
+  }
+
+  async function registrationMenu(
+    actor: Actor,
+    draftId: string,
+  ): Promise<void> {
+    const current = await read(actor, draftId);
+    if (current?.channel !== "bot") return resume(actor, "ru");
+    const draft: Draft = { ...current, locale: "ru" };
+    const m = messages.ru;
+    const fields: { field: Field; label: string }[] = [
+      { field: "firstName", label: m.editFirstName },
+      { field: "lastName", label: m.editLastName },
+      { field: "birthDate", label: m.editBirthDate },
+      ...(draft.role === "COMPANY_OWNER"
+        ? [{ field: "companyName" as const, label: m.editCompanyName }]
+        : []),
+      { field: "username", label: m.editUsername },
+    ];
+    const done = (value: string | null) => (value ? "✓" : "○");
+    const choices: Choice[] = [
+      { label: m.confirmRegions, run: () => resume(actor, "ru") },
+      ...fields.map(({ field, label }) => ({
+        label: `${done(draft[field])} ${label}`,
+        run: () => fieldPrompt(actor, draft, field),
+      })),
+      {
+        label: `${done(draft.role)} ${m.editRole}`,
+        run: () => rolePrompt(actor, draft),
+      },
+    ];
+    if (draft.role === "COMPANY_OWNER") {
+      choices.push({
+        label: `${draft.regionIds.length ? "✓" : "○"} ${m.editRegions}`,
+        run: async () => {
+          const regions = await readRegions(actor, draft);
+          if (regions) await regionPrompt(actor, draft, regions);
+          else await resume(actor, "ru");
+        },
+      });
+    }
+    await buttons(
+      actor,
+      `${m.registrationTitle}\n\n${m.registrationProgress}`,
+      choices,
+      [
+        [
+          {
+            text: m.website,
+            url: new URL("/signup", config.AUTH_WEB_ORIGIN).href,
+          },
+        ],
+      ],
+    );
   }
 
   async function showDraft(actor: Actor, source: Draft): Promise<void> {
@@ -257,6 +534,22 @@ export function createBotHandler(
     if (!draft.birthDate) return fieldPrompt(actor, draft, "birthDate");
     if (draft.role === "COMPANY_OWNER" && !draft.companyName)
       return fieldPrompt(actor, draft, "companyName");
+    let regions: Region[] = [];
+    if (draft.role === "COMPANY_OWNER") {
+      const active = await readRegions(actor, draft);
+      if (!active) {
+        await say(actor, m.unavailable);
+        return;
+      }
+      regions = active;
+      const available = new Set(regions.map((region) => region.id));
+      if (
+        draft.regionIds.length === 0 ||
+        draft.regionIds.some((id) => !available.has(id))
+      ) {
+        return regionPrompt(actor, draft, regions);
+      }
+    }
     if (!draft.username) {
       const username = await api.send(
         { action: "draft-suggest-username", actor, draftId: draft.id },
@@ -290,9 +583,21 @@ export function createBotHandler(
       { field: "username", label: m.editUsername },
     ];
     const summary = [
+      m.registrationTitle,
+      "",
       m.summary,
       ...fields.map(({ field, label }) => `${label}: ${draft[field] ?? ""}`),
       `${m.editRole}: ${roleLabel(draft.locale, draft.role)}`,
+      ...(draft.role === "COMPANY_OWNER"
+        ? [
+            `${m.editRegions}: ${draft.regionIds.length}`,
+            ...regions
+              .filter((region) => draft.regionIds.includes(region.id))
+              .slice(0, 5)
+              .map((region) => region.name),
+            ...(draft.regionIds.length > 5 ? ["…"] : []),
+          ]
+        : []),
     ].join("\n");
     await buttons(actor, summary, [
       { label: m.complete, run: () => complete(actor, draft) },
@@ -300,7 +605,16 @@ export function createBotHandler(
         label,
         run: () => fieldPrompt(actor, draft, field),
       })),
+      ...(draft.role === "COMPANY_OWNER"
+        ? [
+            {
+              label: m.editRegions,
+              run: () => regionPrompt(actor, draft, regions),
+            },
+          ]
+        : []),
       { label: m.editRole, run: () => rolePrompt(actor, draft) },
+      { label: m.back, run: () => registrationMenu(actor, draft.id) },
       { label: m.cancel, run: () => cancel(actor, draft) },
     ]);
   }
@@ -348,7 +662,7 @@ export function createBotHandler(
         },
         draftIdResult,
       );
-      await telegram.sendMessage(actor.chatId, messages[locale].startAgain, {
+      await telegram.sendMessage(actor.chatId, messages[locale].contactClosed, {
         remove_keyboard: true,
       });
       const draft = id ? await read(actor, id) : await find(actor);
@@ -357,25 +671,220 @@ export function createBotHandler(
     });
   }
 
+  async function about(actor: Actor, locale: Locale) {
+    const m = messages[locale];
+    await buttons(
+      actor,
+      `${m.aboutText}\n\nGeoNames: https://www.geonames.org/\nCC BY 4.0: https://creativecommons.org/licenses/by/4.0/`,
+      [{ label: m.back, run: () => resume(actor, locale) }],
+    );
+  }
+
+  const readCabinet = (actor: Actor) =>
+    api.send({ action: "cabinet-read", actor }, cabinetResult);
+
+  async function editAccount(
+    actor: Actor,
+    locale: Locale,
+    field: "firstName" | "lastName" | "birthDate" | "username",
+  ): Promise<void> {
+    const m = messages[locale];
+    if (!(await readCabinet(actor)))
+      return accountNotice(actor, locale, "unavailable");
+    await askText(
+      actor,
+      m[field],
+      () => cabinet(actor, locale, "settings"),
+      async (value) => {
+        const schema =
+          field === "username"
+            ? usernameInput
+            : profileSettingsInput.shape[field];
+        const parsed = schema.safeParse(value.trim());
+        if (!parsed.success) {
+          await say(actor, m.invalid);
+          await editAccount(actor, locale, field);
+          return;
+        }
+        if (field === "username") {
+          const result = await api.send(
+            {
+              action: "username-change",
+              actor,
+              input: { username: parsed.data },
+            },
+            usernameChangeResult,
+          );
+          if ("code" in result) {
+            if (result.code === "USERNAME_TAKEN") {
+              await say(actor, m.usernameTaken);
+              await editAccount(actor, locale, field);
+              return;
+            }
+            if (result.code === "USERNAME_CHANGE_COOLDOWN") {
+              await say(actor, m.usernameCooldown);
+              await cabinet(actor, locale, "settings");
+              return;
+            }
+            return accountNotice(actor, locale, "unavailable");
+          }
+        } else {
+          const result = await api.send(
+            {
+              action: "profile-update",
+              actor,
+              input: { [field]: parsed.data },
+            },
+            publicProfile.nullable(),
+          );
+          if (!result) return accountNotice(actor, locale, "unavailable");
+        }
+        await cabinet(actor, locale, "settings", m.settingsSaved);
+      },
+      locale,
+      m.settingsTitle,
+    );
+  }
+
+  async function cabinet(
+    actor: Actor,
+    locale: Locale,
+    screen: "home" | "profile" | "company" | "settings" = "home",
+    notice?: string,
+  ): Promise<void> {
+    const account = await readCabinet(actor);
+    if (!account) return accountNotice(actor, locale, "unavailable");
+    const m = messages[locale];
+    const role = roleLabel(locale, account.role);
+    const name = `${account.firstName} ${account.lastName}`;
+    const back = { label: m.back, run: () => cabinet(actor, locale) };
+    if (screen === "settings") {
+      const fields = [
+        ["firstName", m.editFirstName],
+        ["lastName", m.editLastName],
+        ["birthDate", m.editBirthDate],
+        ["username", m.editUsername],
+      ] as const;
+      await buttons(
+        actor,
+        [m.settingsTitle, "", notice ?? m.settingsHint].join("\n"),
+        [
+          ...fields.map(([field, label]) => ({
+            label,
+            run: () => editAccount(actor, locale, field),
+          })),
+          back,
+        ],
+        [
+          [
+            {
+              text: m.accountSettings,
+              url: new URL("/account", config.AUTH_WEB_ORIGIN).href,
+            },
+          ],
+        ],
+      );
+      return;
+    }
+    if (screen === "profile") {
+      await buttons(
+        actor,
+        [
+          m.profileTitle,
+          "",
+          name,
+          `@${account.username}`,
+          `${m.editRole}: ${role}`,
+        ].join("\n"),
+        [back],
+        [
+          [
+            {
+              text: m.accountSettings,
+              url: new URL("/account", config.AUTH_WEB_ORIGIN).href,
+            },
+          ],
+        ],
+      );
+      return;
+    }
+    if (screen === "company" && account.role === "COMPANY_OWNER") {
+      await buttons(
+        actor,
+        [m.companyTitle, "", account.companyName ?? m.companyUnavailable].join(
+          "\n",
+        ),
+        [back],
+        [
+          [
+            {
+              text: m.companySettings,
+              url: new URL("/company", config.AUTH_WEB_ORIGIN).href,
+            },
+          ],
+        ],
+      );
+      return;
+    }
+    await buttons(
+      actor,
+      [
+        m.cabinetTitle,
+        "",
+        name,
+        role,
+        "",
+        ...(notice ? [notice, ""] : []),
+        m.cabinetHint,
+      ].join("\n"),
+      [
+        { label: m.profileMenu, run: () => cabinet(actor, locale, "profile") },
+        ...(account.role === "COMPANY_OWNER"
+          ? [
+              {
+                label: m.companyMenu,
+                run: () => cabinet(actor, locale, "company"),
+              },
+            ]
+          : []),
+        {
+          label: m.settingsMenu,
+          run: () => cabinet(actor, locale, "settings"),
+        },
+        { label: m.about, run: () => about(actor, locale) },
+      ],
+      [
+        [
+          {
+            text: m.website,
+            url: new URL("/dashboard", config.AUTH_WEB_ORIGIN).href,
+          },
+        ],
+      ],
+      true,
+    );
+  }
+
   async function accountNotice(
     actor: Actor,
     locale: Locale,
     state: "active" | "unavailable",
   ) {
+    if (state === "active") return cabinet(actor, locale);
     const m = messages[locale];
-    await telegram.sendMessage(
-      actor.chatId,
-      state === "active" ? m.alreadyRegistered : m.accountUnavailable,
-      {
-        inline_keyboard: [
-          [
-            {
-              text: m.website,
-              url: new URL("/login", config.AUTH_WEB_ORIGIN).href,
-            },
-          ],
+    await buttons(
+      actor,
+      m.accountUnavailable,
+      [{ label: m.about, run: () => about(actor, locale) }],
+      [
+        [
+          {
+            text: m.website,
+            url: new URL("/login", config.AUTH_WEB_ORIGIN).href,
+          },
         ],
-      },
+      ],
+      true,
     );
   }
 
@@ -400,12 +909,16 @@ export function createBotHandler(
       accountStateResult,
     );
     if (state !== "unregistered") return accountNotice(actor, locale, state);
-    await buttons(actor, m.welcome, [
-      { label: m.register, run: () => register(actor, locale) },
-    ]);
-    await telegram.sendMessage(actor.chatId, m.website, {
-      inline_keyboard: [[{ text: m.website, url: config.AUTH_WEB_ORIGIN }]],
-    });
+    await buttons(
+      actor,
+      m.welcome,
+      [
+        { label: m.registerMenu, run: () => register(actor, locale) },
+        { label: m.about, run: () => about(actor, locale) },
+      ],
+      [[{ text: m.website, url: config.AUTH_WEB_ORIGIN }]],
+      true,
+    );
   }
 
   async function approve(actor: Actor, claim: Claim) {
@@ -462,7 +975,7 @@ export function createBotHandler(
     }
     await buttons(
       actor,
-      `${intent}: ${claim.displayCode}\n${m.verify}`,
+      `MOVARO · ${intent}\n\n${m.securityCode}: ${claim.displayCode}\n\n${m.verify}`,
       actions,
     );
   }
@@ -558,7 +1071,7 @@ export function createBotHandler(
       );
       await telegram.sendMessage(
         actor.chatId,
-        messages[claim.locale].startAgain,
+        messages[claim.locale].contactClosed,
         {
           remove_keyboard: true,
         },
@@ -571,20 +1084,38 @@ export function createBotHandler(
   async function handle(update: TelegramUpdate): Promise<void> {
     const clicked = privateCallback(update.callback_query);
     if (clicked) {
-      await telegram.answerCallback(clicked.callback.id).catch(() => undefined);
       const { actor, message, callback } = clicked;
       const prompt = prompts.get(actor.userId);
-      if (
-        !prompt ||
-        prompt.expiresAt <= Date.now() ||
-        prompt.kind !== "buttons" ||
-        prompt.messageId !== message.message_id
-      )
+      const navigation =
+        prompt?.kind === "buttons"
+          ? prompt
+          : prompt?.kind === "text"
+            ? prompt.navigation
+            : null;
+      const choice =
+        prompt &&
+        prompt.expiresAt > Date.now() &&
+        navigation?.messageId === message.message_id
+          ? navigation.choices.get(callback.data ?? "")
+          : undefined;
+      if (!choice || !navigation) {
+        await telegram
+          .answerCallback(callback.id, messages.ru.staleButton)
+          .catch(() => undefined);
         return;
-      const choice = prompt.choices.get(callback.data ?? "");
-      if (!choice) return;
+      }
+      await telegram.answerCallback(callback.id).catch(() => undefined);
       prompts.delete(actor.userId);
-      await choice.run();
+      if (prompt?.kind === "text") await retire(actor, prompt.messageId);
+      editTargets.set(actor.userId, {
+        messageId: navigation.messageId,
+        banner: navigation.banner,
+      });
+      try {
+        await choice.run();
+      } finally {
+        editTargets.delete(actor.userId);
+      }
       return;
     }
     const incoming = privateMessage(update.message);
@@ -600,7 +1131,22 @@ export function createBotHandler(
       text === "/cancel" ||
       text === "/web"
     ) {
+      const previous = prompts.get(actor.userId);
       prompts.delete(actor.userId);
+      if (previous?.kind === "buttons") {
+        await retire(actor, previous.messageId);
+      } else if (previous?.kind === "text") {
+        await retire(actor, previous.navigation.messageId, previous.messageId);
+      } else if (previous?.kind === "contact") {
+        await retire(actor, ...previous.messageIds);
+        await telegram.sendMessage(
+          actor.chatId,
+          messages[locale].contactClosed,
+          {
+            remove_keyboard: true,
+          },
+        );
+      }
       if (text === "/web") {
         const draft = await find(actor);
         if (draft) await sendWebRegistration(actor);
@@ -622,6 +1168,9 @@ export function createBotHandler(
       message.date >= prompt.since
     ) {
       prompts.delete(actor.userId);
+      // A contact reply is also newer than the menu. Retire only tracked
+      // bot messages and open the next screen below the user's reply.
+      await retire(actor, ...prompt.messageIds);
       await prompt.run(incoming);
     } else if (
       prompt.kind === "text" &&
@@ -630,6 +1179,9 @@ export function createBotHandler(
       message.reply_to_message?.message_id === prompt.messageId
     ) {
       prompts.delete(actor.userId);
+      // A user reply is newer than the menu. Start the next screen below it
+      // rather than editing a message above the current viewport.
+      await retire(actor, prompt.navigation.messageId, prompt.messageId);
       await prompt.run(text);
     }
   }

@@ -454,6 +454,16 @@ export function SignupWizard({
         );
         return;
       }
+      if (
+        response.status === 400 &&
+        error.success &&
+        error.data.code === "INVALID_REGIONS"
+      ) {
+        profileValidated.current = false;
+        profile.setError("regionIds", { message: "invalidRegions" });
+        go("profile");
+        return;
+      }
       const completion = registrationEmailCompletionResponse.safeParse(data);
       if (!response.ok || !completion.success) {
         if (response.status === 400 || response.status === 409) {
@@ -640,7 +650,12 @@ export function SignupWizard({
             className="flex flex-col gap-5"
             onSubmit={profile.handleSubmit(advanceProfile)}
           >
-            <ProfileFields form={profile} locale={locale} disabled={busy} />
+            <ProfileFields
+              form={profile}
+              locale={locale}
+              disabled={busy}
+              regionAccess={{ type: "email", token: proof.current }}
+            />
             <Button type="submit" size="lg" disabled={busy}>
               {busy ? t.submitting : t.continue}
             </Button>

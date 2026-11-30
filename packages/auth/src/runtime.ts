@@ -4,10 +4,16 @@ import { eligibleAccount, isRestrictedPublicEmail } from "./active-account.js";
 import { createAdminAuth, handleAdminAuth } from "./admin-auth.js";
 import { AUTH_BASE_PATH, createEmailAuth } from "./auth.js";
 import { cabinetRole, handleCabinet } from "./cabinet-http.js";
+import type { CompanyDirectory } from "./company-directory.js";
+import { handleOwnedCompany } from "./company-http.js";
 import { type AuthConfig, parseAuthConfig, telegramEnabled } from "./config.js";
 import { authBodies as bodies } from "./contracts.js";
 import { handleDeactivation } from "./deactivation-http.js";
 import { handleEmailChange } from "./email-change-http.js";
+import type { EquipmentDirectory } from "./equipment-directory.js";
+import { handleEquipmentDirectory } from "./equipment-http.js";
+import { handleGeographySearch } from "./geography-http.js";
+import type { GeographyReader } from "./geography-reader.js";
 import { reserveMailRequest } from "./mail-rate-limit.js";
 import { handleProfile, handleProfileSettings } from "./profile.js";
 import { handleProfileLocale } from "./profile-locale.js";
@@ -34,7 +40,10 @@ export {
   parseStorageConfig,
   type StorageConfig,
 } from "@freight/storage";
+export type { CompanyDirectory } from "./company-directory.js";
 export { type AuthConfig, parseAuthConfig } from "./config.js";
+export type { EquipmentDirectory } from "./equipment-directory.js";
+export type { GeographyReader } from "./geography-reader.js";
 
 export interface AuthHttpRuntime {
   handle(request: Request): Promise<Response>;
@@ -54,6 +63,9 @@ export function createAuthHttpRuntime(
   config: AuthConfig,
   databaseUrl: string,
   storageConfig?: StorageConfig,
+  geography?: GeographyReader,
+  equipment?: EquipmentDirectory,
+  company?: CompanyDirectory,
 ): AuthHttpRuntime {
   const pool = new Pool({
     connectionString: databaseUrl,
@@ -69,7 +81,7 @@ export function createAuthHttpRuntime(
 
   return {
     handleTelegramBotCommand: (payload) =>
-      handleTelegramBotCommand(pool, payload, config.AUTH_SECRET),
+      handleTelegramBotCommand(pool, payload, config.AUTH_SECRET, geography),
     async handle(request) {
       const url = new URL(request.url);
       if (
@@ -79,12 +91,44 @@ export function createAuthHttpRuntime(
         return failure(404, "NOT_FOUND");
       }
       const path = url.pathname.slice(AUTH_BASE_PATH.length);
+      if (path === "/admin/equipment-categories")
+        return admin
+          ? equipment
+            ? handleEquipmentDirectory(
+                request,
+                config,
+                admin,
+                pool,
+                equipment,
+                true,
+              )
+            : failure(503, "AUTH_REQUEST_FAILED")
+          : failure(404, "NOT_FOUND");
+      if (path === "/equipment-categories/search")
+        return equipment
+          ? handleEquipmentDirectory(
+              request,
+              config,
+              auth,
+              pool,
+              equipment,
+              false,
+            )
+          : failure(503, "AUTH_REQUEST_FAILED");
       if (path.startsWith("/admin/"))
         return admin
           ? handleAdminAuth(request, config, admin, pool)
           : failure(404, "NOT_FOUND");
       if (path.startsWith("/registration/email/"))
         return handleEmailRegistration(request, config, auth, pool, mailer);
+      if (path === "/geography/search")
+        return geography
+          ? handleGeographySearch(request, config, auth, pool, geography)
+          : failure(503, "AUTH_REQUEST_FAILED");
+      if (path === "/company")
+        return company
+          ? handleOwnedCompany(request, config, auth, pool, company)
+          : failure(503, "AUTH_REQUEST_FAILED");
       if (path === "/account/deactivate")
         return handleDeactivation(request, config, auth, pool);
       const requiredRole = cabinetRole(path);

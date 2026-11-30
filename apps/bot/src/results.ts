@@ -1,3 +1,4 @@
+import { publicUsernameSettings } from "@freight/auth/contracts";
 import { z } from "zod";
 
 export type Locale = "ru" | "en";
@@ -8,6 +9,15 @@ export const accountStateResult = z.enum([
 ]);
 export const role = z.enum(["COMPANY_OWNER", "DISPATCHER", "DRIVER"]);
 export type Role = z.infer<typeof role>;
+export const cabinetResult = z
+  .strictObject({
+    role,
+    firstName: z.string(),
+    lastName: z.string(),
+    username: z.string(),
+    companyName: z.string().nullable(),
+  })
+  .nullable();
 export const claimResult = z
   .object({
     id: z.uuid(),
@@ -33,6 +43,7 @@ export const draftResult = z
     role: role.nullable(),
     birthDate: z.string().nullable(),
     companyName: z.string().nullable(),
+    regionIds: z.array(z.uuid()).max(200),
     username: z.string().nullable(),
   })
   .strict()
@@ -53,4 +64,15 @@ export const completionResult = z.enum([
   "denied",
   "username-taken",
   "identity-taken",
+]);
+
+export const usernameChangeResult = z.union([
+  publicUsernameSettings,
+  z.strictObject({
+    code: z.literal("USERNAME_CHANGE_COOLDOWN"),
+    nextChangeAt: z.iso.datetime(),
+  }),
+  z.strictObject({
+    code: z.enum(["USERNAME_TAKEN", "AUTH_REQUEST_FAILED"]),
+  }),
 ]);

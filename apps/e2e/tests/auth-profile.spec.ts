@@ -64,7 +64,6 @@ for (const variant of [
           lastName: "Driver",
           role: "DRIVER",
           birthDate: "1998-05-15",
-          companyName: null,
         },
       });
     });
@@ -263,7 +262,6 @@ test("username settings handle validation, conflicts and server cooldown", async
         lastName: "Driver",
         role: "DRIVER",
         birthDate: "1998-05-15",
-        companyName: null,
       },
     }),
   );
@@ -289,7 +287,6 @@ test("username settings handle validation, conflicts and server cooldown", async
             lastName: "Driver",
             birthDate: "1996-02-29",
             role: "DRIVER",
-            companyName: null,
           },
         });
   });
@@ -368,7 +365,9 @@ test("username settings handle validation, conflicts and server cooldown", async
   await saveDetails.click();
   await expect(personal.getByText("Personal details saved.")).toBeVisible();
   await expect(saveDetails).toBeDisabled();
-  await expect(page.getByText("Updated Driver", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("Updated Driver", { exact: true }),
+  ).toBeVisible();
   expect(profileWrites).toBe(2);
   const username = page.getByLabel("Username", { exact: true });
   const save = page.getByRole("button", { name: "Save username" });
@@ -510,7 +509,6 @@ for (const variant of [
           lastName: "Driver",
           role: "DRIVER",
           birthDate: "1998-05-15",
-          companyName: null,
         },
       }),
     );

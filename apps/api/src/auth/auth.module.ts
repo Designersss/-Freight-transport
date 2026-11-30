@@ -1,7 +1,10 @@
 import {
   type AuthConfig,
   type AuthHttpRuntime,
+  type CompanyDirectory,
   createAuthHttpRuntime,
+  type EquipmentDirectory,
+  type GeographyReader,
   type StorageConfig,
 } from "@freight/auth/runtime";
 import {
@@ -10,6 +13,8 @@ import {
   type OnModuleDestroy,
 } from "@nestjs/common";
 
+import { DatabaseService } from "../database/database.service.js";
+
 export class AuthService implements OnModuleDestroy {
   private readonly runtime: AuthHttpRuntime;
 
@@ -17,8 +22,18 @@ export class AuthService implements OnModuleDestroy {
     config: AuthConfig,
     databaseUrl: string,
     storage?: StorageConfig,
+    geography?: GeographyReader,
+    equipment?: EquipmentDirectory,
+    company?: CompanyDirectory,
   ) {
-    this.runtime = createAuthHttpRuntime(config, databaseUrl, storage);
+    this.runtime = createAuthHttpRuntime(
+      config,
+      databaseUrl,
+      storage,
+      geography,
+      equipment,
+      company,
+    );
   }
 
   handle(request: Request): Promise<Response> {
@@ -43,14 +58,25 @@ export class AuthModule {
   static register(
     config: AuthConfig,
     databaseUrl: string,
+    databaseModule: DynamicModule,
     storage?: StorageConfig,
   ): DynamicModule {
     return {
       module: AuthModule,
+      imports: [databaseModule],
       providers: [
         {
           provide: AuthService,
-          useFactory: () => new AuthService(config, databaseUrl, storage),
+          inject: [DatabaseService],
+          useFactory: (database: DatabaseService) =>
+            new AuthService(
+              config,
+              databaseUrl,
+              storage,
+              database,
+              database,
+              database,
+            ),
         },
       ],
       exports: [AuthService],

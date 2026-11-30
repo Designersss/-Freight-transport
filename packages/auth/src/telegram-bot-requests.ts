@@ -150,7 +150,7 @@ export type TelegramBotAccountState = "unregistered" | "active" | "unavailable";
 
 // Only the trusted bot receives this classification for its own private actor.
 // An existing inactive, incomplete or administrative identity is not a new account.
-const activeBotAccount = `p.status = 'ACTIVE' AND p.role <> 'PLATFORM_ADMIN'
+export const activeBotAccount = `p.status = 'ACTIVE' AND p.role <> 'PLATFORM_ADMIN'
   AND u.username IS NOT NULL
   AND ((u."emailVerified" AND u.email NOT LIKE '%.invalid')
     OR (${telegramAccountCondition}))`;
@@ -169,6 +169,34 @@ export async function readTelegramBotAccountState(
   );
   const row = result.rows[0];
   return !row ? "unregistered" : row.active ? "active" : "unavailable";
+}
+
+interface BotCabinet {
+  role: "COMPANY_OWNER" | "DISPATCHER" | "DRIVER";
+  firstName: string;
+  lastName: string;
+  username: string;
+  companyName: string | null;
+}
+
+// Minimal read-only projection of the authenticated Telegram identity.
+export async function readTelegramBotCabinet(
+  pool: Pool,
+  actor: TelegramBotActor,
+): Promise<BotCabinet | null> {
+  if (!privateTelegramActor(actor)) return null;
+  const result = await pool.query<BotCabinet>(
+    `SELECT p.role, p.first_name AS "firstName", p.last_name AS "lastName",
+       u.username, c.name AS "companyName"
+     FROM "account" a JOIN "user" u ON u.id = a."userId"
+     JOIN user_profiles p ON p.user_id = u.id
+     LEFT JOIN companies c ON c.owner_user_id = p.user_id
+       AND p.role = 'COMPANY_OWNER' AND c.status = 'ACTIVE'
+     WHERE a."providerId" = 'telegram' AND a."accountId" = 'bot:' || $1
+       AND (${activeBotAccount})`,
+    [actor.userId],
+  );
+  return result.rows[0] ?? null;
 }
 
 interface ClaimedRequest {

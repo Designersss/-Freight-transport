@@ -49,7 +49,6 @@ export function AdminWorkspace({
       locale={locale}
       initialTheme={initialTheme}
       initialCollapsed={initialCollapsed}
-      workspaceName={t.admin.title}
       userName={name}
       initials={initials}
       roleLabel={t.admin.role}
@@ -59,7 +58,11 @@ export function AdminWorkspace({
         { label: t.admin.allRequests, icon: "requests" },
         { label: t.admin.companies, icon: "company" },
         { label: t.admin.users, icon: "users" },
-        { label: t.admin.directories, icon: "equipment" },
+        {
+          label: t.admin.equipment.title,
+          icon: "equipment",
+          href: "/directories/equipment",
+        },
         { label: t.admin.subscriptions, icon: "wallet" },
         { label: t.workspace.analytics, icon: "chart" },
         { label: t.admin.platformSettings, icon: "requests" },

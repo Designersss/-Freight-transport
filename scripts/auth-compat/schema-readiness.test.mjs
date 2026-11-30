@@ -86,6 +86,18 @@ test("readiness rejects partial auth schema without changing liveness", async ()
     // Restore each mutation before the next scenario, including on failure.
     for (const [remove, restore] of [
       [
+        "ALTER TABLE localities RENAME TO readiness_missing_localities",
+        "ALTER TABLE readiness_missing_localities RENAME TO localities",
+      ],
+      [
+        "ALTER INDEX equipment_categories_name_ru_uidx RENAME TO readiness_missing_category_index",
+        "ALTER INDEX readiness_missing_category_index RENAME TO equipment_categories_name_ru_uidx",
+      ],
+      [
+        "ALTER TABLE company_regions RENAME CONSTRAINT company_regions_region_fkey TO readiness_missing_region_fk",
+        "ALTER TABLE company_regions RENAME CONSTRAINT readiness_missing_region_fk TO company_regions_region_fkey",
+      ],
+      [
         "ALTER TABLE admin_rate_limits RENAME TO readiness_missing_admin_limits",
         "ALTER TABLE readiness_missing_admin_limits RENAME TO admin_rate_limits",
       ],

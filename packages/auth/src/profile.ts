@@ -1,12 +1,16 @@
 import type { Pool } from "pg";
 import type { z } from "zod";
+import {
+  lockSettingsAccount,
+  type SettingsAccess,
+} from "./account-settings-access.js";
 import { eligibleAccount } from "./active-account.js";
 import type { EmailAuth } from "./auth.js";
 import type { AuthConfig } from "./config.js";
 import { profileSettingsInput, publicProfile } from "./contracts.js";
 import { readVerifiedSession } from "./verified-session.js";
 
-const columns = `first_name AS "firstName", last_name AS "lastName", role, status, company_name AS "companyName", to_char(birth_date::timestamp, 'YYYY-MM-DD') AS "birthDate"`;
+const columns = `first_name AS "firstName", last_name AS "lastName", role, status, to_char(birth_date::timestamp, 'YYYY-MM-DD') AS "birthDate"`;
 
 export async function handleProfile(
   request: Request,
@@ -52,32 +56,32 @@ export async function handleProfile(
 
 // Keep the auth display name and the domain profile in one transaction.
 // Account identity, role, username, email and company data are not mutable here.
-async function updatePersonalData(
+export async function updatePersonalData(
   pool: Pool,
-  userId: string,
-  sessionId: string,
-  input: z.infer<typeof profileSettingsInput>,
+  access: SettingsAccess,
+  input: {
+    [K in keyof z.infer<typeof profileSettingsInput>]?: string | undefined;
+  },
 ) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const identity = [userId, sessionId];
-    const locked = await client.query(
-      `SELECT u.id ${eligibleAccount} FOR UPDATE OF u, p, s`,
-      identity,
-    );
-    const eligible = locked.rowCount
-      ? await client.query(`SELECT u.id ${eligibleAccount}`, identity)
-      : null;
-    if (!eligible?.rowCount) {
+    const userId = await lockSettingsAccount(client, access);
+    if (!userId) {
       await client.query("ROLLBACK");
       return null;
     }
     const result = await client.query(
-      `UPDATE user_profiles SET first_name = $2, last_name = $3,
-         birth_date = $4::date, updated_at = clock_timestamp()
+      `UPDATE user_profiles SET first_name = COALESCE($2, first_name),
+         last_name = COALESCE($3, last_name),
+         birth_date = COALESCE($4::date, birth_date), updated_at = clock_timestamp()
        WHERE user_id = $1 RETURNING ${columns}`,
-      [userId, input.firstName, input.lastName, input.birthDate],
+      [
+        userId,
+        input.firstName ?? null,
+        input.lastName ?? null,
+        input.birthDate ?? null,
+      ],
     );
     const updated = publicProfile.parse(result.rows[0]);
     await client.query(
@@ -129,8 +133,7 @@ export async function handleProfileSettings(
     if (!input.success) return fail(400, "INVALID_REQUEST");
     const updated = await updatePersonalData(
       pool,
-      session.user.id,
-      session.session.id,
+      { userId: session.user.id, sessionId: session.session.id },
       input.data,
     );
     return updated

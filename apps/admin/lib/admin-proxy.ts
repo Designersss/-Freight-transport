@@ -59,10 +59,15 @@ export async function forwardAdmin(
   path: string,
 ): Promise<Response> {
   const preference = path === "profile/locale";
+  const equipment = path === "equipment-categories";
   const read =
     path === "get-session" || (preference && request.method === "GET");
   if (
-    (!preference && !read && path !== "sign-in/email" && path !== "sign-out") ||
+    (!preference &&
+      !equipment &&
+      !read &&
+      path !== "sign-in/email" &&
+      path !== "sign-out") ||
     request.method !== (read ? "GET" : "POST")
   )
     return failure(404);

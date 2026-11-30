@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import pg from "pg";
 import { registerTelegramBotInternalRoute } from "../../apps/api/dist/auth/register-telegram-bot-internal-route.js";
+import { DatabaseService } from "../../apps/api/dist/database/database.service.js";
 import { createBotHandler } from "../../apps/bot/dist/handler.js";
 import { createBotInternalApi } from "../../apps/bot/dist/internal-api.js";
 import { handleTelegramBotCommand } from "../../packages/auth/dist/telegram-bot-internal.js";
@@ -130,6 +131,163 @@ test("Internal bot commands validate ownership and require browser confirmation"
     assert.equal((await send(read)).result, null);
   } finally {
     await pool.end();
+  }
+});
+
+test("Region search requires the live owner draft in the bot channel", async () => {
+  const databaseUrl = process.env.AUTH_COMPAT_DATABASE_URL;
+  assert.ok(databaseUrl);
+  const target = new URL(databaseUrl);
+  assert.equal(target.hostname, "127.0.0.1");
+  assert.equal(target.pathname, "/freight_auth_compat");
+  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const database = new DatabaseService(databaseUrl);
+  const userId = String(randomBytes(6).readUIntBE(0, 6) + 1);
+  const actor = { chatType: "private", chatId: userId, userId };
+  const otherId = String(Number(userId) + 1);
+  const other = { chatType: "private", chatId: otherId, userId: otherId };
+  const browser = createTelegramBrowserCapability();
+  const secret = randomBytes(32).toString("hex");
+
+  async function send(command, status = 200) {
+    const response = await handleTelegramBotCommand(
+      pool,
+      command,
+      secret,
+      database,
+    );
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    return response.json();
+  }
+
+  async function result(command) {
+    return (await send(command)).result;
+  }
+
+  let draftId;
+  try {
+    const request = await startTelegramBotRequest(pool, browser, {
+      intent: "register",
+      locale: "ru",
+    });
+    draftId = request.id;
+    assert.ok(
+      await result({
+        action: "claim",
+        actor,
+        deepLink: request.deepLink,
+        names: { firstName: "Synthetic", lastName: "Owner" },
+      }),
+    );
+    assert.equal(
+      await result({
+        action: "contact",
+        actor,
+        requestId: draftId,
+        contact: {
+          userId,
+          phoneNumber: "+12025550123",
+          forwarded: false,
+        },
+      }),
+      true,
+    );
+    const proof = await result({
+      action: "approve",
+      actor,
+      requestId: draftId,
+    });
+    assert.equal(
+      await confirmTelegramBotApproval(pool, browser, draftId, proof),
+      true,
+    );
+    assert.equal(
+      await result({
+        action: "draft-begin",
+        actor,
+        requestId: draftId,
+        channel: "bot",
+      }),
+      draftId,
+    );
+    const search = {
+      action: "draft-search-regions",
+      actor,
+      draftId,
+      query: "рязанская",
+      offset: 0,
+    };
+    assert.equal(await result(search), null);
+    assert.equal(
+      (
+        await result({
+          action: "draft-update",
+          actor,
+          draftId,
+          mutation: { action: "edit", revision: 0, role: "COMPANY_OWNER" },
+        })
+      ).revision,
+      1,
+    );
+    const page = await result(search);
+    const region = page.items.find((item) => item.name === "Рязанская область");
+    assert.ok(region);
+    assert.equal(region.countryCode, "RU");
+    assert.deepEqual(Object.keys(region).sort(), ["countryCode", "id", "name"]);
+    assert.equal(page.hasMore, false);
+    assert.equal(await result({ ...search, actor: other }), null);
+    assert.equal((await result({ ...search, offset: 200 })).items.length, 0);
+    for (const invalid of [
+      { ...search, query: "x".repeat(101) },
+      { ...search, offset: -1 },
+      { ...search, regionId: region.id },
+    ]) {
+      assert.deepEqual(await send(invalid, 400), {
+        code: "INVALID_REQUEST",
+      });
+    }
+    assert.equal(
+      (
+        await result({
+          action: "draft-update",
+          actor,
+          draftId,
+          mutation: { action: "switch", revision: 1, channel: "web" },
+        })
+      ).channel,
+      "web",
+    );
+    assert.equal(await result(search), null);
+    assert.equal(
+      (
+        await result({
+          action: "draft-update",
+          actor,
+          draftId,
+          mutation: { action: "switch", revision: 2, channel: "bot" },
+        })
+      ).channel,
+      "bot",
+    );
+    assert.deepEqual(await result(search), page);
+    await pool.query(
+      "UPDATE telegram_registration_drafts SET created_at = clock_timestamp() - interval '1 hour', expires_at = clock_timestamp() - interval '1 second' WHERE id = $1",
+      [draftId],
+    );
+    assert.equal(await result(search), null);
+  } finally {
+    try {
+      if (draftId) {
+        await pool.query(
+          "DELETE FROM telegram_registration_drafts WHERE id = $1",
+          [draftId],
+        );
+      }
+    } finally {
+      await database.onModuleDestroy();
+      await pool.end();
+    }
   }
 });
 
@@ -354,18 +512,13 @@ test("Real bot /start crosses the authenticated HTTP route and PostgreSQL", asyn
       { action: "draft-find", actor },
       { action: "account-state", actor },
     ]);
-    assert.equal(sent.length, 2);
+    assert.equal(sent.length, 1);
     assert.equal(sent[0].chatId, actor.chatId);
+    assert.match(sent[0].text, /Добро пожаловать/);
+    const buttons = sent[0].markup.inline_keyboard.flat();
+    assert.equal(buttons[0].text, "➕ Создать аккаунт");
     assert.equal(
-      sent[0].text,
-      "Добро пожаловать в MOVARO. Зарегистрируйтесь или войдите на сайте.",
-    );
-    assert.equal(
-      sent[0].markup.inline_keyboard[0][0].text,
-      "Зарегистрироваться",
-    );
-    assert.equal(
-      sent[1].markup.inline_keyboard[0][0].url,
+      buttons.find((button) => button.url)?.url,
       config.AUTH_WEB_ORIGIN,
     );
   } finally {
@@ -374,5 +527,128 @@ test("Real bot /start crosses the authenticated HTTP route and PostgreSQL", asyn
     } finally {
       await pool.end();
     }
+  }
+});
+
+test("Cabinet read is limited to the active linked Telegram identity", async () => {
+  const databaseUrl = process.env.AUTH_COMPAT_DATABASE_URL;
+  assert.ok(databaseUrl);
+  const target = new URL(databaseUrl);
+  assert.equal(target.hostname, "127.0.0.1");
+  assert.equal(target.pathname, "/freight_auth_compat");
+  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const userId = String(randomBytes(6).readUIntBE(0, 6) + 1);
+  const actor = { chatType: "private", chatId: userId, userId };
+  const secret = randomBytes(32).toString("hex");
+  const username = `cabinet_${userId}`;
+  async function send(command, status = 200) {
+    const response = await handleTelegramBotCommand(pool, command, secret);
+    assert.equal(response.status, status);
+    return response.json();
+  }
+  const cabinet = { action: "cabinet-read", actor };
+  try {
+    assert.equal((await send(cabinet)).result, null);
+    assert.deepEqual(await send({ ...cabinet, userId }, 400), {
+      code: "INVALID_REQUEST",
+    });
+    const draftId = (
+      await send({
+        action: "draft-begin-bot",
+        actor,
+        contact: {
+          userId,
+          phoneNumber: "+12025550123",
+          forwarded: false,
+        },
+        names: { firstName: "Synthetic", lastName: "Driver" },
+      })
+    ).result;
+    assert.ok(draftId);
+    const draft = (await send({ action: "draft-read", actor, draftId })).result;
+    const updated = (
+      await send({
+        action: "draft-update",
+        actor,
+        draftId,
+        mutation: {
+          action: "edit",
+          revision: draft.revision,
+          role: "DRIVER",
+          birthDate: "1990-01-01",
+          username,
+        },
+      })
+    ).result;
+    assert.ok(updated);
+    assert.equal(
+      (
+        await send({
+          action: "draft-complete",
+          actor,
+          draftId,
+          revision: updated.revision,
+        })
+      ).result,
+      "created",
+    );
+    assert.deepEqual((await send(cabinet)).result, {
+      role: "DRIVER",
+      firstName: "Synthetic",
+      lastName: "Driver",
+      username,
+      companyName: null,
+    });
+    const otherId = String(Number(userId) + 1);
+    assert.equal(
+      (
+        await send({
+          ...cabinet,
+          actor: { chatType: "private", chatId: otherId, userId: otherId },
+        })
+      ).result,
+      null,
+    );
+    const change = {
+      action: "profile-update",
+      actor,
+      input: { firstName: "Updated" },
+    };
+    assert.deepEqual((await send(change)).result, {
+      firstName: "Updated",
+      lastName: "Driver",
+      role: "DRIVER",
+      birthDate: "1990-01-01",
+    });
+    const display = await pool.query(
+      'SELECT name FROM "user" WHERE username = $1',
+      [username],
+    );
+    assert.equal(display.rows[0].name, "Updated Driver");
+    assert.deepEqual(
+      await send({ ...change, input: { role: "PLATFORM_ADMIN" } }, 400),
+      { code: "INVALID_REQUEST" },
+    );
+    const newUsername = `updated_${userId}`;
+    const rename = {
+      action: "username-change",
+      actor,
+      input: { username: newUsername },
+    };
+    assert.equal((await send(rename)).result.username, newUsername);
+    assert.equal(
+      (await send({ ...rename, input: { username } })).result.code,
+      "USERNAME_CHANGE_COOLDOWN",
+    );
+    await pool.query(
+      `UPDATE user_profiles SET status = 'DEACTIVATED'
+       WHERE user_id = (SELECT id FROM "user" WHERE username = $1)`,
+      [newUsername],
+    );
+    assert.equal((await send(cabinet)).result, null);
+    assert.equal((await send(change)).result, null);
+    assert.equal((await send(rename)).result.code, "AUTH_REQUEST_FAILED");
+  } finally {
+    await pool.end();
   }
 });

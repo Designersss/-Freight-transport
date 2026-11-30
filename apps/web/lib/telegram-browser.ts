@@ -62,6 +62,7 @@ export const telegramDraftSchema = z.strictObject({
   role: z.enum(["COMPANY_OWNER", "DISPATCHER", "DRIVER"]).nullable(),
   birthDate: z.string().nullable(),
   companyName: z.string().nullable(),
+  regionIds: z.array(z.uuid()).max(200),
   username: z.string().nullable(),
 });
 

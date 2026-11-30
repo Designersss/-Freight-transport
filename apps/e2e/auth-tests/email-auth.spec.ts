@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { ingressHeaders } from "./ingress-headers";
 import { checkWorkspaceMobile } from "./workspace-mobile";
+import { captureWorkspace } from "./workspace-preview";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.10") });
 
@@ -197,16 +198,39 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(
     page.getByText("Водитель", { exact: true }).first(),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Свернуть меню" }).click();
+  const sidebar = page.locator("#workspace-sidebar");
+  const collapse = sidebar.getByRole("button", { name: "Свернуть меню" });
+  await expect(collapse).toHaveAttribute("aria-expanded", "true");
   await expect(
-    page.getByRole("button", { name: "Развернуть меню" }),
-  ).toBeVisible();
+    page.getByRole("banner").getByRole("button", { name: "Свернуть меню" }),
+  ).toHaveCount(0);
+  const gap = await sidebar.evaluate((element) => {
+    const nav = element.querySelector("nav");
+    const account = element.querySelector(".movaro-workspace-account");
+    if (!nav || !account) return null;
+    return (
+      account.getBoundingClientRect().top - nav.getBoundingClientRect().bottom
+    );
+  });
+  expect(gap).toBe(15);
+  await collapse.click();
+  await expect(
+    sidebar.getByRole("button", { name: "Развернуть меню" }),
+  ).toHaveAttribute("aria-expanded", "false");
   await page.reload();
   await expect(
     page.getByRole("button", { name: "Развернуть меню" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Развернуть меню" }).click();
   await checkWorkspaceMobile(page);
+  expect((await page.request.get("/api/auth/company")).status()).toBe(403);
+  await page.goto("/company");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "Раздел доступен только владельцу компании.",
+  );
+  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByLabel("Название компании")).toHaveCount(0);
+  await page.goto("/dashboard");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page).toHaveURL("/dashboard");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -316,10 +340,10 @@ test("real signup, email ownership, login and session revocation", async ({
     lastName: "Driver",
     role: "DRIVER",
     birthDate: "1998-05-15",
-    companyName: null,
   });
   const personal = page.getByRole("region", { name: "Персональные данные" });
   await expect(personal.getByLabel("Имя")).toHaveValue("Test");
+  await captureWorkspace(page, test.info(), "account");
   await personal.getByLabel("Имя").fill("Updated");
   await personal.getByLabel("Дата рождения").fill("29.02.1996");
   await personal.getByRole("button", { name: "Сохранить данные" }).click();
@@ -530,4 +554,148 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "Ссылка недействительна или устарела.",
   );
+});
+
+test.describe("Independent company owner", () => {
+  // The driver scenario exercises many live session checks in the same window.
+  // Distinct synthetic clients must not consume each other's IP budget.
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.11") });
+
+  test("owner creates a company and updates its own settings", async ({
+    page,
+    playwright,
+  }) => {
+    const email = `${randomBytes(12).toString("hex")}@example.test`;
+    const password = randomBytes(24).toString("hex");
+    await page.goto("/company");
+    await expect(page).toHaveURL("/login");
+    await page.goto("/signup");
+    await page.getByLabel("Электронная почта").fill(email);
+    await page.getByLabel("Пароль", { exact: true }).fill(password);
+    const next = page.getByRole("button", { name: "Продолжить", exact: true });
+    await next.click();
+    await expect(page).toHaveURL("/signup/wait");
+    const mail = await playwright.request.newContext({ extraHTTPHeaders: {} });
+    const link = await (async () => {
+      try {
+        return await verificationLink(mail, email);
+      } finally {
+        await mail.dispose();
+      }
+    })();
+    await page.goto(link.href);
+    await expect(page).toHaveURL("/signup/role");
+    await page.getByRole("button", { name: /^Владелец компании / }).click();
+    await page.getByLabel("Имя", { exact: true }).fill("Test");
+    await page.getByLabel("Фамилия", { exact: true }).fill("Owner");
+    await page.getByLabel("Дата рождения").fill("15.05.1998");
+    await page.getByLabel("Название компании").fill("Synthetic company");
+    const picker = page.getByRole("button", {
+      name: "Регионы выполнения работ",
+    });
+    await picker.click();
+    const search = page.getByRole("textbox", { name: "Поиск региона" });
+    await search.fill("Москва");
+    await page.getByRole("button", { name: "Москва", exact: true }).click();
+    await expect(search).toBeHidden();
+    await expect(picker).toHaveAttribute("aria-expanded", "false");
+    await next.click();
+    await expect(page).toHaveURL("/signup/username");
+    await page
+      .getByLabel("Username", { exact: true })
+      .fill(`owner_${randomBytes(8).toString("hex")}`);
+    await page.getByRole("button", { name: "Создать аккаунт" }).click();
+    await expect(page).toHaveURL("/dashboard");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Обзор");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await captureWorkspace(page, test.info(), "owner-dark");
+    const theme = page.getByRole("button", { name: "Светлая тема" });
+    await theme.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await captureWorkspace(page, test.info(), "owner-light");
+    await theme.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error("Expected viewport");
+    try {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(
+        page.getByRole("navigation", { name: "Мобильная навигация" }),
+      ).toBeVisible();
+      await captureWorkspace(page, test.info(), "owner-mobile");
+    } finally {
+      await page.setViewportSize(viewport);
+    }
+    await page.getByRole("link", { name: "Моя компания" }).click();
+    await expect(page).toHaveURL("/company");
+    await expect(page.getByRole("banner")).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Моя компания",
+    );
+    const name = page.getByLabel("Название компании");
+    try {
+      await expect(name).toHaveValue("Synthetic company");
+    } catch (error) {
+      // Report only HTTP statuses and known UI failure states, never account data.
+      const response = await page.request.get("/api/auth/company");
+      const alerts = await page
+        .getByRole("main")
+        .getByRole("alert")
+        .allTextContents();
+      console.error("Company settings did not render", {
+        companyStatus: response.status(),
+        denied: alerts.some((text) => text.includes("Раздел доступен только")),
+        missing: alerts.some((text) => text.includes("Компания не найдена")),
+        unavailable: alerts.some((text) =>
+          text.includes("Не удалось загрузить компанию"),
+        ),
+        hasAlert: alerts.length > 0,
+      });
+      throw error;
+    }
+    await captureWorkspace(page, test.info(), "company");
+    const initial = await page.request.get("/api/auth/company");
+    expect(initial.status()).toBe(200);
+    expect(await initial.json()).toMatchObject({
+      name: "Synthetic company",
+      status: "ACTIVE",
+      regions: [{ name: "Москва" }],
+    });
+    await name.fill("Updated synthetic company");
+    await picker.click();
+    await search.fill("Рязан");
+    await page
+      .getByRole("button", { name: "Рязанская область", exact: true })
+      .click();
+    await expect(search).toBeHidden();
+    await expect(picker).toHaveAttribute("aria-expanded", "false");
+    await page.getByRole("button", { name: "Сохранить изменения" }).click();
+    await expect(page.getByRole("status")).toContainText(
+      "Настройки компании сохранены.",
+    );
+    await expect(name).toHaveValue("Updated synthetic company");
+    await expect(
+      page.getByRole("banner").getByRole("button", { name: "Меню аккаунта" }),
+    ).toHaveCount(0);
+    await expect(
+      page
+        .locator("#workspace-sidebar")
+        .getByRole("button", { name: "Меню аккаунта" }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("banner")).toHaveCount(1);
+    await expect(name).toHaveValue("Updated synthetic company");
+    await expect(picker).toContainText("Выбрано регионов: 2");
+    await name.fill("Cancelled");
+    await page.getByRole("button", { name: "Отмена", exact: true }).click();
+    await expect(name).toHaveValue("Updated synthetic company");
+    await page.getByRole("button", { name: "EN", exact: true }).click();
+    await expect(page).toHaveURL("/company");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "My company",
+    );
+    await expect(page.getByLabel("Company name")).toHaveValue(
+      "Updated synthetic company",
+    );
+  });
 });

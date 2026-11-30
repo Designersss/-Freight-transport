@@ -31,13 +31,36 @@ export const birthDateInput = z.iso
       value >= "0001-01-01" && value <= new Date().toISOString().slice(0, 10),
   );
 
+export const companyNameInput = z
+  .string()
+  .refine((value) => !/\p{Cc}/u.test(value))
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((value) => value.length <= 200);
+
+const distinctRegionIds = (ids: string[]) =>
+  new Set(ids.map((id) => id.toLowerCase())).size === ids.length;
+
+export const companyRegionIdsInput = z
+  .array(z.uuid())
+  .min(1)
+  .max(200)
+  .refine(distinctRegionIds);
+
+export const draftRegionIdsInput = z
+  .array(z.uuid())
+  .max(200)
+  .refine(distinctRegionIds);
+
 export const profileInput = z
   .strictObject({
     firstName: profileName,
     lastName: profileName,
     role: publicRole,
     birthDate: birthDateInput,
-    companyName: profileName.optional(),
+    companyName: companyNameInput.optional(),
+    regionIds: companyRegionIdsInput.optional(),
   })
   .refine(
     (value) =>
@@ -45,6 +68,13 @@ export const profileInput = z
         ? value.companyName !== undefined
         : value.companyName === undefined,
     { path: ["companyName"] },
+  )
+  .refine(
+    (value) =>
+      value.role === "COMPANY_OWNER"
+        ? value.regionIds !== undefined
+        : value.regionIds === undefined,
+    { path: ["regionIds"] },
   );
 
 export const publicCabinet = z.object({ role: publicRole });
@@ -75,7 +105,6 @@ export const publicProfile = z.object({
   lastName: profileName,
   role: publicRole,
   birthDate: birthDateInput,
-  companyName: profileName.nullable(),
 });
 
 export const usernameInput = z
@@ -192,7 +221,8 @@ const editInput = z.strictObject({
   lastName: profileSettingsInput.shape.lastName.optional(),
   role: publicRole.optional(),
   birthDate: birthDateInput.optional(),
-  companyName: profileSettingsInput.shape.firstName.nullable().optional(),
+  companyName: companyNameInput.nullable().optional(),
+  regionIds: draftRegionIdsInput.optional(),
   username: usernameInput.optional(),
 });
 export const telegramDraftMutationInput = z.discriminatedUnion("action", [
@@ -257,3 +287,102 @@ export const telegramRegistrationCompletionResponse = z.discriminatedUnion(
 export type TelegramBrowserCommand = z.infer<
   typeof telegramBrowserCommandInput
 >;
+
+export const geographySearchInput = z.strictObject({
+  access: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("session") }),
+    registrationEmailRead.extend({ type: z.literal("email") }),
+    z.strictObject({ type: z.literal("telegram"), draftId: z.uuid() }),
+  ]),
+  query: z
+    .string()
+    .trim()
+    .max(100)
+    .refine((value) => !value.includes("\0")),
+  offset: z.number().int().min(0).max(10000),
+  regionId: z.uuid().optional(),
+});
+
+export const geographySearchOutput = z.object({
+  items: z
+    .array(
+      z.union([
+        z.object({ id: z.uuid(), name: z.string(), countryCode: z.string() }),
+        z.object({ id: z.uuid(), name: z.string(), regionId: z.uuid() }),
+      ]),
+    )
+    .max(200),
+  hasMore: z.boolean(),
+});
+
+export const equipmentCategorySearchInput = z.strictObject({
+  query: geographySearchInput.shape.query.refine(
+    (value) => value.length <= 100,
+  ),
+  offset: geographySearchInput.shape.offset,
+});
+
+const equipmentCategoryName = z
+  .string()
+  .max(120)
+  .refine(
+    (value) => value.length <= 120 && !!value.trim() && !/\p{Cc}/u.test(value),
+  );
+
+const equipmentCategoryNames = z.strictObject({
+  nameRu: equipmentCategoryName,
+  nameEn: equipmentCategoryName,
+});
+
+export const equipmentCategoryAdminInput = z.discriminatedUnion("action", [
+  equipmentCategorySearchInput.extend({ action: z.literal("search") }),
+  equipmentCategoryNames.extend({ action: z.literal("create") }),
+  equipmentCategoryNames.extend({
+    action: z.literal("rename"),
+    id: z.uuid(),
+  }),
+  z.strictObject({
+    action: z.literal("set-active"),
+    id: z.uuid(),
+    active: z.boolean(),
+  }),
+]);
+
+export const equipmentCategoryOutput = z.strictObject({
+  id: z.uuid(),
+  nameRu: z.string(),
+  nameEn: z.string(),
+  active: z.boolean(),
+});
+
+export const equipmentCategoryPage = z.strictObject({
+  items: z.array(equipmentCategoryOutput).max(100),
+  hasMore: z.boolean(),
+});
+
+export const equipmentCategoryAdminOutput = z.discriminatedUnion("outcome", [
+  equipmentCategoryPage.extend({ outcome: z.literal("page") }),
+  z.strictObject({
+    outcome: z.literal("saved"),
+    category: equipmentCategoryOutput,
+  }),
+]);
+
+export const companySettingsInput = z.strictObject({
+  name: companyNameInput,
+  regionIds: companyRegionIdsInput,
+});
+
+export const ownedCompany = z.strictObject({
+  id: z.uuid(),
+  name: companyNameInput,
+  status: z.enum(["ACTIVE", "BLOCKED"]),
+  regions: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      name: z.string(),
+      countryCode: z.string(),
+      active: z.boolean(),
+    }),
+  ),
+});

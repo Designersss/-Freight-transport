@@ -166,6 +166,8 @@ describe("long polling", () => {
         return [];
       },
       sendMessage: vi.fn(async () => 1),
+      editScreen: vi.fn(async () => true),
+      deleteMessages: vi.fn(async () => undefined),
       answerCallback: vi.fn(async () => undefined),
     };
     await pollTelegram(
@@ -202,6 +204,8 @@ describe("long polling", () => {
         }
       },
       sendMessage: vi.fn(async () => 1),
+      editScreen: vi.fn(async () => true),
+      deleteMessages: vi.fn(async () => undefined),
       answerCallback: vi.fn(async () => undefined),
     };
     await pollTelegram(

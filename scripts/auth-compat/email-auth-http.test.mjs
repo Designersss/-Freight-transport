@@ -403,7 +403,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     const obsolete = await post("/profile", profile);
     assert.equal(obsolete.statusCode, 405);
     assert.equal(obsolete.headers.allow, "GET");
-    const saved = { ...profile, companyName: null };
+    const saved = profile;
     const read = await get(profilePath, cookie);
     assert.equal(read.statusCode, 200);
     assert.deepEqual(read.json(), saved);

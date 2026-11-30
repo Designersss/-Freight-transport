@@ -92,7 +92,6 @@ test("email settings validate the address and retain current email until confirm
         lastName: "Driver",
         role: "DRIVER",
         birthDate: "1998-05-15",
-        companyName: null,
       },
     }),
   );
@@ -176,7 +175,6 @@ test("account deactivation requires confirmation and handles stale sessions", as
         lastName: "Driver",
         role: "DRIVER",
         birthDate: "1998-05-15",
-        companyName: null,
       },
     }),
   );

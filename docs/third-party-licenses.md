@@ -127,3 +127,14 @@ https://github.com/nodemailer/nodemailer/blob/v10.6.1/LICENSE
 Источники: https://github.com/advisories/GHSA-f3mh-rxg3-f5g2 ; https://github.com/advisories/GHSA-7qx7-33qx-rqx2 ; https://github.com/better-auth/better-auth/security/advisories/GHSA-hwq2-v29r-p69r ; https://sharp.pixelplumbing.com/changelog/v0.35.6/ ; https://sharp.pixelplumbing.com/security/ ; https://github.com/lovell/sharp-libvips/releases/tag/v1.3.5 .
 
 Локальные pnpm audit, npm audit и licenses:check не запускались: нет подготовленного checkout и закреплённого окружения. Полный security/quality CI на актуальном head остаётся открытым. Инвентаризация образов и SBOM, проверка лицензий фактической поставки и нативных библиотек не заменяются проверкой npm metadata.
+
+## RD-05 — Radix Dialog
+
+Добавлен `@radix-ui/react-dialog@1.1.15` (MIT) для общего модального окна.
+Проверены опубликованные метаданные версии по зеркалу package.json и записи
+lockfile нескольких публичных репозиториев; транзитивные версии уже
+присутствуют в текущем lockfile для Popover. Политика допуска MIT не изменена.
+Официальный проект: https://github.com/radix-ui/primitives ; документация:
+https://www.radix-ui.com/primitives/docs/components/dialog .
+Фактическая установка, проверка метаданных из npm и licenses:check требуются
+на CI, поскольку локальная сеть и закреплённый pnpm недоступны.

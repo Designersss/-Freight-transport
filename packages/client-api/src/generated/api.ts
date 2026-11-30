@@ -43,6 +43,382 @@ export type GetReadiness503 = {
   error: GetReadiness503Error;
 };
 
+export type GetOwnedCompany200Status = typeof GetOwnedCompany200Status[keyof typeof GetOwnedCompany200Status];
+
+
+export const GetOwnedCompany200Status = {
+  ACTIVE: 'ACTIVE',
+  BLOCKED: 'BLOCKED',
+} as const;
+
+export type GetOwnedCompany200RegionsItem = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  name: string;
+  countryCode: string;
+  active: boolean;
+};
+
+export type GetOwnedCompany200 = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  status: GetOwnedCompany200Status;
+  regions: GetOwnedCompany200RegionsItem[];
+};
+
+export type GetOwnedCompany400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetOwnedCompany401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetOwnedCompany403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetOwnedCompany404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetOwnedCompany429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type GetOwnedCompany503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateOwnedCompanySettingsBody = {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     * @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  regionIds: string[];
+};
+
+export type UpdateOwnedCompanySettings200Status = typeof UpdateOwnedCompanySettings200Status[keyof typeof UpdateOwnedCompanySettings200Status];
+
+
+export const UpdateOwnedCompanySettings200Status = {
+  ACTIVE: 'ACTIVE',
+  BLOCKED: 'BLOCKED',
+} as const;
+
+export type UpdateOwnedCompanySettings200RegionsItem = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  name: string;
+  countryCode: string;
+  active: boolean;
+};
+
+export type UpdateOwnedCompanySettings200 = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  status: UpdateOwnedCompanySettings200Status;
+  regions: UpdateOwnedCompanySettings200RegionsItem[];
+};
+
+export type UpdateOwnedCompanySettings400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateOwnedCompanySettings401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateOwnedCompanySettings403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateOwnedCompanySettings404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateOwnedCompanySettings429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UpdateOwnedCompanySettings503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchEquipmentCategoriesBody = {
+  /** @maxLength 100 */
+  query: string;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+};
+
+export type SearchEquipmentCategories200ItemsItem = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+};
+
+export type SearchEquipmentCategories200 = {
+  /** @maxItems 100 */
+  items: SearchEquipmentCategories200ItemsItem[];
+  hasMore: boolean;
+};
+
+export type SearchEquipmentCategories400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchEquipmentCategories401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchEquipmentCategories403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchEquipmentCategories429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchEquipmentCategories503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategoriesBody = {
+  /** @maxLength 100 */
+  query: string;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+  action: 'search';
+} | {
+  /** @maxLength 120 */
+  nameRu: string;
+  /** @maxLength 120 */
+  nameEn: string;
+  action: 'create';
+} | {
+  /** @maxLength 120 */
+  nameRu: string;
+  /** @maxLength 120 */
+  nameEn: string;
+  action: 'rename';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+} | {
+  action: 'set-active';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  active: boolean;
+};
+
+export type ManageEquipmentCategories200 = {
+  /** @maxItems 100 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+})[];
+  hasMore: boolean;
+  outcome: 'page';
+} | {
+  outcome: 'saved';
+  category: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+};
+};
+
+export type ManageEquipmentCategories400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategories401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategories403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategories404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategories409 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategories429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ManageEquipmentCategories503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchGeographyBodyAccess = {
+  type: 'session';
+} | {
+  /** @pattern ^[A-Za-z0-9_-]{43}$ */
+  token: string;
+  type: 'email';
+} | {
+  type: 'telegram';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  draftId: string;
+};
+
+export type SearchGeographyBody = {
+  access: SearchGeographyBodyAccess;
+  /** @maxLength 100 */
+  query: string;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  regionId?: string;
+};
+
+export type SearchGeography200ItemsItem = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  name: string;
+  countryCode: string;
+} | {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  name: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  regionId: string;
+};
+
+export type SearchGeography200 = {
+  /** @maxItems 200 */
+  items: SearchGeography200ItemsItem[];
+  hasMore: boolean;
+};
+
+export type SearchGeography400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchGeography401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchGeography403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchGeography404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchGeography409 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchGeography429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type SearchGeography503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
 export type SignInEmailBody = {
   /** @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
   email: string;
@@ -407,6 +783,12 @@ export type CompleteEmailRegistrationBodyRegistrationProfile = {
      * @maxLength 200
      */
   companyName?: string;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     * @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  regionIds?: string[];
 };
 
 export type CompleteEmailRegistrationBodyRegistration = {
@@ -488,12 +870,6 @@ export type GetAuthProfile200 = {
   role: GetAuthProfile200Role;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   birthDate: string;
-  /**
-     * @minLength 1
-     * @maxLength 200
-     * @nullable
-     */
-  companyName: string | null;
 };
 
 export type GetAuthProfile400 = {
@@ -558,12 +934,6 @@ export type UpdateAuthProfile200 = {
   role: UpdateAuthProfile200Role;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   birthDate: string;
-  /**
-     * @minLength 1
-     * @maxLength 200
-     * @nullable
-     */
-  companyName: string | null;
 };
 
 export type UpdateAuthProfile400 = {
@@ -1576,6 +1946,471 @@ export const getReadiness = async ( options?: RequestInit, fetchFn?: typeof glob
 
 
 
+export type getOwnedCompanyResponse200 = {
+  data: GetOwnedCompany200
+  status: 200
+}
+
+export type getOwnedCompanyResponse400 = {
+  data: GetOwnedCompany400
+  status: 400
+}
+
+export type getOwnedCompanyResponse401 = {
+  data: GetOwnedCompany401
+  status: 401
+}
+
+export type getOwnedCompanyResponse403 = {
+  data: GetOwnedCompany403
+  status: 403
+}
+
+export type getOwnedCompanyResponse404 = {
+  data: GetOwnedCompany404
+  status: 404
+}
+
+export type getOwnedCompanyResponse429 = {
+  data: GetOwnedCompany429
+  status: 429
+}
+
+export type getOwnedCompanyResponse503 = {
+  data: GetOwnedCompany503
+  status: 503
+}
+
+export type getOwnedCompanyResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 429 | 503>
+}
+
+export type getOwnedCompanyResponseSuccess = (getOwnedCompanyResponse200) & {
+  headers: Headers;
+};
+export type getOwnedCompanyResponseError = (getOwnedCompanyResponse400 | getOwnedCompanyResponse401 | getOwnedCompanyResponse403 | getOwnedCompanyResponse404 | getOwnedCompanyResponse429 | getOwnedCompanyResponse503 | getOwnedCompanyResponseDefault) & {
+  headers: Headers;
+};
+
+export type getOwnedCompanyResponse = (getOwnedCompanyResponseSuccess | getOwnedCompanyResponseError)
+
+export const getGetOwnedCompanyUrl = () => {
+
+
+
+
+  return `/api/v1/auth/company`
+}
+
+/**
+ * Requires an active company owner session. Includes disabled regions and blocked company status.
+ * @summary Read own company
+ */
+export const getOwnedCompany = async ( options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<getOwnedCompanyResponse> => {
+
+  const res = await (fetchFn ?? fetch)(getGetOwnedCompanyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getOwnedCompanyResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getOwnedCompanyResponse
+}
+
+
+
+export type updateOwnedCompanySettingsResponse200 = {
+  data: UpdateOwnedCompanySettings200
+  status: 200
+}
+
+export type updateOwnedCompanySettingsResponse400 = {
+  data: UpdateOwnedCompanySettings400
+  status: 400
+}
+
+export type updateOwnedCompanySettingsResponse401 = {
+  data: UpdateOwnedCompanySettings401
+  status: 401
+}
+
+export type updateOwnedCompanySettingsResponse403 = {
+  data: UpdateOwnedCompanySettings403
+  status: 403
+}
+
+export type updateOwnedCompanySettingsResponse404 = {
+  data: UpdateOwnedCompanySettings404
+  status: 404
+}
+
+export type updateOwnedCompanySettingsResponse429 = {
+  data: UpdateOwnedCompanySettings429
+  status: 429
+}
+
+export type updateOwnedCompanySettingsResponse503 = {
+  data: UpdateOwnedCompanySettings503
+  status: 503
+}
+
+export type updateOwnedCompanySettingsResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 429 | 503>
+}
+
+export type updateOwnedCompanySettingsResponseSuccess = (updateOwnedCompanySettingsResponse200) & {
+  headers: Headers;
+};
+export type updateOwnedCompanySettingsResponseError = (updateOwnedCompanySettingsResponse400 | updateOwnedCompanySettingsResponse401 | updateOwnedCompanySettingsResponse403 | updateOwnedCompanySettingsResponse404 | updateOwnedCompanySettingsResponse429 | updateOwnedCompanySettingsResponse503 | updateOwnedCompanySettingsResponseDefault) & {
+  headers: Headers;
+};
+
+export type updateOwnedCompanySettingsResponse = (updateOwnedCompanySettingsResponseSuccess | updateOwnedCompanySettingsResponseError)
+
+export const getUpdateOwnedCompanySettingsUrl = () => {
+
+
+
+
+  return `/api/v1/auth/company`
+}
+
+/**
+ * Owner session and Web Origin required. Full name and active RU region set replacement; blocked company writes denied. No owner ID or status input.
+ * @summary Save own company settings
+ */
+export const updateOwnedCompanySettings = async (updateOwnedCompanySettingsBody: UpdateOwnedCompanySettingsBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<updateOwnedCompanySettingsResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getUpdateOwnedCompanySettingsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateOwnedCompanySettingsBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateOwnedCompanySettingsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as updateOwnedCompanySettingsResponse
+}
+
+
+
+export type searchEquipmentCategoriesResponse200 = {
+  data: SearchEquipmentCategories200
+  status: 200
+}
+
+export type searchEquipmentCategoriesResponse400 = {
+  data: SearchEquipmentCategories400
+  status: 400
+}
+
+export type searchEquipmentCategoriesResponse401 = {
+  data: SearchEquipmentCategories401
+  status: 401
+}
+
+export type searchEquipmentCategoriesResponse403 = {
+  data: SearchEquipmentCategories403
+  status: 403
+}
+
+export type searchEquipmentCategoriesResponse429 = {
+  data: SearchEquipmentCategories429
+  status: 429
+}
+
+export type searchEquipmentCategoriesResponse503 = {
+  data: SearchEquipmentCategories503
+  status: 503
+}
+
+export type searchEquipmentCategoriesResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 429 | 503>
+}
+
+export type searchEquipmentCategoriesResponseSuccess = (searchEquipmentCategoriesResponse200) & {
+  headers: Headers;
+};
+export type searchEquipmentCategoriesResponseError = (searchEquipmentCategoriesResponse400 | searchEquipmentCategoriesResponse401 | searchEquipmentCategoriesResponse403 | searchEquipmentCategoriesResponse429 | searchEquipmentCategoriesResponse503 | searchEquipmentCategoriesResponseDefault) & {
+  headers: Headers;
+};
+
+export type searchEquipmentCategoriesResponse = (searchEquipmentCategoriesResponseSuccess | searchEquipmentCategoriesResponseError)
+
+export const getSearchEquipmentCategoriesUrl = () => {
+
+
+
+
+  return `/api/v1/auth/equipment-categories/search`
+}
+
+/**
+ * @summary Search active equipment categories
+ */
+export const searchEquipmentCategories = async (searchEquipmentCategoriesBody: SearchEquipmentCategoriesBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<searchEquipmentCategoriesResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getSearchEquipmentCategoriesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(searchEquipmentCategoriesBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: searchEquipmentCategoriesResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as searchEquipmentCategoriesResponse
+}
+
+
+
+export type manageEquipmentCategoriesResponse200 = {
+  data: ManageEquipmentCategories200
+  status: 200
+}
+
+export type manageEquipmentCategoriesResponse400 = {
+  data: ManageEquipmentCategories400
+  status: 400
+}
+
+export type manageEquipmentCategoriesResponse401 = {
+  data: ManageEquipmentCategories401
+  status: 401
+}
+
+export type manageEquipmentCategoriesResponse403 = {
+  data: ManageEquipmentCategories403
+  status: 403
+}
+
+export type manageEquipmentCategoriesResponse404 = {
+  data: ManageEquipmentCategories404
+  status: 404
+}
+
+export type manageEquipmentCategoriesResponse409 = {
+  data: ManageEquipmentCategories409
+  status: 409
+}
+
+export type manageEquipmentCategoriesResponse429 = {
+  data: ManageEquipmentCategories429
+  status: 429
+}
+
+export type manageEquipmentCategoriesResponse503 = {
+  data: ManageEquipmentCategories503
+  status: 503
+}
+
+export type manageEquipmentCategoriesResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 409 | 429 | 503>
+}
+
+export type manageEquipmentCategoriesResponseSuccess = (manageEquipmentCategoriesResponse200) & {
+  headers: Headers;
+};
+export type manageEquipmentCategoriesResponseError = (manageEquipmentCategoriesResponse400 | manageEquipmentCategoriesResponse401 | manageEquipmentCategoriesResponse403 | manageEquipmentCategoriesResponse404 | manageEquipmentCategoriesResponse409 | manageEquipmentCategoriesResponse429 | manageEquipmentCategoriesResponse503 | manageEquipmentCategoriesResponseDefault) & {
+  headers: Headers;
+};
+
+export type manageEquipmentCategoriesResponse = (manageEquipmentCategoriesResponseSuccess | manageEquipmentCategoriesResponseError)
+
+export const getManageEquipmentCategoriesUrl = () => {
+
+
+
+
+  return `/api/v1/auth/admin/equipment-categories`
+}
+
+/**
+ * Admin session and Origin required. Search includes disabled categories. Creation conflicts return 409; no delete operation.
+ * @summary Manage global equipment categories
+ */
+export const manageEquipmentCategories = async (manageEquipmentCategoriesBody: ManageEquipmentCategoriesBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<manageEquipmentCategoriesResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getManageEquipmentCategoriesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(manageEquipmentCategoriesBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: manageEquipmentCategoriesResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as manageEquipmentCategoriesResponse
+}
+
+
+
+export type searchGeographyResponse200 = {
+  data: SearchGeography200
+  status: 200
+}
+
+export type searchGeographyResponse400 = {
+  data: SearchGeography400
+  status: 400
+}
+
+export type searchGeographyResponse401 = {
+  data: SearchGeography401
+  status: 401
+}
+
+export type searchGeographyResponse403 = {
+  data: SearchGeography403
+  status: 403
+}
+
+export type searchGeographyResponse404 = {
+  data: SearchGeography404
+  status: 404
+}
+
+export type searchGeographyResponse409 = {
+  data: SearchGeography409
+  status: 409
+}
+
+export type searchGeographyResponse429 = {
+  data: SearchGeography429
+  status: 429
+}
+
+export type searchGeographyResponse503 = {
+  data: SearchGeography503
+  status: 503
+}
+
+export type searchGeographyResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 409 | 429 | 503>
+}
+
+export type searchGeographyResponseSuccess = (searchGeographyResponse200) & {
+  headers: Headers;
+};
+export type searchGeographyResponseError = (searchGeographyResponse400 | searchGeographyResponse401 | searchGeographyResponse403 | searchGeographyResponse404 | searchGeographyResponse409 | searchGeographyResponse429 | searchGeographyResponse503 | searchGeographyResponseDefault) & {
+  headers: Headers;
+};
+
+export type searchGeographyResponse = (searchGeographyResponseSuccess | searchGeographyResponseError)
+
+export const getSearchGeographyUrl = () => {
+
+
+
+
+  return `/api/v1/auth/geography/search`
+}
+
+/**
+ * Requires a valid public session or a browser-bound registration proof. Registration can read regions only. RegionId filters localities for signed-in accounts. Origin required.
+ * @summary Search active geography
+ */
+export const searchGeography = async (searchGeographyBody: SearchGeographyBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<searchGeographyResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getSearchGeographyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(searchGeographyBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: searchGeographyResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as searchGeographyResponse
+}
+
+
+
 export type signInEmailResponse200 = {
   data: SignInEmail200
   status: 200
@@ -2310,7 +3145,7 @@ export const getCompleteEmailRegistrationUrl = () => {
 }
 
 /**
- * Consumes proof atomically. signedIn reports whether the browser session was issued; false means the account was created and a fresh sign-in is required. companyName required only for COMPANY_OWNER; birthDate cannot be in the future UTC.
+ * Consumes proof atomically. signedIn reports whether the browser session was issued; false means the account was created and a fresh sign-in is required. companyName and regionIds required only for COMPANY_OWNER; birthDate cannot be in the future UTC.
  * @summary Complete email registration
  */
 export const completeEmailRegistration = async (completeEmailRegistrationBody: CompleteEmailRegistrationBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<completeEmailRegistrationResponse> => {

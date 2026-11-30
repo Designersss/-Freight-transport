@@ -1,6 +1,7 @@
-import { Api, GrammyError } from "grammy";
+import { Api, GrammyError, InputFile } from "grammy";
 import { z } from "zod";
 import { withTelegramSignal } from "./telegram-signal.js";
+import { welcomeBanner } from "./welcome-banner.js";
 
 const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const user = z.object({
@@ -92,8 +93,9 @@ function actorFor(userId: number) {
 type InlineButton =
   | { text: string; callback_data: string }
   | { text: string; url: string };
+export type InlineMarkup = { inline_keyboard: InlineButton[][] };
 export type ReplyMarkup =
-  | { inline_keyboard: InlineButton[][] }
+  | InlineMarkup
   | {
       keyboard: { text: string; request_contact: true }[][];
       resize_keyboard: true;
@@ -111,8 +113,17 @@ export interface TelegramTransport {
     chatId: string,
     text: string,
     markup?: ReplyMarkup,
+    banner?: boolean,
   ): Promise<number>;
-  answerCallback(id: string): Promise<void>;
+  editScreen(
+    chatId: string,
+    messageId: number,
+    text: string,
+    markup: InlineMarkup,
+    banner?: boolean,
+  ): Promise<boolean>;
+  deleteMessages(chatId: string, messageIds: number[]): Promise<void>;
+  answerCallback(id: string, text?: string): Promise<void>;
 }
 
 // Preserve only a safe numeric retry hint, never a grammY error payload.
@@ -123,6 +134,12 @@ export class TelegramPollError extends Error {
   ) {
     super("Telegram polling unavailable");
   }
+}
+
+// Entity offsets are UTF-16 code units; never interpret user data as markup.
+function headingEntities(text: string) {
+  const length = text.split("\n", 1)[0]?.length ?? 0;
+  return length ? [{ type: "bold" as const, offset: 0, length }] : [];
 }
 
 export function createTelegramTransport(token: string): TelegramTransport {
@@ -160,8 +177,26 @@ export function createTelegramTransport(token: string): TelegramTransport {
         );
       }
     },
-    async sendMessage(chatId, text, markup) {
+    async sendMessage(chatId, text, markup, banner = false) {
       try {
+        if (banner && markup && "inline_keyboard" in markup) {
+          const sent = await withTelegramSignal(
+            AbortSignal.timeout(10000),
+            (requestSignal) =>
+              api.sendPhoto(
+                chatId,
+                new InputFile(welcomeBanner, "movaro.png"),
+                {
+                  caption: text,
+                  caption_entities: headingEntities(text),
+                  reply_markup: markup,
+                  protect_content: true,
+                },
+                requestSignal,
+              ),
+          );
+          return id.parse(sent.message_id);
+        }
         const sent = await withTelegramSignal(
           AbortSignal.timeout(10000),
           (requestSignal) =>
@@ -170,6 +205,9 @@ export function createTelegramTransport(token: string): TelegramTransport {
               text,
               {
                 ...(markup === undefined ? {} : { reply_markup: markup }),
+                ...(markup && "inline_keyboard" in markup
+                  ? { entities: headingEntities(text) }
+                  : {}),
                 link_preview_options: { is_disabled: true },
                 protect_content: true,
               },
@@ -181,10 +219,66 @@ export function createTelegramTransport(token: string): TelegramTransport {
         throw new Error("Telegram transport unavailable");
       }
     },
-    async answerCallback(id) {
+    async editScreen(chatId, messageId, text, markup, banner = false) {
+      try {
+        await withTelegramSignal(
+          AbortSignal.timeout(10000),
+          async (requestSignal) => {
+            if (banner) {
+              await api.editMessageCaption(
+                chatId,
+                messageId,
+                {
+                  caption: text,
+                  caption_entities: headingEntities(text),
+                  reply_markup: markup,
+                },
+                requestSignal,
+              );
+            } else {
+              await api.editMessageText(
+                chatId,
+                messageId,
+                text,
+                {
+                  entities: headingEntities(text),
+                  reply_markup: markup,
+                  link_preview_options: { is_disabled: true },
+                },
+                requestSignal,
+              );
+            }
+          },
+        );
+        return true;
+      } catch (error) {
+        if (error instanceof GrammyError && error.error_code === 400) {
+          if (
+            error.description === "Bad Request: message to edit not found" ||
+            error.description === "Bad Request: message can't be edited"
+          )
+            return false;
+        }
+        throw new Error("Telegram transport unavailable");
+      }
+    },
+    async deleteMessages(chatId, messageIds) {
       try {
         await withTelegramSignal(AbortSignal.timeout(5000), (requestSignal) =>
-          api.answerCallbackQuery(id, {}, requestSignal),
+          api.deleteMessages(chatId, messageIds, requestSignal),
+        );
+      } catch {
+        throw new Error("Telegram transport unavailable");
+      }
+    },
+    async answerCallback(id, text) {
+      try {
+        await withTelegramSignal(AbortSignal.timeout(5000), (requestSignal) =>
+          api.answerCallbackQuery(
+            id,
+            text === undefined ? {} : { text },
+            requestSignal,
+          ),
         );
       } catch {
         throw new Error("Telegram transport unavailable");

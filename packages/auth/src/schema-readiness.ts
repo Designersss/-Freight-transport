@@ -38,6 +38,14 @@ export const authMigrations = [
   "20261128170000_profile_locale",
   "20261128180000_registration_final_locale",
   "20261129100000_telegram_registration_login",
+  "20261129200000_geography_foundation",
+  "20261129220000_geonames_seed",
+  "20261130100000_equipment_categories",
+  "20261130110000_equipment_categories_seed",
+  "20261130120000_companies_foundation",
+  "20261130130000_company_registration_foundation",
+  "20261130140000_registration_company_regions",
+  "20261130150000_remove_profile_company_name",
 ] as const;
 
 const columns = {
@@ -112,7 +120,6 @@ const columns = {
     "role",
     "status",
     "birth_date",
-    "company_name",
     "telegram_phone_number",
     "locale",
     "photo_key",
@@ -171,8 +178,14 @@ const columns = {
     "role",
     "birth_date",
     "company_name",
+    "region_ids",
     "username",
   ],
+  regions: ["id", "country_code", "active", "name", "source", "source_id"],
+  localities: ["id", "region_id", "active", "name", "source", "source_id"],
+  equipment_categories: ["id", "name_ru", "name_en", "active"],
+  companies: ["id", "owner_user_id", "name", "status"],
+  company_regions: ["company_id", "region_id"],
   telegram_registration_completions: [
     "id",
     "browser_hash",
@@ -229,6 +242,11 @@ const uniqueIndexes = [
   ["rateLimit", "rateLimit_key_uidx"],
   ["admin_rate_limits", "admin_rate_limits_key_uidx"],
   ["user_profiles", "user_profiles_photo_key_uidx"],
+  ["companies", "companies_owner_user_uidx"],
+  ["regions", "regions_source_uidx"],
+  ["localities", "localities_source_uidx"],
+  ["equipment_categories", "equipment_categories_name_ru_uidx"],
+  ["equipment_categories", "equipment_categories_name_en_uidx"],
   ["pending_email_change", "pending_email_change_token_hash_uidx"],
   ["telegram_bot_requests", "telegram_bot_requests_browser_uidx"],
   ["telegram_bot_requests", "telegram_bot_requests_deep_link_uidx"],
@@ -247,7 +265,6 @@ const constraints = [
   ["session", "session_telegram_account_fkey"],
   ["session", "session_telegram_bot_proof_consumed"],
   ["user_profiles", "user_profiles_birth_date_check"],
-  ["user_profiles", "user_profiles_company_name_check"],
   ["user_profiles", "user_profiles_telegram_phone_check"],
   ["telegram_bot_requests", "telegram_bot_requests_hash_check"],
   ["telegram_bot_requests", "telegram_bot_requests_return_hash_check"],
@@ -265,6 +282,18 @@ const constraints = [
     "telegram_registration_drafts_identity_check",
   ],
   ["telegram_registration_drafts", "telegram_registration_drafts_state_check"],
+  [
+    "telegram_registration_drafts",
+    "telegram_registration_drafts_regions_check",
+  ],
+  ["company_regions", "company_regions_pkey"],
+  ["company_regions", "company_regions_company_fkey"],
+  ["company_regions", "company_regions_region_fkey"],
+  ["companies", "companies_owner_user_fkey"],
+  ["companies", "companies_name_check"],
+  ["localities", "localities_region_fkey"],
+  ["equipment_categories", "equipment_categories_name_ru_check"],
+  ["equipment_categories", "equipment_categories_name_en_check"],
   [
     "telegram_registration_completions",
     "telegram_registration_completions_hash_check",
@@ -360,7 +389,14 @@ export async function checkAuthSchema(pool: Pool): Promise<void> {
                AND c.conname = expected.item->>1 AND c.convalidated
            )
          )
+         AND NOT EXISTS (
+           SELECT 1 FROM pg_attribute a
+           WHERE a.attrelid = 'public.user_profiles'::regclass
+             AND a.attname = 'company_name' AND a.attnum > 0 AND NOT a.attisdropped
+         )
          AND to_regprocedure('public.consume_registration_email_proof(text,text,text)') IS NOT NULL
+         AND to_regprocedure('public.lock_active_company_regions(uuid[])') IS NOT NULL
+         AND to_regprocedure('public.create_registration_company(text,text,uuid[])') IS NOT NULL
          AS ready`,
       [
         JSON.stringify(columns),

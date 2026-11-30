@@ -1,4 +1,15 @@
-import { createDatabaseClient, type DatabaseClient } from "@freight/database";
+import {
+  createDatabaseClient,
+  createEquipmentCategory,
+  type DatabaseClient,
+  listEquipmentCategories,
+  readOwnedCompany,
+  renameEquipmentCategory,
+  searchActiveLocalities,
+  searchActiveRegions,
+  setEquipmentCategoryActive,
+  updateOwnedCompany,
+} from "@freight/database";
 import type { OnModuleDestroy } from "@nestjs/common";
 
 export class DatabaseService implements OnModuleDestroy {
@@ -6,6 +17,41 @@ export class DatabaseService implements OnModuleDestroy {
 
   constructor(databaseUrl: string) {
     this.client = createDatabaseClient(databaseUrl);
+  }
+
+  searchRegions(query: string, offset: number) {
+    return searchActiveRegions(this.client, query, offset);
+  }
+
+  searchLocalities(regionId: string, query: string, offset: number) {
+    return searchActiveLocalities(this.client, regionId, query, offset);
+  }
+
+  listCategories(activeOnly: boolean, query: string, offset: number) {
+    return listEquipmentCategories(this.client, activeOnly, query, offset);
+  }
+
+  createCategory(names: { nameRu: string; nameEn: string }) {
+    return createEquipmentCategory(this.client, names);
+  }
+
+  renameCategory(id: string, names: { nameRu: string; nameEn: string }) {
+    return renameEquipmentCategory(this.client, id, names);
+  }
+
+  setCategoryActive(id: string, active: boolean) {
+    return setEquipmentCategoryActive(this.client, id, active);
+  }
+
+  readCompany(ownerUserId: string) {
+    return readOwnedCompany(this.client, ownerUserId);
+  }
+
+  updateCompany(
+    ownerUserId: string,
+    input: { name: string; regionIds: string[] },
+  ) {
+    return updateOwnedCompany(this.client, ownerUserId, input);
   }
 
   async checkReadiness(): Promise<void> {

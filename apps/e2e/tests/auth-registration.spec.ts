@@ -19,6 +19,26 @@ test("registration wizard preserves profile after conflict and network failure",
   });
   let attempts = 0;
   const token = "a".repeat(43);
+  const regionIds = [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+  ];
+  await page.route("**/api/auth/geography/search", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      access: { type: "email", token },
+      query: "",
+      offset: 0,
+    });
+    return route.fulfill({
+      json: {
+        items: [
+          { id: regionIds[0], name: "Москва", countryCode: "RU" },
+          { id: regionIds[1], name: "Рязанская область", countryCode: "RU" },
+        ],
+        hasMore: false,
+      },
+    });
+  });
   await page.route("**/api/auth/registration/email/start", (route) => {
     expect(route.request().postDataJSON()).toEqual({
       email: "user@example.test",
@@ -49,6 +69,7 @@ test("registration wizard preserves profile after conflict and network failure",
       role: "COMPANY_OWNER",
       birthDate: "1998-05-15",
       companyName: "Test Company",
+      regionIds,
     });
     if (attempts === 1) {
       expect(data.registration.username).toBe("test_user");
@@ -137,11 +158,32 @@ test("registration wizard preserves profile after conflict and network failure",
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
   await expect(page.getByLabel("Date of birth")).toHaveValue("05/15/1998");
   await page.getByLabel("Company name").fill("Test Company");
+  await next.click();
+  await expect(page.locator("#region-ids-error")).toHaveText(
+    "Select at least one available region.",
+  );
+  const regionPicker = page.getByRole("button", { name: "Work regions" });
+  await regionPicker.click();
+  await page.getByRole("button", { name: "Москва" }).click();
+  const regionSearch = page.getByRole("textbox", { name: "Search regions" });
+  await expect(regionSearch).toBeHidden();
+  await expect(regionPicker).toHaveAttribute("aria-expanded", "false");
+  await expect(regionPicker).toBeFocused();
+  await regionPicker.click();
+  await expect(page.getByRole("button", { name: "Москва" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await regionSearch.fill("Рязан");
+  await page.getByRole("button", { name: "Рязанская область" }).click();
+  await expect(regionSearch).toBeHidden();
+  await expect(regionPicker).toContainText("Regions selected: 2");
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await expect(page.locator("#firstName")).toHaveValue("Test");
   await expect(page.locator("#lastName")).toHaveValue("User");
   await expect(page.locator("#companyName")).toHaveValue("Test Company");
+  await expect(page.locator("#regionIds")).toContainText("Выбрано регионов: 2");
   await expect(page.locator("#birthDate")).toHaveValue("15.05.1998");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -188,6 +230,7 @@ test("registration wizard preserves profile after conflict and network failure",
   await expect(first).toHaveValue("Test");
   await expect(last).toHaveValue("User");
   await expect(page.getByLabel("Company name")).toHaveValue("Test Company");
+  await expect(regionPicker).toContainText("Regions selected: 2");
   await next.click();
   await expect(username).toHaveValue("test_user2");
   expect(attempts).toBe(2);

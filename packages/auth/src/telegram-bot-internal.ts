@@ -1,13 +1,22 @@
 import type { Pool } from "pg";
 import { z } from "zod";
-import { telegramDraftMutationInput } from "./contracts.js";
+import {
+  geographySearchInput,
+  geographySearchOutput,
+  profileSettingsInput,
+  telegramDraftMutationInput,
+  usernameChangeInput,
+} from "./contracts.js";
+import type { GeographyReader } from "./geography-reader.js";
 import { reserveTelegramActorRequest } from "./mail-rate-limit.js";
+import { updatePersonalData } from "./profile.js";
 import {
   changeTelegramBotIntent,
   claimTelegramBotRequest,
   prepareTelegramBotApproval,
   privateTelegramActor,
   readTelegramBotAccountState,
+  readTelegramBotCabinet,
   rejectTelegramBotRequest,
   saveTelegramBotContact,
 } from "./telegram-bot-requests.js";
@@ -23,6 +32,7 @@ import {
   updateTelegramRegistrationDraft,
 } from "./telegram-registration-draft.js";
 import { suggestUsername } from "./username.js";
+import { changeUsername } from "./username-settings.js";
 
 const telegramId = z.string().regex(/^[1-9][0-9]{0,15}$/);
 const actor = z
@@ -53,6 +63,24 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
     names,
   }),
   z.strictObject({ action: z.literal("account-state"), actor }),
+  z.strictObject({ action: z.literal("cabinet-read"), actor }),
+  z.strictObject({
+    action: z.literal("profile-update"),
+    actor,
+    input: profileSettingsInput
+      .partial()
+      .refine(
+        (input) =>
+          input.firstName !== undefined ||
+          input.lastName !== undefined ||
+          input.birthDate !== undefined,
+      ),
+  }),
+  z.strictObject({
+    action: z.literal("username-change"),
+    actor,
+    input: usernameChangeInput,
+  }),
   z.strictObject({
     action: z.literal("change-intent"),
     ...request,
@@ -84,6 +112,12 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("draft-suggest-username"), ...draft }),
   z.strictObject({ action: z.literal("draft-read"), ...draft }),
   z.strictObject({
+    action: z.literal("draft-search-regions"),
+    ...draft,
+    query: geographySearchInput.shape.query,
+    offset: geographySearchInput.shape.offset,
+  }),
+  z.strictObject({
     action: z.literal("draft-update"),
     ...draft,
     mutation: telegramDraftMutationInput,
@@ -100,11 +134,25 @@ export type TelegramBotCommand = z.infer<typeof telegramBotCommandInput>;
 async function execute(
   pool: Pool,
   command: TelegramBotCommand,
+  geography?: GeographyReader,
 ): Promise<unknown> {
   const access = { channel: "bot" as const, actor: command.actor };
   switch (command.action) {
     case "account-state":
       return readTelegramBotAccountState(pool, command.actor);
+    case "cabinet-read":
+      return readTelegramBotCabinet(pool, command.actor);
+    case "profile-update":
+      return updatePersonalData(pool, { actor: command.actor }, command.input);
+    case "username-change": {
+      const result = await changeUsername(
+        pool,
+        { actor: command.actor },
+        command.input.username,
+        new Headers(),
+      );
+      return result.json();
+    }
     case "claim": {
       const claimed = await claimTelegramBotRequest(
         pool,
@@ -191,6 +239,19 @@ async function execute(
         return null;
       return suggestUsername(pool, current.firstName, current.lastName);
     }
+    case "draft-search-regions": {
+      const current = await readTelegramRegistrationDraft(
+        pool,
+        command.draftId,
+        access,
+      );
+      if (current?.channel !== "bot" || current.role !== "COMPANY_OWNER")
+        return null;
+      if (!geography) throw new Error("Geography reader unavailable");
+      return geographySearchOutput.parse(
+        await geography.searchRegions(command.query, command.offset),
+      );
+    }
     case "draft-read":
       return readTelegramRegistrationDraft(pool, command.draftId, access);
     case "draft-update":
@@ -231,6 +292,7 @@ export async function handleTelegramBotCommand(
   pool: Pool,
   payload: unknown,
   rateLimitSecret: string,
+  geography?: GeographyReader,
 ): Promise<Response> {
   const parsed = telegramBotCommandInput.safeParse(payload);
   if (!parsed.success) return json({ code: "INVALID_REQUEST" }, 400);
@@ -245,7 +307,7 @@ export async function handleTelegramBotCommand(
       response.headers.set("retry-after", String(retry));
       return response;
     }
-    return json({ result: await execute(pool, parsed.data) }, 200);
+    return json({ result: await execute(pool, parsed.data, geography) }, 200);
   } catch {
     // No DB error details, proof values, request bodies or personal data.
     return json({ code: "AUTH_REQUEST_FAILED" }, 503);

@@ -38,7 +38,12 @@ export function WebHeader({
   centeredBrand?: boolean;
 }) {
   const pathname = usePathname();
-  if (hideOnWorkspace && (pathname === "/dashboard" || pathname === "/account"))
+  if (
+    hideOnWorkspace &&
+    (pathname === "/dashboard" ||
+      pathname === "/account" ||
+      pathname === "/company")
+  )
     return null;
 
   return (

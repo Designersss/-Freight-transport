@@ -19,6 +19,7 @@ import {
 } from "@freight/ui/lib/date-input";
 import { Controller, type UseFormReturn, useWatch } from "react-hook-form";
 import type { z } from "zod";
+import { type RegionAccess, RegionField } from "./region-field";
 
 export type Profile = z.infer<typeof publicProfile>;
 export type ProfileValues = {
@@ -27,6 +28,7 @@ export type ProfileValues = {
   role: Profile["role"] | "";
   birthDate: DateDraft;
   companyName: string;
+  regionIds: string[];
 };
 
 export const roles = ["COMPANY_OWNER", "DISPATCHER", "DRIVER"] as const;
@@ -36,6 +38,7 @@ export const emptyProfile: ProfileValues = {
   role: "",
   birthDate: "",
   companyName: "",
+  regionIds: [],
 };
 
 export function validateProfile(
@@ -50,7 +53,7 @@ export function validateProfile(
     role: values.role,
     birthDate: dateDraftIso(values.birthDate),
     ...(values.role === "COMPANY_OWNER"
-      ? { companyName: values.companyName }
+      ? { companyName: values.companyName, regionIds: values.regionIds }
       : {}),
   });
   if (!parsed.success) {
@@ -62,6 +65,8 @@ export function validateProfile(
         setError(key, { message: "invalidBirthDate" }, { shouldFocus: true });
       } else if (key === "companyName") {
         setError(key, { message: "invalidName" }, { shouldFocus: true });
+      } else if (key === "regionIds") {
+        setError(key, { message: "invalidRegions" }, { shouldFocus: true });
       } else if (key === "role") {
         setError(key, { message: "invalidRole" });
       } else {
@@ -79,7 +84,9 @@ type ProfileFieldsProps = {
   disabled: boolean;
 };
 
-export function ProfileFields(props: ProfileFieldsProps) {
+export function ProfileFields(
+  props: ProfileFieldsProps & { regionAccess: RegionAccess },
+) {
   const { form, locale, disabled } = props;
   const t = messages[locale].auth;
   const role = useWatch({ control: form.control, name: "role" });
@@ -91,24 +98,32 @@ export function ProfileFields(props: ProfileFieldsProps) {
     <FieldGroup className="gap-4">
       <PersonalFields {...props} />
       {role === "COMPANY_OWNER" && (
-        <Field data-invalid={Boolean(errors.companyName)}>
-          <FieldLabel htmlFor="companyName">{t.companyName}</FieldLabel>
-          <Input
-            id="companyName"
-            autoComplete="organization"
-            maxLength={200}
-            required
-            aria-invalid={Boolean(errors.companyName)}
-            aria-describedby={
-              errors.companyName ? "company-name-error" : undefined
-            }
+        <FieldGroup className="gap-4">
+          <Field data-invalid={Boolean(errors.companyName)}>
+            <FieldLabel htmlFor="companyName">{t.companyName}</FieldLabel>
+            <Input
+              id="companyName"
+              autoComplete="organization"
+              maxLength={200}
+              required
+              aria-invalid={Boolean(errors.companyName)}
+              aria-describedby={
+                errors.companyName ? "company-name-error" : undefined
+              }
+              disabled={disabled}
+              {...register("companyName")}
+            />
+            <FieldError id="company-name-error">
+              {getAuthMessage(locale, errors.companyName?.message)}
+            </FieldError>
+          </Field>
+          <RegionField
+            form={form}
+            locale={locale}
             disabled={disabled}
-            {...register("companyName")}
+            access={props.regionAccess}
           />
-          <FieldError id="company-name-error">
-            {getAuthMessage(locale, errors.companyName?.message)}
-          </FieldError>
-        </Field>
+        </FieldGroup>
       )}
     </FieldGroup>
   );

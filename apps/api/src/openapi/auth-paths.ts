@@ -2,10 +2,19 @@ import {
   adminLoginInput,
   adminSession,
   authBodies,
+  companySettingsInput,
   deactivateAccountInput,
+  draftRegionIdsInput,
   emailChangeInput,
   emailChangeResponse,
   emailChangeTokenInput,
+  equipmentCategoryAdminInput,
+  equipmentCategoryAdminOutput,
+  equipmentCategoryPage,
+  equipmentCategorySearchInput,
+  geographySearchInput,
+  geographySearchOutput,
+  ownedCompany,
   profileLocaleInput,
   profileSettingsInput,
   publicActiveSessions,
@@ -206,6 +215,70 @@ export function addAuthPaths(document: OpenAPIObject): void {
     document.paths[full] = item;
   };
   add(
+    "/company",
+    "get",
+    operation("getOwnedCompany", "Read own company", {
+      output: ownedCompany,
+      access: "public",
+      statuses: [400, 401, 403, 404, 429, 503],
+      description:
+        "Requires an active company owner session. Includes disabled regions and blocked company status.",
+    }),
+  );
+  add(
+    "/company",
+    "post",
+    operation("updateOwnedCompanySettings", "Save own company settings", {
+      body: companySettingsInput,
+      output: ownedCompany,
+      access: "public",
+      statuses: [400, 401, 403, 404, 429, 503],
+      description:
+        "Owner session and Web Origin required. Full name and active RU region set replacement; blocked company writes denied. No owner ID or status input.",
+    }),
+  );
+  add(
+    "/equipment-categories/search",
+    "post",
+    operation(
+      "searchEquipmentCategories",
+      "Search active equipment categories",
+      {
+        body: equipmentCategorySearchInput,
+        output: equipmentCategoryPage,
+        access: "public",
+        statuses: [400, 401, 403, 429, 503],
+      },
+    ),
+  );
+  add(
+    "/admin/equipment-categories",
+    "post",
+    operation(
+      "manageEquipmentCategories",
+      "Manage global equipment categories",
+      {
+        body: equipmentCategoryAdminInput,
+        output: equipmentCategoryAdminOutput,
+        access: "admin",
+        statuses: [400, 401, 403, 404, 409, 429, 503],
+        description:
+          "Admin session and Origin required. Search includes disabled categories. Creation conflicts return 409; no delete operation.",
+      },
+    ),
+  );
+  add(
+    "/geography/search",
+    "post",
+    operation("searchGeography", "Search active geography", {
+      body: geographySearchInput,
+      output: geographySearchOutput,
+      statuses: [400, 401, 403, 404, 409, 429, 503],
+      description:
+        "Requires a valid public session or a browser-bound registration proof. Registration can read regions only. RegionId filters localities for signed-in accounts. Origin required.",
+    }),
+  );
+  add(
     "/sign-in/email",
     "post",
     operation("signInEmail", "Sign in with email", {
@@ -292,7 +365,7 @@ export function addAuthPaths(document: OpenAPIObject): void {
       output: registrationEmailCompletionResponse,
       statuses: [400, 403, 409, 429, 503],
       description:
-        "Consumes proof atomically. signedIn reports whether the browser session was issued; false means the account was created and a fresh sign-in is required. companyName required only for COMPANY_OWNER; birthDate cannot be in the future UTC.",
+        "Consumes proof atomically. signedIn reports whether the browser session was issued; false means the account was created and a fresh sign-in is required. companyName and regionIds required only for COMPANY_OWNER; birthDate cannot be in the future UTC.",
     }),
   );
   add(
@@ -470,6 +543,7 @@ export function addAuthPaths(document: OpenAPIObject): void {
       role: publicRole.nullable(),
       birthDate: z.string().nullable(),
       companyName: z.string().nullable(),
+      regionIds: draftRegionIdsInput,
       username: z.string().nullable(),
     })
     .nullable();

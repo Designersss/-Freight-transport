@@ -212,12 +212,13 @@ model UserProfile {
   status      UserStatus @default(ACTIVE)
   locale      String     @default("ru")
   birthDate   DateTime   @map("birth_date") @db.Date
-  companyName String?    @map("company_name")
   telegramPhoneNumber String? @map("telegram_phone_number")
   photoKey    String?    @unique(map: "user_profiles_photo_key_uidx") @map("photo_key")
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user        User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  company     Company?
 
   @@map("user_profiles")
 }
@@ -293,6 +294,7 @@ model TelegramRegistrationDraft {
   role           String?
   birthDate      DateTime? @map("birth_date") @db.Date
   companyName    String?  @map("company_name")
+  regionIds      String[] @default([]) @map("region_ids") @db.Uuid
   username       String?
 
   @@index([expiresAt], map: "telegram_registration_drafts_expiry_idx")
@@ -310,4 +312,83 @@ model TelegramRegistrationCompletion {
 
   @@index([expiresAt], map: "telegram_registration_completions_expiry_idx")
   @@map("telegram_registration_completions")
+}
+
+// Global geography; upstream identifiers are separate from internal keys.
+model Region {
+  id          String     @id @default(uuid()) @db.Uuid
+  countryCode String     @map("country_code") @db.Char(2)
+  source      String
+  sourceId    String     @map("source_id")
+  name        String
+  active      Boolean    @default(true)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  localities  Locality[]
+  companies   CompanyRegion[]
+
+  @@unique([source, sourceId], map: "regions_source_uidx")
+  @@index([countryCode, active, name], map: "regions_country_active_name_idx")
+  @@map("regions")
+}
+
+model Locality {
+  id        String   @id @default(uuid()) @db.Uuid
+  regionId  String   @map("region_id") @db.Uuid
+  source    String
+  sourceId  String   @map("source_id")
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  region    Region   @relation(fields: [regionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "localities_region_fkey")
+
+  @@unique([source, sourceId], map: "localities_source_uidx")
+  @@index([regionId, active, name], map: "localities_region_active_name_idx")
+  @@map("localities")
+}
+
+// Platform-wide equipment types, not individual company machines.
+model EquipmentCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  nameRu    String   @map("name_ru") @db.VarChar(120)
+  nameEn    String   @map("name_en") @db.VarChar(120)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("equipment_categories")
+}
+
+// One legal owner account per company; company status is separate from account status.
+enum CompanyStatus {
+  ACTIVE
+  BLOCKED
+
+  @@map("company_status")
+}
+
+model Company {
+  id          String        @id @default(uuid()) @db.Uuid
+  ownerUserId String        @unique(map: "companies_owner_user_uidx") @map("owner_user_id")
+  name        String        @db.VarChar(200)
+  status      CompanyStatus @default(ACTIVE)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  owner       UserProfile   @relation(fields: [ownerUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "companies_owner_user_fkey")
+  regions     CompanyRegion[]
+
+  @@index([status, name, id], map: "companies_status_name_idx")
+  @@map("companies")
+}
+
+model CompanyRegion {
+  companyId String  @map("company_id") @db.Uuid
+  regionId  String  @map("region_id") @db.Uuid
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "company_regions_company_fkey")
+  region    Region  @relation(fields: [regionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "company_regions_region_fkey")
+
+  @@id([companyId, regionId], map: "company_regions_pkey")
+  @@index([regionId, companyId], map: "company_regions_region_idx")
+  @@map("company_regions")
 }

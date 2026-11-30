@@ -13,6 +13,68 @@ describe("Auth OpenAPI contract", () => {
     return result;
   }
 
+  it("documents bounded geography search without exposing proof hashes", () => {
+    const search = document().paths["/api/v1/auth/geography/search"]?.post;
+    expect(search?.operationId).toBe("searchGeography");
+    expect(search?.requestBody).toMatchObject({
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            required: ["access", "query", "offset"],
+            additionalProperties: false,
+          },
+        },
+      },
+    });
+    expect(search?.responses[403]).toBeDefined();
+    expect(search?.responses[429]).toBeDefined();
+  });
+
+  it("separates active category search from administrator mutations", () => {
+    const { paths } = document();
+    const search = paths["/api/v1/auth/equipment-categories/search"]?.post;
+    const manage = paths["/api/v1/auth/admin/equipment-categories"]?.post;
+    expect(search?.security).toEqual([
+      { publicSession: [] },
+      { publicSecureSession: [] },
+    ]);
+    expect(manage?.security).toEqual([
+      { adminSession: [] },
+      { adminSecureSession: [] },
+    ]);
+    expect(JSON.stringify(manage?.requestBody)).toContain("set-active");
+    expect(JSON.stringify(search?.requestBody)).not.toContain("activeOnly");
+    expect(manage?.responses[409]).toBeDefined();
+    expect(
+      paths["/api/v1/auth/admin/equipment-categories"]?.delete,
+    ).toBeUndefined();
+  });
+
+  it("exposes only the authenticated owner's company settings", () => {
+    const company = document().paths["/api/v1/auth/company"];
+    const security = [{ publicSession: [] }, { publicSecureSession: [] }];
+    expect(company?.get?.security).toEqual(security);
+    expect(company?.post?.security).toEqual(security);
+    expect(company?.post?.requestBody).toMatchObject({
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            required: ["name", "regionIds"],
+            additionalProperties: false,
+          },
+        },
+      },
+    });
+    const body = JSON.stringify(company?.post?.requestBody);
+    for (const hidden of ["ownerUserId", "companyId", "status"]) {
+      expect(body).not.toContain(hidden);
+    }
+    expect(company?.post?.responses[403]).toBeDefined();
+    expect(company?.delete).toBeUndefined();
+  });
+
   it("publishes only public DTOs and separates admin and browser operations", () => {
     const { paths } = document();
     const complete = paths["/api/v1/auth/registration/email/complete"]?.post;
@@ -98,6 +160,33 @@ describe("Auth OpenAPI contract", () => {
                   },
                 },
                 additionalProperties: false,
+              }),
+            ]),
+          },
+        },
+      },
+    });
+    expect(browser?.responses[200]).toMatchObject({
+      content: {
+        "application/json": {
+          schema: {
+            anyOf: expect.arrayContaining([
+              expect.objectContaining({
+                properties: expect.objectContaining({
+                  draft: expect.objectContaining({
+                    required: expect.arrayContaining(["regionIds"]),
+                    properties: expect.objectContaining({
+                      regionIds: expect.objectContaining({
+                        type: "array",
+                        maxItems: 200,
+                        items: expect.objectContaining({
+                          type: "string",
+                          format: "uuid",
+                        }),
+                      }),
+                    }),
+                  }),
+                }),
               }),
             ]),
           },
