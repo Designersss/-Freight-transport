@@ -3,14 +3,27 @@ import { z } from "zod";
 import {
   geographySearchInput,
   geographySearchOutput,
+  publicRole,
   profileSettingsInput,
   telegramDraftMutationInput,
   usernameChangeInput,
 } from "./contracts.js";
+import {
+  type FleetActor,
+  type FleetDirectory,
+  fleetCommandAllowed,
+  fleetDriverListOutput,
+  fleetEquipmentListOutput,
+  fleetMyCompaniesOutput,
+} from "./fleet-contracts.js";
 import type { GeographyReader } from "./geography-reader.js";
-import { reserveTelegramActorRequest } from "./mail-rate-limit.js";
+import {
+  reserveCompanyRequest,
+  reserveTelegramActorRequest,
+} from "./mail-rate-limit.js";
 import { updatePersonalData } from "./profile.js";
 import {
+  activeBotAccount,
   changeTelegramBotIntent,
   claimTelegramBotRequest,
   prepareTelegramBotApproval,
@@ -19,6 +32,7 @@ import {
   readTelegramBotCabinet,
   rejectTelegramBotRequest,
   saveTelegramBotContact,
+  type TelegramBotActor,
 } from "./telegram-bot-requests.js";
 import {
   beginBotOnlyRegistrationDraft,
@@ -55,7 +69,28 @@ const request = { actor, requestId: z.uuid() };
 const draft = { actor, draftId: z.uuid() };
 const revision = z.number().int().min(0).max(2_147_483_646);
 
+const listOffset = z.number().int().min(0).max(10000);
+const fleetListInput = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("equipment-list"),
+    offset: listOffset,
+    archived: z.boolean(),
+  }),
+  z.strictObject({
+    action: z.literal("driver-list"),
+    offset: listOffset,
+    ended: z.boolean(),
+  }),
+  z.strictObject({ action: z.literal("my-companies"), offset: listOffset }),
+]);
+export type TelegramFleetList = z.infer<typeof fleetListInput>;
+
 export const telegramBotCommandInput = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("fleet-list"),
+    actor,
+    input: fleetListInput,
+  }),
   z.strictObject({
     action: z.literal("claim"),
     actor,
@@ -128,16 +163,70 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
 
 export type TelegramBotCommand = z.infer<typeof telegramBotCommandInput>;
 
+async function readBotFleetPrincipal(
+  pool: Pool,
+  actor: TelegramBotActor,
+): Promise<FleetActor | null> {
+  if (!privateTelegramActor(actor)) return null;
+  const result = await pool.query<{ userId: string; role: unknown }>(
+    `SELECT u.id AS "userId", p.role
+     FROM "account" a JOIN "user" u ON u.id = a."userId"
+     JOIN user_profiles p ON p.user_id = u.id
+     WHERE a."providerId" = 'telegram' AND a."accountId" = 'bot:' || $1
+       AND (${activeBotAccount})`,
+    [actor.userId],
+  );
+  const row = result.rows[0];
+  const role = publicRole.safeParse(row?.role);
+  return row && role.success
+    ? { userId: row.userId, role: role.data }
+    : null;
+}
+
+async function readBotFleetList(
+  pool: Pool,
+  actor: TelegramBotActor,
+  input: TelegramFleetList,
+  secret: string,
+  directory?: FleetDirectory,
+): Promise<unknown> {
+  const principal = await readBotFleetPrincipal(pool, actor);
+  if (!principal || !fleetCommandAllowed(principal, input)) return null;
+  if (!directory) throw new Error("Fleet directory unavailable");
+  const retry = await reserveCompanyRequest(
+    pool,
+    secret,
+    principal.userId,
+    false,
+  );
+  if (retry !== null) return null;
+  const raw: unknown = JSON.parse(
+    JSON.stringify(await directory.executeFleet(principal, input)),
+  );
+  const schema =
+    input.action === "equipment-list"
+      ? fleetEquipmentListOutput
+      : input.action === "driver-list"
+        ? fleetDriverListOutput
+        : fleetMyCompaniesOutput;
+  const parsed = schema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
 // Only the authenticated internal transport may invoke these commands.
 // Actor and contact evidence must come from genuine Telegram updates;
 // the bot must match contacts and callbacks to a live private prompt.
 async function execute(
   pool: Pool,
   command: TelegramBotCommand,
+  secret: string,
   geography?: GeographyReader,
+  fleet?: FleetDirectory,
 ): Promise<unknown> {
   const access = { channel: "bot" as const, actor: command.actor };
   switch (command.action) {
+    case "fleet-list":
+      return readBotFleetList(pool, command.actor, command.input, secret, fleet);
     case "account-state":
       return readTelegramBotAccountState(pool, command.actor);
     case "cabinet-read":
@@ -293,6 +382,7 @@ export async function handleTelegramBotCommand(
   payload: unknown,
   rateLimitSecret: string,
   geography?: GeographyReader,
+  fleet?: FleetDirectory,
 ): Promise<Response> {
   const parsed = telegramBotCommandInput.safeParse(payload);
   if (!parsed.success) return json({ code: "INVALID_REQUEST" }, 400);
@@ -307,7 +397,14 @@ export async function handleTelegramBotCommand(
       response.headers.set("retry-after", String(retry));
       return response;
     }
-    return json({ result: await execute(pool, parsed.data, geography) }, 200);
+    const result = await execute(
+      pool,
+      parsed.data,
+      rateLimitSecret,
+      geography,
+      fleet,
+    );
+    return json({ result }, 200);
   } catch {
     // No DB error details, proof values, request bodies or personal data.
     return json({ code: "AUTH_REQUEST_FAILED" }, 503);

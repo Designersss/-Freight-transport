@@ -85,7 +85,13 @@ export function createAuthHttpRuntime(
 
   return {
     handleTelegramBotCommand: (payload) =>
-      handleTelegramBotCommand(pool, payload, config.AUTH_SECRET, geography),
+      handleTelegramBotCommand(
+        pool,
+        payload,
+        config.AUTH_SECRET,
+        geography,
+        fleet,
+      ),
     async handle(request) {
       const url = new URL(request.url);
       if (

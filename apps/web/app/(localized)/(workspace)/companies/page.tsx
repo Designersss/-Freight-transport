@@ -66,7 +66,9 @@ export default async function Page({
                         {company.name}
                       </Link>
                     </TableCell>
-                    <TableCell>{formatter.format(new Date(joinedAt))}</TableCell>
+                    <TableCell>
+                      {formatter.format(new Date(joinedAt))}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

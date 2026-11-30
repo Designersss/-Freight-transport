@@ -105,6 +105,18 @@ function fixture(
         current = undefined;
         return schema.parse("created");
       }
+      if (command.action === "fleet-list") {
+        return schema.parse(
+          command.input.action === "my-companies"
+            ? { outcome: "found", items: [], hasMore: false }
+            : {
+                outcome: "found",
+                companyStatus: "ACTIVE",
+                items: [],
+                hasMore: false,
+              },
+        );
+      }
       if (command.action === "cabinet-read") {
         return schema.parse(
           role
@@ -318,6 +330,15 @@ describe("Telegram private chat handler", () => {
       expect(items.map((item) => item.text)).toContain("👤 Мой профиль");
       expect(items.some((item) => item.text === "🏢 Моя компания")).toBe(
         role === "COMPANY_OWNER",
+      );
+      expect(items.some((item) => item.text === "Спецтехника")).toBe(
+        role === "COMPANY_OWNER",
+      );
+      expect(items.some((item) => item.text === "Водители")).toBe(
+        role === "COMPANY_OWNER",
+      );
+      expect(items.some((item) => item.text === "Мои компании")).toBe(
+        role === "DRIVER",
       );
       const profile = items.find((item) => item.text === "👤 Мой профиль");
       if (!profile || !("callback_data" in profile))

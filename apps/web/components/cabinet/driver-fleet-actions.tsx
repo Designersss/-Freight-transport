@@ -330,7 +330,9 @@ function DriverPicker({
                   {item.driver.user.username &&
                     ` · @${item.driver.user.username}`}
                 </span>
-                {selected === item.driverUserId && <WorkspaceIcon name="check" />}
+                {selected === item.driverUserId && (
+                  <WorkspaceIcon name="check" />
+                )}
               </Button>
             ))}
           </div>

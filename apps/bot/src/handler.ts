@@ -2,11 +2,15 @@ import { randomBytes } from "node:crypto";
 import {
   birthDateInput,
   companyNameInput,
+  fleetDriverListOutput,
+  fleetEquipmentListOutput,
+  fleetMyCompaniesOutput,
   geographySearchOutput,
   profileSettingsInput,
   publicProfile,
   usernameInput,
 } from "@freight/auth/contracts";
+import type { TelegramFleetList } from "@freight/auth/telegram-bot-internal";
 import { z } from "zod";
 import type { BotConfig } from "./config.js";
 import type { BotInternalApi } from "./internal-api.js";
@@ -746,6 +750,89 @@ export function createBotHandler(
     );
   }
 
+  async function fleetList(
+    actor: Actor,
+    locale: Locale,
+    input: TelegramFleetList,
+  ): Promise<void> {
+    const m = messages[locale];
+    const section =
+      input.action === "equipment-list"
+        ? { title: m.equipmentMenu, path: "/equipment" }
+        : input.action === "driver-list"
+          ? { title: m.driversMenu, path: "/drivers" }
+          : { title: m.companiesMenu, path: "/companies" };
+    const back = { label: m.back, run: () => cabinet(actor, locale) };
+    const command = { action: "fleet-list" as const, actor, input };
+    let rows: string[] = [];
+    let hasMore = false;
+    let available = false;
+    if (input.action === "equipment-list") {
+      const result = await api.send(command, fleetEquipmentListOutput.nullable());
+      if (result) {
+        available = true;
+        hasMore = result.hasMore;
+        const status = {
+          ACTIVE: m.equipmentActive,
+          MAINTENANCE: m.equipmentMaintenance,
+          ARCHIVED: m.equipmentArchived,
+        };
+        rows = result.items.map(
+          (item) => `${item.brand} ${item.model} · ${item.registrationNumber} · ${status[item.status]}`,
+        );
+      }
+    } else if (input.action === "driver-list") {
+      const result = await api.send(command, fleetDriverListOutput.nullable());
+      if (result) {
+        available = true;
+        hasMore = result.hasMore;
+        rows = result.items.map(
+          ({ driver }) => `${driver.firstName} ${driver.lastName}${
+            driver.user.username ? ` · @${driver.user.username}` : ""
+          }`,
+        );
+      }
+    } else {
+      const result = await api.send(command, fleetMyCompaniesOutput.nullable());
+      if (result) {
+        available = true;
+        hasMore = result.hasMore;
+        rows = result.items.map(({ company }) => company.name);
+      }
+    }
+    const choices: Choice[] = [];
+    if (available && input.offset > 0) {
+      choices.push({
+        label: m.previousRegions,
+        run: () => fleetList(actor, locale, { ...input, offset: input.offset - 50 }),
+      });
+    }
+    if (available && hasMore && input.offset < 10000) {
+      choices.push({
+        label: m.nextRegions,
+        run: () => fleetList(actor, locale, { ...input, offset: input.offset + 50 }),
+      });
+    }
+    choices.push(back);
+    const compact = rows.map((row) =>
+      `• ${Array.from(row.replace(/\s+/gu, " ")).slice(0, 60).join("")}`,
+    );
+    await buttons(
+      actor,
+      [
+        `MOVARO · ${section.title}`,
+        "",
+        ...(!available
+          ? [m.companyUnavailable]
+          : compact.length > 0
+            ? compact
+            : [m.fleetEmpty]),
+      ].join("\n"),
+      choices,
+      [[{ text: m.website, url: new URL(section.path, config.AUTH_WEB_ORIGIN).href }]],
+    );
+  }
+
   async function cabinet(
     actor: Actor,
     locale: Locale,
@@ -839,6 +926,34 @@ export function createBotHandler(
       ].join("\n"),
       [
         { label: m.profileMenu, run: () => cabinet(actor, locale, "profile") },
+        ...(account.role === "COMPANY_OWNER"
+          ? [
+              {
+                label: m.equipmentMenu,
+                run: () => fleetList(actor, locale, {
+                  action: "equipment-list",
+                  archived: false,
+                  offset: 0,
+                }),
+              },
+              {
+                label: m.driversMenu,
+                run: () => fleetList(actor, locale, {
+                  action: "driver-list",
+                  ended: false,
+                  offset: 0,
+                }),
+              },
+            ]
+          : account.role === "DRIVER"
+            ? [{
+                label: m.companiesMenu,
+                run: () => fleetList(actor, locale, {
+                  action: "my-companies",
+                  offset: 0,
+                }),
+              }]
+            : []),
         ...(account.role === "COMPANY_OWNER"
           ? [
               {
