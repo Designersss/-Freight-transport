@@ -4,7 +4,11 @@ import type { BotConfig } from "./config.js";
 import { createBotHandler } from "./handler.js";
 import type { BotInternalApi } from "./internal-api.js";
 import type { Draft } from "./results.js";
-import type { ReplyMarkup, TelegramTransport } from "./telegram.js";
+import type {
+  InlineMarkup,
+  ReplyMarkup,
+  TelegramTransport,
+} from "./telegram.js";
 
 const config: BotConfig = {
   NODE_ENV: "test",
@@ -39,7 +43,7 @@ const testRegions = [
   { id: regionIds[1], name: "Рязанская область", countryCode: "RU" },
 ];
 
-function fixture(failApproval = false, draft?: Draft) {
+function fixture(failApproval = false, draft?: Draft, canEdit = true) {
   let current = draft;
   const commands: TelegramBotCommand[] = [];
   const api: BotInternalApi = {
@@ -83,7 +87,9 @@ function fixture(failApproval = false, draft?: Draft) {
                   ? (current ?? null)
                   : command.action === "draft-cancel"
                     ? true
-                    : null;
+                    : command.action === "account-state"
+                      ? "unregistered"
+                      : null;
       return schema.parse(result);
     },
   };
@@ -98,6 +104,18 @@ function fixture(failApproval = false, draft?: Draft) {
         return id;
       },
     ),
+    editScreen: vi.fn(
+      async (
+        _chatId: string,
+        id: number,
+        _text: string,
+        markup: InlineMarkup,
+      ) => {
+        if (!canEdit) return false;
+        sent.push({ id, markup });
+        return true;
+      },
+    ),
     answerCallback: vi.fn(async () => undefined),
   };
   return {
@@ -109,6 +127,48 @@ function fixture(failApproval = false, draft?: Draft) {
 }
 
 describe("Telegram private chat handler", () => {
+  for (const canEdit of [true, false]) {
+    it(`navigates welcome and back with edit available: ${canEdit}`, async () => {
+      const { handle, sent, telegram, commands } = fixture(
+        false,
+        undefined,
+        canEdit,
+      );
+      await handle({
+        update_id: 1,
+        message: { ...message(), text: "/start" },
+      });
+      const first = sent[0];
+      if (!first) throw new Error("Expected welcome");
+      function click(label: string) {
+        const screen = sent.at(-1);
+        const markup = screen?.markup;
+        if (!screen || !markup || !("inline_keyboard" in markup))
+          throw new Error("Expected menu");
+        const button = markup.inline_keyboard.flat().find((b) => b.text === label);
+        if (!button || !("callback_data" in button))
+          throw new Error("Expected navigation button");
+        return {
+          id: "navigation",
+          from: user,
+          message: { ...message(), message_id: screen.id },
+          data: button.callback_data,
+        };
+      }
+      const about = click("ℹ️ О сервисе");
+      await handle({ update_id: 2, callback_query: about });
+      await handle({ update_id: 3, callback_query: about });
+      expect(telegram.editScreen).toHaveBeenCalledTimes(1);
+      expect(telegram.sendMessage).toHaveBeenCalledTimes(canEdit ? 1 : 2);
+      await handle({ update_id: 4, callback_query: click("⬅️ Назад") });
+      expect(telegram.editScreen).toHaveBeenCalledTimes(2);
+      expect(telegram.sendMessage).toHaveBeenCalledTimes(canEdit ? 1 : 3);
+      if (canEdit) expect(sent.at(-1)?.id).toBe(first.id);
+      expect(commands.filter((c) => c.action === "account-state")).toHaveLength(2);
+      expect(click("➕ Создать аккаунт")).toBeDefined();
+    });
+  }
+
   it("binds approval to the live actor and message, and returns a fragment", async () => {
     const { handle, commands, sent } = fixture();
     await handle({
@@ -323,8 +383,9 @@ describe("Telegram private chat handler", () => {
     expect(button("✓ Москва")).toBeDefined();
     expect(button("✓ Рязанская область")).toBeDefined();
     await click("Продолжить");
-    expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+    expect(telegram.editScreen).toHaveBeenLastCalledWith(
       actor.chatId,
+      expect.any(Number),
       expect.stringContaining("Регионы выполнения работ: 2"),
       expect.anything(),
     );

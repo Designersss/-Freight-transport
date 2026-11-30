@@ -92,8 +92,9 @@ function actorFor(userId: number) {
 type InlineButton =
   | { text: string; callback_data: string }
   | { text: string; url: string };
+export type InlineMarkup = { inline_keyboard: InlineButton[][] };
 export type ReplyMarkup =
-  | { inline_keyboard: InlineButton[][] }
+  | InlineMarkup
   | {
       keyboard: { text: string; request_contact: true }[][];
       resize_keyboard: true;
@@ -112,6 +113,12 @@ export interface TelegramTransport {
     text: string,
     markup?: ReplyMarkup,
   ): Promise<number>;
+  editScreen(
+    chatId: string,
+    messageId: number,
+    text: string,
+    markup: InlineMarkup,
+  ): Promise<boolean>;
   answerCallback(id: string): Promise<void>;
 }
 
@@ -178,6 +185,32 @@ export function createTelegramTransport(token: string): TelegramTransport {
         );
         return id.parse(sent.message_id);
       } catch {
+        throw new Error("Telegram transport unavailable");
+      }
+    },
+    async editScreen(chatId, messageId, text, markup) {
+      try {
+        await withTelegramSignal(AbortSignal.timeout(10000), (requestSignal) =>
+          api.editMessageText(
+            chatId,
+            messageId,
+            text,
+            {
+              reply_markup: markup,
+              link_preview_options: { is_disabled: true },
+            },
+            requestSignal,
+          ),
+        );
+        return true;
+      } catch (error) {
+        if (error instanceof GrammyError && error.error_code === 400) {
+          if (
+            error.description === "Bad Request: message to edit not found" ||
+            error.description === "Bad Request: message can't be edited"
+          )
+            return false;
+        }
         throw new Error("Telegram transport unavailable");
       }
     },

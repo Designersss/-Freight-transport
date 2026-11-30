@@ -24,6 +24,7 @@ import {
   usernameResult,
 } from "./results.js";
 import {
+  type InlineMarkup,
   privateCallback,
   privateMessage,
   type TelegramTransport,
@@ -61,6 +62,9 @@ export function createBotHandler(
   telegram: TelegramTransport,
 ) {
   const prompts = new Map<string, LivePrompt>();
+  // Only a validated, single-use callback can supply an edit target.
+  // pollTelegram awaits each update before dispatching the next.
+  const editTargets = new Map<string, number>();
   const say = (actor: Actor, text: string) =>
     telegram.sendMessage(actor.chatId, text);
   const remember = (actor: Actor, prompt: Prompt) => {
@@ -76,16 +80,30 @@ export function createBotHandler(
     prompts.set(actor.userId, { ...prompt, expiresAt: now + ttl });
   };
 
-  async function buttons(actor: Actor, text: string, choices: Choice[]) {
+  async function buttons(
+    actor: Actor,
+    text: string,
+    choices: Choice[],
+    links: InlineMarkup["inline_keyboard"] = [],
+  ) {
     const entries = choices.map((choice) => ({
       choice,
       key: randomBytes(18).toString("base64url"),
     }));
-    const messageId = await telegram.sendMessage(actor.chatId, text, {
-      inline_keyboard: entries.map(({ key, choice }) => [
-        { text: choice.label, callback_data: key },
-      ]),
-    });
+    const markup: InlineMarkup = {
+      inline_keyboard: [
+        ...entries.map(({ key, choice }) => [
+          { text: choice.label, callback_data: key },
+        ]),
+        ...links,
+      ],
+    };
+    const target = editTargets.get(actor.userId);
+    const messageId =
+      target !== undefined &&
+      (await telegram.editScreen(actor.chatId, target, text, markup))
+        ? target
+        : await telegram.sendMessage(actor.chatId, text, markup);
     remember(actor, {
       kind: "buttons",
       messageId,
@@ -532,25 +550,31 @@ export function createBotHandler(
     });
   }
 
+  async function about(actor: Actor, locale: Locale) {
+    const m = messages[locale];
+    await buttons(actor, m.aboutText, [
+      { label: m.back, run: () => resume(actor, locale) },
+    ]);
+  }
+
   async function accountNotice(
     actor: Actor,
     locale: Locale,
     state: "active" | "unavailable",
   ) {
     const m = messages[locale];
-    await telegram.sendMessage(
-      actor.chatId,
+    await buttons(
+      actor,
       state === "active" ? m.alreadyRegistered : m.accountUnavailable,
-      {
-        inline_keyboard: [
-          [
-            {
-              text: m.website,
-              url: new URL("/login", config.AUTH_WEB_ORIGIN).href,
-            },
-          ],
+      [{ label: m.about, run: () => about(actor, locale) }],
+      [
+        [
+          {
+            text: m.website,
+            url: new URL("/login", config.AUTH_WEB_ORIGIN).href,
+          },
         ],
-      },
+      ],
     );
   }
 
@@ -575,12 +599,15 @@ export function createBotHandler(
       accountStateResult,
     );
     if (state !== "unregistered") return accountNotice(actor, locale, state);
-    await buttons(actor, m.welcome, [
-      { label: m.register, run: () => register(actor, locale) },
-    ]);
-    await telegram.sendMessage(actor.chatId, m.website, {
-      inline_keyboard: [[{ text: m.website, url: config.AUTH_WEB_ORIGIN }]],
-    });
+    await buttons(
+      actor,
+      m.welcome,
+      [
+        { label: m.registerMenu, run: () => register(actor, locale) },
+        { label: m.about, run: () => about(actor, locale) },
+      ],
+      [[{ text: m.website, url: config.AUTH_WEB_ORIGIN }]],
+    );
   }
 
   async function approve(actor: Actor, claim: Claim) {
@@ -759,7 +786,12 @@ export function createBotHandler(
       const choice = prompt.choices.get(callback.data ?? "");
       if (!choice) return;
       prompts.delete(actor.userId);
-      await choice.run();
+      editTargets.set(actor.userId, prompt.messageId);
+      try {
+        await choice.run();
+      } finally {
+        editTargets.delete(actor.userId);
+      }
       return;
     }
     const incoming = privateMessage(update.message);

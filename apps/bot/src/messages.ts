@@ -1,13 +1,20 @@
 import type { Role } from "./results.js";
 
 const ru = {
-  welcome: "Добро пожаловать в MOVARO. Зарегистрируйтесь или войдите на сайте.",
+  welcome:
+    "MOVARO · Управление спецтехникой\n\nДобро пожаловать! 👋\nСоздайте аккаунт или откройте сайт.\n\nВыберите действие ниже.",
+  registerMenu: "➕ Создать аккаунт",
+  about: "ℹ️ О сервисе",
+  aboutText:
+    "MOVARO · О сервисе\n\nПлатформа для управления арендой спецтехники.\nРаботайте с единым аккаунтом на сайте и в Telegram.",
+  back: "⬅️ Назад",
   register: "Зарегистрироваться",
   signIn: "Войти",
   accountExists: "У вас уже есть аккаунт MOVARO. Продолжить вход?",
   accountMissing: "Аккаунт MOVARO не найден. Хотите зарегистрироваться?",
   accountUnavailable: "Вход в этот аккаунт недоступен. Обратитесь в поддержку.",
-  alreadyRegistered: "Ваш аккаунт уже создан. Войдите через Telegram на сайте.",
+  alreadyRegistered:
+    "MOVARO · Личный кабинет\n\n✅ Аккаунт активен.\nОткройте MOVARO и войдите через Telegram на сайте.",
   website: "Открыть MOVARO",
   share: "Поделитесь своим номером телефона через кнопку ниже.",
   contact: "Поделиться номером",
@@ -67,7 +74,13 @@ const ru = {
   error: "Не удалось выполнить запрос. Попробуйте /start.",
 };
 const en: typeof ru = {
-  welcome: "Welcome to MOVARO. Register or sign in on the website.",
+  welcome:
+    "MOVARO · Equipment management\n\nWelcome! 👋\nCreate an account or open the website.\n\nChoose an action below.",
+  registerMenu: "➕ Create account",
+  about: "ℹ️ About",
+  aboutText:
+    "MOVARO · About\n\nA platform for managing equipment rentals.\nUse one account on the website and in Telegram.",
+  back: "⬅️ Back",
   register: "Register",
   signIn: "Sign in",
   accountExists: "You already have a MOVARO account. Continue signing in?",
@@ -75,7 +88,7 @@ const en: typeof ru = {
   accountUnavailable:
     "Sign-in is unavailable for this account. Contact support.",
   alreadyRegistered:
-    "Your account already exists. Sign in with Telegram on the website.",
+    "MOVARO · Account\n\n✅ Account active.\nOpen MOVARO and sign in with Telegram on the website.",
   website: "Open MOVARO",
   share: "Share your own phone number using the button below.",
   contact: "Share phone number",
