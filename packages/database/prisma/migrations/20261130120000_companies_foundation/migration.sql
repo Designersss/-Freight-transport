@@ -29,12 +29,4 @@ CREATE TABLE company_regions (
 
 CREATE INDEX company_regions_region_idx ON company_regions(region_id, company_id);
 
--- Preserve existing names and identities, including deactivated owners.
--- No regions can be inferred from a company name.
-LOCK TABLE user_profiles IN SHARE ROW EXCLUSIVE MODE;
-INSERT INTO companies (id, owner_user_id, name)
-SELECT gen_random_uuid(), user_id, company_name
-FROM user_profiles
-WHERE role = 'COMPANY_OWNER';
-
 COMMIT;

@@ -62,8 +62,12 @@ describe("Company database foundation", () => {
     const second = await createProfile("COMPANY_OWNER");
     const driver = await createProfile("DRIVER");
     const results = await Promise.allSettled([
-      client.company.create({ data: { ownerUserId: first, name: "Test Company" } }),
-      client.company.create({ data: { ownerUserId: first, name: "Test Company" } }),
+      client.company.create({
+        data: { ownerUserId: first, name: "Test Company" },
+      }),
+      client.company.create({
+        data: { ownerUserId: first, name: "Test Company" },
+      }),
     ]);
     expect(results.map((result) => result.status).sort()).toEqual([
       "fulfilled",
@@ -77,7 +81,6 @@ describe("Company database foundation", () => {
       name: "Test Company",
       status: "ACTIVE",
       regions: [],
-      requiresSetup: true,
     });
     expect(owned?.id).not.toBe(other.id);
     expect((await readOwnedCompany(client, second))?.id).toBe(other.id);
@@ -119,18 +122,19 @@ describe("Company database foundation", () => {
     expect(await readOwnedCompany(client, ownerUserId)).toMatchObject({
       id: company.id,
       status: "ACTIVE",
-      requiresSetup: false,
     });
     await client.company.update({
       where: { id: company.id },
       data: { status: "BLOCKED" },
     });
-    await client.region.updateMany({ where: { source }, data: { active: false } });
+    await client.region.updateMany({
+      where: { source },
+      data: { active: false },
+    });
     const blocked = await readOwnedCompany(client, ownerUserId);
     expect(blocked).toMatchObject({
       id: company.id,
       status: "BLOCKED",
-      requiresSetup: true,
     });
     expect(blocked?.regions).toHaveLength(2);
     await expect(

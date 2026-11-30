@@ -32,8 +32,5 @@ export async function readOwnedCompany(
     name: company.name,
     status: company.status,
     regions,
-    requiresSetup: !regions.some(
-      (region) => region.active && region.countryCode === "RU",
-    ),
   };
 }
