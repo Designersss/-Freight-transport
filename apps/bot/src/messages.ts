@@ -77,8 +77,7 @@ const ru = {
   complete: "Создать аккаунт",
   cancel: "Отменить регистрацию",
   cancelled: "Регистрация отменена.",
-  created:
-    "✅ Аккаунт создан. Можно продолжить работу в Telegram.",
+  created: "✅ Аккаунт создан. Можно продолжить работу в Telegram.",
   conflict: "Не удалось создать аккаунт. Проверьте данные или войдите на сайт.",
   usernameTaken: "Username занят. Выберите другой.",
   invalid: "Данные не приняты. Проверьте формат и повторите.",
@@ -170,8 +169,7 @@ const en: typeof ru = {
   complete: "Create account",
   cancel: "Cancel registration",
   cancelled: "Registration cancelled.",
-  created:
-    "✅ Account created. You can continue in Telegram.",
+  created: "✅ Account created. You can continue in Telegram.",
   conflict:
     "Could not create the account. Check your details or sign in on the website.",
   usernameTaken: "Username is taken. Choose another.",
