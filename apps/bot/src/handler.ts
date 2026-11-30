@@ -41,7 +41,12 @@ type Field =
 type Choice = { label: string; run: () => Promise<void> };
 type PrivateMessage = NonNullable<ReturnType<typeof privateMessage>>;
 type Prompt =
-  | { kind: "buttons"; messageId: number; choices: Map<string, Choice> }
+  | {
+      kind: "buttons";
+      messageId: number;
+      banner: boolean;
+      choices: Map<string, Choice>;
+    }
   | { kind: "text"; messageId: number; run: (text: string) => Promise<void> }
   | {
       kind: "contact";
@@ -64,7 +69,7 @@ export function createBotHandler(
   const prompts = new Map<string, LivePrompt>();
   // Only a validated, single-use callback can supply an edit target.
   // pollTelegram awaits each update before dispatching the next.
-  const editTargets = new Map<string, number>();
+  const editTargets = new Map<string, { messageId: number; banner: boolean }>();
   const say = (actor: Actor, text: string) =>
     telegram.sendMessage(actor.chatId, text);
   const remember = (actor: Actor, prompt: Prompt) => {
@@ -85,6 +90,7 @@ export function createBotHandler(
     text: string,
     choices: Choice[],
     links: InlineMarkup["inline_keyboard"] = [],
+    branded = false,
   ) {
     const entries = choices.map((choice) => ({
       choice,
@@ -99,14 +105,22 @@ export function createBotHandler(
       ],
     };
     const target = editTargets.get(actor.userId);
+    const banner = (branded || target?.banner === true) && text.length <= 1024;
     const messageId =
-      target !== undefined &&
-      (await telegram.editScreen(actor.chatId, target, text, markup))
-        ? target
-        : await telegram.sendMessage(actor.chatId, text, markup);
+      target?.banner === banner &&
+      (await telegram.editScreen(
+        actor.chatId,
+        target.messageId,
+        text,
+        markup,
+        banner,
+      ))
+        ? target.messageId
+        : await telegram.sendMessage(actor.chatId, text, markup, banner);
     remember(actor, {
       kind: "buttons",
       messageId,
+      banner,
       choices: new Map(entries.map(({ key, choice }) => [key, choice])),
     });
   }
@@ -575,6 +589,7 @@ export function createBotHandler(
           },
         ],
       ],
+      true,
     );
   }
 
@@ -607,6 +622,7 @@ export function createBotHandler(
         { label: m.about, run: () => about(actor, locale) },
       ],
       [[{ text: m.website, url: config.AUTH_WEB_ORIGIN }]],
+      true,
     );
   }
 
@@ -786,7 +802,10 @@ export function createBotHandler(
       const choice = prompt.choices.get(callback.data ?? "");
       if (!choice) return;
       prompts.delete(actor.userId);
-      editTargets.set(actor.userId, prompt.messageId);
+      editTargets.set(actor.userId, {
+        messageId: prompt.messageId,
+        banner: prompt.banner,
+      });
       try {
         await choice.run();
       } finally {
