@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   type FleetCommand,
+  fleetCommandWrites,
   publicCabinet,
   publicProfile,
 } from "@freight/auth/contracts";
@@ -23,6 +24,9 @@ export async function readCabinetResource(
   path: string,
   command?: FleetCommand,
 ) {
+  if (command && (path !== "fleet" || fleetCommandWrites(command))) {
+    return new Response(null, { status: 400 });
+  }
   const incoming = await headers();
   const cookie = incoming.get("cookie");
   if (!cookie) return new Response(null, { status: 401 });
@@ -44,9 +48,7 @@ export async function readCabinetResource(
   return forwardAuth(
     new Request(`http://localhost/api/auth/${path}`, {
       headers: forwarded,
-      ...(command
-        ? { method: "POST", body: JSON.stringify(command) }
-        : {}),
+      ...(command ? { method: "POST", body: JSON.stringify(command) } : {}),
     }),
     path,
   );

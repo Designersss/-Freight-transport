@@ -567,7 +567,10 @@ body {
   flex-shrink: 0;
 }
 
-.movaro-workspace-nav-item:is([aria-current="page"], [aria-current="location"]) {
+.movaro-workspace-nav-item:is(
+  [aria-current="page"],
+  [aria-current="location"]
+) {
   background: var(--workspace-selected);
   color: var(--workspace-selected-foreground);
 }

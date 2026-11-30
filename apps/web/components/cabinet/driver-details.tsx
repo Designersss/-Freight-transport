@@ -51,9 +51,9 @@ export function DriverDetails({
           <AlertDescription>{t.companyBlockedHint}</AlertDescription>
         </Alert>
       )}
-      <Card>
+      <Card className="min-w-0">
         <CardHeader>
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             <span className="movaro-workspace-avatar" aria-hidden="true">
               {initials}
             </span>
@@ -74,7 +74,7 @@ export function DriverDetails({
             </Badge>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-w-0">
           <dl className="grid gap-3 sm:grid-cols-2">
             <div>
               <dt className="text-muted-foreground text-xs">{t.company}</dt>
@@ -97,11 +97,11 @@ export function DriverDetails({
           </dl>
         </CardContent>
       </Card>
-      <Card>
+      <Card className="min-w-0">
         <CardHeader>
           <h2 className="font-semibold">{t.driverEquipment}</h2>
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-w-0">
           {driver.equipment.length === 0 ? (
             <p className="text-muted-foreground">{t.driverEquipmentEmpty}</p>
           ) : (
@@ -141,11 +141,11 @@ export function DriverDetails({
           )}
         </CardContent>
       </Card>
-      <Card>
+      <Card className="min-w-0">
         <CardHeader>
           <h2 className="font-semibold">{t.driverRates}</h2>
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-w-0">
           {driver.rates.length === 0 ? (
             <p className="text-muted-foreground">{t.driverRatesEmpty}</p>
           ) : (
@@ -173,14 +173,14 @@ export function DriverDetails({
           )}
         </CardContent>
       </Card>
-      <Card>
+      <Card className="min-w-0">
         <CardHeader>
           <h2 className="font-semibold">{t.driverEligibility}</h2>
           <p className="text-muted-foreground text-xs">
             {t.driverEligibilityHint}
           </p>
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-w-0">
           {driver.eligibleCategories.length === 0 ? (
             <p className="text-muted-foreground">{t.driverEligibilityEmpty}</p>
           ) : (
