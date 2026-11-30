@@ -26,9 +26,7 @@ export default async function Page({
   if (access.kind === "anonymous") redirect("/login");
   const raw = (await searchParams).offset;
   const offset =
-    typeof raw === "string" && /^\d{1,5}$/.test(raw)
-      ? Number(raw)
-      : 0;
+    typeof raw === "string" && /^\d{1,5}$/.test(raw) ? Number(raw) : 0;
   let result: Awaited<ReturnType<typeof readCabinetResource>> | null = null;
   if (access.kind === "allowed" && access.profile.role === "COMPANY_OWNER") {
     try {

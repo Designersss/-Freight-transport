@@ -310,14 +310,18 @@ const ru = {
     driverInviteExpired: "Истекло",
     driverInviteRevoke: "Отозвать",
     driverInviteEmpty: "Приглашений пока нет",
-    driverInviteFailed: "Не удалось выполнить запрос. Проверьте актуальный список.",
+    driverInviteFailed:
+      "Не удалось выполнить запрос. Проверьте актуальный список.",
     driverInviteJoin: "Вступление в компанию",
-    driverInviteJoinHint: "Принимайте приглашение только от знакомой вам компании.",
+    driverInviteJoinHint:
+      "Принимайте приглашение только от знакомой вам компании.",
     driverInviteJoinAction: "Принять приглашение",
     driverInviteJoinDone: "Вы вступили в компанию.",
-    driverInviteJoinInvalid: "Приглашение недействительно или уже использовано.",
+    driverInviteJoinInvalid:
+      "Приглашение недействительно или уже использовано.",
     driverInviteJoinConflict: "Участие в этой компании уже существует.",
-    driverInviteGuest: "Войдите или зарегистрируйтесь как водитель, затем снова откройте исходную ссылку.",
+    driverInviteGuest:
+      "Войдите или зарегистрируйтесь как водитель, затем снова откройте исходную ссылку.",
     driverInviteRole: "Принять приглашение может только водитель.",
     driverInviteLogin: "Войти",
     driverInviteSignup: "Зарегистрироваться",
@@ -757,9 +761,11 @@ const en: typeof ru = {
     driverInviteJoinHint: "Only accept an invitation from a company you know.",
     driverInviteJoinAction: "Accept invitation",
     driverInviteJoinDone: "You have joined the company.",
-    driverInviteJoinInvalid: "The invitation is invalid or has already been used.",
+    driverInviteJoinInvalid:
+      "The invitation is invalid or has already been used.",
     driverInviteJoinConflict: "A membership in this company already exists.",
-    driverInviteGuest: "Sign in or register as a driver, then reopen the original link.",
+    driverInviteGuest:
+      "Sign in or register as a driver, then reopen the original link.",
     driverInviteRole: "Only drivers can accept invitations.",
     driverInviteLogin: "Sign in",
     driverInviteSignup: "Register",
@@ -768,7 +774,8 @@ const en: typeof ru = {
     driverRemoveTitle: "Remove driver from the company?",
     driverRemoveDescription:
       "Membership in your company and current assignments will end. Other companies and the driver's account will not be affected.",
-    driverRemoveFailed: "Could not remove the driver. Check the driver details.",
+    driverRemoveFailed:
+      "Could not remove the driver. Check the driver details.",
     driverRemoveDone: "Membership ended.",
     driverInfo: "Driver information",
     driverCardMissing: "Driver not found in your company.",

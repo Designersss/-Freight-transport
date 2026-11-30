@@ -1,7 +1,4 @@
-import {
-  type FleetCommand,
-  fleetCommandInput,
-} from "@freight/auth/contracts";
+import { type FleetCommand, fleetCommandInput } from "@freight/auth/contracts";
 
 export function requestFleet(command: FleetCommand) {
   return fetch("/api/auth/fleet", {

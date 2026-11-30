@@ -5,7 +5,13 @@ import {
   fleetInvitationJoinedOutput,
 } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
-import { Alert, AlertDescription, Button, Card, CardContent } from "@freight/ui";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Card,
+  CardContent,
+} from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { useRef, useState } from "react";
 import { requestFleet } from "../../lib/fleet-request";
