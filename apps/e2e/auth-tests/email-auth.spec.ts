@@ -198,10 +198,25 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(
     page.getByText("Водитель", { exact: true }).first(),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Свернуть меню" }).click();
+  const sidebar = page.locator("#workspace-sidebar");
+  const collapse = sidebar.getByRole("button", { name: "Свернуть меню" });
+  await expect(collapse).toHaveAttribute("aria-expanded", "true");
   await expect(
-    page.getByRole("button", { name: "Развернуть меню" }),
-  ).toBeVisible();
+    page.getByRole("banner").getByRole("button", { name: "Свернуть меню" }),
+  ).toHaveCount(0);
+  const gap = await sidebar.evaluate((element) => {
+    const nav = element.querySelector("nav");
+    const account = element.querySelector(".movaro-workspace-account");
+    if (!nav || !account) return null;
+    return (
+      account.getBoundingClientRect().top - nav.getBoundingClientRect().bottom
+    );
+  });
+  expect(gap).toBe(15);
+  await collapse.click();
+  await expect(
+    sidebar.getByRole("button", { name: "Развернуть меню" }),
+  ).toHaveAttribute("aria-expanded", "false");
   await page.reload();
   await expect(
     page.getByRole("button", { name: "Развернуть меню" }),

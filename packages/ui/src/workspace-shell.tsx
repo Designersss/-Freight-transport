@@ -198,18 +198,6 @@ export function WorkspaceShell({
             locale={locale}
             initialTheme={initialTheme}
             centeredBrand
-            leading={
-              <Button
-                aria-controls="workspace-sidebar"
-                aria-expanded={!collapsed}
-                aria-label={collapsed ? t.expand : t.collapse}
-                size="icon"
-                variant="ghost"
-                onClick={toggleSidebar}
-              >
-                <PanelLeft aria-hidden="true" />
-              </Button>
-            }
             {...(saveLocale ? { saveLocale } : {})}
           />
           <aside
@@ -217,6 +205,17 @@ export function WorkspaceShell({
             data-hints-dismissed={hintsDismissed}
             id="workspace-sidebar"
           >
+            <Button
+              aria-controls="workspace-sidebar"
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? t.expand : t.collapse}
+              className="movaro-workspace-toggle"
+              size="icon-sm"
+              variant="ghost"
+              onClick={toggleSidebar}
+            >
+              <PanelLeft aria-hidden="true" />
+            </Button>
             <nav
               aria-label={messages[locale].common.navigation}
               onPointerOver={() => setHintsDismissed(false)}

@@ -11,6 +11,7 @@ export async function checkWorkspaceMobile(
     await expect(
       page.getByRole("navigation", { name: "Мобильная навигация" }),
     ).toBeVisible();
+    await expect(page.locator("#workspace-sidebar")).toBeHidden();
     const account = page
       .getByRole("navigation", { name: "Мобильная навигация" })
       .getByRole("button", { name: "Меню аккаунта" });
