@@ -64,7 +64,6 @@ for (const variant of [
           lastName: "Driver",
           role: "DRIVER",
           birthDate: "1998-05-15",
-          companyName: null,
         },
       });
     });
@@ -263,7 +262,6 @@ test("username settings handle validation, conflicts and server cooldown", async
         lastName: "Driver",
         role: "DRIVER",
         birthDate: "1998-05-15",
-        companyName: null,
       },
     }),
   );
@@ -289,7 +287,6 @@ test("username settings handle validation, conflicts and server cooldown", async
             lastName: "Driver",
             birthDate: "1996-02-29",
             role: "DRIVER",
-            companyName: null,
           },
         });
   });
@@ -510,7 +507,6 @@ for (const variant of [
           lastName: "Driver",
           role: "DRIVER",
           birthDate: "1998-05-15",
-          companyName: null,
         },
       }),
     );

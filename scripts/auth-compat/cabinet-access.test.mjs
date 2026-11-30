@@ -70,9 +70,9 @@ test("public cabinets require a live completed profile of the exact role", async
     );
     if (role)
       await pool.query(
-        `INSERT INTO user_profiles (user_id, first_name, last_name, role, birth_date, company_name)
-         VALUES ($1, 'Test', 'User', $2, '1998-05-15', $3)`,
-        [id, role, role === "COMPANY_OWNER" ? "Test Equipment" : null],
+        `INSERT INTO user_profiles (user_id, first_name, last_name, role, birth_date)
+         VALUES ($1, 'Test', 'User', $2, '1998-05-15')`,
+        [id, role],
       );
     await pool.query(
       'INSERT INTO "account" (id, "userId", "providerId", "accountId", password) VALUES ($1, $2, $3, $4, $5)',

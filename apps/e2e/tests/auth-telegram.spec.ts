@@ -66,8 +66,6 @@ test("Telegram settings allow one permanent connection", async ({ page }) => {
         lastName: "Driver",
         role: "DRIVER",
         birthDate: "1998-05-15",
-        companyName: null,
-        regionIds: [],
       },
     }),
   );

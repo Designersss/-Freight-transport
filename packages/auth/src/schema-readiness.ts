@@ -45,6 +45,7 @@ export const authMigrations = [
   "20261130120000_companies_foundation",
   "20261130130000_company_registration_foundation",
   "20261130140000_registration_company_regions",
+  "20261130150000_remove_profile_company_name",
 ] as const;
 
 const columns = {
@@ -119,7 +120,6 @@ const columns = {
     "role",
     "status",
     "birth_date",
-    "company_name",
     "telegram_phone_number",
     "locale",
     "photo_key",
@@ -259,7 +259,6 @@ const constraints = [
   ["session", "session_telegram_account_fkey"],
   ["session", "session_telegram_bot_proof_consumed"],
   ["user_profiles", "user_profiles_birth_date_check"],
-  ["user_profiles", "user_profiles_company_name_check"],
   ["user_profiles", "user_profiles_telegram_phone_check"],
   ["telegram_bot_requests", "telegram_bot_requests_hash_check"],
   ["telegram_bot_requests", "telegram_bot_requests_return_hash_check"],
@@ -376,6 +375,11 @@ export async function checkAuthSchema(pool: Pool): Promise<void> {
              WHERE c.conrelid = to_regclass(format('%I', expected.item->>0))
                AND c.conname = expected.item->>1 AND c.convalidated
            )
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM pg_attribute a
+           WHERE a.attrelid = 'public.user_profiles'::regclass
+             AND a.attname = 'company_name' AND a.attnum > 0 AND NOT a.attisdropped
          )
          AND to_regprocedure('public.consume_registration_email_proof(text,text,text)') IS NOT NULL
          AND to_regprocedure('public.lock_active_company_regions(uuid[])') IS NOT NULL

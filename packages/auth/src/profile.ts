@@ -6,7 +6,7 @@ import type { AuthConfig } from "./config.js";
 import { profileSettingsInput, publicProfile } from "./contracts.js";
 import { readVerifiedSession } from "./verified-session.js";
 
-const columns = `first_name AS "firstName", last_name AS "lastName", role, status, company_name AS "companyName", to_char(birth_date::timestamp, 'YYYY-MM-DD') AS "birthDate"`;
+const columns = `first_name AS "firstName", last_name AS "lastName", role, status, to_char(birth_date::timestamp, 'YYYY-MM-DD') AS "birthDate"`;
 
 export async function handleProfile(
   request: Request,

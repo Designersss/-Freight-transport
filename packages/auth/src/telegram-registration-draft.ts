@@ -549,16 +549,15 @@ export async function completeTelegramRegistrationDraft(
     );
     await client.query(
       `INSERT INTO user_profiles (
-         user_id, first_name, last_name, role, birth_date, company_name,
+         user_id, first_name, last_name, role, birth_date,
          telegram_phone_number, locale
-       ) VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8)`,
+       ) VALUES ($1, $2, $3, $4, $5::date, $6, $7)`,
       [
         userId,
         profile.firstName,
         profile.lastName,
         profile.role,
         profile.birthDate,
-        profile.companyName ?? null,
         row.phone_number,
         language.data,
       ],

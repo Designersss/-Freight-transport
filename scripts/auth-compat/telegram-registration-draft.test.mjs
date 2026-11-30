@@ -281,7 +281,7 @@ test("Both registration channels finalize one account or roll back the draft", a
       );
       assert.equal(await readTelegramRegistrationDraft(pool, id, access), null);
       const rows = await pool.query(
-        `SELECT u.username, u."emailVerified", p.role, p.company_name,
+        `SELECT u.username, u."emailVerified", p.role,
            p.telegram_phone_number, p.locale,
            (SELECT count(*)::int FROM "session" s WHERE s."userId" = u.id) AS sessions
          FROM "account" a JOIN "user" u ON u.id = a."userId"
@@ -294,7 +294,6 @@ test("Both registration channels finalize one account or roll back the draft", a
           username,
           emailVerified: false,
           role: "COMPANY_OWNER",
-          company_name: "Synthetic Company",
           telegram_phone_number: "+12025550123",
           locale: channel === "web" ? "en" : "ru",
           sessions: 0,

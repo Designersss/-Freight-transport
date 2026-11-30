@@ -105,7 +105,6 @@ export const publicProfile = z.object({
   lastName: profileName,
   role: publicRole,
   birthDate: birthDateInput,
-  companyName: profileName.nullable(),
 });
 
 export const usernameInput = z

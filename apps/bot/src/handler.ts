@@ -254,12 +254,10 @@ export function createBotHandler(
     }
 
     const choices: Choice[] = visible
-      .slice(
-        currentPage * regionsPerPage,
-        (currentPage + 1) * regionsPerPage,
-      )
+      .slice(currentPage * regionsPerPage, (currentPage + 1) * regionsPerPage)
       .filter(
-        (region) => !unavailable && (selected.has(region.id) || selected.size < 200),
+        (region) =>
+          !unavailable && (selected.has(region.id) || selected.size < 200),
       )
       .map((region) => ({
         label: selected.has(region.id) ? `✓ ${region.name}` : region.name,
@@ -468,7 +466,12 @@ export function createBotHandler(
         run: () => fieldPrompt(actor, draft, field),
       })),
       ...(draft.role === "COMPANY_OWNER"
-        ? [{ label: m.editRegions, run: () => regionPrompt(actor, draft, regions) }]
+        ? [
+            {
+              label: m.editRegions,
+              run: () => regionPrompt(actor, draft, regions),
+            },
+          ]
         : []),
       { label: m.editRole, run: () => rolePrompt(actor, draft) },
       { label: m.cancel, run: () => cancel(actor, draft) },

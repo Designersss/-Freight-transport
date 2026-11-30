@@ -16,7 +16,7 @@ import {
 function formValues(profile: Profile): ProfileValues {
   return {
     ...profile,
-    companyName: profile.companyName ?? "",
+    companyName: "",
     regionIds: [],
     birthDate: profile.birthDate,
   };
