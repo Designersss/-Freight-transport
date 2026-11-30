@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import { lockSettingsAccount, type SettingsAccess } from "./account-settings-access.js";
 import { eligibleAccount } from "./active-account.js";
 import type { EmailAuth } from "./auth.js";
 import type { AuthConfig } from "./config.js";
@@ -32,10 +33,9 @@ async function readSettings(
   return result.rows[0] ?? null;
 }
 
-async function changeUsername(
+export async function changeUsername(
   pool: Pool,
-  userId: string,
-  sessionId: string,
+  access: SettingsAccess,
   username: string,
   headers: Headers,
 ): Promise<Response> {
@@ -44,20 +44,23 @@ async function changeUsername(
     await client.query("BEGIN");
     // Serialize changes to one account and recheck session/profile eligibility
     // under the same locks, before consulting the database clock.
-    const locked = await client.query(
-      `SELECT u.id ${eligibleAccount} FOR UPDATE OF u, p, s`,
-      [userId, sessionId],
-    );
-    const current = locked.rowCount
-      ? await readSettings(client, userId, sessionId)
-      : null;
-    if (!current) {
+    const userId = await lockSettingsAccount(client, access);
+    if (!userId) {
       await client.query("ROLLBACK");
       return Response.json(
         { code: "AUTH_REQUEST_FAILED" },
         { status: 403, headers },
       );
     }
+    const selected = await client.query<UsernameRow>(
+      `SELECT username,
+         CASE WHEN username_changed_at + interval '168 hours' > clock_timestamp()
+         THEN username_changed_at + interval '168 hours' END AS "nextChangeAt"
+       FROM "user" WHERE id = $1`,
+      [userId],
+    );
+    const current = selected.rows[0];
+    if (!current) throw new Error("Username owner unavailable");
     if (current.username === username) {
       const unchanged = toSettings(current);
       await client.query("COMMIT");
@@ -156,8 +159,7 @@ export async function handleUsernameSettings(
     if (!input.success) return fail(400, "INVALID_REQUEST");
     return await changeUsername(
       pool,
-      session.user.id,
-      session.session.id,
+      { userId: session.user.id, sessionId: session.session.id },
       input.data.username,
       headers,
     );

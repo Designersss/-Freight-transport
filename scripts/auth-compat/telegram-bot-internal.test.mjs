@@ -609,12 +609,45 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       ).result,
       null,
     );
+    const change = {
+      action: "profile-update",
+      actor,
+      input: { firstName: "Updated" },
+    };
+    assert.deepEqual((await send(change)).result, {
+      firstName: "Updated",
+      lastName: "Driver",
+      role: "DRIVER",
+      birthDate: "1990-01-01",
+    });
+    const display = await pool.query(
+      'SELECT name FROM "user" WHERE username = $1',
+      [username],
+    );
+    assert.equal(display.rows[0].name, "Updated Driver");
+    assert.deepEqual(
+      await send({ ...change, input: { role: "PLATFORM_ADMIN" } }, 400),
+      { code: "INVALID_REQUEST" },
+    );
+    const newUsername = `updated_${userId}`;
+    const rename = {
+      action: "username-change",
+      actor,
+      input: { username: newUsername },
+    };
+    assert.equal((await send(rename)).result.username, newUsername);
+    assert.equal(
+      (await send({ ...rename, input: { username } })).result.code,
+      "USERNAME_CHANGE_COOLDOWN",
+    );
     await pool.query(
       `UPDATE user_profiles SET status = 'DEACTIVATED'
        WHERE user_id = (SELECT id FROM "user" WHERE username = $1)`,
-      [username],
+      [newUsername],
     );
     assert.equal((await send(cabinet)).result, null);
+    assert.equal((await send(change)).result, null);
+    assert.equal((await send(rename)).result.code, "AUTH_REQUEST_FAILED");
   } finally {
     await pool.end();
   }

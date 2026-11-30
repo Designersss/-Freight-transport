@@ -150,7 +150,7 @@ export type TelegramBotAccountState = "unregistered" | "active" | "unavailable";
 
 // Only the trusted bot receives this classification for its own private actor.
 // An existing inactive, incomplete or administrative identity is not a new account.
-const activeBotAccount = `p.status = 'ACTIVE' AND p.role <> 'PLATFORM_ADMIN'
+export const activeBotAccount = `p.status = 'ACTIVE' AND p.role <> 'PLATFORM_ADMIN'
   AND u.username IS NOT NULL
   AND ((u."emailVerified" AND u.email NOT LIKE '%.invalid')
     OR (${telegramAccountCondition}))`;

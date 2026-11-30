@@ -3,10 +3,13 @@ import { z } from "zod";
 import {
   geographySearchInput,
   geographySearchOutput,
+  profileSettingsInput,
   telegramDraftMutationInput,
+  usernameChangeInput,
 } from "./contracts.js";
 import type { GeographyReader } from "./geography-reader.js";
 import { reserveTelegramActorRequest } from "./mail-rate-limit.js";
+import { updatePersonalData } from "./profile.js";
 import {
   changeTelegramBotIntent,
   claimTelegramBotRequest,
@@ -29,6 +32,7 @@ import {
   updateTelegramRegistrationDraft,
 } from "./telegram-registration-draft.js";
 import { suggestUsername } from "./username.js";
+import { changeUsername } from "./username-settings.js";
 
 const telegramId = z.string().regex(/^[1-9][0-9]{0,15}$/);
 const actor = z
@@ -60,6 +64,21 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
   }),
   z.strictObject({ action: z.literal("account-state"), actor }),
   z.strictObject({ action: z.literal("cabinet-read"), actor }),
+  z.strictObject({
+    action: z.literal("profile-update"),
+    actor,
+    input: profileSettingsInput.partial().refine(
+      (input) =>
+        input.firstName !== undefined ||
+        input.lastName !== undefined ||
+        input.birthDate !== undefined,
+    ),
+  }),
+  z.strictObject({
+    action: z.literal("username-change"),
+    actor,
+    input: usernameChangeInput,
+  }),
   z.strictObject({
     action: z.literal("change-intent"),
     ...request,
@@ -121,6 +140,17 @@ async function execute(
       return readTelegramBotAccountState(pool, command.actor);
     case "cabinet-read":
       return readTelegramBotCabinet(pool, command.actor);
+    case "profile-update":
+      return updatePersonalData(pool, { actor: command.actor }, command.input);
+    case "username-change": {
+      const result = await changeUsername(
+        pool,
+        { actor: command.actor },
+        command.input.username,
+        new Headers(),
+      );
+      return result.json();
+    }
     case "claim": {
       const claimed = await claimTelegramBotRequest(
         pool,

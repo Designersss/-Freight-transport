@@ -4,6 +4,7 @@ import {
   companyNameInput,
   geographySearchOutput,
   profileSettingsInput,
+  publicProfile,
   usernameInput,
 } from "@freight/auth/contracts";
 import { z } from "zod";
@@ -12,8 +13,8 @@ import type { BotInternalApi } from "./internal-api.js";
 import { messages, roleLabel } from "./messages.js";
 import {
   accountStateResult,
-  cabinetResult,
   type Claim,
+  cabinetResult,
   claimResult,
   completionResult,
   type Draft,
@@ -22,6 +23,7 @@ import {
   type Locale,
   proofResult,
   type Role,
+  usernameChangeResult,
   usernameResult,
 } from "./results.js";
 import {
@@ -139,13 +141,13 @@ export function createBotHandler(
     text: string,
     back: () => Promise<void>,
     run: (text: string) => Promise<void>,
+    locale: Locale = "ru",
+    title = messages[locale].registrationTitle,
   ) {
-    const m = messages.ru;
-    const navigation = await buttons(
-      actor,
-      `${m.registrationTitle}\n\n${text}`,
-      [{ label: m.back, run: back }],
-    );
+    const m = messages[locale];
+    const navigation = await buttons(actor, `${title}\n\n${text}`, [
+      { label: m.back, run: back },
+    ]);
     const messageId = await telegram.sendMessage(actor.chatId, text, {
       force_reply: true,
       selective: false,
@@ -669,10 +671,68 @@ export function createBotHandler(
   const readCabinet = (actor: Actor) =>
     api.send({ action: "cabinet-read", actor }, cabinetResult);
 
+  async function editAccount(
+    actor: Actor,
+    locale: Locale,
+    field: "firstName" | "lastName" | "birthDate" | "username",
+  ): Promise<void> {
+    const m = messages[locale];
+    if (!(await readCabinet(actor)))
+      return accountNotice(actor, locale, "unavailable");
+    await askText(
+      actor,
+      m[field],
+      () => cabinet(actor, locale, "settings"),
+      async (value) => {
+        const schema =
+          field === "username" ? usernameInput : profileSettingsInput.shape[field];
+        const parsed = schema.safeParse(value.trim());
+        if (!parsed.success) {
+          await say(actor, m.invalid);
+          await editAccount(actor, locale, field);
+          return;
+        }
+        if (field === "username") {
+          const result = await api.send(
+            {
+              action: "username-change",
+              actor,
+              input: { username: parsed.data },
+            },
+            usernameChangeResult,
+          );
+          if ("code" in result) {
+            if (result.code === "USERNAME_TAKEN") {
+              await say(actor, m.usernameTaken);
+              await editAccount(actor, locale, field);
+              return;
+            }
+            if (result.code === "USERNAME_CHANGE_COOLDOWN") {
+              await say(actor, m.usernameCooldown);
+              await cabinet(actor, locale, "settings");
+              return;
+            }
+            return accountNotice(actor, locale, "unavailable");
+          }
+        } else {
+          const result = await api.send(
+            { action: "profile-update", actor, input: { [field]: parsed.data } },
+            publicProfile.nullable(),
+          );
+          if (!result) return accountNotice(actor, locale, "unavailable");
+        }
+        await cabinet(actor, locale, "settings", m.settingsSaved);
+      },
+      locale,
+      m.settingsTitle,
+    );
+  }
+
   async function cabinet(
     actor: Actor,
     locale: Locale,
-    screen: "home" | "profile" | "company" = "home",
+    screen: "home" | "profile" | "company" | "settings" = "home",
+    notice?: string,
   ): Promise<void> {
     const account = await readCabinet(actor);
     if (!account) return accountNotice(actor, locale, "unavailable");
@@ -680,6 +740,34 @@ export function createBotHandler(
     const role = roleLabel(locale, account.role);
     const name = `${account.firstName} ${account.lastName}`;
     const back = { label: m.back, run: () => cabinet(actor, locale) };
+    if (screen === "settings") {
+      const fields = [
+        ["firstName", m.editFirstName],
+        ["lastName", m.editLastName],
+        ["birthDate", m.editBirthDate],
+        ["username", m.editUsername],
+      ] as const;
+      await buttons(
+        actor,
+        [m.settingsTitle, "", notice ?? m.settingsHint].join("\n"),
+        [
+          ...fields.map(([field, label]) => ({
+            label,
+            run: () => editAccount(actor, locale, field),
+          })),
+          back,
+        ],
+        [
+          [
+            {
+              text: m.accountSettings,
+              url: new URL("/account", config.AUTH_WEB_ORIGIN).href,
+            },
+          ],
+        ],
+      );
+      return;
+    }
     if (screen === "profile") {
       await buttons(
         actor,
@@ -705,11 +793,9 @@ export function createBotHandler(
     if (screen === "company" && account.role === "COMPANY_OWNER") {
       await buttons(
         actor,
-        [
-          m.companyTitle,
-          "",
-          account.companyName ?? m.companyUnavailable,
-        ].join("\n"),
+        [m.companyTitle, "", account.companyName ?? m.companyUnavailable].join(
+          "\n",
+        ),
         [back],
         [
           [
@@ -735,6 +821,7 @@ export function createBotHandler(
               },
             ]
           : []),
+        { label: m.settingsMenu, run: () => cabinet(actor, locale, "settings") },
         { label: m.about, run: () => about(actor, locale) },
       ],
       [

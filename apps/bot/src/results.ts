@@ -1,3 +1,4 @@
+import { publicUsernameSettings } from "@freight/auth/contracts";
 import { z } from "zod";
 
 export type Locale = "ru" | "en";
@@ -63,4 +64,15 @@ export const completionResult = z.enum([
   "denied",
   "username-taken",
   "identity-taken",
+]);
+
+export const usernameChangeResult = z.union([
+  publicUsernameSettings,
+  z.strictObject({
+    code: z.literal("USERNAME_CHANGE_COOLDOWN"),
+    nextChangeAt: z.iso.datetime(),
+  }),
+  z.strictObject({
+    code: z.enum(["USERNAME_TAKEN", "AUTH_REQUEST_FAILED"]),
+  }),
 ]);
