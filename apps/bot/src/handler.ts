@@ -4,13 +4,20 @@ import {
   companyNameInput,
   fleetDriverListOutput,
   fleetEquipmentListOutput,
+  fleetInvitationJoinedOutput,
   fleetMyCompaniesOutput,
   geographySearchOutput,
   profileSettingsInput,
   publicProfile,
   usernameInput,
 } from "@freight/auth/contracts";
-import type { TelegramFleetList } from "@freight/auth/telegram-bot-internal";
+import {
+  type TelegramFleetCard,
+  type TelegramFleetList,
+  telegramDriverCardOutput,
+  telegramEquipmentCardOutput,
+  telegramInvitationOutput,
+} from "@freight/auth/telegram-bot-internal";
 import { z } from "zod";
 import type { BotConfig } from "./config.js";
 import type { BotInternalApi } from "./internal-api.js";
@@ -750,10 +757,172 @@ export function createBotHandler(
     );
   }
 
+  const compact = (value: string, limit = 100) =>
+    Array.from(value.replace(/\s+/gu, " ")).slice(0, limit).join("");
+
+  async function fleetCard(
+    actor: Actor,
+    locale: Locale,
+    input: TelegramFleetCard,
+    back: () => Promise<void>,
+  ): Promise<void> {
+    const m = messages[locale];
+    const command = { action: "fleet-card" as const, actor, input };
+    const status = {
+      ACTIVE: m.equipmentActive,
+      MAINTENANCE: m.equipmentMaintenance,
+      ARCHIVED: m.equipmentArchived,
+    };
+    const category = (item: { nameRu: string; nameEn: string }) =>
+      compact(locale === "ru" ? item.nameRu : item.nameEn);
+    const lines: string[] = [];
+    let path: string;
+    if (input.action === "equipment-read") {
+      path = `/equipment/${input.equipmentId}`;
+      const result = await api.send(
+        command,
+        telegramEquipmentCardOutput.nullable(),
+      );
+      if (result) {
+        const item = result.equipment;
+        lines.push(
+          compact(`${item.brand} ${item.model}`),
+          `${m.fleetCategory}: ${category(item.category)}`,
+          `${m.fleetNumber}: ${compact(item.registrationNumber)}`,
+          status[item.status],
+          "",
+          m.fleetAssignedDrivers,
+          ...item.drivers.items.map(({ driver }) =>
+            compact(`${driver.firstName} ${driver.lastName}`),
+          ),
+        );
+        if (!item.drivers.items.length) lines.push(m.fleetEmpty);
+        if (item.drivers.hasMore) lines.push(m.fleetMore);
+        if (item.companyStatus === "BLOCKED") lines.push(m.companyUnavailable);
+      }
+    } else {
+      path =
+        input.action === "driver-read"
+          ? `/drivers/${encodeURIComponent(input.driverUserId)}`
+          : `/companies/${input.companyId}`;
+      const result = await api.send(command, telegramDriverCardOutput.nullable());
+      if (result) {
+        const card = result.driver;
+        lines.push(
+          compact(card.company.name),
+          compact(`${card.driver.firstName} ${card.driver.lastName}`),
+          card.driver.user.username ? `@${card.driver.user.username}` : "—",
+          card.endedAt ? m.fleetEnded : card.driver.status === "ACTIVE"
+            ? m.equipmentActive : m.accountUnavailable,
+          "",
+          m.fleetAssignedEquipment,
+          ...card.equipment.map((item) =>
+            compact(`${item.brand} ${item.model} · ${item.registrationNumber}`),
+          ),
+        );
+        if (!card.equipment.length) lines.push(m.fleetEmpty);
+        lines.push(
+          "",
+          m.fleetRates,
+          ...card.rates.map(({ category: item, hourlyRate }) =>
+            `${category(item)} · ${hourlyRate} ${m.fleetRateUnit}`,
+          ),
+        );
+        if (!card.rates.length) lines.push(m.fleetEmpty);
+        lines.push(
+          "",
+          m.fleetEligible,
+          ...card.eligibleCategories.map(category),
+        );
+        if (!card.eligibleCategories.length) lines.push(m.fleetEmpty);
+        if (result.truncated) lines.push(m.fleetMore);
+        if (card.company.status === "BLOCKED") lines.push(m.companyUnavailable);
+      }
+    }
+    await buttons(
+      actor,
+      [m.fleetDetails, "", ...(lines.length ? lines : [m.unavailable])].join("\n"),
+      [{ label: m.back, run: back }],
+      [[{ text: m.website, url: new URL(path, config.AUTH_WEB_ORIGIN).href }]],
+    );
+  }
+
+  async function createFleetInvitation(actor: Actor, locale: Locale) {
+    const m = messages[locale];
+    const back = () => fleetList(actor, locale, {
+      action: "driver-list", ended: false, offset: 0,
+    });
+    await buttons(actor, m.fleetInviteConfirm, [
+      {
+        label: m.fleetInviteCreate,
+        run: async () => {
+          const result = await api.send(
+            {
+              action: "fleet-invitation",
+              actor,
+              input: { action: "invitation-create" },
+            },
+            telegramInvitationOutput.nullable(),
+          );
+          await buttons(
+            actor,
+            result ? m.fleetInviteReady : m.unavailable,
+            [{ label: m.back, run: back }],
+            result
+              ? [[{ text: m.fleetInviteCopy, copy_text: { text: result.url } }]]
+              : [],
+          );
+        },
+      },
+      { label: m.back, run: back },
+    ]);
+  }
+
+  async function acceptFleetInvitation(actor: Actor, locale: Locale, token: string) {
+    const m = messages[locale];
+    const account = await readCabinet(actor);
+    if (!account || account.role !== "DRIVER") {
+      await buttons(actor, m.fleetInviteDriverOnly, [
+        { label: m.back, run: () => resume(actor, locale) },
+      ]);
+      return;
+    }
+    await buttons(actor, m.fleetInviteAcceptHint, [
+      {
+        label: m.fleetInviteAccept,
+        run: async () => {
+          const result = await api.send(
+            {
+              action: "fleet-invitation",
+              actor,
+              input: { action: "invitation-accept", token },
+            },
+            fleetInvitationJoinedOutput.nullable(),
+          );
+          if (result) {
+            await say(actor, m.fleetInviteJoined);
+            await fleetCard(
+              actor,
+              locale,
+              { action: "my-company", companyId: result.companyId },
+              () => fleetList(actor, locale, { action: "my-companies", offset: 0 }),
+            );
+          } else {
+            await buttons(actor, m.fleetInviteFailed, [
+              { label: m.back, run: () => cabinet(actor, locale) },
+            ]);
+          }
+        },
+      },
+      { label: m.back, run: () => cabinet(actor, locale) },
+    ]);
+  }
+
   async function fleetList(
     actor: Actor,
     locale: Locale,
     input: TelegramFleetList,
+    subpage = 0,
   ): Promise<void> {
     const m = messages[locale];
     const section =
@@ -763,88 +932,93 @@ export function createBotHandler(
           ? { title: m.driversMenu, path: "/drivers" }
           : { title: m.companiesMenu, path: "/companies" };
     const back = { label: m.back, run: () => cabinet(actor, locale) };
+    const returnToList = () => fleetList(actor, locale, input, subpage);
     const command = { action: "fleet-list" as const, actor, input };
-    let rows: string[] = [];
+    let rows: Choice[] = [];
     let hasMore = false;
     let available = false;
+    let canInvite = false;
     if (input.action === "equipment-list") {
-      const result = await api.send(
-        command,
-        fleetEquipmentListOutput.nullable(),
-      );
+      const result = await api.send(command, fleetEquipmentListOutput.nullable());
       if (result) {
         available = true;
         hasMore = result.hasMore;
-        const status = {
-          ACTIVE: m.equipmentActive,
-          MAINTENANCE: m.equipmentMaintenance,
-          ARCHIVED: m.equipmentArchived,
-        };
-        rows = result.items.map(
-          (item) =>
-            `${item.brand} ${item.model} · ${item.registrationNumber} · ${status[item.status]}`,
-        );
+        rows = result.items.map((item) => ({
+          label: compact(`${item.brand} ${item.model} · ${item.registrationNumber}`, 60),
+          run: () => fleetCard(actor, locale, {
+            action: "equipment-read", equipmentId: item.id, offset: 0,
+          }, returnToList),
+        }));
       }
     } else if (input.action === "driver-list") {
       const result = await api.send(command, fleetDriverListOutput.nullable());
       if (result) {
         available = true;
         hasMore = result.hasMore;
-        rows = result.items.map(
-          ({ driver }) =>
-            `${driver.firstName} ${driver.lastName}${
-              driver.user.username ? ` · @${driver.user.username}` : ""
-            }`,
-        );
+        canInvite = result.companyStatus === "ACTIVE";
+        rows = result.items.map(({ driver, driverUserId }) => ({
+          label: compact(`${driver.firstName} ${driver.lastName}`, 60),
+          run: () => fleetCard(actor, locale, {
+            action: "driver-read", driverUserId,
+          }, returnToList),
+        }));
       }
     } else {
       const result = await api.send(command, fleetMyCompaniesOutput.nullable());
       if (result) {
         available = true;
         hasMore = result.hasMore;
-        rows = result.items.map(({ company }) => company.name);
+        rows = result.items.map(({ company }) => ({
+          label: compact(company.name, 60),
+          run: () => fleetCard(actor, locale, {
+            action: "my-company", companyId: company.id,
+          }, returnToList),
+        }));
       }
     }
-    const choices: Choice[] = [];
-    if (available && input.offset > 0) {
+    const size = 10;
+    const choices = rows.slice(subpage * size, (subpage + 1) * size);
+    if (available && (subpage > 0 || input.offset > 0)) {
       choices.push({
         label: m.previousRegions,
-        run: () =>
-          fleetList(actor, locale, { ...input, offset: input.offset - 50 }),
+        run: () => subpage > 0
+          ? fleetList(actor, locale, input, subpage - 1)
+          : fleetList(actor, locale, { ...input, offset: input.offset - 50 }, 4),
       });
     }
-    if (available && hasMore && input.offset < 10000) {
+    if (available && (rows.length > (subpage + 1) * size || (hasMore && input.offset < 10000))) {
       choices.push({
         label: m.nextRegions,
-        run: () =>
-          fleetList(actor, locale, { ...input, offset: input.offset + 50 }),
+        run: () => rows.length > (subpage + 1) * size
+          ? fleetList(actor, locale, input, subpage + 1)
+          : fleetList(actor, locale, { ...input, offset: input.offset + 50 }),
       });
     }
+    if (available && input.action === "equipment-list") {
+      choices.push({
+        label: input.archived ? m.fleetCurrent : m.fleetArchive,
+        run: () => fleetList(actor, locale, { ...input, offset: 0, archived: !input.archived }),
+      });
+    }
+    if (available && input.action === "driver-list") {
+      choices.push({
+        label: input.ended ? m.fleetCurrent : m.fleetArchive,
+        run: () => fleetList(actor, locale, { ...input, offset: 0, ended: !input.ended }),
+      });
+    }
+    if (canInvite) {
+      choices.push({ label: m.fleetInviteCreate, run: () => createFleetInvitation(actor, locale) });
+    }
     choices.push(back);
-    const compact = rows.map(
-      (row) =>
-        `• ${Array.from(row.replace(/\s+/gu, " ")).slice(0, 60).join("")}`,
-    );
     await buttons(
       actor,
       [
         `MOVARO · ${section.title}`,
         "",
-        ...(!available
-          ? [m.companyUnavailable]
-          : compact.length > 0
-            ? compact
-            : [m.fleetEmpty]),
+        !available ? m.companyUnavailable : rows.length ? m.fleetChoose : m.fleetEmpty,
       ].join("\n"),
       choices,
-      [
-        [
-          {
-            text: m.website,
-            url: new URL(section.path, config.AUTH_WEB_ORIGIN).href,
-          },
-        ],
-      ],
+      [[{ text: m.website, url: new URL(section.path, config.AUTH_WEB_ORIGIN).href }]],
     );
   }
 
@@ -1259,7 +1433,7 @@ export function createBotHandler(
     if (message.date * 1000 < Date.now() - ttl) return;
     const locale: Locale = "ru";
     const text = message.text;
-    const start = /^\/start(?: ([A-Za-z0-9_-]{43}))?$/.exec(text ?? "");
+    const start = /^\/start(?: ((?:invite_)?[A-Za-z0-9_-]{43}))?$/.exec(text ?? "");
     if (
       start ||
       text === "/register" ||
@@ -1291,7 +1465,9 @@ export function createBotHandler(
         if (draft?.channel === "bot") await cancel(actor, draft);
         else await say(actor, messages[locale].unavailable);
       } else if (text === "/register") await register(actor, locale);
-      else if (start?.[1]) await claimRequest(incoming, start[1], locale);
+      else if (start?.[1]?.startsWith("invite_")) {
+        await acceptFleetInvitation(actor, locale, start[1].slice(7));
+      } else if (start?.[1]) await claimRequest(incoming, start[1], locale);
       else await resume(actor, locale);
       return;
     }

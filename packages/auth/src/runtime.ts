@@ -91,6 +91,7 @@ export function createAuthHttpRuntime(
         config.AUTH_SECRET,
         geography,
         fleet,
+        config.AUTH_TELEGRAM_BOT_USERNAME,
       ),
     async handle(request) {
       const url = new URL(request.url);

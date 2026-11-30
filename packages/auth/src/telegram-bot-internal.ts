@@ -12,8 +12,13 @@ import {
   type FleetActor,
   type FleetDirectory,
   fleetCommandAllowed,
+  fleetCommandWrites,
   fleetDriverListOutput,
+  fleetDriverReadOutput,
   fleetEquipmentListOutput,
+  fleetEquipmentReadOutput,
+  fleetInvitationCreatedOutput,
+  fleetInvitationJoinedOutput,
   fleetMyCompaniesOutput,
 } from "./fleet-contracts.js";
 import type { GeographyReader } from "./geography-reader.js";
@@ -85,12 +90,46 @@ const fleetListInput = z.discriminatedUnion("action", [
 ]);
 export type TelegramFleetList = z.infer<typeof fleetListInput>;
 
+const fleetCardInput = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("equipment-read"),
+    equipmentId: z.uuid(),
+    offset: listOffset,
+  }),
+  z.strictObject({
+    action: z.literal("driver-read"),
+    driverUserId: z.string().min(1).max(128).refine((value) => !value.includes("\0")),
+  }),
+  z.strictObject({ action: z.literal("my-company"), companyId: z.uuid() }),
+]);
+export type TelegramFleetCard = z.infer<typeof fleetCardInput>;
+
+const fleetInvitationInput = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("invitation-create") }),
+  z.strictObject({
+    action: z.literal("invitation-accept"),
+    token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  }),
+]);
+type TelegramFleetInvitation = z.infer<typeof fleetInvitationInput>;
+
+export const telegramEquipmentCardOutput = fleetEquipmentReadOutput;
+export const telegramDriverCardOutput = fleetDriverReadOutput.extend({
+  truncated: z.boolean(),
+});
+export const telegramInvitationOutput = z.strictObject({
+  url: z.url(),
+  expiresAt: z.iso.datetime(),
+});
+
 export const telegramBotCommandInput = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("fleet-list"),
     actor,
     input: fleetListInput,
   }),
+  z.strictObject({ action: z.literal("fleet-card"), actor, input: fleetCardInput }),
+  z.strictObject({ action: z.literal("fleet-invitation"), actor, input: fleetInvitationInput }),
   z.strictObject({
     action: z.literal("claim"),
     actor,
@@ -181,34 +220,88 @@ async function readBotFleetPrincipal(
   return row && role.success ? { userId: row.userId, role: role.data } : null;
 }
 
-async function readBotFleetList(
+async function executeBotFleet(
   pool: Pool,
   actor: TelegramBotActor,
-  input: TelegramFleetList,
+  input: TelegramFleetList | TelegramFleetCard | TelegramFleetInvitation,
   secret: string,
   directory?: FleetDirectory,
+  botUsername?: string,
 ): Promise<unknown> {
   const principal = await readBotFleetPrincipal(pool, actor);
   if (!principal || !fleetCommandAllowed(principal, input)) return null;
   if (!directory) throw new Error("Fleet directory unavailable");
+  if (input.action === "invitation-create" && !botUsername) return null;
   const retry = await reserveCompanyRequest(
     pool,
     secret,
     principal.userId,
-    false,
+    fleetCommandWrites(input),
   );
   if (retry !== null) return null;
   const raw: unknown = JSON.parse(
     JSON.stringify(await directory.executeFleet(principal, input)),
   );
-  const schema =
-    input.action === "equipment-list"
-      ? fleetEquipmentListOutput
-      : input.action === "driver-list"
-        ? fleetDriverListOutput
-        : fleetMyCompaniesOutput;
-  const parsed = schema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
+  switch (input.action) {
+    case "equipment-read": {
+      const parsed = fleetEquipmentReadOutput.safeParse(raw);
+      if (!parsed.success) return null;
+      const drivers = parsed.data.equipment.drivers;
+      return {
+        ...parsed.data,
+        equipment: {
+          ...parsed.data.equipment,
+          drivers: {
+            items: drivers.items.slice(0, 5),
+            hasMore: drivers.hasMore || drivers.items.length > 5,
+          },
+        },
+      };
+    }
+    case "driver-read":
+    case "my-company": {
+      const parsed = fleetDriverReadOutput.safeParse(raw);
+      if (!parsed.success) return null;
+      const { equipment, rates, eligibleCategories } = parsed.data.driver;
+      return {
+        ...parsed.data,
+        truncated:
+          equipment.length > 5 ||
+          rates.length > 5 ||
+          eligibleCategories.length > 5,
+        driver: {
+          ...parsed.data.driver,
+          equipment: equipment.slice(0, 5),
+          rates: rates.slice(0, 5),
+          eligibleCategories: eligibleCategories.slice(0, 5),
+        },
+      };
+    }
+    case "invitation-create": {
+      const parsed = fleetInvitationCreatedOutput.safeParse(raw);
+      if (!parsed.success || !botUsername) return null;
+      const url = new URL(`https://t.me/${botUsername}`);
+      url.searchParams.set("start", `invite_${parsed.data.token}`);
+      return telegramInvitationOutput.parse({
+        url: url.href,
+        expiresAt: parsed.data.invitation.expiresAt,
+      });
+    }
+    case "invitation-accept": {
+      const parsed = fleetInvitationJoinedOutput.safeParse(raw);
+      return parsed.success ? parsed.data : null;
+    }
+    default: {
+      const schema =
+        input.action === "equipment-list"
+          ? fleetEquipmentListOutput
+          : input.action === "driver-list"
+            ? fleetDriverListOutput
+            : fleetMyCompaniesOutput;
+      const parsed = schema.safeParse(raw);
+      return parsed.success ? parsed.data : null;
+    }
+  }
 }
 
 // Only the authenticated internal transport may invoke these commands.
@@ -220,16 +313,20 @@ async function execute(
   secret: string,
   geography?: GeographyReader,
   fleet?: FleetDirectory,
+  botUsername?: string,
 ): Promise<unknown> {
   const access = { channel: "bot" as const, actor: command.actor };
   switch (command.action) {
     case "fleet-list":
-      return readBotFleetList(
+    case "fleet-card":
+    case "fleet-invitation":
+      return executeBotFleet(
         pool,
         command.actor,
         command.input,
         secret,
         fleet,
+        botUsername,
       );
     case "account-state":
       return readTelegramBotAccountState(pool, command.actor);
@@ -387,6 +484,7 @@ export async function handleTelegramBotCommand(
   rateLimitSecret: string,
   geography?: GeographyReader,
   fleet?: FleetDirectory,
+  botUsername?: string,
 ): Promise<Response> {
   const parsed = telegramBotCommandInput.safeParse(payload);
   if (!parsed.success) return json({ code: "INVALID_REQUEST" }, 400);
@@ -407,6 +505,7 @@ export async function handleTelegramBotCommand(
       rateLimitSecret,
       geography,
       fleet,
+      botUsername,
     );
     return json({ result }, 200);
   } catch {

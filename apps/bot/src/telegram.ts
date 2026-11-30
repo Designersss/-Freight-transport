@@ -92,7 +92,8 @@ function actorFor(userId: number) {
 
 type InlineButton =
   | { text: string; callback_data: string }
-  | { text: string; url: string };
+  | { text: string; url: string }
+  | { text: string; copy_text: { text: string } };
 export type InlineMarkup = { inline_keyboard: InlineButton[][] };
 export type ReplyMarkup =
   | InlineMarkup
