@@ -685,7 +685,9 @@ export function createBotHandler(
       () => cabinet(actor, locale, "settings"),
       async (value) => {
         const schema =
-          field === "username" ? usernameInput : profileSettingsInput.shape[field];
+          field === "username"
+            ? usernameInput
+            : profileSettingsInput.shape[field];
         const parsed = schema.safeParse(value.trim());
         if (!parsed.success) {
           await say(actor, m.invalid);
@@ -821,7 +823,10 @@ export function createBotHandler(
               },
             ]
           : []),
-        { label: m.settingsMenu, run: () => cabinet(actor, locale, "settings") },
+        {
+          label: m.settingsMenu,
+          run: () => cabinet(actor, locale, "settings"),
+        },
         { label: m.about, run: () => about(actor, locale) },
       ],
       [

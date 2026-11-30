@@ -1,9 +1,9 @@
 import type { PoolClient } from "pg";
 import { eligibleAccount } from "./active-account.js";
 import {
+  type TelegramBotActor,
   activeBotAccount,
   privateTelegramActor,
-  type TelegramBotActor,
 } from "./telegram-bot-requests.js";
 
 export type SettingsAccess =
@@ -26,7 +26,9 @@ export async function lockSettingsAccount(
            AND (${activeBotAccount})`
       : eligibleAccount;
   const params =
-    "actor" in access ? [access.actor.userId] : [access.userId, access.sessionId];
+    "actor" in access
+      ? [access.actor.userId]
+      : [access.userId, access.sessionId];
   const locked = await client.query(
     `SELECT u.id ${scope} FOR UPDATE OF u, p, ${bot ? "a" : "s"}`,
     params,

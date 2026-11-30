@@ -71,6 +71,18 @@ function fixture(
         };
         return schema.parse(current);
       }
+      if (command.action === "profile-update") {
+        return schema.parse(
+          role
+            ? {
+                role,
+                firstName: command.input.firstName ?? "Synthetic",
+                lastName: command.input.lastName ?? "User",
+                birthDate: command.input.birthDate ?? "1990-01-01",
+              }
+            : null,
+        );
+      }
       if (command.action === "cabinet-read") {
         return schema.parse(
           role
@@ -253,6 +265,60 @@ describe("Telegram private chat handler", () => {
       );
     },
   );
+
+  it("edits one profile field and returns to the settings menu", async () => {
+    const { handle, sent, commands, telegram } = fixture(
+      false,
+      undefined,
+      true,
+      "DRIVER",
+    );
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: "/start" },
+    });
+    let updateId = 2;
+    async function click(label: string) {
+      const screen = sent.at(-1);
+      const markup = screen?.markup;
+      if (!screen || !markup || !("inline_keyboard" in markup))
+        throw new Error("Expected menu");
+      const button = markup.inline_keyboard.flat().find((b) => b.text === label);
+      if (!button || !("callback_data" in button))
+        throw new Error("Expected callback");
+      await handle({
+        update_id: updateId++,
+        callback_query: {
+          id: "settings",
+          from: user,
+          message: { ...message(), message_id: screen.id },
+          data: button.callback_data,
+        },
+      });
+    }
+    await click("⚙️ Настройки");
+    await click("Имя");
+    const prompt = sent.at(-1);
+    if (!prompt) throw new Error("Expected input");
+    await handle({
+      update_id: updateId++,
+      message: {
+        ...message(),
+        text: "Updated",
+        reply_to_message: { message_id: prompt.id },
+      },
+    });
+    expect(commands.filter((c) => c.action === "profile-update")).toEqual([
+      { action: "profile-update", actor, input: { firstName: "Updated" } },
+    ]);
+    expect(telegram.editScreen).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.any(Number),
+      expect.stringContaining("Изменения сохранены"),
+      expect.anything(),
+      true,
+    );
+  });
 
   it("binds approval to the live actor and message, and returns a fragment", async () => {
     const { handle, commands, sent } = fixture();

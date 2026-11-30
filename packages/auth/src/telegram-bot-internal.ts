@@ -67,12 +67,14 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("profile-update"),
     actor,
-    input: profileSettingsInput.partial().refine(
-      (input) =>
-        input.firstName !== undefined ||
-        input.lastName !== undefined ||
-        input.birthDate !== undefined,
-    ),
+    input: profileSettingsInput
+      .partial()
+      .refine(
+        (input) =>
+          input.firstName !== undefined ||
+          input.lastName !== undefined ||
+          input.birthDate !== undefined,
+      ),
   }),
   z.strictObject({
     action: z.literal("username-change"),

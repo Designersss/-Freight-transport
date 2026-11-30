@@ -1,7 +1,10 @@
 import type { Pool } from "pg";
 import type { z } from "zod";
+import {
+  type SettingsAccess,
+  lockSettingsAccount,
+} from "./account-settings-access.js";
 import { eligibleAccount } from "./active-account.js";
-import { lockSettingsAccount, type SettingsAccess } from "./account-settings-access.js";
 import type { EmailAuth } from "./auth.js";
 import type { AuthConfig } from "./config.js";
 import { profileSettingsInput, publicProfile } from "./contracts.js";
@@ -56,7 +59,7 @@ export async function handleProfile(
 export async function updatePersonalData(
   pool: Pool,
   access: SettingsAccess,
-  input: Partial<z.infer<typeof profileSettingsInput>>,
+  input: { [K in keyof z.infer<typeof profileSettingsInput>]?: string | undefined },
 ) {
   const client = await pool.connect();
   try {
