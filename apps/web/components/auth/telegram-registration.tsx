@@ -65,7 +65,8 @@ function initialStep(draft: Draft): ProfileStep {
     !draft.firstName ||
     !draft.lastName ||
     !draft.birthDate ||
-    (draft.role === "COMPANY_OWNER" && !draft.companyName)
+    (draft.role === "COMPANY_OWNER" &&
+      (!draft.companyName || draft.regionIds.length === 0))
   )
     return "profile";
   return "username";
@@ -302,6 +303,7 @@ function TelegramDraftForm({
       lastName: draft.lastName ?? "",
       birthDate: draft.birthDate ?? "",
       companyName: draft.companyName ?? "",
+      regionIds: draft.regionIds,
     },
   });
   const names = useForm<{ username: string }>({
@@ -538,7 +540,12 @@ function TelegramDraftForm({
               act(() => saveProfile(values)),
             )}
           >
-            <ProfileFields form={profile} locale={locale} disabled={busy} />
+            <ProfileFields
+              form={profile}
+              locale={locale}
+              disabled={busy}
+              regionAccess={{ type: "telegram", draftId: draft.id }}
+            />
             <Button type="submit" size="lg" disabled={busy}>
               {t.continue}
             </Button>

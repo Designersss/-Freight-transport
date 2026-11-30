@@ -17,6 +17,7 @@ function formValues(profile: Profile): ProfileValues {
   return {
     ...profile,
     companyName: profile.companyName ?? "",
+    regionIds: [],
     birthDate: profile.birthDate,
   };
 }

@@ -36,6 +36,7 @@ export {
 export { FieldStatus } from "./components/field-status";
 export { Input } from "./components/input";
 export { Label } from "./components/label";
+export { MultiSelect } from "./components/multi-select";
 export { PasswordInput } from "./components/password-input";
 export {
   Popover,
