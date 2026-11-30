@@ -161,6 +161,10 @@ test("Region search requires the live owner draft in the bot channel", async () 
     return response.json();
   }
 
+  async function result(command) {
+    return (await send(command)).result;
+  }
+
   let draftId;
   try {
     const request = await startTelegramBotRequest(pool, browser, {
@@ -169,48 +173,42 @@ test("Region search requires the live owner draft in the bot channel", async () 
     });
     draftId = request.id;
     assert.ok(
-      (
-        await send({
-          action: "claim",
-          actor,
-          deepLink: request.deepLink,
-          names: { firstName: "Synthetic", lastName: "Owner" },
-        })
-      ).result,
+      await result({
+        action: "claim",
+        actor,
+        deepLink: request.deepLink,
+        names: { firstName: "Synthetic", lastName: "Owner" },
+      }),
     );
     assert.equal(
-      (
-        await send({
-          action: "contact",
-          actor,
-          requestId: draftId,
-          contact: {
-            userId,
-            phoneNumber: "+12025550123",
-            forwarded: false,
-          },
-        })
-      ).result,
-      true,
-    );
-    const proof = (
-        await send({
-        action: "approve",
+      await result({
+        action: "contact",
         actor,
         requestId: draftId,
-      })).result;
-      assert.equal(
-        await confirmTelegramBotApproval(pool, browser, draftId, proof),
-        true,
-      );
-      assert.equal(
-        (await send({
-          action: "draft-begin",
-          actor,
-          requestId: draftId,
-          channel: "bot",
-        })
-      ).result,
+        contact: {
+          userId,
+          phoneNumber: "+12025550123",
+          forwarded: false,
+        },
+      }),
+      true,
+    );
+    const proof = await result({
+      action: "approve",
+      actor,
+      requestId: draftId,
+    });
+    assert.equal(
+      await confirmTelegramBotApproval(pool, browser, draftId, proof),
+      true,
+    );
+    assert.equal(
+      await result({
+        action: "draft-begin",
+        actor,
+        requestId: draftId,
+        channel: "bot",
+      }),
       draftId,
     );
     const search = {
@@ -220,29 +218,26 @@ test("Region search requires the live owner draft in the bot channel", async () 
       query: "рязанская",
       offset: 0,
     };
-    assert.equal((await send(search)).result, null);
+    assert.equal(await result(search), null);
     assert.equal(
       (
-        await send({
+        await result({
           action: "draft-update",
           actor,
           draftId,
           mutation: { action: "edit", revision: 0, role: "COMPANY_OWNER" },
         })
-      ).result.revision,
+      ).revision,
       1,
     );
-    const page = (await send(search)).result;
+    const page = await result(search);
     const region = page.items.find((item) => item.name === "Рязанская область");
     assert.ok(region);
     assert.equal(region.countryCode, "RU");
     assert.deepEqual(Object.keys(region).sort(), ["countryCode", "id", "name"]);
     assert.equal(page.hasMore, false);
-    assert.equal((await send({ ...search, actor: other })).result, null);
-    assert.equal(
-      (await send({ ...search, offset: 200 })).result.items.length,
-      0,
-    );
+    assert.equal(await result({ ...search, actor: other }), null);
+    assert.equal((await result({ ...search, offset: 200 })).items.length, 0);
     for (const invalid of [
       { ...search, query: "x".repeat(101) },
       { ...search, offset: -1 },
@@ -254,33 +249,33 @@ test("Region search requires the live owner draft in the bot channel", async () 
     }
     assert.equal(
       (
-        await send({
+        await result({
           action: "draft-update",
           actor,
           draftId,
           mutation: { action: "switch", revision: 1, channel: "web" },
         })
-      ).result.channel,
+      ).channel,
       "web",
     );
-    assert.equal((await send(search)).result, null);
+    assert.equal(await result(search), null);
     assert.equal(
       (
-        await send({
+        await result({
           action: "draft-update",
           actor,
           draftId,
           mutation: { action: "switch", revision: 2, channel: "bot" },
         })
-      ).result.channel,
+      ).channel,
       "bot",
     );
-    assert.deepEqual((await send(search)).result, page);
+    assert.deepEqual(await result(search), page);
     await pool.query(
-      "UPDATE telegram_registration_drafts SET expires_at = clock_timestamp() - interval '1 second' WHERE id = $1",
+      "UPDATE telegram_registration_drafts SET created_at = clock_timestamp() - interval '1 hour', expires_at = clock_timestamp() - interval '1 second' WHERE id = $1",
       [draftId],
     );
-    assert.equal((await send(search)).result, null);
+    assert.equal(await result(search), null);
   } finally {
     try {
       if (draftId) {
