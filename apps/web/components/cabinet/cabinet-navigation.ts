@@ -14,7 +14,7 @@ const sections = {
     ["calendar", "calendar"],
     ["company", "company", "/company"],
     ["equipment", "equipment"],
-    ["drivers", "users"],
+    ["drivers", "users", "/drivers"],
     ["finances", "wallet"],
     ["analytics", "chart"],
   ],
