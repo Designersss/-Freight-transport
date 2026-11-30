@@ -3,13 +3,14 @@
 import { geographySearchOutput } from "@freight/auth/contracts";
 import { getAuthMessage, type Locale, messages } from "@freight/i18n";
 import { Field, FieldError, FieldLabel, MultiSelect } from "@freight/ui";
-import { useEffect, useState } from "react";
+import { type Ref, useEffect, useState } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 import type { ProfileValues } from "./profile-fields";
 
 export type RegionAccess =
   | { type: "email"; token: string }
-  | { type: "telegram"; draftId: string };
+  | { type: "telegram"; draftId: string }
+  | { type: "session" };
 
 type Region = { id: string; name: string };
 
@@ -40,16 +41,24 @@ async function fetchRegions(access: RegionAccess, signal: AbortSignal) {
   }
 }
 
-export function RegionField({
-  form,
+export function RegionPicker({
   locale,
   disabled,
   access,
+  value,
+  onChange,
+  onBlur,
+  inputRef,
+  error,
 }: {
-  form: UseFormReturn<ProfileValues>;
   locale: Locale;
   disabled: boolean;
   access: RegionAccess;
+  value: string[];
+  onChange: (value: string[]) => void;
+  onBlur: () => void;
+  inputRef: Ref<HTMLButtonElement>;
+  error: string | undefined;
 }) {
   const t = messages[locale].auth;
   const [result, setResult] = useState<{
@@ -59,7 +68,12 @@ export function RegionField({
   } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const type = access.type;
-  const credential = access.type === "email" ? access.token : access.draftId;
+  const credential =
+    access.type === "email"
+      ? access.token
+      : access.type === "telegram"
+        ? access.draftId
+        : "";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -67,7 +81,9 @@ export function RegionField({
     void fetchRegions(
       type === "email"
         ? { type, token: credential }
-        : { type, draftId: credential },
+        : type === "telegram"
+          ? { type, draftId: credential }
+          : { type },
       AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
     )
       .then((regions) => {
@@ -81,45 +97,69 @@ export function RegionField({
     return () => controller.abort();
   }, [type, credential, attempt]);
 
-  const error = form.formState.errors.regionIds?.message;
   return (
     <Field data-invalid={Boolean(error)}>
       <FieldLabel htmlFor="regionIds">{t.companyRegions}</FieldLabel>
-      <Controller
-        control={form.control}
-        name="regionIds"
-        render={({ field }) => (
-          <MultiSelect
-            id="regionIds"
-            label={t.companyRegions}
-            placeholder={t.regionsPlaceholder}
-            searchLabel={t.regionsSearch}
-            emptyLabel={t.regionsEmpty}
-            loadingLabel={t.regionsLoading}
-            errorLabel={t.regionsUnavailable}
-            retryLabel={t.retry}
-            clearUnavailableLabel={t.regionsClearUnavailable}
-            selectedLabel={t.regionsSelected}
-            items={result?.attempt === attempt ? result.items : null}
-            failed={result?.attempt === attempt && result.failed}
-            onRetry={() => setAttempt((value) => value + 1)}
-            value={field.value}
-            onChange={(value) => {
-              field.onChange(value);
-              form.clearErrors("regionIds");
-            }}
-            onBlur={field.onBlur}
-            inputRef={field.ref}
-            disabled={disabled}
-            invalid={Boolean(error)}
-            errorId="region-ids-error"
-            max={200}
-          />
-        )}
+      <MultiSelect
+        id="regionIds"
+        label={t.companyRegions}
+        placeholder={t.regionsPlaceholder}
+        searchLabel={t.regionsSearch}
+        emptyLabel={t.regionsEmpty}
+        loadingLabel={t.regionsLoading}
+        errorLabel={t.regionsUnavailable}
+        retryLabel={t.retry}
+        clearUnavailableLabel={t.regionsClearUnavailable}
+        selectedLabel={t.regionsSelected}
+        items={result?.attempt === attempt ? result.items : null}
+        failed={result?.attempt === attempt && result.failed}
+        onRetry={() => setAttempt((value) => value + 1)}
+        value={value}
+        onChange={onChange}
+        onBlur={onBlur}
+        inputRef={inputRef}
+        disabled={disabled}
+        invalid={Boolean(error)}
+        errorId="region-ids-error"
+        max={200}
       />
       <FieldError id="region-ids-error">
         {getAuthMessage(locale, error)}
       </FieldError>
     </Field>
+  );
+}
+
+export function RegionField({
+  form,
+  locale,
+  disabled,
+  access,
+}: {
+  form: UseFormReturn<ProfileValues>;
+  locale: Locale;
+  disabled: boolean;
+  access: RegionAccess;
+}) {
+  return (
+    <Controller
+      control={form.control}
+      name="regionIds"
+      render={({ field }) => (
+        <RegionPicker
+          locale={locale}
+          disabled={disabled}
+          access={access}
+          value={field.value}
+          onChange={(value) => {
+            field.onChange(value);
+            form.clearErrors("regionIds");
+          }}
+          onBlur={field.onBlur}
+          inputRef={field.ref}
+          error={form.formState.errors.regionIds?.message}
+        />
+      )}
+    />
   );
 }

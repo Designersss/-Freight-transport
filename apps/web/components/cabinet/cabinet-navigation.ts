@@ -1,17 +1,18 @@
 import type { publicProfile } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
-import type { WorkspaceIconName } from "@freight/ui";
+import type { WorkspaceIconName, WorkspaceSection } from "@freight/ui";
 import type { z } from "zod";
 
 type Profile = z.infer<typeof publicProfile>;
 type WorkspaceMessage = keyof (typeof messages)["ru"]["workspace"];
-type Item = readonly [WorkspaceMessage, WorkspaceIconName];
+type Item = readonly [WorkspaceMessage, WorkspaceIconName, string?];
 
 const sections = {
   COMPANY_OWNER: [
     ["exchange", "inbox"],
     ["requests", "requests"],
     ["calendar", "calendar"],
+    ["company", "company", "/company"],
     ["equipment", "equipment"],
     ["drivers", "users"],
     ["finances", "wallet"],
@@ -32,5 +33,10 @@ const sections = {
 
 export function cabinetSections(locale: Locale, role: Profile["role"]) {
   const t = messages[locale].workspace;
-  return sections[role].map(([key, icon]) => ({ label: t[key], icon }));
+  const items: readonly Item[] = sections[role];
+  return items.map(([key, icon, href]): WorkspaceSection => ({
+    label: t[key],
+    icon,
+    ...(href ? { href } : {}),
+  }));
 }

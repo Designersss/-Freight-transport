@@ -15,7 +15,7 @@ type CabinetAccess =
   | { kind: "allowed"; profile: Profile }
   | { kind: "anonymous" | "denied" | "unavailable" };
 
-async function read(path: string) {
+export async function readCabinetResource(path: string) {
   const incoming = await headers();
   const cookie = incoming.get("cookie");
   if (!cookie) return new Response(null, { status: 401 });
@@ -41,12 +41,14 @@ function failure(status: number): CabinetAccess {
 
 export async function readCabinetAccess(): Promise<CabinetAccess> {
   try {
-    const result = await read("profile");
+    const result = await readCabinetResource("profile");
     if (!result.ok) return failure(result.status);
     const raw: unknown = await result.json();
     if (raw === null) return { kind: "denied" };
     const profile = publicProfile.parse(raw);
-    const roleResponse = await read(cabinetApiPaths[profile.role].slice(1));
+    const roleResponse = await readCabinetResource(
+      cabinetApiPaths[profile.role].slice(1),
+    );
     if (!roleResponse.ok) return failure(roleResponse.status);
     const access = publicCabinet.parse(await roleResponse.json());
     if (access.role !== profile.role) return { kind: "denied" };

@@ -207,6 +207,13 @@ test("real signup, email ownership, login and session revocation", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Развернуть меню" }).click();
   await checkWorkspaceMobile(page);
+  expect((await page.request.get("/api/auth/company")).status()).toBe(403);
+  await page.goto("/company");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Раздел доступен только владельцу компании.",
+  );
+  await expect(page.getByLabel("Название компании")).toHaveCount(0);
+  await page.goto("/dashboard");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page).toHaveURL("/dashboard");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");

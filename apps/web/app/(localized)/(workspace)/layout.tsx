@@ -8,7 +8,10 @@ import { cabinetSections } from "../../../components/cabinet/cabinet-navigation"
 import { CabinetShell } from "../../../components/cabinet/cabinet-shell";
 import { WebHeader } from "../../../components/web-header";
 import { hasPublicSessionCookie } from "../../../lib/session-cookie";
-import { readWorkspaceAccess } from "../../../lib/workspace-access";
+import {
+  readWorkspaceAccess,
+  readWorkspaceCompany,
+} from "../../../lib/workspace-access";
 
 export default async function Layout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
@@ -31,6 +34,8 @@ export default async function Layout({ children }: { children: ReactNode }) {
 
   const { profile } = access;
   const roleLabel = messages[locale].auth.roles[profile.role];
+  const company =
+    profile.role === "COMPANY_OWNER" ? await readWorkspaceCompany() : null;
   const initials =
     `${Array.from(profile.firstName)[0] ?? ""}${Array.from(profile.lastName)[0] ?? ""}`.toUpperCase();
 
@@ -41,7 +46,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
       initialCollapsed={
         browserCookies.get(workspaceSidebarCookie)?.value === "collapsed"
       }
-      workspaceName={profile.companyName ?? roleLabel}
+      workspaceName={company?.kind === "allowed" ? company.company.name : roleLabel}
       userName={`${profile.firstName} ${profile.lastName}`}
       initials={initials}
       roleLabel={roleLabel}
