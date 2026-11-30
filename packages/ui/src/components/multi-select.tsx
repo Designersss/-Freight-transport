@@ -127,7 +127,10 @@ export function MultiSelect({
               )}
               <div className="max-h-56 overflow-y-auto">
                 {visible?.length === 0 && (
-                  <p role="status" className="p-2 text-xs text-muted-foreground">
+                  <p
+                    role="status"
+                    className="p-2 text-xs text-muted-foreground"
+                  >
                     {emptyLabel}
                   </p>
                 )}

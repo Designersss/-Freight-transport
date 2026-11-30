@@ -30,7 +30,17 @@ const message = () => ({
   from: user,
 });
 
+const regionIds = [
+  "00000000-0000-4000-8000-000000000001",
+  "00000000-0000-4000-8000-000000000002",
+];
+const testRegions = [
+  { id: regionIds[0], name: "Москва", countryCode: "RU" },
+  { id: regionIds[1], name: "Рязанская область", countryCode: "RU" },
+];
+
 function fixture(failApproval = false, draft?: Draft) {
+  let current = draft;
   const commands: TelegramBotCommand[] = [];
   const api: BotInternalApi = {
     async send(command, schema) {
@@ -38,24 +48,42 @@ function fixture(failApproval = false, draft?: Draft) {
       if (failApproval && command.action === "approve") {
         throw new Error("Synthetic internal failure");
       }
+      if (
+        command.action === "draft-update" &&
+        command.mutation.action === "edit" &&
+        command.mutation.regionIds !== undefined
+      ) {
+        if (!current || command.mutation.revision !== current.revision)
+          return schema.parse(null);
+        current = {
+          ...current,
+          revision: current.revision + 1,
+          regionIds: command.mutation.regionIds,
+        };
+        return schema.parse(current);
+      }
       const result =
-        command.action === "claim"
-          ? {
-              id: requestId,
-              intent: "login",
-              locale: "en",
-              displayCode: "123456",
-              expiresAt: new Date(Date.now() + 300000).toISOString(),
-              needsContact: false,
-              accountState: "active",
-            }
-          : command.action === "approve"
-            ? proof
-            : command.action === "draft-find"
-              ? (draft ?? null)
-              : command.action === "draft-cancel"
-                ? true
-                : null;
+        command.action === "draft-search-regions"
+          ? { items: testRegions, hasMore: false }
+          : command.action === "draft-complete"
+            ? "created"
+            : command.action === "claim"
+              ? {
+                  id: requestId,
+                  intent: "login",
+                  locale: "en",
+                  displayCode: "123456",
+                  expiresAt: new Date(Date.now() + 300000).toISOString(),
+                  needsContact: false,
+                  accountState: "active",
+                }
+              : command.action === "approve"
+                ? proof
+                : command.action === "draft-find"
+                  ? (current ?? null)
+                  : command.action === "draft-cancel"
+                    ? true
+                    : null;
       return schema.parse(result);
     },
   };
@@ -223,6 +251,96 @@ describe("Telegram private chat handler", () => {
       actor.chatId,
       "Регистрация отменена.",
     );
+  });
+
+  it("persists multiple company regions and rejects stale buttons", async () => {
+    const draft: Draft = {
+      id: requestId,
+      channel: "bot",
+      locale: "en",
+      revision: 3,
+      expiresAt: new Date(Date.now() + 300000).toISOString(),
+      firstName: "Synthetic",
+      lastName: "Owner",
+      role: "COMPANY_OWNER",
+      birthDate: "1990-01-01",
+      companyName: "Test Company",
+      regionIds: [],
+      username: "synthetic_owner",
+    };
+    const { handle, commands, sent, telegram } = fixture(false, draft);
+    let updateId = 1;
+    async function start() {
+      await handle({
+        update_id: updateId++,
+        message: { ...message(), text: "/start" },
+      });
+    }
+    function button(label: string) {
+      const prompt = sent.at(-1);
+      const markup = prompt?.markup;
+      if (!prompt || !markup || !("inline_keyboard" in markup))
+        throw new Error("Expected region keyboard");
+      const item = markup.inline_keyboard.flat().find((b) => b.text === label);
+      if (!item || !("callback_data" in item))
+        throw new Error("Expected region callback");
+      return {
+        id: "region-callback",
+        from: user,
+        message: { ...message(), message_id: prompt.id },
+        data: item.callback_data,
+      };
+    }
+    async function click(label: string) {
+      await handle({ update_id: updateId++, callback_query: button(label) });
+    }
+    await start();
+    expect(() => button("Продолжить")).toThrow();
+    const first = button("Москва");
+    await handle({ update_id: updateId++, callback_query: first });
+    await handle({ update_id: updateId++, callback_query: first });
+    expect(
+      commands.filter((command) => command.action === "draft-update"),
+    ).toHaveLength(1);
+    expect(button("✓ Москва")).toBeDefined();
+    await click("Поиск региона");
+    const search = sent.at(-1);
+    if (!search) throw new Error("Expected search prompt");
+    await handle({
+      update_id: updateId++,
+      message: {
+        ...message(),
+        text: "Рязан",
+        reply_to_message: { message_id: search.id },
+      },
+    });
+    await click("Рязанская область");
+    expect(commands.at(-1)).toMatchObject({
+      action: "draft-update",
+      mutation: { revision: 4, regionIds },
+    });
+    await click("Все регионы");
+    expect(button("✓ Москва")).toBeDefined();
+    expect(button("✓ Рязанская область")).toBeDefined();
+    await click("Продолжить");
+    expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.stringContaining("Регионы выполнения работ: 2"),
+      expect.anything(),
+    );
+    await start();
+    await click("Регионы выполнения работ");
+    await click("✓ Москва");
+    expect(commands.at(-1)).toMatchObject({
+      action: "draft-update",
+      mutation: { revision: 5, regionIds: [regionIds[1]] },
+    });
+    await click("Продолжить");
+    await click("Создать аккаунт");
+    expect(commands.at(-1)).toMatchObject({
+      action: "draft-complete",
+      revision: 6,
+    });
   });
 
   it("reports an uncertain failure without repeating the mutation", async () => {

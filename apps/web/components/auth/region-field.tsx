@@ -52,16 +52,18 @@ export function RegionField({
   access: RegionAccess;
 }) {
   const t = messages[locale].auth;
-  const [items, setItems] = useState<Region[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [result, setResult] = useState<{
+    attempt: number;
+    items: Region[] | null;
+    failed: boolean;
+  } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const type = access.type;
   const credential = access.type === "email" ? access.token : access.draftId;
 
   useEffect(() => {
     const controller = new AbortController();
-    setItems(null);
-    setFailed(false);
+    setResult(null);
     void fetchRegions(
       type === "email"
         ? { type, token: credential }
@@ -69,10 +71,12 @@ export function RegionField({
       AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
     )
       .then((regions) => {
-        if (!controller.signal.aborted) setItems(regions);
+        if (!controller.signal.aborted)
+          setResult({ attempt, items: regions, failed: false });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
+        if (!controller.signal.aborted)
+          setResult({ attempt, items: null, failed: true });
       });
     return () => controller.abort();
   }, [type, credential, attempt]);
@@ -96,8 +100,8 @@ export function RegionField({
             retryLabel={t.retry}
             clearUnavailableLabel={t.regionsClearUnavailable}
             selectedLabel={t.regionsSelected}
-            items={items}
-            failed={failed}
+            items={result?.attempt === attempt ? result.items : null}
+            failed={result?.attempt === attempt && result.failed}
             onRetry={() => setAttempt((value) => value + 1)}
             value={field.value}
             onChange={(value) => {

@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import {
   birthDateInput,
+  companyNameInput,
+  geographySearchOutput,
   profileSettingsInput,
   usernameInput,
 } from "@freight/auth/contracts";
@@ -50,6 +52,8 @@ type LivePrompt = Prompt & { expiresAt: number };
 const roles: Role[] = ["COMPANY_OWNER", "DISPATCHER", "DRIVER"];
 const ttl = 5 * 60_000;
 const maxPrompts = 1000;
+const regionsPerPage = 8;
+type Region = { id: string; name: string };
 
 export function createBotHandler(
   config: BotConfig,
@@ -151,7 +155,9 @@ export function createBotHandler(
           ? birthDateInput
           : field === "username"
             ? usernameInput
-            : profileSettingsInput.shape.firstName;
+            : field === "companyName"
+              ? companyNameInput
+              : profileSettingsInput.shape.firstName;
       const parsed = schema.safeParse(value.trim());
       if (!parsed.success) {
         await say(actor, messages[draft.locale].invalid);
@@ -182,6 +188,141 @@ export function createBotHandler(
           else await resume(actor, draft.locale);
         },
       })),
+    );
+  }
+
+  async function readRegions(actor: Actor, draft: Draft) {
+    const regions: Region[] = [];
+    let offset = 0;
+    for (;;) {
+      const result = await api.send(
+        {
+          action: "draft-search-regions",
+          actor,
+          draftId: draft.id,
+          query: "",
+          offset,
+        },
+        geographySearchOutput.nullable(),
+      );
+      if (!result) return null;
+      for (const item of result.items) {
+        if (!("countryCode" in item) || item.countryCode !== "RU")
+          throw new Error("Invalid region");
+        regions.push({ id: item.id, name: item.name });
+      }
+      if (!result.hasMore) return regions;
+      offset += result.items.length;
+      if (result.items.length === 0 || offset > 10000)
+        throw new Error("Invalid region page");
+    }
+  }
+
+  async function regionPrompt(
+    actor: Actor,
+    draft: Draft,
+    regions: Region[],
+    query = "",
+    page = 0,
+  ): Promise<void> {
+    const m = messages.ru;
+    const selected = new Set(draft.regionIds);
+    const available = new Set(regions.map((region) => region.id));
+    const unavailable = draft.regionIds.some((id) => !available.has(id));
+    const visible = regions.filter((region) =>
+      region.name.toLowerCase().includes(query.toLowerCase()),
+    );
+    const pages = Math.max(1, Math.ceil(visible.length / regionsPerPage));
+    const currentPage = Math.min(page, pages - 1);
+
+    async function save(regionIds: string[]) {
+      const updated = await api.send(
+        {
+          action: "draft-update",
+          actor,
+          draftId: draft.id,
+          mutation: { action: "edit", revision: draft.revision, regionIds },
+        },
+        draftResult,
+      );
+      if (updated) {
+        await regionPrompt(actor, updated, regions, query, currentPage);
+      } else {
+        await say(actor, m.invalid);
+        await resume(actor, "ru");
+      }
+    }
+
+    const choices: Choice[] = visible
+      .slice(
+        currentPage * regionsPerPage,
+        (currentPage + 1) * regionsPerPage,
+      )
+      .filter(
+        (region) => !unavailable && (selected.has(region.id) || selected.size < 200),
+      )
+      .map((region) => ({
+        label: selected.has(region.id) ? `✓ ${region.name}` : region.name,
+        run: () =>
+          save(
+            selected.has(region.id)
+              ? draft.regionIds.filter((id) => id !== region.id)
+              : [...draft.regionIds, region.id],
+          ),
+      }));
+    if (currentPage > 0) {
+      choices.push({
+        label: m.previousRegions,
+        run: () => regionPrompt(actor, draft, regions, query, currentPage - 1),
+      });
+    }
+    if (currentPage + 1 < pages) {
+      choices.push({
+        label: m.nextRegions,
+        run: () => regionPrompt(actor, draft, regions, query, currentPage + 1),
+      });
+    }
+    if (unavailable) {
+      choices.push({
+        label: m.clearUnavailableRegions,
+        run: () => save(draft.regionIds.filter((id) => available.has(id))),
+      });
+    }
+    choices.push({
+      label: m.searchRegions,
+      run: () =>
+        askText(actor, m.regionQuery, async (text) => {
+          const value = text.trim();
+          if (value.length > 100) {
+            await say(actor, m.invalid);
+            await regionPrompt(actor, draft, regions, query, currentPage);
+            return;
+          }
+          await regionPrompt(actor, draft, regions, value);
+        }),
+    });
+    if (query) {
+      choices.push({
+        label: m.allRegions,
+        run: () => regionPrompt(actor, draft, regions),
+      });
+    }
+    if (selected.size > 0 && !unavailable) {
+      choices.push({
+        label: m.confirmRegions,
+        run: () => resume(actor, "ru"),
+      });
+    }
+    await buttons(
+      actor,
+      [
+        m.regions,
+        `${m.selectedRegions} ${selected.size}`,
+        `${currentPage + 1}/${pages}`,
+        ...(unavailable ? [m.unavailableRegions] : []),
+        ...(visible.length === 0 ? [m.noRegions] : []),
+      ].join("\n"),
+      choices,
     );
   }
 
@@ -257,6 +398,22 @@ export function createBotHandler(
     if (!draft.birthDate) return fieldPrompt(actor, draft, "birthDate");
     if (draft.role === "COMPANY_OWNER" && !draft.companyName)
       return fieldPrompt(actor, draft, "companyName");
+    let regions: Region[] = [];
+    if (draft.role === "COMPANY_OWNER") {
+      const active = await readRegions(actor, draft);
+      if (!active) {
+        await say(actor, m.unavailable);
+        return;
+      }
+      regions = active;
+      const available = new Set(regions.map((region) => region.id));
+      if (
+        draft.regionIds.length === 0 ||
+        draft.regionIds.some((id) => !available.has(id))
+      ) {
+        return regionPrompt(actor, draft, regions);
+      }
+    }
     if (!draft.username) {
       const username = await api.send(
         { action: "draft-suggest-username", actor, draftId: draft.id },
@@ -293,6 +450,16 @@ export function createBotHandler(
       m.summary,
       ...fields.map(({ field, label }) => `${label}: ${draft[field] ?? ""}`),
       `${m.editRole}: ${roleLabel(draft.locale, draft.role)}`,
+      ...(draft.role === "COMPANY_OWNER"
+        ? [
+            `${m.editRegions}: ${draft.regionIds.length}`,
+            ...regions
+              .filter((region) => draft.regionIds.includes(region.id))
+              .slice(0, 5)
+              .map((region) => region.name),
+            ...(draft.regionIds.length > 5 ? ["…"] : []),
+          ]
+        : []),
     ].join("\n");
     await buttons(actor, summary, [
       { label: m.complete, run: () => complete(actor, draft) },
@@ -300,6 +467,9 @@ export function createBotHandler(
         label,
         run: () => fieldPrompt(actor, draft, field),
       })),
+      ...(draft.role === "COMPANY_OWNER"
+        ? [{ label: m.editRegions, run: () => regionPrompt(actor, draft, regions) }]
+        : []),
       { label: m.editRole, run: () => rolePrompt(actor, draft) },
       { label: m.cancel, run: () => cancel(actor, draft) },
     ]);
