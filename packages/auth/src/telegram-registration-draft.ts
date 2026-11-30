@@ -373,7 +373,15 @@ export async function updateTelegramRegistrationDraft(
     );
     return result.rows[0] ?? null;
   }
-  const { firstName, lastName, role, birthDate, companyName, regionIds, username } = change;
+  const {
+    firstName,
+    lastName,
+    role,
+    birthDate,
+    companyName,
+    regionIds,
+    username,
+  } = change;
   if (
     firstName === undefined &&
     lastName === undefined &&
@@ -580,10 +588,16 @@ export async function completeTelegramRegistrationDraft(
     await client.query("ROLLBACK");
     failed = false;
     if (
-      error instanceof Error && "code" in error && error.code === "23514" &&
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "23514" &&
       "constraint" in error &&
-      ["registration_company_regions_check", "registration_company_name_check"].includes(String(error.constraint))
-    ) return "invalid";
+      [
+        "registration_company_regions_check",
+        "registration_company_name_check",
+      ].includes(String(error.constraint))
+    )
+      return "invalid";
     const conflict = registrationConflict(error);
     if (conflict) return conflict;
     throw error;

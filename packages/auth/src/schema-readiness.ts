@@ -277,7 +277,10 @@ const constraints = [
     "telegram_registration_drafts_identity_check",
   ],
   ["telegram_registration_drafts", "telegram_registration_drafts_state_check"],
-  ["telegram_registration_drafts", "telegram_registration_drafts_regions_check"],
+  [
+    "telegram_registration_drafts",
+    "telegram_registration_drafts_regions_check",
+  ],
   ["company_regions", "company_regions_pkey"],
   [
     "telegram_registration_completions",

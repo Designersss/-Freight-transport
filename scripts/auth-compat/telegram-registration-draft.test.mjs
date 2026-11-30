@@ -145,7 +145,9 @@ test("Both registration channels finalize one account or roll back the draft", a
   assert.equal(target.pathname, "/freight_auth_compat");
   const pool = new pg.Pool({ connectionString: databaseUrl });
   try {
-    const { rows: regions } = await pool.query("SELECT id FROM regions WHERE country_code = 'RU' AND active ORDER BY id LIMIT 2");
+    const { rows: regions } = await pool.query(
+      "SELECT id FROM regions WHERE country_code = 'RU' AND active ORDER BY id LIMIT 2",
+    );
     const regionIds = regions.map((region) => region.id);
     assert.equal(regionIds.length, 2);
     for (const channel of ["web", "bot"]) {
@@ -226,8 +228,18 @@ test("Both registration channels finalize one account or roll back the draft", a
       });
       assert.equal(saved?.revision, 1);
       assert.deepEqual(saved?.regionIds, regionIds);
-      assert.deepEqual((await readTelegramRegistrationDraft(pool, id, inactive))?.regionIds, regionIds);
-      assert.equal(await updateTelegramRegistrationDraft(pool, id, access, { action: "edit", revision: 1, regionIds: [randomUUID()] }), null);
+      assert.deepEqual(
+        (await readTelegramRegistrationDraft(pool, id, inactive))?.regionIds,
+        regionIds,
+      );
+      assert.equal(
+        await updateTelegramRegistrationDraft(pool, id, access, {
+          action: "edit",
+          revision: 1,
+          regionIds: [randomUUID()],
+        }),
+        null,
+      );
       assert.equal(await finish(inactive, 1), "denied");
       assert.equal(await finish(access, 0), "denied");
       assert.equal(
@@ -295,7 +307,9 @@ test("Both registration channels finalize one account or roll back the draft", a
          WHERE u.username = $1 GROUP BY c.id`,
         [username],
       );
-      assert.deepEqual(company.rows, [{ name: "Synthetic Company", regions: [...regionIds].sort() }]);
+      assert.deepEqual(company.rows, [
+        { name: "Synthetic Company", regions: [...regionIds].sort() },
+      ]);
       assert.equal(await finish(access, 2), "denied");
       await pool.query(
         `UPDATE telegram_registration_completions SET

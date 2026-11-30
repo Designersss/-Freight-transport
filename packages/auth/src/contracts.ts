@@ -70,9 +70,10 @@ export const profileInput = z
     { path: ["companyName"] },
   )
   .refine(
-    (value) => value.role === "COMPANY_OWNER"
-      ? value.regionIds !== undefined
-      : value.regionIds === undefined,
+    (value) =>
+      value.role === "COMPANY_OWNER"
+        ? value.regionIds !== undefined
+        : value.regionIds === undefined,
     { path: ["regionIds"] },
   );
 
