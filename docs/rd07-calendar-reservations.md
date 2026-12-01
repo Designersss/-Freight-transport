@@ -321,3 +321,62 @@ Prisma, существующие lockOwnedCompany и RD-06 операции.
 UI, Telegram и новые HTTP endpoints ещё не изменены. Применённые
 миграции и VPS не изменялись. Полная конкурентная проверка назначения
 и автоматическая перестановка резервов относятся к RD-09/10.
+
+## RD-07.5 — API календаря
+
+Расширен существующий POST /api/v1/auth/fleet (Web bridge
+/api/auth/fleet); отдельного механизма авторизации нет.
+Внутренний Telegram transport поддерживает fleet-calendar с теми же
+командами, серверным actor, проверкой ролей и лимитом запросов.
+Пользовательские меню и формы Web/Telegram будут добавлены позже.
+
+- calendar-list: startAt/endAt UTC ISO с миллисекундами, offset,
+  scope.view equipment/drivers/mine; optional equipmentId или
+  driverUserId только в соответствующем scope. Диапазон до 62 суток,
+  Web до 50 событий на страницу, bot до 10. Упорядочение startAt/id.
+  Пересечение по полуоткрытым интервалам, releasedAt NULL.
+- equipment-availability и driver-availability: проверка одного
+  ресурса на период, ответ available/reason, owner-only.
+- unavailability-create: equipmentId, ISO timestamps с миллисекундами
+  и offset, timeZone, optional reason; ответ saved/id.
+- unavailability-release: equipmentId и id записи недоступности;
+  повтор уже выполненного снятия безопасен.
+
+Владелец получает события только своей техники, а для своих действующих
+участников — собственные брони и обезличенные занятые интервалы других
+компаний. Чужой booking ID, companyId/name, timezone, адрес и ставки
+не возвращаются. Заблокированная компания не получает чужие интервалы.
+Водитель видит только собственные брони всех компаний, включая название
+компании и timezone своих событий. Dispatcher denied до модуля заявок.
+Права перепроверяются в транзакционном snapshot, DTO строго ограничены,
+actor/company override запрещены. Не передаём запрос на подбор пар
+или ручное бронирование без реальной заявки. Существующие 400/403/404/409,
+429/503 и no-store сохраняются. Telegram использует текущую семантику
+null при отказе; без повторного вызова операции автоматически.
+
+Добавлены readWorkspaceCalendar и серверный Web read adapter.
+Расширены контрактные тесты, реальные HTTP fleet sessions и тесты
+внутреннего Telegram API с привязанным активным аккаунтом. Тесты
+пока не запускались. Quick Checks RD-07.4 46638813134: build/generation
+прошли, Lint FAIL в трёх файлах; точные изменения из лога внесены.
+
+OpenAPI exporter использует Zod DTO, поэтому сгенерированный OpenAPI
+и Orval client должны обновиться реальным pnpm api:generate.
+Локально Node 22 вместо 24, pnpm/Biome/Docker отсутствуют, GitHub DNS
+недоступен. Quick Checks разделён на исходные generate и drift check;
+при несовпадении сохраняется артефакт movaro-generated-api с публичными
+сгенерированными файлами. Проверка всё равно завершается failure;
+commit generated output вручную не имитируется. Артефакт нужно
+получить и проверить в следующем срезе перед продолжением UI.
+Full CI, тесты PostgreSQL, скриншоты и VPS ещё не подтверждены.
+
+Навыки: movaro-code-style, movaro-api, movaro-backend, movaro-security,
+movaro-database, movaro-testing, movaro-review; дополнительно изучены
+movaro-devops и movaro-integrations для изменений CI/Telegram.
+Источники: ref d0f80f4, действующие FleetDirectory/HTTP/bot transport,
+OpenAPI exporter, Orval drift check, Prisma 6 relation queries, Zod 4 API.
+
+- https://www.prisma.io/docs/orm/v6/prisma-client/queries/relation-queries
+- https://zod.dev/api
+
+Изменений в БД, новых зависимостей и развёртывания на VPS нет.
