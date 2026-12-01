@@ -155,11 +155,13 @@ export default async function Page({
                     prefetch={false}
                     aria-current={range.period === period ? "page" : undefined}
                   >
-                    {{
-                      day: t.calendarDay,
-                      week: t.calendarWeek,
-                      month: t.calendarMonth,
-                    }[period]}
+                    {
+                      {
+                        day: t.calendarDay,
+                        week: t.calendarWeek,
+                        month: t.calendarMonth,
+                      }[period]
+                    }
                   </Link>
                 </Button>
               ))}
@@ -189,7 +191,9 @@ export default async function Page({
                 new Date(range.lastDay),
               )}
             </h2>
-            <p className="text-muted-foreground text-xs">{t.calendarPeriodZone}</p>
+            <p className="text-muted-foreground text-xs">
+              {t.calendarPeriodZone}
+            </p>
           </div>
         </div>
         {access.kind !== "allowed" ? (
