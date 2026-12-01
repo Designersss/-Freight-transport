@@ -111,8 +111,13 @@ const fleetCardInput = z.discriminatedUnion("action", [
       .min(1)
       .max(128)
       .refine((value) => !value.includes("\0")),
+    offset: listOffset.optional(),
   }),
-  z.strictObject({ action: z.literal("my-company"), companyId: z.uuid() }),
+  z.strictObject({
+    action: z.literal("my-company"),
+    companyId: z.uuid(),
+    offset: listOffset.optional(),
+  }),
 ]);
 export type TelegramFleetCard = z.infer<typeof fleetCardInput>;
 
@@ -291,8 +296,14 @@ async function executeBotFleet(
     fleetCommandWrites(input),
   );
   if (retry !== null) return null;
+  const command =
+    input.action === "driver-read"
+      ? { action: input.action, driverUserId: input.driverUserId }
+      : input.action === "my-company"
+        ? { action: input.action, companyId: input.companyId }
+        : input;
   const raw: unknown = JSON.parse(
-    JSON.stringify(await directory.executeFleet(principal, input)),
+    JSON.stringify(await directory.executeFleet(principal, command)),
   );
   switch (input.action) {
     case "equipment-create":
@@ -326,17 +337,19 @@ async function executeBotFleet(
       const parsed = fleetDriverReadOutput.safeParse(raw);
       if (!parsed.success) return null;
       const { equipment, rates, eligibleCategories } = parsed.data.driver;
+      const offset = input.offset ?? 0;
+      const end = offset + 5;
       return {
         ...parsed.data,
         truncated:
-          equipment.length > 5 ||
-          rates.length > 5 ||
-          eligibleCategories.length > 5,
+          equipment.length > end ||
+          rates.length > end ||
+          eligibleCategories.length > end,
         driver: {
           ...parsed.data.driver,
-          equipment: equipment.slice(0, 5),
-          rates: rates.slice(0, 5),
-          eligibleCategories: eligibleCategories.slice(0, 5),
+          equipment: equipment.slice(offset, end),
+          rates: rates.slice(offset, end),
+          eligibleCategories: eligibleCategories.slice(offset, end),
         },
       };
     }
