@@ -171,7 +171,9 @@ export function CreateUnavailability({
       }}
     >
       <DialogTrigger asChild>
-        <Button className="h-auto min-h-9 whitespace-normal">{t.calendarCreate}</Button>
+        <Button className="h-auto min-h-9 whitespace-normal">
+          {t.calendarCreate}
+        </Button>
       </DialogTrigger>
       <DialogContent
         closeLabel={messages[locale].common.close}
@@ -313,7 +315,12 @@ export function ReleaseUnavailability({
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal">{t.calendarRelease}</Button>
+        <Button
+          variant="outline"
+          className="h-auto min-h-9 max-w-full whitespace-normal"
+        >
+          {t.calendarRelease}
+        </Button>
       </DialogTrigger>
       <DialogContent
         closeLabel={messages[locale].common.close}
