@@ -202,7 +202,17 @@ export async function captureFleetPreviews(
   await expect(main.getByLabel("Госномер")).toHaveValue("А 123 ВС 77");
   await captureWorkspace(owner, info, "rd06-equipment-edit");
   await owner.goto(`/equipment/${spareId}`);
-  await main.getByRole("button", { name: "Закрепить водителя" }).click();
+  const [driverResponse] = await Promise.all([
+    owner.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/auth/fleet" &&
+        response.request().method() === "POST" &&
+        response.request().postData()?.includes('"action":"driver-list"') ===
+          true,
+    ),
+    main.getByRole("button", { name: "Закрепить водителя" }).click(),
+  ]);
+  expect(driverResponse.status(), "Driver picker HTTP status").toBe(200);
   const equipmentAssignment = owner.getByRole("dialog", {
     name: "Закрепить водителя",
   });
