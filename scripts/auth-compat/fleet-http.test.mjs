@@ -360,7 +360,12 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.equal(personalEvents.items[0].kind, "MY_BOOKING");
     assert.equal(personalEvents.items[0].id, foreignBooking.rows[0].id);
     assert.equal(
-      (await fleet({ ...equipmentCalendar, endAt: "2031-01-01T00:00:00.000Z" }, owner)).status,
+      (
+        await fleet(
+          { ...equipmentCalendar, endAt: "2031-01-01T00:00:00.000Z" },
+          owner,
+        )
+      ).status,
       400,
     );
     const end = await fleet({ action: "driver-end", driverUserId }, owner);
