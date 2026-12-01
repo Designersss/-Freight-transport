@@ -505,3 +505,72 @@ movaro-devops, movaro-review. Изучены текущие стили, нави
 
 Документация v7 и palette исходников закреплённого тега прочитаны.
 Проверки на текущем head и реальная визуальная матрица открыты.
+
+## RD-07.6c — фильтры и управление недоступностью
+
+Владелец согласовал следующий UI-срез 01.12.2026.
+Фильтр resource в URL /calendar передаётся существующему
+calendar-list как equipmentId либо driverUserId; сервер повторно
+проверяет роль и принадлежность. При смене периода сохраняем
+фильтр, при смене типа ресурса сбрасываем. Используем существующие
+пагинированные EquipmentPicker/DriverPicker, в режиме календаря
+без ограничений допуска к работе. Архивная техника доступна
+по ссылке из своей карточки, бывший участник не выбирается.
+Карточки техники и действующих водителей компании получили
+ссылку на соответствующее расписание. Сетка read-only по-прежнему:
+eventClick переносит фокус к подробностям в списке, не изменяет бронь.
+
+Создание недоступности доступно после выбора конкретной
+неархивированной машины у активной компании. Форма RHF, общие
+Field/Input/Dialog, Zod Fleet contract, явный локальный datetime
+и IANA timezone; Temporal преобразует время в ISO с offset
+и миллисекундами. Часовой пояс не угадываем; нужен ручной ввод
+IANA ID, неоднозначное/несуществующее местное время отвергается.
+Выбор конкретного offset при повторяющемся DST-часе в UI пока
+не реализован, хотя сервер умеет проверить явный offset.
+Предзаполнены 08:00–16:00 выбранной даты, причина необязательна.
+Данные сохраняются при конфликте, pending защищён от повторной
+отправки. Снятие доступно для неистёкшей UNAVAILABILITY,
+с подтверждением. API сохраняет историю, 409 отображается
+локализованно. BOOKING и DriverBooking через форму не создаются.
+Нет изменений в контрактах API, БД или зависимостях.
+
+В независимый real-auth calendar scenario добавлены выбор машины,
+фокус подробностей, конфликт повторной недоступности, успешное
+создание и снятие, переход из карточки. Планировано 10 PNG:
+6 из RD-07.6b и 4 новых (filter/create/conflict/release).
+Проверки водителей, включая отдельный real-auth UI, и расширенная
+мобильная матрица остаются следующими срезами. Скриншоты
+актуальной реализации пока не получены; полный CI не запускался.
+
+Quick Checks 46644367136 остановился на форматировании одного
+preview helper; исправлено ab55dff. Промежуточный 46646003423
+выявил ошибку автоматической подстановки в calendar-preview.ts
+и форматирование; восстановлена строка 6fec53b. Закреплённый
+Biome отформатировал файлы в read-only workflow 46646370905 PASS,
+artifact 15486284917. Точный full-index diff применён к шести
+файлам с проверкой старого/нового Git blob SHA, workflow удалён
+e2d2c42. Frozen install и drift check прошли на промежуточных
+запусках; актуальный Quick Checks ещё не завершён. Обычные
+quality gates не ослаблены. Локально Node 22 вместо 24,
+pnpm, Biome, Docker отсутствуют; локальный build и E2E не выполнены.
+
+Навыки ref 4ce363e: movaro-code-style, movaro-frontend,
+movaro-design, movaro-ux, movaro-accessibility, movaro-testing,
+movaro-review. Изучены действующие Fleet DTO/HTTP, RD-06 pickers,
+workspace readers, DESIGN.md, UI tokens, RHF формы и Biome.
+Использованы общие компоненты, сохранение query scope,
+серверная авторизация, локализованные ошибки, ограниченный
+capture allowlist и закреплённый formatter.
+
+- https://fullcalendar.io/docs/eventClick
+- https://fullcalendar.io/docs/event-parsing
+- https://react-hook-form.com/docs/useform
+- https://react-hook-form.com/docs/useform/handlesubmit
+- https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal/ZonedDateTime/from
+- https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal/ZonedDateTime/toString
+
+Следующие шаги: RD-07.7 — мобильная адаптация, Telegram UI;
+RD-07.8 — проверки конкуренции и интеграций; RD-07.9 — реальный
+full CI, скриншоты и визуальное ревью, затем ручная приёмка.
+VPS и main не изменялись.
