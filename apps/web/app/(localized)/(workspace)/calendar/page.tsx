@@ -6,11 +6,19 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import type { z } from "zod";
 import { CalendarGrid } from "../../../../components/cabinet/calendar-grid";
+import { CalendarResourceFilter } from "../../../../components/cabinet/calendar-resource-filter";
+import {
+  CreateUnavailability,
+  ReleaseUnavailability,
+} from "../../../../components/cabinet/calendar-unavailability";
 import { readCalendarRange } from "../../../../lib/calendar-range";
 import {
   readFleetPageOffset,
   readWorkspaceAccess,
   readWorkspaceCalendar,
+  readWorkspaceCompany,
+  readWorkspaceDriver,
+  readWorkspaceEquipment,
 } from "../../../../lib/workspace-access";
 
 type CalendarEvent = z.infer<typeof fleetCalendarListOutput>["items"][number];
@@ -41,14 +49,26 @@ function eventKey(event: CalendarEvent) {
     : `${event.driverUserId}:${event.startAt}:${event.endAt}`;
 }
 
-function EventRow({ event, locale }: { event: CalendarEvent; locale: Locale }) {
+function EventRow({
+  event,
+  locale,
+  canManage,
+}: {
+  event: CalendarEvent;
+  locale: Locale;
+  canManage: boolean;
+}) {
   const timeZone = "timeZone" in event ? event.timeZone : "UTC";
   const formatter = new Intl.DateTimeFormat(
     locale === "ru" ? "ru-RU" : "en-GB",
     { dateStyle: "medium", timeStyle: "short", timeZone },
   );
   return (
-    <li className="flex min-w-0 flex-col gap-2 border-b py-3 last:border-b-0 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-4">
+    <li
+      id={`calendar-event-${eventKey(event)}`}
+      tabIndex={-1}
+      className="flex min-w-0 scroll-mt-4 flex-col gap-2 border-b py-3 last:border-b-0 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-4"
+    >
       <div className="min-w-0 space-y-1">
         <p className="break-words font-semibold">{eventName(event)}</p>
         <p className="text-muted-foreground">{eventLabel(event, locale)}</p>
@@ -67,6 +87,15 @@ function EventRow({ event, locale }: { event: CalendarEvent; locale: Locale }) {
           </time>
         </p>
         <p className="text-muted-foreground text-xs">{timeZone}</p>
+        {canManage && event.kind === "UNAVAILABILITY" &&
+          Date.parse(event.endAt) > Date.now() && (
+            <ReleaseUnavailability
+              locale={locale}
+              equipmentId={event.equipmentId}
+              id={event.id}
+              resourceName={eventName(event)}
+            />
+          )}
       </div>
     </li>
   );
@@ -80,6 +109,7 @@ export default async function Page({
     period?: string | string[];
     view?: string | string[];
     offset?: string | string[];
+    resource?: string | string[];
   }>;
 }) {
   const locale = await getLocale();
@@ -109,20 +139,40 @@ export default async function Page({
     : "mine";
   const range = readCalendarRange(query.date, query.period);
   const offset = readFleetPageOffset(query.offset);
-  const access = await readWorkspaceCalendar({
-    action: "calendar-list",
-    startAt: range.startAt,
-    endAt: range.endAt,
-    offset,
-    scope: { view },
-  });
+  const resource = isOwner && typeof query.resource === "string" ? query.resource : "";
+  const scope = view === "equipment"
+    ? { view, ...(resource ? { equipmentId: resource } : {}) }
+    : view === "drivers"
+      ? { view, ...(resource ? { driverUserId: resource } : {}) }
+      : { view };
+  const [access, company, equipment, driver] = await Promise.all([
+    readWorkspaceCalendar({
+      action: "calendar-list",
+      startAt: range.startAt,
+      endAt: range.endAt,
+      offset,
+      scope,
+    }),
+    view === "equipment" ? readWorkspaceCompany() : null,
+    view === "equipment" && resource ? readWorkspaceEquipment(resource) : null,
+    view === "drivers" && resource ? readWorkspaceDriver(resource) : null,
+  ]);
+  const machine = equipment?.kind === "allowed" ? equipment.data.equipment : null;
+  const member = driver?.kind === "allowed" ? driver.driver.driver : null;
+  const resourceName = machine
+    ? `${machine.brand} ${machine.model} · ${machine.registrationNumber}`
+    : member
+      ? `${member.firstName} ${member.lastName}`
+      : resource ? t.calendarResourceMissing : "";
+  const canManage = company?.kind === "allowed" && company.company.status === "ACTIVE";
   if (access.kind === "anonymous") redirect("/login");
   const href = (
     date = range.date,
     period = range.period,
-    scope = view,
+    nextView = view,
     page = 0,
-  ) => `/calendar?date=${date}&period=${period}&view=${scope}&offset=${page}`;
+    nextResource = nextView === view ? resource : "",
+  ) => `/calendar?date=${date}&period=${period}&view=${nextView}&offset=${page}${nextResource ? `&resource=${encodeURIComponent(nextResource)}` : ""}`;
   const formatter = new Intl.DateTimeFormat(
     locale === "ru" ? "ru-RU" : "en-GB",
     { dateStyle: "medium", timeZone: "UTC" },
@@ -153,6 +203,34 @@ export default async function Page({
                   </Link>
                 </Button>
               ))}
+            </div>
+          )}
+          {view !== "mine" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <CalendarResourceFilter
+                key={view}
+                locale={locale}
+                view={view}
+                selected={resource}
+                label={resourceName}
+                href={href(range.date, range.period, view, 0, "")}
+              />
+              {resource && (
+                <Button asChild variant="outline">
+                  <Link href={href(range.date, range.period, view, 0, "")} prefetch={false}>
+                    {t.calendarClearFilter}
+                  </Link>
+                </Button>
+              )}
+              {canManage && machine && machine.status !== "ARCHIVED" && (
+                <CreateUnavailability
+                  key={`${machine.id}:${range.date}`}
+                  locale={locale}
+                  equipmentId={machine.id}
+                  resourceName={resourceName}
+                  date={range.date}
+                />
+              )}
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -216,7 +294,9 @@ export default async function Page({
                 ? messages[locale].auth.limited
                 : access.kind === "denied"
                   ? t.calendarDenied
-                  : t.calendarFailed}
+                  : access.kind === "missing"
+                    ? t.calendarResourceMissing
+                    : t.calendarFailed}
             </AlertDescription>
           </Alert>
         ) : (
@@ -251,6 +331,7 @@ export default async function Page({
                     key={eventKey(event)}
                     locale={locale}
                     event={event}
+                    canManage={canManage}
                   />
                 ))}
               </ul>
