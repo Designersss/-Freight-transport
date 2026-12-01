@@ -163,9 +163,9 @@ describe("Calendar reservation database constraints", () => {
       interval(1, 13, 16),
       interval(1, 6, 16),
     ]) {
-      await expect(insertEquipment(client, first, overlap)).rejects.toMatchObject(
-        sqlError("23P01"),
-      );
+      await expect(
+        insertEquipment(client, first, overlap),
+      ).rejects.toMatchObject(sqlError("23P01"));
     }
     await expect(
       insertEquipment(client, first, interval(1, 12, 16), "UNAVAILABILITY"),
@@ -214,7 +214,10 @@ describe("Calendar reservation database constraints", () => {
       await client.driverBooking.findUniqueOrThrow({
         where: { id: booking.id },
       }),
-    ).toMatchObject({ companyId: first.companyId, releasedAt: expect.any(Date) });
+    ).toMatchObject({
+      companyId: first.companyId,
+      releasedAt: expect.any(Date),
+    });
   });
 
   it("rejects foreign resources, invalid duration and infinite timestamps", async () => {
