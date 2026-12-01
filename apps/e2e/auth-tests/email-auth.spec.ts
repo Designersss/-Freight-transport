@@ -1,5 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import {
+  type APIRequest,
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 import { captureFleetPreviews } from "./fleet-preview";
 import { ingressHeaders } from "./ingress-headers";
 import { checkWorkspaceMobile } from "./workspace-mobile";
@@ -557,57 +563,68 @@ test("real signup, email ownership, login and session revocation", async ({
   );
 });
 
+async function registerCompanyOwner(
+  page: Page,
+  request: APIRequest,
+  companyName: string,
+) {
+  const email = `${randomBytes(12).toString("hex")}@example.test`;
+  const password = randomBytes(24).toString("hex");
+  await page.goto("/signup");
+  await page.getByLabel("Электронная почта").fill(email);
+  await page.getByLabel("Пароль", { exact: true }).fill(password);
+  const next = page.getByRole("button", { name: "Продолжить", exact: true });
+  await next.click();
+  await expect(page).toHaveURL("/signup/wait");
+  const mail = await request.newContext({ extraHTTPHeaders: {} });
+  const link = await (async () => {
+    try {
+      return await verificationLink(mail, email);
+    } finally {
+      await mail.dispose();
+    }
+  })();
+  await page.goto(link.href);
+  await expect(page).toHaveURL("/signup/role");
+  await page.getByRole("button", { name: /^Владелец компании / }).click();
+  await page.getByLabel("Имя", { exact: true }).fill("Test");
+  await page.getByLabel("Фамилия", { exact: true }).fill("Owner");
+  await page.getByLabel("Дата рождения").fill("15.05.1998");
+  await page.getByLabel("Название компании").fill(companyName);
+  const picker = page.getByRole("button", {
+    name: "Регионы выполнения работ",
+  });
+  await picker.click();
+  const search = page.getByRole("textbox", { name: "Поиск региона" });
+  await search.fill("Москва");
+  await page.getByRole("button", { name: "Москва", exact: true }).click();
+  await expect(search).toBeHidden();
+  await expect(picker).toHaveAttribute("aria-expanded", "false");
+  await next.click();
+  await expect(page).toHaveURL("/signup/username");
+  await page
+    .getByLabel("Username", { exact: true })
+    .fill(`owner_${randomBytes(8).toString("hex")}`);
+  await page.getByRole("button", { name: "Создать аккаунт" }).click();
+  await expect(page).toHaveURL("/dashboard");
+}
+
 test.describe("Independent company owner", () => {
   // The driver scenario exercises many live session checks in the same window.
   // Distinct synthetic clients must not consume each other's IP budget.
   test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.11") });
 
   test("owner creates a company and updates its own settings", async ({
-    browser,
     page,
     playwright,
   }) => {
-    const email = `${randomBytes(12).toString("hex")}@example.test`;
-    const password = randomBytes(24).toString("hex");
     await page.goto("/company");
     await expect(page).toHaveURL("/login");
-    await page.goto("/signup");
-    await page.getByLabel("Электронная почта").fill(email);
-    await page.getByLabel("Пароль", { exact: true }).fill(password);
-    const next = page.getByRole("button", { name: "Продолжить", exact: true });
-    await next.click();
-    await expect(page).toHaveURL("/signup/wait");
-    const mail = await playwright.request.newContext({ extraHTTPHeaders: {} });
-    const link = await (async () => {
-      try {
-        return await verificationLink(mail, email);
-      } finally {
-        await mail.dispose();
-      }
-    })();
-    await page.goto(link.href);
-    await expect(page).toHaveURL("/signup/role");
-    await page.getByRole("button", { name: /^Владелец компании / }).click();
-    await page.getByLabel("Имя", { exact: true }).fill("Test");
-    await page.getByLabel("Фамилия", { exact: true }).fill("Owner");
-    await page.getByLabel("Дата рождения").fill("15.05.1998");
-    await page.getByLabel("Название компании").fill("Synthetic company");
+    await registerCompanyOwner(page, playwright.request, "Synthetic company");
     const picker = page.getByRole("button", {
       name: "Регионы выполнения работ",
     });
-    await picker.click();
     const search = page.getByRole("textbox", { name: "Поиск региона" });
-    await search.fill("Москва");
-    await page.getByRole("button", { name: "Москва", exact: true }).click();
-    await expect(search).toBeHidden();
-    await expect(picker).toHaveAttribute("aria-expanded", "false");
-    await next.click();
-    await expect(page).toHaveURL("/signup/username");
-    await page
-      .getByLabel("Username", { exact: true })
-      .fill(`owner_${randomBytes(8).toString("hex")}`);
-    await page.getByRole("button", { name: "Создать аккаунт" }).click();
-    await expect(page).toHaveURL("/dashboard");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Обзор");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await captureWorkspace(page, test.info(), "owner-dark");
@@ -761,6 +778,32 @@ test.describe("Independent company owner", () => {
     } finally {
       await page.setViewportSize(viewport);
     }
+    await page.goto("/company");
+    await page.getByRole("button", { name: "EN", exact: true }).click();
+    await expect(page).toHaveURL("/company");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "My company",
+    );
+    await expect(page.getByLabel("Company name")).toHaveValue(
+      "Updated synthetic company",
+    );
+  });
+});
+
+test.describe("Independent fleet previews", () => {
+  // A separate synthetic owner keeps company settings and fleet navigation independent.
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.13") });
+
+  test("owner and driver view real fleet screens", async ({
+    browser,
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(
+      page,
+      playwright.request,
+      "Updated synthetic company",
+    );
     const previewDriver = await browser.newContext({
       baseURL: "http://127.0.0.1:3110",
       extraHTTPHeaders: ingressHeaders("198.51.100.12"),
@@ -807,15 +850,5 @@ test.describe("Independent company owner", () => {
     } finally {
       await previewDriver.close();
     }
-
-    await page.goto("/company");
-    await page.getByRole("button", { name: "EN", exact: true }).click();
-    await expect(page).toHaveURL("/company");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "My company",
-    );
-    await expect(page.getByLabel("Company name")).toHaveValue(
-      "Updated synthetic company",
-    );
   });
 });
