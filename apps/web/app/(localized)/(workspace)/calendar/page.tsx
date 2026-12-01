@@ -28,12 +28,11 @@ function eventLabel(event: CalendarEvent, locale: Locale) {
 }
 
 function eventName(event: CalendarEvent) {
-  return
-    "equipment" in event
-      ? `${event.equipment.brand} ${event.equipment.model} · ${event.equipment.registrationNumber}`
-      : "driver" in event
-        ? `${event.driver.firstName} ${event.driver.lastName}`
-        : event.companyName;
+  return "equipment" in event
+    ? `${event.equipment.brand} ${event.equipment.model} · ${event.equipment.registrationNumber}`
+    : "driver" in event
+      ? `${event.driver.firstName} ${event.driver.lastName}`
+      : event.companyName;
 }
 
 function eventKey(event: CalendarEvent) {
