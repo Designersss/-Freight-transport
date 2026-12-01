@@ -63,6 +63,11 @@ export function CalendarGrid({
         editable={false}
         selectable={false}
         navLinks={false}
+        eventClick={({ event }) => {
+          const detail = document.getElementById(`calendar-event-${event.id}`);
+          detail?.focus();
+          detail?.scrollIntoView({ block: "nearest" });
+        }}
         showNonCurrentDates={false}
         fixedWeekCount={false}
         allDaySlot={false}
