@@ -656,8 +656,8 @@ describe("Calendar reservation database constraints", () => {
     expect(
       await endCompanyDriverMembership(client, owner.ownerUserId, driver),
     ).toEqual({ outcome: "conflict" });
-    expect(
-      await findOwnedCalendarPairs(client, driver, [place]),
-    ).toEqual({ outcome: "denied" });
+    expect(await findOwnedCalendarPairs(client, driver, [place])).toEqual({
+      outcome: "denied",
+    });
   });
 });
