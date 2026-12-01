@@ -419,7 +419,8 @@ const ru = {
     calendarToday: "Сегодня",
     calendarPrevious: "Предыдущий период",
     calendarNext: "Следующий период",
-    calendarPeriodZone: "Границы периода: UTC. Время событий — в указанном часовом поясе.",
+    calendarPeriodZone:
+      "Границы периода: UTC. Время событий — в указанном часовом поясе.",
     calendarEmpty: "На этот период нет событий.",
     calendarFailed: "Не удалось загрузить календарь.",
     calendarDenied: "Календарь недоступен для этой роли.",
@@ -949,7 +950,8 @@ const en: typeof ru = {
     calendarToday: "Today",
     calendarPrevious: "Previous period",
     calendarNext: "Next period",
-    calendarPeriodZone: "Date range: UTC. Event times use the indicated time zone.",
+    calendarPeriodZone:
+      "Date range: UTC. Event times use the indicated time zone.",
     calendarEmpty: "No events in this period.",
     calendarFailed: "Could not load the calendar.",
     calendarDenied: "Calendar is not available for this role.",
