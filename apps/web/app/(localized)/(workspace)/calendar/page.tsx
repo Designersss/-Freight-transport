@@ -1,0 +1,246 @@
+import type { fleetCalendarListOutput } from "@freight/auth/contracts";
+import { isLocale, type Locale, messages } from "@freight/i18n";
+import { Alert, AlertDescription, Button, PageLayout } from "@freight/ui";
+import { Link } from "@freight/ui/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
+import type { z } from "zod";
+import { readCalendarRange } from "../../../../lib/calendar-range";
+import {
+  readFleetPageOffset,
+  readWorkspaceAccess,
+  readWorkspaceCalendar,
+} from "../../../../lib/workspace-access";
+
+type CalendarEvent = z.infer<typeof fleetCalendarListOutput>["items"][number];
+
+function EventRow({ event, locale }: { event: CalendarEvent; locale: Locale }) {
+  const t = messages[locale].workspace;
+  const labels = {
+    BOOKING: t.calendarBooking,
+    UNAVAILABILITY: t.calendarUnavailability,
+    DRIVER_BOOKING: t.calendarDriverBooking,
+    DRIVER_BUSY: t.calendarDriverBusy,
+    MY_BOOKING: t.calendarMyBooking,
+  };
+  const timeZone = "timeZone" in event ? event.timeZone : "UTC";
+  const formatter = new Intl.DateTimeFormat(
+    locale === "ru" ? "ru-RU" : "en-GB",
+    { dateStyle: "medium", timeStyle: "short", timeZone },
+  );
+  const name =
+    "equipment" in event
+      ? `${event.equipment.brand} ${event.equipment.model} · ${event.equipment.registrationNumber}`
+      : "driver" in event
+        ? `${event.driver.firstName} ${event.driver.lastName}`
+        : event.companyName;
+  return (
+    <li className="flex min-w-0 flex-col gap-2 border-b py-3 last:border-b-0 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-4">
+      <div className="min-w-0 space-y-1">
+        <p className="break-words font-semibold">{name}</p>
+        <p className="text-muted-foreground">{labels[event.kind]}</p>
+        {"reason" in event && event.reason && (
+          <p className="break-words text-muted-foreground">{event.reason}</p>
+        )}
+      </div>
+      <div className="space-y-1 tabular-nums">
+        <p>
+          <time dateTime={event.startAt}>
+            {formatter.format(new Date(event.startAt))}
+          </time>
+          {" — "}
+          <time dateTime={event.endAt}>
+            {formatter.format(new Date(event.endAt))}
+          </time>
+        </p>
+        <p className="text-muted-foreground text-xs">{timeZone}</p>
+      </div>
+    </li>
+  );
+}
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    date?: string | string[];
+    period?: string | string[];
+    view?: string | string[];
+    offset?: string | string[];
+  }>;
+}) {
+  const locale = await getLocale();
+  if (!isLocale(locale)) notFound();
+  const t = messages[locale].workspace;
+  const session = await readWorkspaceAccess();
+  if (session.kind === "anonymous") redirect("/login");
+  if (session.kind !== "allowed" || session.profile.role === "DISPATCHER") {
+    return (
+      <PageLayout title={t.calendar}>
+        <Alert variant="destructive">
+          <AlertDescription>
+            {session.kind === "limited"
+              ? messages[locale].auth.limited
+              : session.kind === "allowed" || session.kind === "denied"
+                ? t.calendarDenied
+                : t.calendarFailed}
+          </AlertDescription>
+        </Alert>
+      </PageLayout>
+    );
+  }
+  const query = await searchParams;
+  const isOwner = session.profile.role === "COMPANY_OWNER";
+  const view = isOwner
+    ? query.view === "drivers"
+      ? "drivers"
+      : "equipment"
+    : "mine";
+  const range = readCalendarRange(query.date, query.period);
+  const offset = readFleetPageOffset(query.offset);
+  const access = await readWorkspaceCalendar({
+    action: "calendar-list",
+    startAt: range.startAt,
+    endAt: range.endAt,
+    offset,
+    scope: { view },
+  });
+  if (access.kind === "anonymous") redirect("/login");
+  const href = (
+    date = range.date,
+    period = range.period,
+    scope = view,
+    page = 0,
+  ) => `/calendar?date=${date}&period=${period}&view=${scope}&offset=${page}`;
+  const formatter = new Intl.DateTimeFormat(
+    locale === "ru" ? "ru-RU" : "en-GB",
+    { dateStyle: "medium", timeZone: "UTC" },
+  );
+  return (
+    <PageLayout title={t.calendar}>
+      <div className="flex min-w-0 flex-col gap-6">
+        <p className="-mt-2 text-muted-foreground">
+          {isOwner ? t.calendarDescription : t.calendarMyDescription}
+        </p>
+        <div className="flex flex-col gap-3">
+          {isOwner && (
+            <div className="flex flex-wrap gap-2">
+              {(["equipment", "drivers"] as const).map((item) => (
+                <Button
+                  asChild
+                  key={item}
+                  variant={view === item ? "default" : "outline"}
+                >
+                  <Link href={href(range.date, range.period, item)} prefetch={false}>
+                    {item === "equipment" ? t.calendarEquipment : t.calendarDrivers}
+                  </Link>
+                </Button>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {(["day", "week", "month"] as const).map((period) => (
+                <Button
+                  asChild
+                  key={period}
+                  variant={range.period === period ? "default" : "outline"}
+                >
+                  <Link href={href(range.date, period)} prefetch={false}>
+                    {{
+                      day: t.calendarDay,
+                      week: t.calendarWeek,
+                      month: t.calendarMonth,
+                    }[period]}
+                  </Link>
+                </Button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline">
+                <Link href={href(range.previous)} prefetch={false}>
+                  {t.calendarPrevious}
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href={href(range.today)} prefetch={false}>
+                  {t.calendarToday}
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href={href(range.next)} prefetch={false}>
+                  {t.calendarNext}
+                </Link>
+              </Button>
+            </div>
+          </div>
+          <div className="space-y-1">
+            <h2 className="font-semibold">
+              {formatter.formatRange(
+                new Date(range.startAt),
+                new Date(range.lastDay),
+              )}
+            </h2>
+            <p className="text-muted-foreground text-xs">{t.calendarPeriodZone}</p>
+          </div>
+        </div>
+        {access.kind !== "allowed" ? (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {access.kind === "limited"
+                ? messages[locale].auth.limited
+                : access.kind === "denied"
+                  ? t.calendarDenied
+                  : t.calendarFailed}
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <>
+            {access.data.items.length === 0 ? (
+              <div className="movaro-workspace-empty">
+                <p className="font-semibold">{t.calendarEmpty}</p>
+              </div>
+            ) : (
+              <ul className="min-w-0">
+                {access.data.items.map((event) => (
+                  <EventRow
+                    key={
+                      "id" in event
+                        ? event.id
+                        : `${event.driverUserId}:${event.startAt}:${event.endAt}`
+                    }
+                    locale={locale}
+                    event={event}
+                  />
+                ))}
+              </ul>
+            )}
+            {(offset > 0 || access.data.hasMore) && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-muted-foreground text-xs">
+                  {t.driverPage} {offset / 50 + 1}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {offset > 0 && (
+                    <Button asChild variant="outline">
+                      <Link href={href(range.date, range.period, view, offset - 50)} prefetch={false}>
+                        {t.driverPrevious}
+                      </Link>
+                    </Button>
+                  )}
+                  {access.data.hasMore && offset < 10000 && (
+                    <Button asChild variant="outline">
+                      <Link href={href(range.date, range.period, view, offset + 50)} prefetch={false}>
+                        {t.driverNext}
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </PageLayout>
+  );
+}
