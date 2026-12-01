@@ -8,6 +8,10 @@ export function createDatabaseClient(databaseUrl: string): DatabaseClient {
   return new PrismaClient({ datasourceUrl: databaseUrl });
 }
 
+export {
+  type CalendarIntervalInput,
+  parseCalendarInterval,
+} from "./calendar-interval.js";
 export { readOwnedCompany, updateOwnedCompany } from "./companies.js";
 export {
   assignCompanyDriver,
@@ -32,6 +36,11 @@ export {
   createDriverInvitation,
   revokeDriverInvitation,
 } from "./driver-invitations.js";
+export {
+  createEquipmentUnavailability,
+  readOwnedEquipmentAvailability,
+  releaseEquipmentUnavailability,
+} from "./equipment-calendar.js";
 export {
   createEquipmentCategory,
   listEquipmentCategories,
