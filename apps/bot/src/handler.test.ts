@@ -85,6 +85,7 @@ function fixture(
                 firstName: command.input.firstName ?? "Synthetic",
                 lastName: command.input.lastName ?? "User",
                 birthDate: command.input.birthDate ?? "1990-01-01",
+                timeZone: command.input.timeZone ?? "Europe/Moscow",
               }
             : null,
         );

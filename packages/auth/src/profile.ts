@@ -10,7 +10,7 @@ import type { AuthConfig } from "./config.js";
 import { profileSettingsInput, publicProfile } from "./contracts.js";
 import { readVerifiedSession } from "./verified-session.js";
 
-const columns = `first_name AS "firstName", last_name AS "lastName", role, status, to_char(birth_date::timestamp, 'YYYY-MM-DD') AS "birthDate"`;
+const columns = `first_name AS "firstName", last_name AS "lastName", role, status, time_zone AS "timeZone", to_char(birth_date::timestamp, 'YYYY-MM-DD') AS "birthDate"`;
 
 export async function handleProfile(
   request: Request,
@@ -74,13 +74,15 @@ export async function updatePersonalData(
     const result = await client.query(
       `UPDATE user_profiles SET first_name = COALESCE($2, first_name),
          last_name = COALESCE($3, last_name),
-         birth_date = COALESCE($4::date, birth_date), updated_at = clock_timestamp()
+         birth_date = COALESCE($4::date, birth_date),
+         time_zone = COALESCE($5, time_zone), updated_at = clock_timestamp()
        WHERE user_id = $1 RETURNING ${columns}`,
       [
         userId,
         input.firstName ?? null,
         input.lastName ?? null,
         input.birthDate ?? null,
+        input.timeZone ?? null,
       ],
     );
     const updated = publicProfile.parse(result.rows[0]);

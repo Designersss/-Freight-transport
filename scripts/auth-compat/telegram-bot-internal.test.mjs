@@ -872,7 +872,14 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       lastName: "Driver",
       role: "DRIVER",
       birthDate: "1990-01-01",
+      timeZone: "Europe/Moscow",
     });
+    const zoneChange = { ...change, input: { timeZone: "Asia/Yekaterinburg" } };
+    assert.equal((await send(zoneChange)).result.timeZone, "Asia/Yekaterinburg");
+    assert.deepEqual(
+      await send({ ...change, input: { timeZone: "Invalid/Zone" } }, 400),
+      { code: "INVALID_REQUEST" },
+    );
     const display = await pool.query(
       'SELECT name FROM "user" WHERE username = $1',
       [username],

@@ -199,7 +199,8 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
         (input) =>
           input.firstName !== undefined ||
           input.lastName !== undefined ||
-          input.birthDate !== undefined,
+          input.birthDate !== undefined ||
+          input.timeZone !== undefined,
       ),
   }),
   z.strictObject({

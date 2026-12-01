@@ -100,17 +100,18 @@ test("Prisma auth migration enforces identity and profile integrity", async () =
     assert.equal(updatedZone.timeZone, "Europe/Stockholm");
     for (const invalid of ["", " ", "+03:00", "Europe Moscow"]) {
       await assert.rejects(
-        pool.query("UPDATE user_profiles SET time_zone = $2 WHERE user_id = $1", [
-          userId,
-          invalid,
-        ]),
+        pool.query(
+          "UPDATE user_profiles SET time_zone = $2 WHERE user_id = $1",
+          [userId, invalid],
+        ),
         dbCode("23514"),
       );
     }
     await assert.rejects(
-      pool.query("UPDATE user_profiles SET time_zone = NULL WHERE user_id = $1", [
-        userId,
-      ]),
+      pool.query(
+        "UPDATE user_profiles SET time_zone = NULL WHERE user_id = $1",
+        [userId],
+      ),
       dbCode("23502"),
     );
 

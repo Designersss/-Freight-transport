@@ -64,6 +64,7 @@ for (const variant of [
           lastName: "Driver",
           role: "DRIVER",
           birthDate: "1998-05-15",
+          timeZone: "Europe/Moscow",
         },
       });
     });
@@ -262,6 +263,7 @@ test("username settings handle validation, conflicts and server cooldown", async
         lastName: "Driver",
         role: "DRIVER",
         birthDate: "1998-05-15",
+        timeZone: "Europe/Moscow",
       },
     }),
   );
@@ -287,6 +289,7 @@ test("username settings handle validation, conflicts and server cooldown", async
             lastName: "Driver",
             birthDate: "1996-02-29",
             role: "DRIVER",
+            timeZone: "Europe/Moscow",
           },
         });
   });
@@ -509,6 +512,7 @@ for (const variant of [
           lastName: "Driver",
           role: "DRIVER",
           birthDate: "1998-05-15",
+          timeZone: "Europe/Moscow",
         },
       }),
     );

@@ -94,10 +94,24 @@ export const adminSession = z.object({
   expiresAt: z.string(),
 });
 
+export const timeZoneInput = z
+  .string()
+  .max(100)
+  .regex(/^[A-Za-z][A-Za-z0-9_+/-]*$/)
+  .refine((value) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: value });
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
 export const profileSettingsInput = z.strictObject({
   firstName: profileName,
   lastName: profileName,
   birthDate: birthDateInput,
+  timeZone: timeZoneInput.optional(),
 });
 
 export const publicProfile = z.object({
@@ -105,6 +119,7 @@ export const publicProfile = z.object({
   lastName: profileName,
   role: publicRole,
   birthDate: birthDateInput,
+  timeZone: timeZoneInput,
 });
 
 export const usernameInput = z

@@ -403,7 +403,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     const obsolete = await post("/profile", profile);
     assert.equal(obsolete.statusCode, 405);
     assert.equal(obsolete.headers.allow, "GET");
-    const saved = profile;
+    const saved = { ...profile, timeZone: "Europe/Moscow" };
     const read = await get(profilePath, cookie);
     assert.equal(read.statusCode, 200);
     assert.deepEqual(read.json(), saved);
@@ -552,6 +552,9 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       { ...personal, firstName: " " },
       { ...personal, birthDate: "1999-02-29" },
       { ...personal, birthDate: "9999-12-31" },
+      { ...personal, timeZone: "Europe/Unknown" },
+      { ...personal, timeZone: "+03:00" },
+      { ...personal, timeZone: null },
     ]) {
       assert.equal(
         (await post("/profile/settings", invalid, { cookie })).statusCode,
@@ -559,14 +562,17 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       );
     }
     assert.deepEqual((await get(profilePath, cookie)).json(), saved);
-    const changedProfile = await post("/profile/settings", personal, {
-      cookie,
-    });
+    const changedProfile = await post(
+      "/profile/settings",
+      { ...personal, timeZone: "Europe/Stockholm" },
+      { cookie },
+    );
     assert.equal(changedProfile.statusCode, 200);
     const expectedProfile = {
       ...saved,
       firstName: "Updated",
       birthDate: personal.birthDate,
+      timeZone: "Europe/Stockholm",
     };
     assert.deepEqual(changedProfile.json(), expectedProfile);
     assert.deepEqual((await get(profilePath, cookie)).json(), expectedProfile);
@@ -602,6 +608,7 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
         firstName: profile.firstName,
         lastName: profile.lastName,
         birthDate: profile.birthDate,
+        timeZone: saved.timeZone,
       },
       { cookie },
     );
