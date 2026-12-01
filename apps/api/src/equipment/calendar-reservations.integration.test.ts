@@ -691,8 +691,7 @@ describe("Calendar reservation database constraints", () => {
       "saved",
     ]);
     const created = results.find((result) => result.outcome === "saved");
-    if (created?.outcome !== "saved")
-      throw new Error("Expected reservation");
+    if (created?.outcome !== "saved") throw new Error("Expected reservation");
     expect(
       await client.equipmentOccupancy.count({
         where: {
