@@ -346,7 +346,9 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     };
     assert.equal((await fleet(release, foreign)).status, 404);
     assert.equal(await botCalendar(driverActor, release), null);
-    assert.deepEqual(await botCalendar(ownerActor, release), { outcome: "saved" });
+    assert.deepEqual(await botCalendar(ownerActor, release), {
+      outcome: "saved",
+    });
     assert.equal((await fleet(release, owner)).status, 200);
     const cleared = await fleet(equipmentCalendar, owner);
     assert.equal(cleared.status, 200);
@@ -356,8 +358,14 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.notEqual(botCreated.id, downtimeId);
     const fromBot = await fleet(equipmentCalendar, owner);
     assert.equal(fromBot.status, 200);
-    assert.deepEqual((await fromBot.json()).items.map((item) => item.id), [botCreated.id]);
-    assert.equal((await fleet({ ...release, id: botCreated.id }, owner)).status, 200);
+    assert.deepEqual(
+      (await fromBot.json()).items.map((item) => item.id),
+      [botCreated.id],
+    );
+    assert.equal(
+      (await fleet({ ...release, id: botCreated.id }, owner)).status,
+      200,
+    );
 
     const foreignBooking = await pool.query(
       `INSERT INTO driver_bookings
@@ -400,7 +408,10 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.equal(personalEvents.items.length, 1);
     assert.equal(personalEvents.items[0].kind, "MY_BOOKING");
     assert.equal(personalEvents.items[0].id, foreignBooking.rows[0].id);
-    assert.deepEqual(await botCalendar(driverActor, myCalendar), personalEvents);
+    assert.deepEqual(
+      await botCalendar(driverActor, myCalendar),
+      personalEvents,
+    );
     assert.deepEqual(await botCalendar(ownerActor, driverCalendar), busyBody);
     assert.equal(await botCalendar(ownerActor, myCalendar), null);
     assert.equal(
