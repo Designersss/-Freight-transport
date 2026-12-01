@@ -578,13 +578,13 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
   const actor = { chatType: "private", chatId: userId, userId };
   const secret = randomBytes(32).toString("hex");
   const username = `cabinet_${userId}`;
-  async function send(command, status = 200) {
+  async function send(command, status = 200, directory = database) {
     const response = await handleTelegramBotCommand(
       pool,
       command,
       secret,
       undefined,
-      database,
+      directory,
     );
     assert.equal(response.status, status);
     return response.json();
@@ -652,6 +652,46 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       items: [],
       hasMore: false,
     });
+
+    // Exercise the transport boundary with a full synthetic upstream page.
+    // The actor is still resolved against the real linked account above.
+    const memberships = Array.from({ length: 12 }, (_, index) => ({
+      company: {
+        id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+        name: `Company ${index + 1}`,
+      },
+      joinedAt: "2026-01-01T00:00:00.000Z",
+    }));
+    const directory = {
+      async executeFleet(principal, command) {
+        assert.equal(principal.role, "DRIVER");
+        assert.equal(command.action, "my-companies");
+        return {
+          outcome: "found",
+          items: memberships.slice(command.offset),
+          hasMore: false,
+        };
+      },
+    };
+    assert.deepEqual((await send(companies, 200, directory)).result, {
+      outcome: "found",
+      items: memberships.slice(0, 10),
+      hasMore: true,
+    });
+    assert.deepEqual(
+      (
+        await send(
+          { ...companies, input: { ...companies.input, offset: 10 } },
+          200,
+          directory,
+        )
+      ).result,
+      {
+        outcome: "found",
+        items: memberships.slice(10),
+        hasMore: false,
+      },
+    );
     assert.equal(
       (
         await send({
