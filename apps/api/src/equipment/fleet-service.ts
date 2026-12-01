@@ -59,12 +59,17 @@ export async function executeFleetCommand(
         command,
       );
     case "unavailability-create":
-      return createEquipmentUnavailability(database, user, command.equipmentId, {
-        startAt: command.startAt,
-        endAt: command.endAt,
-        timeZone: command.timeZone,
-        ...(command.reason !== undefined ? { reason: command.reason } : {}),
-      });
+      return createEquipmentUnavailability(
+        database,
+        user,
+        command.equipmentId,
+        {
+          startAt: command.startAt,
+          endAt: command.endAt,
+          timeZone: command.timeZone,
+          ...(command.reason !== undefined ? { reason: command.reason } : {}),
+        },
+      );
     case "unavailability-release":
       return releaseEquipmentUnavailability(
         database,
