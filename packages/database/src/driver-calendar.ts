@@ -210,7 +210,9 @@ export async function findOwnedCalendarPairs(
       });
       const driverBusy = await tx.driverBooking.findMany({
         where: {
-          driverUserId: { in: [...new Set(eligible.map((l) => l.driverUserId))] },
+          driverUserId: {
+            in: [...new Set(eligible.map((l) => l.driverUserId))],
+          },
           ...overlap,
         },
         select: { driverUserId: true, startAt: true, endAt: true },
@@ -232,12 +234,12 @@ export async function findOwnedCalendarPairs(
         for (const link of eligible) {
           if (link.equipment.categoryId !== shift.categoryId) continue;
           if (
-            equipmentPeriods.get(link.equipmentId)?.some(
-              (period) => intervalsOverlap(period, shift),
-            ) ||
-            driverPeriods.get(link.driverUserId)?.some(
-              (period) => intervalsOverlap(period, shift),
-            )
+            equipmentPeriods
+              .get(link.equipmentId)
+              ?.some((period) => intervalsOverlap(period, shift)) ||
+            driverPeriods
+              .get(link.driverUserId)
+              ?.some((period) => intervalsOverlap(period, shift))
           ) {
             continue;
           }
