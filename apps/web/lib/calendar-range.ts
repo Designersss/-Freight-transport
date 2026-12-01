@@ -24,8 +24,7 @@ export function readCalendarRange(
   const period: CalendarPeriod =
     periodValue === "day" || periodValue === "month" ? periodValue : "week";
   const parsed =
-    typeof dateValue === "string" &&
-    /^20\d{2}-\d{2}-\d{2}$/.test(dateValue)
+    typeof dateValue === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(dateValue)
       ? new Date(`${dateValue}T00:00:00.000Z`)
       : null;
   const today = new Date(`${dayKey(now)}T00:00:00.000Z`);
@@ -35,7 +34,8 @@ export function readCalendarRange(
       : today;
   let start = new Date(date);
   if (period === "month") start.setUTCDate(1);
-  if (period === "week") start = shiftDays(start, -((start.getUTCDay() + 6) % 7));
+  if (period === "week")
+    start = shiftDays(start, -((start.getUTCDay() + 6) % 7));
   const move = (amount: number) =>
     period === "month"
       ? shiftMonths(start, amount)
