@@ -347,6 +347,7 @@ test("real signup, email ownership, login and session revocation", async ({
     lastName: "Driver",
     role: "DRIVER",
     birthDate: "1998-05-15",
+    timeZone: "Europe/Moscow",
   });
   const personal = page.getByRole("region", { name: "Персональные данные" });
   await expect(personal.getByLabel("Имя")).toHaveValue("Test");
