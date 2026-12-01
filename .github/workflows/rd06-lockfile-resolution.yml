@@ -1,11 +1,13 @@
 name: RD06 dependency resolution (temporary)
 on:
-  push:
-    branches: [chore/rd06-lockfile-resolution]
+  pull_request:
+    types: [opened, synchronize]
+    branches: [feat/rd-06-drivers-equipment]
 permissions:
   contents: read
 jobs:
   resolve:
+    if: github.head_ref == 'chore/rd06-lockfile-resolution'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
