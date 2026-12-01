@@ -421,6 +421,9 @@ const ru = {
     calendarNext: "Следующий период",
     calendarPeriodZone:
       "Границы периода: UTC. Время событий — в указанном часовом поясе.",
+    calendarGrid: "Календарная сетка (UTC)",
+    calendarGridTooMany:
+      "Слишком много событий для полной сетки. Выберите более короткий период или используйте список.",
     calendarEmpty: "На этот период нет событий.",
     calendarFailed: "Не удалось загрузить календарь.",
     calendarDenied: "Календарь недоступен для этой роли.",
@@ -952,6 +955,9 @@ const en: typeof ru = {
     calendarNext: "Next period",
     calendarPeriodZone:
       "Date range: UTC. Event times use the indicated time zone.",
+    calendarGrid: "Calendar grid (UTC)",
+    calendarGridTooMany:
+      "Too many events for a complete grid. Choose a shorter period or use the list.",
     calendarEmpty: "No events in this period.",
     calendarFailed: "Could not load the calendar.",
     calendarDenied: "Calendar is not available for this role.",
