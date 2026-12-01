@@ -62,7 +62,9 @@ export function TimeZonePicker({
 
   return (
     <Field data-invalid={Boolean(error)}>
-      <FieldLabel htmlFor="account-time-zone">{t.timeZone}</FieldLabel>
+      <FieldLabel id="account-time-zone-label" htmlFor="account-time-zone">
+        {t.timeZone}
+      </FieldLabel>
       <Popover open={open} onOpenChange={changeOpen}>
         <PopoverTrigger asChild>
           <Button
@@ -71,7 +73,7 @@ export function TimeZonePicker({
             type="button"
             variant="outline"
             className="w-full justify-between"
-            aria-label={t.timeZone}
+            aria-labelledby="account-time-zone-label account-time-zone-value"
             aria-invalid={Boolean(error)}
             aria-describedby={
               error
@@ -81,7 +83,9 @@ export function TimeZonePicker({
             disabled={disabled}
             onBlur={onBlur}
           >
-            <span className="truncate">{zoneLabel(value, locale)}</span>
+            <span id="account-time-zone-value" className="truncate">
+              {zoneLabel(value, locale)}
+            </span>
             <WorkspaceIcon name="chevronDown" />
           </Button>
         </PopoverTrigger>

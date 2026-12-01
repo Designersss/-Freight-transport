@@ -168,12 +168,18 @@ for (const variant of [
     await expect(birthDate).toHaveValue(variant.pickedDate);
     const zone = settings.getByRole("button", { name: variant.timeZone });
     await expect(zone).toContainText("Europe/Moscow");
+    await expect(zone).toHaveAccessibleName(
+      new RegExp(`${variant.timeZone}.*Europe/Moscow`),
+    );
     await zone.click();
     const search = page.getByRole("textbox", { name: variant.zoneSearch });
     await search.fill("Europe/Stockholm");
     await page.getByRole("button", { name: /Europe\/Stockholm/ }).click();
     await expect(search).toHaveCount(0);
     await expect(zone).toContainText("Europe/Stockholm");
+    await expect(zone).toHaveAccessibleName(
+      new RegExp(`${variant.timeZone}.*Europe/Stockholm`),
+    );
     await page
       .getByRole("button", { name: alternate.toUpperCase(), exact: true })
       .click();
