@@ -49,7 +49,10 @@ function fixture(
   canEdit = true,
   role?: Role,
   fleetResponse?: (
-    command: Extract<TelegramBotCommand, { action: "fleet-list" | "fleet-card" }>,
+    command: Extract<
+      TelegramBotCommand,
+      { action: "fleet-list" | "fleet-card" }
+    >,
   ) => unknown,
 ) {
   let current = draft;
