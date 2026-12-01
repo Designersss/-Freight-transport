@@ -439,9 +439,9 @@ describe("Driver and equipment database foundation", () => {
     expect(
       (await readOwnedDriver(client, owner, driver))?.eligibleCategories,
     ).toEqual([]);
-    expect(
-      (await assignCompanyDriver(client, owner, driver, id)).outcome,
-    ).toBe("denied");
+    expect((await assignCompanyDriver(client, owner, driver, id)).outcome).toBe(
+      "denied",
+    );
     await client.userProfile.update({
       where: { userId: driver },
       data: { status: "ACTIVE" },
