@@ -1,12 +1,18 @@
 import { randomUUID } from "node:crypto";
 import {
+  assignCompanyDriver,
   createDatabaseClient,
   createEquipmentUnavailability,
   type DatabaseClient,
   type DatabaseTransaction,
+  endCompanyDriverMembership,
+  findOwnedCalendarPairs,
+  readOwnedDriverAvailability,
   readOwnedEquipmentAvailability,
   releaseEquipmentUnavailability,
   setCompanyEquipmentStatus,
+  setDriverCategoryRate,
+  unassignCompanyDriver,
 } from "@freight/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseApiConfig } from "../config/api-config.js";
@@ -136,6 +142,8 @@ describe("Calendar reservation database constraints", () => {
       const companyId = { in: companies };
       await client.driverBooking.deleteMany({ where: { companyId } });
       await client.equipmentOccupancy.deleteMany({ where: { companyId } });
+      await client.equipmentDriver.deleteMany({ where: { companyId } });
+      await client.driverCategoryRate.deleteMany({ where: { companyId } });
       await client.companyDriver.deleteMany({ where: { companyId } });
       await client.companyEquipment.deleteMany({ where: { companyId } });
       await client.company.deleteMany({ where: { id: companyId } });
@@ -520,5 +528,130 @@ describe("Calendar reservation database constraints", () => {
         period,
       ),
     ).toMatchObject({ outcome: "found", available: false });
+  });
+
+  it("uses global driver bookings, rates and real equipment links for matching", async () => {
+    const owner = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const foreign = await client.company.findUniqueOrThrow({
+      where: { id: second.companyId },
+      select: { ownerUserId: true },
+    });
+    const machine = await client.companyEquipment.findUniqueOrThrow({
+      where: { id: first.equipmentId },
+      select: { categoryId: true },
+    });
+    const secondMachine = await client.companyEquipment.create({
+      data: {
+        companyId: first.companyId,
+        categoryId: machine.categoryId,
+        brand: "Synthetic",
+        model: "Matching",
+        registrationNumber: "123",
+      },
+    });
+    for (const [userId, equipmentId] of [
+      [driver, first.equipmentId],
+      [driver, secondMachine.id],
+      [otherDriver, first.equipmentId],
+    ] as const) {
+      expect(
+        await assignCompanyDriver(
+          client,
+          owner.ownerUserId,
+          userId,
+          equipmentId,
+        ),
+      ).toEqual({ outcome: "saved" });
+    }
+    const period = {
+      startAt: "2030-01-12T08:00:00Z",
+      endAt: "2030-01-12T16:00:00Z",
+      timeZone: "UTC",
+    };
+    const place = { categoryId: machine.categoryId, shifts: [period] };
+    const plan = () =>
+      findOwnedCalendarPairs(client, owner.ownerUserId, [place, place]);
+    expect(await plan()).toEqual({ outcome: "unavailable" });
+    for (const userId of [driver, otherDriver]) {
+      expect(
+        await setDriverCategoryRate(
+          client,
+          owner.ownerUserId,
+          userId,
+          machine.categoryId,
+          "100",
+        ),
+      ).toMatchObject({ outcome: "saved" });
+    }
+    expect(await plan()).toMatchObject({
+      outcome: "available",
+      pairs: [
+        { equipmentId: secondMachine.id, driverUserId: driver },
+        { equipmentId: first.equipmentId, driverUserId: otherDriver },
+      ],
+    });
+    const booking = await client.driverBooking.create({
+      data: {
+        companyId: second.companyId,
+        driverUserId: driver,
+        startAt: new Date(period.startAt),
+        endAt: new Date(period.endAt),
+        timeZone: "UTC",
+      },
+    });
+    expect(await plan()).toEqual({ outcome: "unavailable" });
+    expect(
+      await readOwnedDriverAvailability(
+        client,
+        owner.ownerUserId,
+        driver,
+        period,
+      ),
+    ).toEqual({ outcome: "found", available: false, reason: "occupied" });
+    expect(
+      await readOwnedDriverAvailability(
+        client,
+        foreign.ownerUserId,
+        otherDriver,
+        period,
+      ),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await readOwnedDriverAvailability(client, driver, driver, period),
+    ).toEqual({ outcome: "denied" });
+    expect(
+      await endCompanyDriverMembership(client, foreign.ownerUserId, driver),
+    ).toEqual({ outcome: "conflict" });
+    await client.$executeRaw`
+      UPDATE driver_bookings SET released_at = clock_timestamp()
+      WHERE id = ${booking.id}::uuid
+    `;
+    expect(await plan()).toMatchObject({ outcome: "available" });
+    expect(
+      await readOwnedDriverAvailability(
+        client,
+        owner.ownerUserId,
+        driver,
+        period,
+      ),
+    ).toEqual({ outcome: "found", available: true, reason: null });
+    await insertDriver(client, first.companyId, driver, interval(12, 8, 16));
+    expect(
+      await unassignCompanyDriver(
+        client,
+        owner.ownerUserId,
+        driver,
+        secondMachine.id,
+      ),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await endCompanyDriverMembership(client, owner.ownerUserId, driver),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await findOwnedCalendarPairs(client, driver, [place]),
+    ).toEqual({ outcome: "denied" });
   });
 });
