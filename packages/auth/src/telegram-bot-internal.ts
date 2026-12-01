@@ -18,6 +18,7 @@ import {
   type FleetOwnerMutation,
   fleetCalendarCommandInput,
   fleetCalendarCommandOutput,
+  fleetCalendarListOutput,
   fleetCommandAllowed,
   fleetCommandWrites,
   fleetDriverListOutput,
@@ -315,7 +316,10 @@ async function executeBotFleet(
     JSON.stringify(await directory.executeFleet(principal, command)),
   );
   switch (input.action) {
-    case "calendar-list":
+    case "calendar-list": {
+      const parsed = fleetCalendarListOutput.safeParse(raw);
+      return parsed.success ? limitBotPage(parsed.data) : null;
+    }
     case "equipment-availability":
     case "driver-availability":
     case "unavailability-create":
