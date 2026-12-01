@@ -54,7 +54,9 @@ export async function checkCalendar(page: Page) {
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
   await expect(main.getByText("Плановое ТО", { exact: true })).toBeVisible();
   await expect(main.getByText("Europe/Moscow", { exact: true })).toBeVisible();
-  await expect(main.getByText("Часовой пояс аккаунта: Europe/Moscow")).toBeVisible();
+  await expect(
+    main.getByText("Часовой пояс аккаунта: Europe/Moscow"),
+  ).toBeVisible();
 
   for (const [label, period] of [
     ["Неделя", "week"],
@@ -103,7 +105,9 @@ export async function checkCalendar(page: Page) {
     name: "Запланировать недоступность",
   });
   await expect(form.getByLabel("Часовой пояс объекта")).toHaveCount(0);
-  await expect(form.getByText("Часовой пояс аккаунта: Europe/Moscow")).toBeVisible();
+  await expect(
+    form.getByText("Часовой пояс аккаунта: Europe/Moscow"),
+  ).toBeVisible();
   await form.getByLabel("Причина (необязательно)").fill("Дополнительное ТО");
   try {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -173,9 +177,7 @@ export async function checkCalendar(page: Page) {
       .getByText(/Unavailable · JCB 3CX/),
   ).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect(
-    main.getByRole("region", { name: "Calendar grid" }),
-  ).toBeHidden();
+  await expect(main.getByRole("region", { name: "Calendar grid" })).toBeHidden();
   await expect(
     main.getByText("Scheduled maintenance", { exact: true }),
   ).toHaveCount(0);
@@ -190,4 +192,54 @@ export async function checkCalendar(page: Page) {
     )
     .toBe(true);
   await page.setViewportSize(viewport);
+
+  const profileResponse = await page.request.get("/api/auth/profile");
+  expect(profileResponse.status()).toBe(200);
+  const profile: unknown = await profileResponse.json();
+  if (
+    typeof profile !== "object" ||
+    profile === null ||
+    !("firstName" in profile) ||
+    !("lastName" in profile) ||
+    !("birthDate" in profile) ||
+    typeof profile.firstName !== "string" ||
+    typeof profile.lastName !== "string" ||
+    typeof profile.birthDate !== "string"
+  ) {
+    throw new Error("Invalid synthetic profile response");
+  }
+  const { firstName, lastName, birthDate } = profile;
+  async function changeZone(timeZone: string) {
+    const response = await page.request.post("/api/auth/profile/settings", {
+      headers: { origin: "http://127.0.0.1:3110" },
+      data: {
+        firstName,
+        lastName,
+        birthDate,
+        timeZone,
+      },
+    });
+    expect(response.status()).toBe(200);
+  }
+  await expect(existing.locator("time").first()).toContainText("08:00");
+  const originalStart = await existing
+    .locator("time")
+    .first()
+    .getAttribute("datetime");
+  await changeZone("Europe/Stockholm");
+  try {
+    await page.reload();
+    await expect(
+      main.getByText("Account time zone: Europe/Stockholm"),
+    ).toBeVisible();
+    await expect(existing.locator("time").first()).toContainText("06:00");
+    if (originalStart === null) throw new Error("Expected event instant");
+    await expect(existing.locator("time").first()).toHaveAttribute(
+      "datetime",
+      originalStart,
+    );
+  } finally {
+    await changeZone("Europe/Moscow");
+  }
 }
+
