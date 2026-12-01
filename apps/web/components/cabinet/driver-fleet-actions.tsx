@@ -214,7 +214,7 @@ function EquipmentPicker({
                 aria-pressed={selected === item.id}
                 onClick={() => onSelect(item.id)}
               >
-                <span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   {item.brand} {item.model} · {item.registrationNumber}
                 </span>
                 {selected === item.id && <WorkspaceIcon name="check" />}
@@ -325,7 +325,7 @@ function DriverPicker({
                 aria-pressed={selected === item.driverUserId}
                 onClick={() => onSelect(item.driverUserId)}
               >
-                <span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   {item.driver.firstName} {item.driver.lastName}
                   {item.driver.user.username &&
                     ` · @${item.driver.user.username}`}

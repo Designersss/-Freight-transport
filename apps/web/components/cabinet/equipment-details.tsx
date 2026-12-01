@@ -56,7 +56,7 @@ export function EquipmentDetails({
             <span className="movaro-workspace-avatar movaro-workspace-profile-avatar">
               <WorkspaceIcon name="equipment" />
             </span>
-            <h2 className="break-words font-semibold text-lg">
+            <h2 className="min-w-0 break-all font-semibold text-lg">
               {equipment.brand} {equipment.model}
             </h2>
             <Badge variant="outline">{status[equipment.status]}</Badge>
@@ -68,7 +68,7 @@ export function EquipmentDetails({
               <dt className="text-muted-foreground text-xs">
                 {t.equipmentCategory}
               </dt>
-              <dd>{category}</dd>
+              <dd className="break-words [overflow-wrap:anywhere]">{category}</dd>
               {!equipment.category.active && (
                 <dd className="text-muted-foreground text-xs">
                   {t.driverCategoryInactive}
@@ -79,7 +79,7 @@ export function EquipmentDetails({
               <dt className="text-muted-foreground text-xs">
                 {t.equipmentNumber}
               </dt>
-              <dd>{equipment.registrationNumber}</dd>
+              <dd className="break-words [overflow-wrap:anywhere]">{equipment.registrationNumber}</dd>
             </div>
           </dl>
           {!blocked && equipment.status !== "ARCHIVED" && (

@@ -349,6 +349,9 @@ const ru = {
     driverInviteRevoked: "Отозвано",
     driverInviteExpired: "Истекло",
     driverInviteRevoke: "Отозвать",
+    driverInviteRevokeTitle: "Отозвать приглашение?",
+    driverInviteRevokeHint:
+      "Водитель больше не сможет вступить по этой ссылке.",
     driverInviteEmpty: "Приглашений пока нет",
     driverInviteFailed:
       "Не удалось выполнить запрос. Проверьте актуальный список.",
@@ -858,6 +861,8 @@ const en: typeof ru = {
     driverInviteRevoked: "Revoked",
     driverInviteExpired: "Expired",
     driverInviteRevoke: "Revoke",
+    driverInviteRevokeTitle: "Revoke invitation?",
+    driverInviteRevokeHint: "The driver can no longer join using this link.",
     driverInviteEmpty: "No invitations yet",
     driverInviteFailed: "Request failed. Check the current list.",
     driverInviteJoin: "Join a company",

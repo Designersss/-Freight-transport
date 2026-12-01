@@ -12,6 +12,12 @@ import {
   Button,
   Card,
   CardContent,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Field,
   FieldLabel,
   Input,
@@ -48,6 +54,8 @@ export function DriverInvitations({
   const [error, setError] = useState("");
   const [link, setLink] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
+  const [revokeId, setRevokeId] = useState<string | null>(null);
+  const revokeTrigger = useRef<HTMLButtonElement | null>(null);
   const blocked = page.companyStatus === "BLOCKED";
   const formatter = new Intl.DateTimeFormat(
     locale === "ru" ? "ru-RU" : "en-GB",
@@ -77,6 +85,7 @@ export function DriverInvitations({
       const raw: unknown = await response.json();
       if (invitationId) {
         revokedOutput.parse(raw);
+        setRevokeId(null);
       } else {
         const created = fleetInvitationCreatedOutput.parse(raw);
         const url = new URL("/join-company", window.location.origin);
@@ -119,7 +128,7 @@ export function DriverInvitations({
           <AlertDescription>{t.companyBlockedHint}</AlertDescription>
         </Alert>
       )}
-      {error && (
+      {error && !revokeId && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
@@ -202,7 +211,11 @@ export function DriverInvitations({
                       <Button
                         variant="ghost"
                         disabled={pending || blocked || !!link}
-                        onClick={() => void mutate(item.id)}
+                        onClick={(event) => {
+                          revokeTrigger.current = event.currentTarget;
+                          setError("");
+                          setRevokeId(item.id);
+                        }}
                       >
                         {t.driverInviteRevoke}
                       </Button>
@@ -214,6 +227,57 @@ export function DriverInvitations({
           </TableBody>
         </Table>
       )}
+      <Dialog
+        open={revokeId !== null}
+        onOpenChange={(open) => {
+          if (!open && !busy.current) setRevokeId(null);
+        }}
+      >
+        <DialogContent
+          closeLabel={messages[locale].common.close}
+          closeDisabled={pending}
+          onCloseAutoFocus={(event) => {
+            if (revokeTrigger.current?.isConnected) {
+              event.preventDefault();
+              revokeTrigger.current.focus();
+            }
+          }}
+          onEscapeKeyDown={(event) => {
+            if (busy.current) event.preventDefault();
+          }}
+          onPointerDownOutside={(event) => {
+            if (busy.current) event.preventDefault();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t.driverInviteRevokeTitle}</DialogTitle>
+            <DialogDescription>{t.driverInviteRevokeHint}</DialogDescription>
+          </DialogHeader>
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={pending}
+              onClick={() => setRevokeId(null)}
+            >
+              {auth.cancelAction}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={pending || blocked || !revokeId}
+              onClick={() => {
+                if (revokeId) void mutate(revokeId);
+              }}
+            >
+              {pending ? auth.submitting : t.driverInviteRevoke}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {(offset > 0 || page.hasMore) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-muted-foreground text-xs">

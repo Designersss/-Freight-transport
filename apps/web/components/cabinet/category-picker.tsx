@@ -142,7 +142,9 @@ export function CategoryPicker({
                     setQuery("");
                   }}
                 >
-                  {name(item)}
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    {name(item)}
+                  </span>
                   {item.id === value && <WorkspaceIcon name="check" />}
                 </Button>
               ))}

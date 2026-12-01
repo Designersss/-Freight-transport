@@ -240,8 +240,13 @@ export function DriverDetails({
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {driver.eligibleCategories.map((category) => (
-                  <li key={category.id}>
-                    <Badge variant="secondary">{categoryName(category)}</Badge>
+                  <li key={category.id} className="min-w-0 max-w-full">
+                    <Badge
+                      variant="secondary"
+                      className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                    >
+                      {categoryName(category)}
+                    </Badge>
                   </li>
                 ))}
               </ul>

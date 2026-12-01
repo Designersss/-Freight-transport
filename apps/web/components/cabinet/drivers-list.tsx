@@ -1,16 +1,10 @@
-"use client";
-
-import {
-  fleetCommandInput,
-  fleetDriverListOutput,
-} from "@freight/auth/contracts";
+import type { fleetDriverListOutput } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
 import {
   Alert,
   AlertDescription,
   Badge,
   Button,
-  Skeleton,
   Table,
   TableBody,
   TableCell,
@@ -19,85 +13,28 @@ import {
   TableRow,
   WorkspaceIcon,
 } from "@freight/ui";
-import { Link, useRouter } from "@freight/ui/navigation";
-import { useEffect, useState } from "react";
+import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
 
-type Page = z.infer<typeof fleetDriverListOutput>;
-
-type Load =
-  | { kind: "loading" }
-  | { kind: "ready"; page: Page }
-  | { kind: "error"; status: number };
-
-export function DriversList({ locale }: { locale: Locale }) {
+export function DriversList({
+  locale,
+  page,
+  offset,
+  ended,
+}: {
+  locale: Locale;
+  page: z.infer<typeof fleetDriverListOutput>;
+  offset: number;
+  ended: boolean;
+}) {
   const t = messages[locale].workspace;
-  const auth = messages[locale].auth;
-  const router = useRouter();
-  const [requestKey, setRequestKey] = useState({ offset: 0, ended: false });
-  const { offset, ended } = requestKey;
-  const [load, setLoad] = useState<Load>({ kind: "loading" });
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function read() {
-      try {
-        const input = fleetCommandInput.parse({
-          action: "driver-list",
-          offset: requestKey.offset,
-          ended: requestKey.ended,
-        });
-        const response = await fetch("/api/auth/fleet", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          cache: "no-store",
-          redirect: "error",
-          signal: AbortSignal.any([
-            controller.signal,
-            AbortSignal.timeout(25000),
-          ]),
-          body: JSON.stringify(input),
-        });
-        if (controller.signal.aborted) return;
-        if (response.status === 401) {
-          router.replace("/login", { locale });
-          return;
-        }
-        if (!response.ok) {
-          setLoad({ kind: "error", status: response.status });
-          return;
-        }
-        const raw: unknown = await response.json();
-        if (controller.signal.aborted) return;
-        const page = fleetDriverListOutput.parse(raw);
-        setLoad({ kind: "ready", page });
-      } catch {
-        if (!controller.signal.aborted) setLoad({ kind: "error", status: 503 });
-      }
-    }
-    void read();
-    return () => controller.abort();
-  }, [locale, requestKey, router]);
-
-  function changePage(next: number) {
-    setLoad({ kind: "loading" });
-    setRequestKey({ offset: next, ended });
-  }
-
-  function changeArchive(next: boolean) {
-    if (next === ended) return;
-    setLoad({ kind: "loading" });
-    setRequestKey({ offset: 0, ended: next });
-  }
-
   const formatter = new Intl.DateTimeFormat(
     locale === "ru" ? "ru-RU" : "en-GB",
-    {
-      dateStyle: "medium",
-      timeZone: "UTC",
-    },
+    { dateStyle: "medium", timeZone: "UTC" },
   );
-
+  function href(next: number) {
+    return `/drivers?ended=${ended ? "1" : "0"}&offset=${next}`;
+  }
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <div className="-mt-2 flex flex-wrap items-center justify-between gap-3">
@@ -111,160 +48,133 @@ export function DriversList({ locale }: { locale: Locale }) {
       <div className="flex min-w-0 flex-col gap-4">
         <div className="movaro-workspace-tabs">
           <Button
+            asChild
             variant="ghost"
-            aria-pressed={!ended}
-            onClick={() => changeArchive(false)}
+            aria-current={!ended ? "page" : undefined}
           >
-            {t.driverCurrent}
+            <Link href="/drivers" prefetch={false}>
+              {t.driverCurrent}
+            </Link>
           </Button>
           <Button
+            asChild
             variant="ghost"
-            aria-pressed={ended}
-            onClick={() => changeArchive(true)}
+            aria-current={ended ? "page" : undefined}
           >
-            {t.driverArchive}
+            <Link href="/drivers?ended=1" prefetch={false}>
+              {t.driverArchive}
+            </Link>
           </Button>
         </div>
-        {load.kind === "loading" ? (
-          <div role="status" className="flex flex-col gap-2">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-14 w-full" />
-            <span className="sr-only">{auth.submitting}</span>
-          </div>
-        ) : load.kind === "error" ? (
-          <div className="flex flex-col items-start gap-3">
-            <Alert variant="destructive">
-              <AlertDescription>
-                {load.status === 403
-                  ? t.companyDenied
-                  : load.status === 429
-                    ? auth.limited
-                    : t.driverLoadFailed}
-              </AlertDescription>
-            </Alert>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setLoad({ kind: "loading" });
-                setRequestKey({ offset, ended });
-              }}
-            >
-              {locale === "ru" ? "Повторить" : "Try again"}
-            </Button>
+        {page.companyStatus === "BLOCKED" && (
+          <Alert variant="destructive">
+            <AlertDescription>{t.companyBlockedHint}</AlertDescription>
+          </Alert>
+        )}
+        {page.items.length === 0 ? (
+          <div className="movaro-workspace-empty">
+            <span className="movaro-workspace-metric-icon">
+              <WorkspaceIcon name="users" />
+            </span>
+            <p className="font-semibold">
+              {ended ? t.driverArchiveEmpty : t.driverEmpty}
+            </p>
           </div>
         ) : (
-          <>
-            {load.page.companyStatus === "BLOCKED" && (
-              <Alert variant="destructive">
-                <AlertDescription>{t.companyBlockedHint}</AlertDescription>
-              </Alert>
-            )}
-            {load.page.items.length === 0 ? (
-              <div className="movaro-workspace-empty">
-                <span className="movaro-workspace-metric-icon">
-                  <WorkspaceIcon name="users" />
-                </span>
-                <p className="font-semibold">
-                  {ended ? t.driverArchiveEmpty : t.driverEmpty}
-                </p>
-              </div>
-            ) : (
-              <Table className="movaro-workspace-flat-table">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t.driverName}</TableHead>
-                    <TableHead>{t.driverUsername}</TableHead>
-                    <TableHead>{t.driverStatus}</TableHead>
-                    <TableHead>{t.driverJoined}</TableHead>
-                    {ended && <TableHead>{t.driverEnded}</TableHead>}
+          <Table className="movaro-workspace-flat-table">
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t.driverName}</TableHead>
+                <TableHead>{t.driverUsername}</TableHead>
+                <TableHead>{t.driverStatus}</TableHead>
+                <TableHead>{t.driverJoined}</TableHead>
+                {ended && <TableHead>{t.driverEnded}</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {page.items.map((item) => {
+                const { driver } = item;
+                const initials = (
+                  (Array.from(driver.firstName)[0] ?? "") +
+                  (Array.from(driver.lastName)[0] ?? "")
+                ).toUpperCase();
+                return (
+                  <TableRow key={item.driverUserId}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="movaro-workspace-avatar"
+                          aria-hidden="true"
+                        >
+                          {initials}
+                        </span>
+                        <Link
+                          className="font-semibold hover:underline"
+                          href={`/drivers/${encodeURIComponent(item.driverUserId)}`}
+                          prefetch={false}
+                        >
+                          {driver.firstName} {driver.lastName}
+                        </Link>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {driver.user.username
+                        ? `@${driver.user.username}`
+                        : "—"}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          item.endedAt || driver.status !== "ACTIVE"
+                            ? "outline"
+                            : "secondary"
+                        }
+                      >
+                        {item.endedAt
+                          ? t.driverFormer
+                          : driver.status === "ACTIVE"
+                            ? t.driverActive
+                            : t.driverInactive}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {formatter.format(new Date(item.joinedAt))}
+                    </TableCell>
+                    {ended && (
+                      <TableCell>
+                        {item.endedAt
+                          ? formatter.format(new Date(item.endedAt))
+                          : "—"}
+                      </TableCell>
+                    )}
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {load.page.items.map((item) => {
-                    const { driver } = item;
-                    const initials = (
-                      (Array.from(driver.firstName)[0] ?? "") +
-                      (Array.from(driver.lastName)[0] ?? "")
-                    ).toUpperCase();
-                    return (
-                      <TableRow key={item.driverUserId}>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <span
-                              className="movaro-workspace-avatar"
-                              aria-hidden="true"
-                            >
-                              {initials}
-                            </span>
-                            <Link
-                              className="font-semibold hover:underline"
-                              href={`/drivers/${encodeURIComponent(item.driverUserId)}`}
-                              prefetch={false}
-                            >
-                              {driver.firstName} {driver.lastName}
-                            </Link>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {driver.user.username
-                            ? `@${driver.user.username}`
-                            : "—"}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              item.endedAt || driver.status !== "ACTIVE"
-                                ? "outline"
-                                : "secondary"
-                            }
-                          >
-                            {item.endedAt
-                              ? t.driverFormer
-                              : driver.status === "ACTIVE"
-                                ? t.driverActive
-                                : t.driverInactive}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          {formatter.format(new Date(item.joinedAt))}
-                        </TableCell>
-                        {ended && (
-                          <TableCell>
-                            {item.endedAt
-                              ? formatter.format(new Date(item.endedAt))
-                              : "—"}
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            )}
-            {(offset > 0 || load.page.hasMore) && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-border border-t pt-3">
-                <p className="text-muted-foreground text-xs">
-                  {t.driverPage} {offset / 50 + 1}
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    disabled={offset === 0}
-                    onClick={() => changePage(offset - 50)}
-                  >
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+        {(offset > 0 || page.hasMore) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-border border-t pt-3">
+            <p className="text-muted-foreground text-xs">
+              {t.driverPage} {offset / 50 + 1}
+            </p>
+            <div className="flex gap-2">
+              {offset > 0 && (
+                <Button asChild variant="outline">
+                  <Link href={href(offset - 50)} prefetch={false}>
                     {t.driverPrevious}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={!load.page.hasMore || offset >= 10000}
-                    onClick={() => changePage(offset + 50)}
-                  >
+                  </Link>
+                </Button>
+              )}
+              {page.hasMore && offset < 10000 && (
+                <Button asChild variant="outline">
+                  <Link href={href(offset + 50)} prefetch={false}>
                     {t.driverNext}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </>
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </div>
         )}
       </div>
     </div>

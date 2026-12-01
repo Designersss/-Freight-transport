@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   fleetCommandInput,
+  fleetDriverListOutput,
   fleetDriverReadOutput,
   fleetEquipmentListOutput,
   fleetEquipmentReadOutput,
@@ -124,5 +125,13 @@ export function readWorkspaceDriverCompany(companyId: string) {
     { action: "my-company", companyId },
     fleetDriverReadOutput,
     "DRIVER",
+  );
+}
+
+export function readWorkspaceDrivers(offset: number, ended: boolean) {
+  return readFleetResource(
+    { action: "driver-list", offset, ended },
+    fleetDriverListOutput,
+    "COMPANY_OWNER",
   );
 }
