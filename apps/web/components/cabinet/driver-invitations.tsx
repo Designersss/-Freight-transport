@@ -283,7 +283,7 @@ export function DriverInvitations({
           <span className="text-muted-foreground text-xs">
             {t.driverPage} {offset / 50 + 1}
           </span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {offset > 0 && (
               <Button asChild variant="outline">
                 <Link

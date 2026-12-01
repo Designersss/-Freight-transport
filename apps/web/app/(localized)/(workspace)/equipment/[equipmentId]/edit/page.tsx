@@ -50,7 +50,9 @@ export default async function Page({
                   : t.driverEquipmentArchived
                 : access.kind === "denied"
                   ? t.companyDenied
-                  : t.equipmentFailed}
+                  : access.kind === "limited"
+                    ? messages[locale].auth.limited
+                    : t.equipmentFailed}
             </AlertDescription>
           </Alert>
         )}

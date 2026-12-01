@@ -10,24 +10,23 @@ import { Link } from "@freight/ui/navigation";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { EquipmentDetails } from "../../../../../components/cabinet/equipment-details";
-import { readWorkspaceEquipment } from "../../../../../lib/workspace-access";
+import {
+  readFleetPageOffset,
+  readWorkspaceEquipment,
+} from "../../../../../lib/workspace-access";
 
 export default async function Page({
   params,
   searchParams,
 }: {
   params: Promise<{ equipmentId: string }>;
-  searchParams: Promise<{ offset?: string }>;
+  searchParams: Promise<{ offset?: string | string[] }>;
 }) {
   const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   const t = messages[locale].workspace;
   const { equipmentId } = await params;
-  const raw = Number((await searchParams).offset ?? 0);
-  const offset =
-    Number.isInteger(raw) && raw >= 0 && raw <= 10000 && raw % 50 === 0
-      ? raw
-      : 0;
+  const offset = readFleetPageOffset((await searchParams).offset);
   const access = await readWorkspaceEquipment(equipmentId, offset);
   if (access.kind === "anonymous") redirect("/login");
   return (
@@ -50,7 +49,11 @@ export default async function Page({
         ) : (
           <Alert variant="destructive">
             <AlertDescription>
-              {access.kind === "denied" ? t.companyDenied : t.equipmentFailed}
+              {access.kind === "denied"
+                ? t.companyDenied
+                : access.kind === "limited"
+                  ? messages[locale].auth.limited
+                  : t.equipmentFailed}
             </AlertDescription>
           </Alert>
         )}

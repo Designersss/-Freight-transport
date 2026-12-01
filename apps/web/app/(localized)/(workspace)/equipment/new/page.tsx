@@ -38,7 +38,9 @@ export default async function Page() {
                 ? t.companyBlockedHint
                 : access.kind === "denied"
                   ? t.companyDenied
-                  : t.equipmentFailed}
+                  : access.kind === "limited"
+                    ? messages[locale].auth.limited
+                    : t.equipmentFailed}
             </AlertDescription>
           </Alert>
         )}

@@ -109,7 +109,7 @@ export function EquipmentList({
           <p className="text-muted-foreground text-xs">
             {t.driverPage} {offset / 50 + 1}
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {offset > 0 && (
               <Button asChild variant="outline">
                 <Link href={href(offset - 50)} prefetch={false}>

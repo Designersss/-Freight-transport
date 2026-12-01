@@ -14,7 +14,10 @@ import {
 import { Link } from "@freight/ui/navigation";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
-import { readWorkspaceDriverCompanies } from "../../../../lib/workspace-access";
+import {
+  readFleetPageOffset,
+  readWorkspaceDriverCompanies,
+} from "../../../../lib/workspace-access";
 
 export default async function Page({
   searchParams,
@@ -25,11 +28,7 @@ export default async function Page({
   if (!isLocale(locale)) notFound();
   const t = messages[locale].workspace;
   const query = await searchParams;
-  const raw = typeof query.offset === "string" ? Number(query.offset) : 0;
-  const offset =
-    Number.isInteger(raw) && raw >= 0 && raw <= 10000 && raw % 50 === 0
-      ? raw
-      : 0;
+  const offset = readFleetPageOffset(query.offset);
   const access = await readWorkspaceDriverCompanies(offset);
   if (access.kind === "anonymous") redirect("/login");
   const formatter = new Intl.DateTimeFormat(
@@ -79,7 +78,7 @@ export default async function Page({
               <p className="text-muted-foreground text-xs">
                 {t.driverPage} {offset / 50 + 1}
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {offset > 0 && (
                   <Button asChild variant="outline">
                     <Link

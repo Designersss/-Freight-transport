@@ -4,23 +4,25 @@ import { Link } from "@freight/ui/navigation";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { EquipmentList } from "../../../../components/cabinet/equipment-list";
-import { readWorkspaceEquipmentList } from "../../../../lib/workspace-access";
+import {
+  readFleetPageOffset,
+  readWorkspaceEquipmentList,
+} from "../../../../lib/workspace-access";
 
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ archived?: string; offset?: string }>;
+  searchParams: Promise<{
+    archived?: string | string[];
+    offset?: string | string[];
+  }>;
 }) {
   const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   const t = messages[locale].workspace;
   const query = await searchParams;
   const archived = query.archived === "1";
-  const raw = Number(query.offset ?? 0);
-  const offset =
-    Number.isInteger(raw) && raw >= 0 && raw <= 10000 && raw % 50 === 0
-      ? raw
-      : 0;
+  const offset = readFleetPageOffset(query.offset);
   const access = await readWorkspaceEquipmentList(offset, archived);
   if (access.kind === "anonymous") redirect("/login");
   return (

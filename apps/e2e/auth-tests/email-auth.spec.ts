@@ -704,6 +704,11 @@ test.describe("Independent company owner", () => {
     );
     await main.getByRole("link", { name: "Действующие" }).click();
     await expect(page).toHaveURL("/drivers");
+    await page.goto("/drivers?offset=50&offset=0");
+    await expect(main.getByText("Пока нет водителей")).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: "Предыдущая страница" }),
+    ).toHaveCount(0);
     await main.getByRole("link", { name: "Приглашения" }).click();
     await expect(page).toHaveURL("/drivers/invitations");
     await main.getByRole("button", { name: "Создать приглашение" }).click();
@@ -730,6 +735,16 @@ test.describe("Independent company owner", () => {
       await expect(page).toHaveURL("/equipment/new");
       await expect(main.getByLabel("Госномер")).toBeVisible();
       await expect(main.getByLabel("Госномер")).toHaveAttribute("required", "");
+      await main.getByRole("button", { name: "Сохранить", exact: true }).click();
+      await expect(main.getByLabel("Госномер")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      await expect(main.getByLabel("Категория", { exact: true })).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      await expect(page).toHaveURL("/equipment/new");
       await expect
         .poll(() =>
           page.evaluate(

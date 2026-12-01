@@ -6,6 +6,7 @@ import {
   fleetDriverReadOutput,
   fleetEquipmentListOutput,
   fleetEquipmentReadOutput,
+  fleetInvitationListOutput,
   fleetMyCompaniesOutput,
   ownedCompany,
 } from "@freight/auth/contracts";
@@ -39,6 +40,12 @@ export const readWorkspaceCompany = cache(async (): Promise<CompanyAccess> => {
     return { kind: "unavailable" };
   }
 });
+
+export function readFleetPageOffset(value: string | string[] | undefined) {
+  if (typeof value !== "string" || !/^\d{1,5}$/.test(value)) return 0;
+  const offset = Number(value);
+  return offset <= 10000 && offset % 50 === 0 ? offset : 0;
+}
 
 type DriverAccess =
   | { kind: "allowed"; driver: z.infer<typeof fleetDriverReadOutput>["driver"] }
@@ -132,6 +139,14 @@ export function readWorkspaceDrivers(offset: number, ended: boolean) {
   return readFleetResource(
     { action: "driver-list", offset, ended },
     fleetDriverListOutput,
+    "COMPANY_OWNER",
+  );
+}
+
+export function readWorkspaceInvitations(offset: number) {
+  return readFleetResource(
+    { action: "invitation-list", offset },
+    fleetInvitationListOutput,
     "COMPANY_OWNER",
   );
 }

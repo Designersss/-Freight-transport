@@ -3,23 +3,25 @@ import { Alert, AlertDescription, PageLayout } from "@freight/ui";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { DriversList } from "../../../../components/cabinet/drivers-list";
-import { readWorkspaceDrivers } from "../../../../lib/workspace-access";
+import {
+  readFleetPageOffset,
+  readWorkspaceDrivers,
+} from "../../../../lib/workspace-access";
 
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ ended?: string; offset?: string }>;
+  searchParams: Promise<{
+    ended?: string | string[];
+    offset?: string | string[];
+  }>;
 }) {
   const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   const t = messages[locale].workspace;
   const query = await searchParams;
   const ended = query.ended === "1";
-  const raw = Number(query.offset ?? 0);
-  const offset =
-    Number.isInteger(raw) && raw >= 0 && raw <= 10000 && raw % 50 === 0
-      ? raw
-      : 0;
+  const offset = readFleetPageOffset(query.offset);
   const access = await readWorkspaceDrivers(offset, ended);
   if (access.kind === "anonymous") redirect("/login");
   return (
