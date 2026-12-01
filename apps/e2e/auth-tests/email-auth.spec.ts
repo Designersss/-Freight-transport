@@ -704,11 +704,12 @@ test.describe("Independent company owner", () => {
     );
     await main.getByRole("link", { name: "Действующие" }).click();
     await expect(page).toHaveURL("/drivers");
+    await page.goto("/drivers?offset=50");
+    const previous = main.getByRole("link", { name: "Назад", exact: true });
+    await expect(previous).toBeVisible();
     await page.goto("/drivers?offset=50&offset=0");
     await expect(main.getByText("Пока нет водителей")).toBeVisible();
-    await expect(
-      main.getByRole("link", { name: "Предыдущая страница" }),
-    ).toHaveCount(0);
+    await expect(previous).toHaveCount(0);
     await main.getByRole("link", { name: "Приглашения" }).click();
     await expect(page).toHaveURL("/drivers/invitations");
     await main.getByRole("button", { name: "Создать приглашение" }).click();
