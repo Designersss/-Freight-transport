@@ -1512,25 +1512,13 @@ export function createBotHandler(
       if (offset > 0) {
         choices.push({
           label: m.previousRegions,
-          run: () =>
-            fleetInvitations(
-              actor,
-              locale,
-              back,
-              offset - 10,
-            ),
+          run: () => fleetInvitations(actor, locale, back, offset - 10),
         });
       }
       if (page.hasMore && offset < 10000) {
         choices.push({
           label: m.nextRegions,
-          run: () =>
-            fleetInvitations(
-              actor,
-              locale,
-              back,
-              offset + 10,
-            ),
+          run: () => fleetInvitations(actor, locale, back, offset + 10),
         });
       }
     } else {

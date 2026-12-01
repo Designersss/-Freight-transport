@@ -218,8 +218,7 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       404,
     );
     assert.equal(
-      (await fleet({ ...assign, equipmentId: firstEquipmentId }, owner))
-        .status,
+      (await fleet({ ...assign, equipmentId: firstEquipmentId }, owner)).status,
       200,
     );
     assert.equal(
@@ -243,12 +242,14 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     }
     const firstCard = await readOwnCompany(membership.companyId);
     const secondCard = await readOwnCompany(secondMembership.companyId);
-    assert.deepEqual(firstCard.equipment.map((item) => item.id), [
-      firstEquipmentId,
-    ]);
-    assert.deepEqual(secondCard.equipment.map((item) => item.id), [
-      secondEquipmentId,
-    ]);
+    assert.deepEqual(
+      firstCard.equipment.map((item) => item.id),
+      [firstEquipmentId],
+    );
+    assert.deepEqual(
+      secondCard.equipment.map((item) => item.id),
+      [secondEquipmentId],
+    );
     assert.equal(firstCard.rates[0].hourlyRate, "800.25");
     assert.equal(secondCard.rates[0].hourlyRate, "1200.50");
     assert.deepEqual(
