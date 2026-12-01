@@ -63,3 +63,45 @@ export async function captureWorkspace(
     fullPage: isFleet || isCalendar,
   });
 }
+
+// Design-only capture. Never capture a credential-filled form or a token URL.
+export async function captureDesignPage(
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+) {
+  const url = new URL(page.url());
+  const allowed = [
+    "/",
+    "/login",
+    "/signup",
+    "/signup/wait",
+    "/signup/role",
+    "/signup/profile",
+    "/signup/username",
+    "/forgot-password",
+    "/licenses",
+    "/dashboard",
+    "/account",
+    "/calendar",
+    "/directories/equipment",
+  ];
+  if (
+    url.hostname !== "127.0.0.1" ||
+    !["3110", "3111"].includes(url.port) ||
+    !allowed.includes(url.pathname) ||
+    url.search ||
+    url.hash ||
+    !/^[a-z0-9-]+$/.test(name)
+  ) {
+    throw new Error("Design capture requires an isolated safe route");
+  }
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await page.screenshot({
+    path: testInfo.outputPath(`movaro-preview-design-${name}.png`),
+    animations: "disabled",
+    fullPage: true,
+  });
+}
