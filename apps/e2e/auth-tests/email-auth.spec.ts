@@ -6,6 +6,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
+import { captureCalendarPreviews } from "./calendar-preview";
 import { captureFleetPreviews } from "./fleet-preview";
 import { ingressHeaders } from "./ingress-headers";
 import { checkWorkspaceMobile } from "./workspace-mobile";
@@ -850,5 +851,14 @@ test.describe("Independent fleet previews", () => {
     } finally {
       await previewDriver.close();
     }
+  });
+});
+
+test.describe("Independent calendar previews", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.14") });
+
+  test("owner views real calendar events", async ({ page, playwright }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic calendar");
+    await captureCalendarPreviews(page, test.info());
   });
 });
