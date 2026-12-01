@@ -689,6 +689,60 @@ test.describe("Independent company owner", () => {
     await name.fill("Cancelled");
     await page.getByRole("button", { name: "Отмена", exact: true }).click();
     await expect(name).toHaveValue("Updated synthetic company");
+
+    await page.goto("/drivers");
+    const main = page.getByRole("main");
+    await expect(main.getByText("Пока нет водителей")).toBeVisible();
+    await main.getByRole("link", { name: "Архив", exact: true }).click();
+    await expect(page).toHaveURL("/drivers?ended=1");
+    await expect(main.getByText("Архив пуст")).toBeVisible();
+    await page.reload();
+    await expect(main.getByText("Архив пуст")).toBeVisible();
+    await expect(main.getByRole("link", { name: "Архив" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await main.getByRole("link", { name: "Действующие" }).click();
+    await expect(page).toHaveURL("/drivers");
+    await main.getByRole("link", { name: "Приглашения" }).click();
+    await expect(page).toHaveURL("/drivers/invitations");
+    await main.getByRole("button", { name: "Создать приглашение" }).click();
+    await expect(main.getByText("Приглашение создано")).toBeVisible();
+    await main.getByRole("button", { name: "Закрыть", exact: true }).click();
+    const revoke = main.getByRole("button", { name: "Отозвать", exact: true });
+    await expect(revoke).toBeEnabled();
+    await revoke.click();
+    const dialog = page.getByRole("dialog", { name: "Отозвать приглашение?" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Отмена", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(revoke).toBeFocused();
+    await expect(main.getByText("Ожидает принятия")).toBeVisible();
+    await revoke.click();
+    await dialog.getByRole("button", { name: "Отозвать", exact: true }).click();
+    await expect(main.getByText("Отозвано", { exact: true })).toBeVisible();
+    await expect(revoke).toHaveCount(0);
+    await page.setViewportSize({ width: 320, height: 740 });
+    try {
+      await page.goto("/equipment");
+      await expect(main.getByText("Пока нет техники")).toBeVisible();
+      await main.getByRole("link", { name: "Добавить технику" }).click();
+      await expect(page).toHaveURL("/equipment/new");
+      await expect(main.getByLabel("Госномер")).toBeVisible();
+      await expect(main.getByLabel("Госномер")).toHaveAttribute("required", "");
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth,
+          ),
+        )
+        .toBe(true);
+    } finally {
+      await page.setViewportSize(viewport);
+    }
+    await page.goto("/company");
     await page.getByRole("button", { name: "EN", exact: true }).click();
     await expect(page).toHaveURL("/company");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(

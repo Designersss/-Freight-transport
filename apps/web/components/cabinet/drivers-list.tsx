@@ -118,9 +118,7 @@ export function DriversList({
                       </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {driver.user.username
-                        ? `@${driver.user.username}`
-                        : "—"}
+                      {driver.user.username ? `@${driver.user.username}` : "—"}
                     </TableCell>
                     <TableCell>
                       <Badge
