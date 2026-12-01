@@ -35,7 +35,7 @@ export async function captureWorkspace(
   const isFleet = name.startsWith("rd06-");
   const isCalendar = name.startsWith("rd07-");
   const calendarQuery =
-    /^\?date=20\d{2}-\d{2}-\d{2}&period=(day|week|month)&view=equipment(?:&offset=0)?$/.test(
+    /^\?date=20\d{2}-\d{2}-\d{2}&period=(day|week|month)&view=equipment(?:&offset=0)?(?:&resource=[a-f0-9-]{36})?$/.test(
       url.search,
     );
   const calendarPath =
