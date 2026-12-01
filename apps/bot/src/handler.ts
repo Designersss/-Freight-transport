@@ -988,13 +988,29 @@ export function createBotHandler(
       choices.push({
         label: m.previousRegions,
         run: () =>
-          calendarScreen(actor, locale, scope, back, period, range.date, offset - 10),
+          calendarScreen(
+            actor,
+            locale,
+            scope,
+            back,
+            period,
+            range.date,
+            offset - 10,
+          ),
       });
     if (page?.hasMore && offset < 10000)
       choices.push({
         label: m.nextRegions,
         run: () =>
-          calendarScreen(actor, locale, scope, back, period, range.date, offset + 10),
+          calendarScreen(
+            actor,
+            locale,
+            scope,
+            back,
+            period,
+            range.date,
+            offset + 10,
+          ),
       });
     const periods = [
       ["day", m.calendarDay],
@@ -1004,7 +1020,8 @@ export function createBotHandler(
     for (const [value, label] of periods) {
       choices.push({
         label: period === value ? `✓ ${label}` : label,
-        run: () => calendarScreen(actor, locale, scope, back, value, range.date),
+        run: () =>
+          calendarScreen(actor, locale, scope, back, value, range.date),
       });
     }
     choices.push(

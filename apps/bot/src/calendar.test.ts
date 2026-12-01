@@ -5,19 +5,17 @@ const equipmentId = "1b7a89d1-1b4a-4a76-8a5a-548744bcac44";
 
 describe("Telegram calendar input", () => {
   it("uses local Monday and calendar-month boundaries", () => {
-    expect(
-      calendarRange("week", "Europe/Moscow", "2030-01-02"),
-    ).toMatchObject({
+    expect(calendarRange("week", "Europe/Moscow", "2030-01-02")).toMatchObject({
       startAt: "2029-12-30T21:00:00.000Z",
       endAt: "2030-01-06T21:00:00.000Z",
       next: "2030-01-07",
     });
-    expect(
-      calendarRange("month", "Europe/Moscow", "2032-02-29"),
-    ).toMatchObject({
-      startAt: "2032-01-31T21:00:00.000Z",
-      endAt: "2032-02-29T21:00:00.000Z",
-    });
+    expect(calendarRange("month", "Europe/Moscow", "2032-02-29")).toMatchObject(
+      {
+        startAt: "2032-01-31T21:00:00.000Z",
+        endAt: "2032-02-29T21:00:00.000Z",
+      },
+    );
     expect(
       calendarRange(
         "day",

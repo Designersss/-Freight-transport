@@ -164,7 +164,8 @@ const ru = {
   editLastName: "Фамилия",
   editBirthDate: "Дата рождения",
   editTimeZone: "Часовой пояс",
-  timeZone: "Введите название часового пояса, например Europe/Moscow. Выбрать его из списка можно в настройках на сайте.",
+  timeZone:
+    "Введите название часового пояса, например Europe/Moscow. Выбрать его из списка можно в настройках на сайте.",
   editCompanyName: "Компания",
   editRole: "Роль",
   editUsername: "Username",
@@ -352,7 +353,8 @@ const en: typeof ru = {
   editLastName: "Last name",
   editBirthDate: "Date of birth",
   editTimeZone: "Time zone",
-  timeZone: "Enter a time zone name, such as Europe/Moscow. You can also choose one from the list in website settings.",
+  timeZone:
+    "Enter a time zone name, such as Europe/Moscow. You can also choose one from the list in website settings.",
   editCompanyName: "Company",
   editRole: "Role",
   editUsername: "Username",
