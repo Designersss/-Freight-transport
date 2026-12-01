@@ -205,7 +205,9 @@ export function EquipmentPicker({
         <>
           <div className="max-h-56 overflow-y-auto">
             {items?.length === 0 && (
-              <p className="text-muted-foreground">{calendar ? t.calendarResourcesEmpty : t.driverAssignEmpty}</p>
+              <p className="text-muted-foreground">
+                {calendar ? t.calendarResourcesEmpty : t.driverAssignEmpty}
+              </p>
             )}
             {items?.map((item) => (
               <Button
@@ -318,7 +320,9 @@ export function DriverPicker({
         <>
           <div className="max-h-56 overflow-y-auto">
             {items?.length === 0 && (
-              <p className="text-muted-foreground">{calendar ? t.calendarResourcesEmpty : t.equipmentDriverEmpty}</p>
+              <p className="text-muted-foreground">
+                {calendar ? t.calendarResourcesEmpty : t.equipmentDriverEmpty}
+              </p>
             )}
             {items?.map((item) => (
               <Button
