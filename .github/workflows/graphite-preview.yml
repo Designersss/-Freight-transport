@@ -41,8 +41,8 @@ jobs:
       - name: Install isolated auth compatibility dependencies
         run: |
           npm --prefix scripts/auth-compat ci --ignore-scripts --no-audit --no-fund
-      - name: Better Auth and SSE integration with PostgreSQL Testcontainers
-        run: node scripts/auth-compat/testcontainers.mjs
+      - name: Real browser design previews with isolated auth database
+        run: node scripts/auth-compat/graphite-preview.mjs
       - name: Upload synthetic workspace visual previews
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
