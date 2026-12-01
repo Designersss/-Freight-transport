@@ -710,7 +710,7 @@ describe("Calendar reservation database constraints", () => {
       data: [
         { ...first, kind: "BOOKING", startAt: at(-5), endAt: at(0), timeZone: "UTC" },
         { ...first, kind: "BOOKING", startAt: at(510), endAt: at(520), timeZone: "UTC" },
-        { ...first, kind: "UNAVAILABILITY", startAt: at(0), endAt: at(5), timeZone: "UTC", releasedAt: new Date() },
+        { ...first, kind: "UNAVAILABILITY", startAt: at(0), endAt: at(5), timeZone: "UTC", createdAt: new Date("2029-01-01T00:00:00Z"), releasedAt: new Date("2029-01-02T00:00:00Z") },
         { ...second, kind: "BOOKING", startAt: at(0), endAt: at(5), timeZone: "UTC" },
       ],
     });
@@ -740,24 +740,32 @@ describe("Calendar reservation database constraints", () => {
       where: { id: first.companyId },
       select: { ownerUserId: true },
     });
+    const sharedDriver = await profile("DRIVER");
+    await client.companyDriver.createMany({
+      data: [
+        { companyId: first.companyId, driverUserId: sharedDriver },
+        { companyId: second.companyId, driverUserId: sharedDriver },
+      ],
+    });
     const period = interval(23, 8, 16);
-    await insertDriver(client, second.companyId, driver, period);
+    await insertDriver(client, second.companyId, sharedDriver, period);
     await insertDriver(client, first.companyId, otherDriver, period);
     const range = {
       startAt: interval(23, 0, 24).start,
       endAt: interval(23, 0, 24).end,
       offset: 0,
     };
-    const query = { ...range, view: "drivers" as const, driverUserId: driver };
+    const query = { ...range, view: "drivers" as const, driverUserId: sharedDriver };
     const busy = {
-      kind: "DRIVER_BUSY", driverUserId: driver,
+      kind: "DRIVER_BUSY", driverUserId: sharedDriver,
       startAt: new Date(period.start), endAt: new Date(period.end),
       driver: { firstName: "Synthetic", lastName: "User" },
     };
     expect(await listCalendarEvents(client, ownerUserId, query)).toEqual({
       outcome: "found", hasMore: false, items: [busy],
     });
-    expect(await listCalendarEvents(client, driver, { ...range, view: "mine" })).toMatchObject({
+    const personal = () => listCalendarEvents(client, sharedDriver, { ...range, view: "mine" });
+    expect(await personal()).toMatchObject({
       outcome: "found", hasMore: false, items: [{ kind: "MY_BOOKING", companyName: "Synthetic company" }],
     });
     try {
@@ -767,15 +775,13 @@ describe("Calendar reservation database constraints", () => {
     } finally {
       await client.company.update({ where: { id: first.companyId }, data: { status: "ACTIVE" } });
     }
-    const membership = { companyId: first.companyId, driverUserId: driver };
-    try {
-      await client.companyDriver.update({ where: { companyId_driverUserId: membership }, data: { endedAt: new Date() } });
-      expect(await listCalendarEvents(client, ownerUserId, query)).toEqual({ outcome: "not-found" });
-      const remaining = await listCalendarEvents(client, ownerUserId, { ...range, view: "drivers" });
-      expect(remaining).toMatchObject({ outcome: "found", hasMore: false, items: [{ kind: "DRIVER_BOOKING", driverUserId: otherDriver }] });
-    } finally {
-      await client.companyDriver.update({ where: { companyId_driverUserId: membership }, data: { endedAt: null } });
-    }
     expect(await listCalendarEvents(client, ownerUserId, query)).toEqual({ outcome: "found", hasMore: false, items: [busy] });
+    expect(await endCompanyDriverMembership(client, ownerUserId, sharedDriver)).toEqual({ outcome: "saved" });
+    expect(await listCalendarEvents(client, ownerUserId, query)).toEqual({ outcome: "not-found" });
+    const remaining = await listCalendarEvents(client, ownerUserId, { ...range, view: "drivers" });
+    expect(remaining).toMatchObject({ outcome: "found", hasMore: false, items: [{ kind: "DRIVER_BOOKING", driverUserId: otherDriver }] });
+    expect(await personal()).toMatchObject({ outcome: "found", items: [{ kind: "MY_BOOKING" }] });
+    await client.userProfile.update({ where: { userId: sharedDriver }, data: { status: "DEACTIVATED" } });
+    expect(await personal()).toEqual({ outcome: "denied" });
   });
 });
