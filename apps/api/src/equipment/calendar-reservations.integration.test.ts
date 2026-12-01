@@ -344,6 +344,22 @@ describe("Calendar reservation database constraints", () => {
       );
     expect(await check()).toMatchObject({ outcome: "found", available: true });
     expect(
+      await readOwnedEquipmentAvailability(
+        client,
+        foreign.ownerUserId,
+        first.equipmentId,
+        period,
+      ),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await readOwnedEquipmentAvailability(
+        client,
+        driver,
+        first.equipmentId,
+        period,
+      ),
+    ).toEqual({ outcome: "denied" });
+    expect(
       await createEquipmentUnavailability(
         client,
         foreign.ownerUserId,
@@ -444,5 +460,65 @@ describe("Calendar reservation database constraints", () => {
         where: { id: second.equipmentId },
       }),
     ).toMatchObject({ status: "ACTIVE" });
+  });
+
+  it("serializes archiving with new unavailability for the same machine", async () => {
+    const owner = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const source = await client.companyEquipment.findUniqueOrThrow({
+      where: { id: first.equipmentId },
+      select: { categoryId: true },
+    });
+    const machine = await client.companyEquipment.create({
+      data: {
+        companyId: first.companyId,
+        categoryId: source.categoryId,
+        brand: "Synthetic",
+        model: "Race",
+        registrationNumber: "123",
+      },
+    });
+    const period = {
+      startAt: new Date(Date.now() + 86_400_000).toISOString(),
+      endAt: new Date(Date.now() + 172_800_000).toISOString(),
+      timeZone: "UTC",
+    };
+    const [archive, unavailable] = await Promise.all([
+      setCompanyEquipmentStatus(
+        client,
+        owner.ownerUserId,
+        machine.id,
+        "ARCHIVED",
+      ),
+      createEquipmentUnavailability(
+        competitor,
+        owner.ownerUserId,
+        machine.id,
+        period,
+      ),
+    ]);
+    if (archive.outcome === "saved") {
+      expect(unavailable).toEqual({ outcome: "archived" });
+    } else {
+      expect(archive).toEqual({ outcome: "conflict" });
+      expect(unavailable.outcome).toBe("saved");
+    }
+    const stored = await client.companyEquipment.findUniqueOrThrow({
+      where: { id: machine.id },
+      select: { status: true, occupancies: { where: { releasedAt: null } } },
+    });
+    expect(stored.status === "ARCHIVED" && stored.occupancies.length > 0).toBe(
+      false,
+    );
+    expect(
+      await readOwnedEquipmentAvailability(
+        client,
+        owner.ownerUserId,
+        machine.id,
+        period,
+      ),
+    ).toMatchObject({ outcome: "found", available: false });
   });
 });
