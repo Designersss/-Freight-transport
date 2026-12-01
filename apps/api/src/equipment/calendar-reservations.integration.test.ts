@@ -7,6 +7,7 @@ import {
   type DatabaseTransaction,
   endCompanyDriverMembership,
   findOwnedCalendarPairs,
+  listCalendarEvents,
   readOwnedDriverAvailability,
   readOwnedEquipmentAvailability,
   releaseEquipmentUnavailability,
@@ -659,5 +660,122 @@ describe("Calendar reservation database constraints", () => {
     expect(await findOwnedCalendarPairs(client, driver, [place])).toEqual({
       outcome: "denied",
     });
+  });
+
+  it("serializes concurrent service requests and keeps released history", async () => {
+    const { ownerUserId } = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const period = {
+      startAt: "2030-01-20T08:00:00Z",
+      endAt: "2030-01-20T16:00:00Z",
+      timeZone: "UTC",
+    };
+    const results = await Promise.all([
+      createEquipmentUnavailability(client, ownerUserId, first.equipmentId, period),
+      createEquipmentUnavailability(competitor, ownerUserId, first.equipmentId, period),
+    ]);
+    expect(results.map((result) => result.outcome).sort()).toEqual(["conflict", "saved"]);
+    const created = results.find((result) => result.outcome === "saved");
+    if (!created || created.outcome !== "saved") throw new Error("Expected reservation");
+    expect(await client.equipmentOccupancy.count({
+      where: { ...first, startAt: new Date(period.startAt), releasedAt: null },
+    })).toBe(1);
+    expect(await Promise.all([
+      releaseEquipmentUnavailability(client, ownerUserId, first.equipmentId, created.id),
+      releaseEquipmentUnavailability(competitor, ownerUserId, first.equipmentId, created.id),
+    ])).toEqual([{ outcome: "saved" }, { outcome: "saved" }]);
+    expect(await client.equipmentOccupancy.findUniqueOrThrow({
+      where: { id: created.id },
+    })).toMatchObject({ releasedAt: expect.any(Date), startAt: new Date(period.startAt), endAt: new Date(period.endAt) });
+    expect(await readOwnedEquipmentAvailability(client, ownerUserId, first.equipmentId, period)).toMatchObject({ available: true });
+  });
+
+  it("paginates complete bounded event ranges and excludes released and adjacent events", async () => {
+    const { ownerUserId } = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const base = Date.UTC(2030, 0, 21);
+    const at = (minute: number) => new Date(base + minute * 60_000);
+    const ids = Array.from({ length: 51 }, () => randomUUID());
+    await client.equipmentOccupancy.createMany({
+      data: ids.map((id, index) => ({
+        id, ...first, kind: "UNAVAILABILITY", startAt: at(index * 10),
+        endAt: at(index * 10 + 5), timeZone: "UTC",
+      })),
+    });
+    await client.equipmentOccupancy.createMany({
+      data: [
+        { ...first, kind: "BOOKING", startAt: at(-5), endAt: at(0), timeZone: "UTC" },
+        { ...first, kind: "BOOKING", startAt: at(510), endAt: at(520), timeZone: "UTC" },
+        { ...first, kind: "UNAVAILABILITY", startAt: at(0), endAt: at(5), timeZone: "UTC", releasedAt: new Date() },
+        { ...second, kind: "BOOKING", startAt: at(0), endAt: at(5), timeZone: "UTC" },
+      ],
+    });
+    const query = {
+      view: "equipment" as const,
+      startAt: at(0).toISOString(),
+      endAt: at(510).toISOString(),
+      offset: 0,
+    };
+    const one = await listCalendarEvents(client, ownerUserId, query);
+    const two = await listCalendarEvents(client, ownerUserId, { ...query, offset: 50 });
+    expect(one).toMatchObject({ outcome: "found", hasMore: true, items: ids.slice(0, 50).map((id) => ({ id })) });
+    expect(two).toMatchObject({ outcome: "found", hasMore: false, items: [{ id: ids[50] }] });
+    expect(await listCalendarEvents(client, ownerUserId, { ...query, equipmentId: second.equipmentId })).toEqual({ outcome: "not-found" });
+    for (const invalid of [
+      { ...query, offset: -1 },
+      { ...query, offset: 10001 },
+      { ...query, endAt: query.startAt },
+      { ...query, endAt: "2031-01-01T00:00:00.000Z" },
+    ]) {
+      expect(await listCalendarEvents(client, ownerUserId, invalid)).toEqual({ outcome: "invalid" });
+    }
+  });
+
+  it("hides foreign driver details and revokes calendar access after membership or profile changes", async () => {
+    const { ownerUserId } = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const period = interval(23, 8, 16);
+    await insertDriver(client, second.companyId, driver, period);
+    await insertDriver(client, first.companyId, otherDriver, period);
+    const range = {
+      startAt: interval(23, 0, 24).start,
+      endAt: interval(23, 0, 24).end,
+      offset: 0,
+    };
+    const query = { ...range, view: "drivers" as const, driverUserId: driver };
+    const busy = {
+      kind: "DRIVER_BUSY", driverUserId: driver,
+      startAt: new Date(period.start), endAt: new Date(period.end),
+      driver: { firstName: "Synthetic", lastName: "User" },
+    };
+    expect(await listCalendarEvents(client, ownerUserId, query)).toEqual({
+      outcome: "found", hasMore: false, items: [busy],
+    });
+    expect(await listCalendarEvents(client, driver, { ...range, view: "mine" })).toMatchObject({
+      outcome: "found", hasMore: false, items: [{ kind: "MY_BOOKING", companyName: "Synthetic company" }],
+    });
+    try {
+      await client.company.update({ where: { id: first.companyId }, data: { status: "BLOCKED" } });
+      expect(await listCalendarEvents(client, ownerUserId, query)).toEqual({ outcome: "found", hasMore: false, items: [] });
+      expect(await createEquipmentUnavailability(client, ownerUserId, first.equipmentId, { startAt: period.start, endAt: period.end, timeZone: "UTC" })).toEqual({ outcome: "denied" });
+    } finally {
+      await client.company.update({ where: { id: first.companyId }, data: { status: "ACTIVE" } });
+    }
+    const membership = { companyId: first.companyId, driverUserId: driver };
+    try {
+      await client.companyDriver.update({ where: { companyId_driverUserId: membership }, data: { endedAt: new Date() } });
+      expect(await listCalendarEvents(client, ownerUserId, query)).toEqual({ outcome: "not-found" });
+      const remaining = await listCalendarEvents(client, ownerUserId, { ...range, view: "drivers" });
+      expect(remaining).toMatchObject({ outcome: "found", hasMore: false, items: [{ kind: "DRIVER_BOOKING", driverUserId: otherDriver }] });
+    } finally {
+      await client.companyDriver.update({ where: { companyId_driverUserId: membership }, data: { endedAt: null } });
+    }
+    expect(await listCalendarEvents(client, ownerUserId, query)).toEqual({ outcome: "found", hasMore: false, items: [busy] });
   });
 });
