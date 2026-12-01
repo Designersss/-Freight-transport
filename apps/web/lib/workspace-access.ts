@@ -1,6 +1,8 @@
 import "server-only";
 
 import {
+  type FleetCalendarCommand,
+  fleetCalendarListOutput,
   fleetCommandInput,
   fleetDriverListOutput,
   fleetDriverReadOutput,
@@ -101,6 +103,16 @@ async function readFleetResource<T extends z.ZodType>(
   } catch {
     return { kind: "unavailable" };
   }
+}
+
+export function readWorkspaceCalendar(
+  command: Extract<FleetCalendarCommand, { action: "calendar-list" }>,
+) {
+  return readFleetResource(
+    command,
+    fleetCalendarListOutput,
+    command.scope.view === "mine" ? "DRIVER" : "COMPANY_OWNER",
+  );
 }
 
 export function readWorkspaceEquipmentList(offset: number, archived: boolean) {
