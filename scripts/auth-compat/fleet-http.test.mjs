@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import pg from "pg";
 import { DatabaseService } from "../../apps/api/dist/database/database.service.js";
@@ -8,6 +8,7 @@ import {
   createAuthHttpRuntime,
   parseAuthConfig,
 } from "../../packages/auth/dist/runtime.js";
+import { handleTelegramBotCommand } from "../../packages/auth/dist/telegram-bot-internal.js";
 
 const origin = "http://127.0.0.1:4000";
 const webOrigin = "http://127.0.0.1:3000";
@@ -19,11 +20,12 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
   const target = new URL(databaseUrl);
   assert.equal(target.hostname, "127.0.0.1");
   assert.equal(target.pathname, "/freight_auth_compat");
+  const secret = randomBytes(32).toString("hex");
   const config = parseAuthConfig({
     NODE_ENV: "test",
     AUTH_BASE_URL: origin,
     AUTH_WEB_ORIGIN: webOrigin,
-    AUTH_SECRET: randomBytes(32).toString("hex"),
+    AUTH_SECRET: secret,
     SMTP_HOST: "127.0.0.1",
     SMTP_PORT: process.env.AUTH_COMPAT_SMTP_PORT,
     SMTP_SECURITY: "local",
@@ -271,6 +273,35 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       secondCard.eligibleCategories.map((item) => item.id),
       [categoryId],
     );
+    // Synthetic linked identities in the disposable compatibility database.
+    // Linking itself is covered by telegram-bot-link.test.mjs.
+    async function linkedActor(id) {
+      const userId = String(randomBytes(6).readUIntBE(0, 6) + 1);
+      await pool.query(
+        'INSERT INTO "account" (id, "userId", "providerId", "accountId") VALUES ($1, $2, $3, $4)',
+        [randomUUID(), id, "telegram", `bot:${userId}`],
+      );
+      return { chatType: "private", chatId: userId, userId };
+    }
+    const ownerIdentity = await pool.query(
+      "SELECT owner_user_id FROM companies WHERE id = $1",
+      [membership.companyId],
+    );
+    assert.equal(ownerIdentity.rows.length, 1);
+    const ownerActor = await linkedActor(ownerIdentity.rows[0].owner_user_id);
+    const driverActor = await linkedActor(driverUserId);
+    async function botCalendar(actor, input) {
+      const result = await handleTelegramBotCommand(
+        pool,
+        { action: "fleet-calendar", actor, input },
+        secret,
+        undefined,
+        database,
+      );
+      assert.equal(result.status, 200);
+      assert.equal(result.headers.get("cache-control"), "no-store");
+      return (await result.json()).result;
+    }
     const range = {
       startAt: "2030-01-15T00:00:00.000Z",
       endAt: "2030-01-16T00:00:00.000Z",
@@ -306,17 +337,27 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.equal(events.items[0].id, downtimeId);
     assert.equal(events.items[0].kind, "UNAVAILABILITY");
     assert.equal(events.items[0].reason, downtime.reason);
+    assert.deepEqual(await botCalendar(ownerActor, equipmentCalendar), events);
+    assert.equal(await botCalendar(driverActor, equipmentCalendar), null);
     const release = {
       action: "unavailability-release",
       equipmentId: firstEquipmentId,
       id: downtimeId,
     };
     assert.equal((await fleet(release, foreign)).status, 404);
-    assert.equal((await fleet(release, owner)).status, 200);
+    assert.equal(await botCalendar(driverActor, release), null);
+    assert.deepEqual(await botCalendar(ownerActor, release), { outcome: "saved" });
     assert.equal((await fleet(release, owner)).status, 200);
     const cleared = await fleet(equipmentCalendar, owner);
     assert.equal(cleared.status, 200);
     assert.deepEqual((await cleared.json()).items, []);
+    const botCreated = await botCalendar(ownerActor, downtime);
+    assert.equal(botCreated?.outcome, "saved");
+    assert.notEqual(botCreated.id, downtimeId);
+    const fromBot = await fleet(equipmentCalendar, owner);
+    assert.equal(fromBot.status, 200);
+    assert.deepEqual((await fromBot.json()).items.map((item) => item.id), [botCreated.id]);
+    assert.equal((await fleet({ ...release, id: botCreated.id }, owner)).status, 200);
 
     const foreignBooking = await pool.query(
       `INSERT INTO driver_bookings
@@ -359,6 +400,9 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.equal(personalEvents.items.length, 1);
     assert.equal(personalEvents.items[0].kind, "MY_BOOKING");
     assert.equal(personalEvents.items[0].id, foreignBooking.rows[0].id);
+    assert.deepEqual(await botCalendar(driverActor, myCalendar), personalEvents);
+    assert.deepEqual(await botCalendar(ownerActor, driverCalendar), busyBody);
+    assert.equal(await botCalendar(ownerActor, myCalendar), null);
     assert.equal(
       (
         await fleet(
