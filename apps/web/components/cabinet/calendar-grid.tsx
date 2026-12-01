@@ -1,12 +1,12 @@
 "use client";
 
+import type { Locale } from "@freight/i18n";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import enGbLocale from "@fullcalendar/react/locales/en-gb";
 import ruLocale from "@fullcalendar/react/locales/ru";
 import classicTheme from "@fullcalendar/react/themes/classic";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
-import type { Locale } from "@freight/i18n";
 import type { CalendarPeriod } from "../../lib/calendar-range";
 import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
@@ -18,7 +18,12 @@ export interface CalendarGridEvent {
   title: string;
   start: string;
   end: string;
-  kind: "BOOKING" | "UNAVAILABILITY" | "DRIVER_BOOKING" | "DRIVER_BUSY" | "MY_BOOKING";
+  kind:
+    | "BOOKING"
+    | "UNAVAILABILITY"
+    | "DRIVER_BOOKING"
+    | "DRIVER_BUSY"
+    | "MY_BOOKING";
 }
 
 const plugins = [classicTheme, dayGridPlugin, timeGridPlugin];
