@@ -97,6 +97,10 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
     .getByRole("listitem")
     .filter({ hasText: "Плановое ТО" });
   await expect(existing).toBeFocused();
+  await grid
+    .getByRole("button", { name: /Недоступность · JCB 3CX/ })
+    .press("Enter");
+  await expect(existing).toBeFocused();
   await main
     .getByRole("button", { name: "Запланировать недоступность" })
     .click();
