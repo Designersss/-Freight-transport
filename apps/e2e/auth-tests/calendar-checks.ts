@@ -1,5 +1,4 @@
-import { expect, type Page, type TestInfo } from "@playwright/test";
-import { captureWorkspace } from "./workspace-preview";
+import { expect, type Page } from "@playwright/test";
 
 async function createCalendarEquipment(page: Page) {
   const response = await page.request.post("/api/auth/fleet", {
@@ -25,7 +24,7 @@ async function createCalendarEquipment(page: Page) {
   return data.equipmentId;
 }
 
-export async function captureCalendarPreviews(page: Page, info: TestInfo) {
+export async function checkCalendar(page: Page) {
   const main = page.getByRole("main");
   const viewport = page.viewportSize();
   if (!viewport) throw new Error("Expected viewport");
@@ -37,7 +36,6 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
   const grid = main.getByRole("region", { name: "Календарная сетка (UTC)" });
   await expect(grid).toBeVisible();
   await expect(main.getByText("На этот период нет событий.")).toBeVisible();
-  await captureWorkspace(page, info, "rd07-calendar-empty");
 
   const equipmentId = await createCalendarEquipment(page);
   const response = await page.request.post("/api/auth/fleet", {
@@ -56,7 +54,6 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
   await expect(main.getByText("Плановое ТО", { exact: true })).toBeVisible();
   await expect(main.getByText("Europe/Moscow", { exact: true })).toBeVisible();
-  await captureWorkspace(page, info, "rd07-calendar-month");
 
   for (const [label, period] of [
     ["Неделя", "week"],
@@ -65,7 +62,6 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
     await main.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`period=${period}(&|$)`));
     await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
-    await captureWorkspace(page, info, `rd07-calendar-${period}`);
   }
   try {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -81,14 +77,12 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
         ),
       )
       .toBe(true);
-    await captureWorkspace(page, info, "rd07-calendar-mobile");
   } finally {
     await page.setViewportSize({ width: 1280, height: 800 });
   }
   await main.getByRole("button", { name: "Выбрать технику" }).click();
   const picker = page.getByRole("dialog", { name: "Выбрать технику" });
   await expect(picker.getByRole("button", { name: /JCB 3CX/ })).toBeVisible();
-  await captureWorkspace(page, info, "rd07-calendar-filter");
   await picker.getByRole("button", { name: /JCB 3CX/ }).click();
   await expect(page).toHaveURL(new RegExp(`resource=${equipmentId}$`));
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
@@ -109,7 +103,6 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
   });
   await form.getByLabel("Часовой пояс объекта").fill("Europe/Moscow");
   await form.getByLabel("Причина (необязательно)").fill("Дополнительное ТО");
-  await captureWorkspace(page, info, "rd07-calendar-create");
   try {
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(form).toBeVisible();
@@ -128,7 +121,6 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
         ),
       )
       .toBe(true);
-    await captureWorkspace(page, info, "rd07-calendar-create-mobile");
     await page.setViewportSize({ width: 320, height: 640 });
     await expect
       .poll(() =>
@@ -144,7 +136,6 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
   await expect(form.getByRole("alert")).toContainText(
     "Период конфликтует с существующей занятостью или состоянием техники.",
   );
-  await captureWorkspace(page, info, "rd07-calendar-conflict");
   await form.getByLabel("Начало", { exact: true }).fill("2030-01-15T17:00");
   await form.getByLabel("Окончание", { exact: true }).fill("2030-01-15T18:00");
   await form
@@ -158,7 +149,6 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
   await added.getByRole("button", { name: "Снять недоступность" }).click();
   const release = page.getByRole("dialog", { name: "Снять недоступность" });
   await expect(release).toBeVisible();
-  await captureWorkspace(page, info, "rd07-calendar-release");
   await release.getByRole("button", { name: "Снять недоступность" }).click();
   await expect(added).toHaveCount(0);
   await expect(existing).toBeVisible();
@@ -180,7 +170,6 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
       .getByRole("region", { name: "Calendar grid (UTC)" })
       .getByText(/Unavailable · JCB 3CX/),
   ).toBeVisible();
-  await captureWorkspace(page, info, "rd07-calendar-light-en");
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(
     main.getByRole("region", { name: "Calendar grid (UTC)" }),
@@ -198,6 +187,5 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
       ),
     )
     .toBe(true);
-  await captureWorkspace(page, info, "rd07-calendar-mobile-light-en");
   await page.setViewportSize(viewport);
 }

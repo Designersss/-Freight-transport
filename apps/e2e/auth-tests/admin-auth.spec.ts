@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { ingressHeaders } from "./ingress-headers";
 import { checkWorkspaceMobile } from "./workspace-mobile";
-import { captureWorkspace } from "./workspace-preview";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.20") });
 
@@ -47,7 +46,6 @@ test("administrator uses the isolated admin application and can sign out", async
   await expect(
     page.getByRole("main").getByText("Глобальный администратор"),
   ).toBeVisible();
-  await captureWorkspace(page, test.info(), "admin");
   await expect(page.getByRole("link", { name: "Обзор" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -128,7 +126,6 @@ test("administrator uses the isolated admin application and can sign out", async
   const createDialog = page.getByRole("dialog", { name: "Добавить категорию" });
   await addCategory.click();
   await expect(createDialog).toBeVisible();
-  await captureWorkspace(page, test.info(), "dialog");
   await page.keyboard.press("Escape");
   await expect(createDialog).toHaveCount(0);
   await expect(addCategory).toBeFocused();

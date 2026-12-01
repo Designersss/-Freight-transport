@@ -6,11 +6,10 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { captureCalendarPreviews } from "./calendar-preview";
-import { captureFleetPreviews } from "./fleet-preview";
+import { checkCalendar } from "./calendar-checks";
+import { checkFleet } from "./fleet-checks";
 import { ingressHeaders } from "./ingress-headers";
 import { checkWorkspaceMobile } from "./workspace-mobile";
-import { captureWorkspace } from "./workspace-preview";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.10") });
 
@@ -351,7 +350,6 @@ test("real signup, email ownership, login and session revocation", async ({
   });
   const personal = page.getByRole("region", { name: "Персональные данные" });
   await expect(personal.getByLabel("Имя")).toHaveValue("Test");
-  await captureWorkspace(page, test.info(), "account");
   await personal.getByLabel("Имя").fill("Updated");
   await personal.getByLabel("Дата рождения").fill("29.02.1996");
   await personal.getByRole("button", { name: "Сохранить данные" }).click();
@@ -628,11 +626,9 @@ test.describe("Independent company owner", () => {
     const search = page.getByRole("textbox", { name: "Поиск региона" });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Обзор");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await captureWorkspace(page, test.info(), "owner-dark");
     const theme = page.getByRole("button", { name: "Светлая тема" });
     await theme.click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await captureWorkspace(page, test.info(), "owner-light");
     await theme.click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     const viewport = page.viewportSize();
@@ -642,7 +638,6 @@ test.describe("Independent company owner", () => {
       await expect(
         page.getByRole("navigation", { name: "Мобильная навигация" }),
       ).toBeVisible();
-      await captureWorkspace(page, test.info(), "owner-mobile");
     } finally {
       await page.setViewportSize(viewport);
     }
@@ -673,7 +668,6 @@ test.describe("Independent company owner", () => {
       });
       throw error;
     }
-    await captureWorkspace(page, test.info(), "company");
     const initial = await page.request.get("/api/auth/company");
     expect(initial.status()).toBe(200);
     expect(await initial.json()).toMatchObject({
@@ -791,7 +785,7 @@ test.describe("Independent company owner", () => {
   });
 });
 
-test.describe("Independent fleet previews", () => {
+test.describe("Independent fleet scenarios", () => {
   // A separate synthetic owner keeps company settings and fleet navigation independent.
   test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.13") });
 
@@ -805,13 +799,13 @@ test.describe("Independent fleet previews", () => {
       playwright.request,
       "Updated synthetic company",
     );
-    const previewDriver = await browser.newContext({
+    const driverContext = await browser.newContext({
       baseURL: "http://127.0.0.1:3110",
       extraHTTPHeaders: ingressHeaders("198.51.100.12"),
       viewport: { width: 1280, height: 800 },
     });
     try {
-      const driver = await previewDriver.newPage();
+      const driver = await driverContext.newPage();
       const driverEmail = `${randomBytes(12).toString("hex")}@example.test`;
       await driver.goto("/signup");
       await driver.getByLabel("Электронная почта").fill(driverEmail);
@@ -844,21 +838,21 @@ test.describe("Independent fleet previews", () => {
       await expect(driver).toHaveURL("/signup/username");
       await driver
         .getByLabel("Username", { exact: true })
-        .fill(`preview_${randomBytes(8).toString("hex")}`);
+        .fill(`fleet_${randomBytes(8).toString("hex")}`);
       await driver.getByRole("button", { name: "Создать аккаунт" }).click();
       await expect(driver).toHaveURL("/dashboard");
-      await captureFleetPreviews(page, driver, test.info());
+      await checkFleet(page, driver);
     } finally {
-      await previewDriver.close();
+      await driverContext.close();
     }
   });
 });
 
-test.describe("Independent calendar previews", () => {
+test.describe("Independent calendar scenarios", () => {
   test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.14") });
 
   test("owner views real calendar events", async ({ page, playwright }) => {
     await registerCompanyOwner(page, playwright.request, "Synthetic calendar");
-    await captureCalendarPreviews(page, test.info());
+    await checkCalendar(page);
   });
 });

@@ -1,5 +1,4 @@
-import { expect, type Page, type TestInfo } from "@playwright/test";
-import { captureWorkspace } from "./workspace-preview";
+import { expect, type Page } from "@playwright/test";
 
 // The real auth browser suite owns a disposable PostgreSQL database.
 // Create synthetic records through the authenticated Web API, never mocks.
@@ -59,11 +58,7 @@ async function verifyAcceptedInvitation(owner: Page) {
   }
 }
 
-export async function captureFleetPreviews(
-  owner: Page,
-  driver: Page,
-  info: TestInfo,
-) {
+export async function checkFleet(owner: Page, driver: Page) {
   const categoryId = "71e20ac0-0732-4c80-8c00-000000000002";
   const main = owner.getByRole("main");
   const driverMain = driver.getByRole("main");
@@ -93,7 +88,6 @@ export async function captureFleetPreviews(
   await main.getByLabel("Марка").fill("JCB");
   await main.getByLabel("Модель").fill("3CX");
   await main.getByLabel("Госномер").fill("А 123 ВС 77");
-  await captureWorkspace(owner, info, "rd06-equipment-new");
   const equipmentId = await make("JCB", "3CX", "А 123 ВС 77");
   const spareId = await make("CAT", "432", "В 456 АВ 77");
   const archiveId = await make("CASE", "580", "С 789 АВ 77");
@@ -107,18 +101,15 @@ export async function captureFleetPreviews(
   await expect(
     driverMain.getByText("Вы пока не состоите ни в одной компании."),
   ).toBeVisible();
-  await captureWorkspace(driver, info, "rd06-companies-empty");
   const invitation = await fleet(owner, { action: "invitation-create" });
   const token = field(invitation, "token");
   const invitationId = field(record(invitation).invitation, "id");
   if (!/^[A-Za-z0-9_-]{43}$/.test(token))
     throw new Error("Invalid synthetic invitation");
-  // Do not capture the token-bearing URL or the one-time link dialog.
   await driver.goto(`/join-company#${token}`);
   await driverMain.getByRole("button", { name: "Принять приглашение" }).click();
   await expect(driverMain.getByText("Вы вступили в компанию.")).toBeVisible();
   await expect(driver).toHaveURL("/join-company");
-  await captureWorkspace(driver, info, "rd06-join-success");
   const invitations = record(
     await fleet(owner, { action: "invitation-list", offset: 0 }),
   ).items;
@@ -132,7 +123,6 @@ export async function captureFleetPreviews(
     ]),
   );
   await verifyAcceptedInvitation(owner);
-  await captureWorkspace(owner, info, "rd06-invitations");
 
   const listed = record(
     await fleet(owner, { action: "driver-list", offset: 0, ended: false }),
@@ -153,15 +143,12 @@ export async function captureFleetPreviews(
   });
   await owner.goto("/drivers");
   await expect(main.getByRole("link", { name: "Иван Петров" })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-drivers");
   await main.getByRole("link", { name: "Иван Петров" }).click();
   await expect(main.getByText("JCB 3CX", { exact: true })).toBeVisible();
   await expect(main.getByText("850,50 ₽/ч", { exact: true })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-driver-card-dark");
   const theme = owner.getByRole("button", { name: "Светлая тема" });
   await theme.click();
   await expect(owner.locator("html")).toHaveAttribute("data-theme", "light");
-  await captureWorkspace(owner, info, "rd06-driver-card-light");
   await theme.click();
   await expect(owner.locator("html")).toHaveAttribute("data-theme", "dark");
   const desktop = owner.viewportSize();
@@ -171,7 +158,6 @@ export async function captureFleetPreviews(
     await expect(
       owner.getByRole("navigation", { name: "Мобильная навигация" }),
     ).toBeVisible();
-    await captureWorkspace(owner, info, "rd06-driver-card-mobile");
   } finally {
     await owner.setViewportSize(desktop);
   }
@@ -181,26 +167,21 @@ export async function captureFleetPreviews(
   await expect(
     assignment.getByRole("button", { name: /CAT 432/ }),
   ).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-assignment");
   await owner.keyboard.press("Escape");
   await expect(assignment).toHaveCount(0);
   await main.getByRole("button", { name: "Установить ставку" }).click();
   const rate = owner.getByRole("dialog", { name: "Установить ставку" });
   await expect(rate).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-rate");
   await owner.keyboard.press("Escape");
   await expect(rate).toHaveCount(0);
 
   await owner.goto("/equipment");
   await expect(main.getByRole("link", { name: "JCB 3CX" })).toBeVisible();
   await expect(main.getByRole("link", { name: "CAT 432" })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-equipment");
   await main.getByRole("link", { name: "JCB 3CX" }).click();
   await expect(main.getByRole("link", { name: "Иван Петров" })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-equipment-card");
   await main.getByRole("link", { name: "Редактировать технику" }).click();
   await expect(main.getByLabel("Госномер")).toHaveValue("А 123 ВС 77");
-  await captureWorkspace(owner, info, "rd06-equipment-edit");
   await owner.goto(`/equipment/${spareId}`);
   const [driverResponse] = await Promise.all([
     owner.waitForResponse(
@@ -219,11 +200,9 @@ export async function captureFleetPreviews(
   await expect(
     equipmentAssignment.getByRole("button", { name: /Иван Петров/ }),
   ).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-equipment-assignment");
   await owner.keyboard.press("Escape");
   await owner.goto("/equipment?archived=1");
   await expect(main.getByRole("link", { name: "CASE 580" })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-equipment-archive");
 
   await verifyAcceptedInvitation(owner);
   await driver.goto("/companies");
@@ -231,15 +210,12 @@ export async function captureFleetPreviews(
     name: "Updated synthetic company",
   });
   await expect(company).toBeVisible();
-  await captureWorkspace(driver, info, "rd06-companies");
   await company.click();
   await expect(driverMain.getByText("JCB 3CX", { exact: true })).toBeVisible();
   await expect(
     driverMain.getByText("850,50 ₽/ч", { exact: true }),
   ).toBeVisible();
-  await captureWorkspace(driver, info, "rd06-company-card");
   await fleet(owner, { action: "driver-end", driverUserId });
   await owner.goto("/drivers?ended=1");
   await expect(main.getByRole("link", { name: "Иван Петров" })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-drivers-archive");
 }
