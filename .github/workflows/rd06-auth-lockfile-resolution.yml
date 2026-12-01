@@ -1,0 +1,33 @@
+name: RD06 auth lockfile resolution (temporary)
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches: [feat/rd-06-drivers-equipment]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    if: github.head_ref == 'chore/rd06-auth-lockfile-resolution'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version-file: .nvmrc
+      - name: Resolve isolated npm lockfile
+        run: |
+          node --version
+          npm --version
+          npm --prefix scripts/auth-compat install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff --check
+          echo 'LOCKFILE_DIFF_BEGIN'
+          git diff --no-color -- scripts/auth-compat/package-lock.json
+          echo 'LOCKFILE_DIFF_END'
+          sha256sum scripts/auth-compat/package-lock.json
+      - name: Verify npm frozen install and audit
+        run: |
+          npm --prefix scripts/auth-compat ci --ignore-scripts --no-audit --no-fund
+          npm --prefix scripts/auth-compat audit --audit-level=moderate
