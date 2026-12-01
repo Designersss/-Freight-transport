@@ -77,11 +77,11 @@ body:has(.movaro-auth) .movaro-header .movaro-wordmark {
   display: flex;
   width: fit-content;
   align-items: center;
-  gap: 12px;
   margin: 0 auto clamp(16px, 3vh, 28px);
-  font-size: clamp(23px, 4vw, 32px);
-  font-weight: 800;
-  letter-spacing: 0.06em;
+}
+
+.movaro-auth-brand .orvano-brand-logo {
+  width: clamp(164px, 42vw, 204px);
 }
 
 .movaro-auth-heading {

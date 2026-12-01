@@ -34,7 +34,7 @@ export async function checkWorkspaceMobile(
         ),
       )
       .toBe(true);
-    const brand = page.getByRole("link", { name: "MOVARO" });
+    const brand = page.getByRole("link", { name: "Orvano" });
     const bounds = await brand.boundingBox();
     if (!bounds) throw new Error("Expected visible brand");
     expect(Math.abs(bounds.x + bounds.width / 2 - 160)).toBeLessThan(2);

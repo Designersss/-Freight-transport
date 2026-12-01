@@ -6,6 +6,7 @@ import { Moon, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState, useTransition } from "react";
+import { BrandLogo } from "./components/brand-logo";
 import { Button } from "./components/button";
 import { cn } from "./lib/utils";
 import { Link } from "./navigation";
@@ -76,8 +77,8 @@ export function Header({
       )}
     >
       {showBrand ? (
-        <Link className="movaro-wordmark" href="/">
-          Orvano
+        <Link aria-label="Orvano" className="movaro-wordmark" href="/">
+          <BrandLogo />
         </Link>
       ) : (
         <span aria-hidden="true" />

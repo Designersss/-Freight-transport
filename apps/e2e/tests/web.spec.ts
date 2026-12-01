@@ -32,8 +32,16 @@ test("theme persists across reload and language navigation", async ({
   await gotoLocalized(page, "/", "ru");
   const root = page.locator("html");
   await expect(root).toHaveAttribute("data-theme", "dark");
+  const brand = page.getByRole("link", { name: "Orvano", exact: true });
+  const logo = brand.locator('svg[data-slot="brand-logo"]');
+  const symbol = logo.locator("path").first();
+  await expect(brand).toBeVisible();
+  await expect(symbol).toHaveCSS("fill", "rgb(100, 145, 255)");
+  await expect(logo.locator("g")).toHaveCSS("fill", "rgb(255, 255, 255)");
   await page.getByRole("button", { name: "Светлая тема" }).click();
   await expect(root).toHaveAttribute("data-theme", "light");
+  await expect(symbol).toHaveCSS("fill", "rgb(50, 105, 245)");
+  await expect(logo.locator("g")).toHaveCSS("fill", "rgb(16, 19, 26)");
   await page.reload();
   await expect(root).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: "EN", exact: true }).click();

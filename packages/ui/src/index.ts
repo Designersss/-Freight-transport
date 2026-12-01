@@ -1,6 +1,7 @@
 export { AppShell } from "./app-shell";
 export { Alert, AlertDescription, AlertTitle } from "./components/alert";
 export { Badge, badgeVariants } from "./components/badge";
+export { BrandLogo } from "./components/brand-logo";
 export { Button, buttonVariants } from "./components/button";
 export { Calendar } from "./components/calendar";
 export {

@@ -11,6 +11,12 @@ import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: "Orvano",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
+    ],
+  },
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

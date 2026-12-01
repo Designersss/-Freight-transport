@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type RequestListener } from "node:http";
 import { describe, expect, it, vi } from "vitest";
@@ -6,6 +7,7 @@ import { type BotConfig, parseBotConfig } from "./config.js";
 import { createBotInternalApi } from "./internal-api.js";
 import { pollTelegram } from "./polling.js";
 import type { TelegramTransport } from "./telegram.js";
+import { welcomeBanner } from "./welcome-banner.js";
 
 const env = {
   NODE_ENV: "test",
@@ -14,6 +16,15 @@ const env = {
   TELEGRAM_BOT_API_ORIGIN: "http://127.0.0.1:4000",
   AUTH_WEB_ORIGIN: "https://movaro.test",
 } satisfies BotConfig;
+
+describe("bot brand assets", () => {
+  it("uses the approved Orvano avatar as its welcome photo", () => {
+    const hash = createHash("sha256").update(welcomeBanner).digest("hex");
+    expect(hash).toBe(
+      "f32db69bcc1157dedf8e130f869e8b753bad4ab5753775278dd63c7190d839d1",
+    );
+  });
+});
 
 describe("bot config", () => {
   it("only accepts a loopback API and an HTTPS Web origin", () => {

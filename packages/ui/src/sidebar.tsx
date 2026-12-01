@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { BrandLogo } from "./components/brand-logo";
 import { Link, usePathname } from "./navigation";
 
 export interface NavigationItem {
@@ -20,8 +21,12 @@ export function Sidebar({ brandHref, navigationLabel, items }: SidebarProps) {
 
   return (
     <aside className="movaro-sidebar">
-      <Link className="movaro-wordmark movaro-sidebar-brand" href={brandHref}>
-        Orvano
+      <Link
+        aria-label="Orvano"
+        className="movaro-wordmark movaro-sidebar-brand"
+        href={brandHref}
+      >
+        <BrandLogo />
       </Link>
       <nav aria-label={navigationLabel} className="movaro-sidebar-nav">
         {items.map((item) => (

@@ -21,6 +21,9 @@
 }
 :root {
   color-scheme: dark;
+  --orvano-logo-primary: #6491ff;
+  --orvano-logo-secondary: #3269f5;
+  --orvano-logo-wordmark: #ffffff;
   --background: #141414;
   --foreground: #f4f4f4;
   --card: #1f1f1f;
@@ -48,6 +51,9 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
+  --orvano-logo-primary: #3269f5;
+  --orvano-logo-secondary: #1949c9;
+  --orvano-logo-wordmark: #10131a;
   --background: #f3f5f9;
   --foreground: #202735;
   --card: #ffffff;
@@ -122,9 +128,15 @@ body {
 }
 
 .movaro-wordmark {
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: 0.13em;
+  display: inline-flex;
+  align-items: center;
+}
+
+.orvano-brand-logo {
+  display: block;
+  width: 110px;
+  height: auto;
+  flex: none;
 }
 
 .movaro-controls,
@@ -739,7 +751,10 @@ body {
   .movaro-workspace-header .movaro-wordmark {
     grid-column: 2;
     grid-row: 1;
-    font-size: 15px;
+  }
+
+  .movaro-workspace-header .orvano-brand-logo {
+    width: 88px;
   }
 
   .movaro-workspace-header .movaro-controls {
