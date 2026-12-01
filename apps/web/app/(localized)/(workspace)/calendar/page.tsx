@@ -79,11 +79,9 @@ export default async function Page({
       <PageLayout title={t.calendar}>
         <Alert variant="destructive">
           <AlertDescription>
-            {session.kind === "limited"
-              ? messages[locale].auth.limited
-              : session.kind === "allowed" || session.kind === "denied"
-                ? t.calendarDenied
-                : t.calendarFailed}
+            {session.kind === "allowed" || session.kind === "denied"
+              ? t.calendarDenied
+              : t.calendarFailed}
           </AlertDescription>
         </Alert>
       </PageLayout>
@@ -131,8 +129,14 @@ export default async function Page({
                   key={item}
                   variant={view === item ? "default" : "outline"}
                 >
-                  <Link href={href(range.date, range.period, item)} prefetch={false}>
-                    {item === "equipment" ? t.calendarEquipment : t.calendarDrivers}
+                  <Link
+                    href={href(range.date, range.period, item)}
+                    prefetch={false}
+                    aria-current={view === item ? "page" : undefined}
+                  >
+                    {item === "equipment"
+                      ? t.calendarEquipment
+                      : t.calendarDrivers}
                   </Link>
                 </Button>
               ))}
@@ -146,7 +150,11 @@ export default async function Page({
                   key={period}
                   variant={range.period === period ? "default" : "outline"}
                 >
-                  <Link href={href(range.date, period)} prefetch={false}>
+                  <Link
+                    href={href(range.date, period)}
+                    prefetch={false}
+                    aria-current={range.period === period ? "page" : undefined}
+                  >
                     {{
                       day: t.calendarDay,
                       week: t.calendarWeek,
@@ -223,14 +231,20 @@ export default async function Page({
                 <div className="flex flex-wrap gap-2">
                   {offset > 0 && (
                     <Button asChild variant="outline">
-                      <Link href={href(range.date, range.period, view, offset - 50)} prefetch={false}>
+                      <Link
+                        href={href(range.date, range.period, view, offset - 50)}
+                        prefetch={false}
+                      >
                         {t.driverPrevious}
                       </Link>
                     </Button>
                   )}
                   {access.data.hasMore && offset < 10000 && (
                     <Button asChild variant="outline">
-                      <Link href={href(range.date, range.period, view, offset + 50)} prefetch={false}>
+                      <Link
+                        href={href(range.date, range.period, view, offset + 50)}
+                        prefetch={false}
+                      >
                         {t.driverNext}
                       </Link>
                     </Button>
