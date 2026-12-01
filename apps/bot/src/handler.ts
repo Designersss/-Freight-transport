@@ -874,6 +874,87 @@ export function createBotHandler(
     await buttons(actor, m.fleetChooseEquipment, choices);
   }
 
+  async function chooseFleetDriver(
+    actor: Actor,
+    locale: Locale,
+    equipmentId: string,
+    assignedIds: string[],
+    back: () => Promise<void>,
+    offset = 0,
+    subpage = 0,
+  ): Promise<void> {
+    const m = messages[locale];
+    const page = await api.send(
+      {
+        action: "fleet-list",
+        actor,
+        input: { action: "driver-list", ended: false, offset },
+      },
+      fleetDriverListOutput.nullable(),
+    );
+    const choices: Choice[] = [];
+    if (page?.companyStatus === "ACTIVE") {
+      const items = page.items.slice(subpage * 10, (subpage + 1) * 10);
+      for (const item of items) {
+        if (
+          item.driver.status !== "ACTIVE" ||
+          assignedIds.includes(item.driverUserId)
+        )
+          continue;
+        const name = compact(
+          `${item.driver.firstName} ${item.driver.lastName}`,
+          60,
+        );
+        choices.push({
+          label: name,
+          run: () =>
+            confirmFleetMutation(
+              actor,
+              locale,
+              { action: "driver-assign", driverUserId: item.driverUserId, equipmentId },
+              `${m.fleetAssignConfirm}\n\n${name}`,
+              back,
+            ),
+        });
+      }
+      if (subpage > 0 || offset > 0) {
+        choices.push({
+          label: m.previousRegions,
+          run: () =>
+            chooseFleetDriver(
+              actor,
+              locale,
+              equipmentId,
+              assignedIds,
+              back,
+              subpage > 0 ? offset : offset - 50,
+              subpage > 0 ? subpage - 1 : 4,
+            ),
+        });
+      }
+      if (
+        page.items.length > (subpage + 1) * 10 ||
+        (page.hasMore && offset < 10000)
+      ) {
+        choices.push({
+          label: m.nextRegions,
+          run: () =>
+            chooseFleetDriver(
+              actor,
+              locale,
+              equipmentId,
+              assignedIds,
+              back,
+              page.items.length > (subpage + 1) * 10 ? offset : offset + 50,
+              page.items.length > (subpage + 1) * 10 ? subpage + 1 : 0,
+            ),
+        });
+      }
+    }
+    choices.push({ label: m.back, run: back });
+    await buttons(actor, m.fleetChooseDriver, choices);
+  }
+
   async function chooseFleetCategory(
     actor: Actor,
     locale: Locale,
@@ -1109,6 +1190,19 @@ export function createBotHandler(
                 registrationNumber: item.registrationNumber,
               }),
           });
+          if (item.status === "ACTIVE" && item.category.active) {
+            actions.push({
+              label: m.fleetAssignDriver,
+              run: () =>
+                chooseFleetDriver(
+                  actor,
+                  locale,
+                  item.id,
+                  item.drivers.items.map((member) => member.driverUserId),
+                  refresh,
+                ),
+            });
+          }
           const targets: ("ACTIVE" | "MAINTENANCE" | "ARCHIVED")[] =
             item.status === "ACTIVE"
               ? ["MAINTENANCE", "ARCHIVED"]
