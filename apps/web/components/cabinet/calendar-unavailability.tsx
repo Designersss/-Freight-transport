@@ -171,7 +171,7 @@ export function CreateUnavailability({
       }}
     >
       <DialogTrigger asChild>
-        <Button>{t.calendarCreate}</Button>
+        <Button className="h-auto min-h-9 whitespace-normal">{t.calendarCreate}</Button>
       </DialogTrigger>
       <DialogContent
         closeLabel={messages[locale].common.close}
@@ -265,7 +265,7 @@ export function CreateUnavailability({
               <AlertDescription>{mutation.error}</AlertDescription>
             </Alert>
           )}
-          <DialogFooter>
+          <DialogFooter className="grid grid-cols-1 sm:flex sm:flex-wrap">
             <Button
               type="button"
               variant="outline"
@@ -313,7 +313,7 @@ export function ReleaseUnavailability({
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline">{t.calendarRelease}</Button>
+        <Button variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal">{t.calendarRelease}</Button>
       </DialogTrigger>
       <DialogContent
         closeLabel={messages[locale].common.close}
@@ -336,7 +336,7 @@ export function ReleaseUnavailability({
             <AlertDescription>{mutation.error}</AlertDescription>
           </Alert>
         )}
-        <DialogFooter>
+        <DialogFooter className="grid grid-cols-1 sm:flex sm:flex-wrap">
           <Button
             variant="outline"
             disabled={mutation.pending}
