@@ -8,7 +8,10 @@ async function fleet(page: Page, data: Record<string, unknown>) {
     headers: { origin: "http://127.0.0.1:3110" },
     data,
   });
-  expect(response.status()).toBe(200);
+  expect(
+    response.status(),
+    `Fleet ${String(data.action)} HTTP status`,
+  ).toBe(200);
   const body: unknown = await response.json();
   return body;
 }
@@ -24,6 +27,34 @@ function field(value: unknown, key: string) {
   if (typeof result !== "string" || !result)
     throw new Error("Invalid fleet fixture field");
   return result;
+}
+
+async function verifyAcceptedInvitation(owner: Page) {
+  const response = await owner.goto("/drivers/invitations");
+  expect(response?.status()).toBe(200);
+  await expect(owner).toHaveURL("/drivers/invitations");
+  const main = owner.getByRole("main");
+  try {
+    await expect(main.getByText("Принято", { exact: true })).toBeVisible();
+  } catch (error) {
+    // Report only known synthetic UI states; never dump the DOM or cookies.
+    const state = {
+      table: await main.getByRole("table").count(),
+      alert: await main.getByRole("alert").count(),
+      pending: await main
+        .getByText("Ожидает принятия", { exact: true })
+        .count(),
+      empty: await main
+        .getByText("Приглашений пока нет", { exact: true })
+        .count(),
+      limited: await main
+        .getByText("Слишком много попыток. Попробуйте позже.", { exact: true })
+        .count(),
+    };
+    throw new Error(`Accepted invitation UI missing: ${JSON.stringify(state)}`, {
+      cause: error,
+    });
+  }
 }
 
 export async function captureFleetPreviews(
@@ -77,6 +108,7 @@ export async function captureFleetPreviews(
   await captureWorkspace(driver, info, "rd06-companies-empty");
   const invitation = await fleet(owner, { action: "invitation-create" });
   const token = field(invitation, "token");
+  const invitationId = field(record(invitation).invitation, "id");
   if (!/^[A-Za-z0-9_-]{43}$/.test(token))
     throw new Error("Invalid synthetic invitation");
   // Do not capture the token-bearing URL or the one-time link dialog.
@@ -85,6 +117,20 @@ export async function captureFleetPreviews(
   await expect(driverMain.getByText("Вы вступили в компанию.")).toBeVisible();
   await expect(driver).toHaveURL("/join-company");
   await captureWorkspace(driver, info, "rd06-join-success");
+  const invitations = record(
+    await fleet(owner, { action: "invitation-list", offset: 0 }),
+  ).items;
+  expect(invitations).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: invitationId,
+        acceptedAt: expect.any(String),
+        revokedAt: null,
+      }),
+    ]),
+  );
+  await verifyAcceptedInvitation(owner);
+  await captureWorkspace(owner, info, "rd06-invitations");
 
   const listed = record(
     await fleet(owner, { action: "driver-list", offset: 0, ended: false }),
@@ -167,9 +213,7 @@ export async function captureFleetPreviews(
   await expect(main.getByRole("link", { name: "CASE 580" })).toBeVisible();
   await captureWorkspace(owner, info, "rd06-equipment-archive");
 
-  await owner.goto("/drivers/invitations");
-  await expect(main.getByText("Принято", { exact: true })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-invitations");
+  await verifyAcceptedInvitation(owner);
   await driver.goto("/companies");
   const company = driverMain.getByRole("link", {
     name: "Updated synthetic company",
