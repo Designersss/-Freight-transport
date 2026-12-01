@@ -33,6 +33,7 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
 
   const base = "/calendar?date=2030-01-15&period=month&view=equipment";
   await page.goto(base);
+  await expect(page.getByRole("banner")).toHaveCount(1);
   const grid = main.getByRole("region", { name: "Календарная сетка (UTC)" });
   await expect(grid).toBeVisible();
   await expect(main.getByText("На этот период нет событий.")).toBeVisible();
@@ -68,6 +69,7 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
   }
   try {
     await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByRole("banner")).toHaveCount(1);
     await expect(grid).toBeHidden();
     await expect(main.getByText("Плановое ТО", { exact: true })).toBeVisible();
     await expect
@@ -164,6 +166,7 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
   await expect(main.getByRole("button", { name: /JCB 3CX/ })).toBeVisible();
   await page.goto(base);
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
+  await expect(page.getByRole("banner")).toHaveCount(1);
   await page.getByRole("button", { name: "Светлая тема" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: "EN", exact: true }).click();
