@@ -380,6 +380,73 @@ describe("Driver and equipment database foundation", () => {
       where: { id: category.id },
       data: { active: true },
     });
+    // Archiving one of two assigned machines must end only that link.
+    const duplicateId = duplicate.equipment.id;
+    expect(
+      (await assignCompanyDriver(client, owner, driver, duplicateId)).outcome,
+    ).toBe("saved");
+    expect(
+      (await setCompanyEquipmentStatus(client, owner, duplicateId, "ARCHIVED"))
+        .outcome,
+    ).toBe("saved");
+    const archivedLink = await client.equipmentDriver.findUniqueOrThrow({
+      where: {
+        companyId_driverUserId_equipmentId: {
+          companyId: company.id,
+          driverUserId: driver,
+          equipmentId: duplicateId,
+        },
+      },
+    });
+    expect(archivedLink.endedAt).not.toBeNull();
+    const afterArchive = await readOwnedDriver(client, owner, driver);
+    expect(afterArchive?.equipment.map((item) => item.id)).toEqual([id]);
+    expect(afterArchive?.eligibleCategories).toMatchObject([
+      { id: category.id },
+    ]);
+
+    // Blocking a company preserves its owner-visible records, but removes
+    // driver access and prevents writes.
+    await client.company.update({
+      where: { id: company.id },
+      data: { status: "BLOCKED" },
+    });
+    expect(await listOwnedEquipment(client, owner)).toMatchObject({
+      outcome: "found",
+      companyStatus: "BLOCKED",
+    });
+    expect(await readDriverCompany(client, driver, company.id)).toBeNull();
+    expect(
+      (await readOwnedDriver(client, owner, driver))?.eligibleCategories,
+    ).toEqual([]);
+    expect(
+      (await setDriverCategoryRate(client, owner, driver, category.id, "200"))
+        .outcome,
+    ).toBe("denied");
+    expect((await createDriverInvitation(client, owner)).outcome).toBe(
+      "denied",
+    );
+    await client.company.update({
+      where: { id: company.id },
+      data: { status: "ACTIVE" },
+    });
+
+    await client.userProfile.update({
+      where: { userId: driver },
+      data: { status: "DEACTIVATED" },
+    });
+    expect(await readDriverCompany(client, driver, company.id)).toBeNull();
+    expect(
+      (await readOwnedDriver(client, owner, driver))?.eligibleCategories,
+    ).toEqual([]);
+    expect(
+      (await assignCompanyDriver(client, owner, driver, id)).outcome,
+    ).toBe("denied");
+    await client.userProfile.update({
+      where: { userId: driver },
+      data: { status: "ACTIVE" },
+    });
+
     const excessivePrecision = await setDriverCategoryRate(
       client,
       owner,
