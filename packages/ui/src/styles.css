@@ -369,28 +369,28 @@ body {
   }
 }
 
-/* RD-05: workspace surfaces from the approved MOVARO dashboard prototype. */
+/* RD-06: calm workspace surfaces, following the approved Timeweb-inspired concept. */
 .movaro-workspace-shell,
 .movaro-workspace-popover,
 .movaro-workspace-dialog,
 :root:has(.movaro-workspace-shell) [data-slot="popover-content"] {
-  --background: #151e2a;
-  --foreground: #f3f5f8;
-  --card: #202b39;
+  --background: #17212b;
+  --foreground: #f4f6f9;
+  --card: #242f3d;
   --card-foreground: var(--foreground);
-  --muted: #29374a;
-  --muted-foreground: #a4b2c5;
-  --border: #303d4e;
+  --muted: #2c3948;
+  --muted-foreground: #a2b1c1;
+  --border: #344250;
   --primary: #79a7ff;
-  --primary-foreground: #151e2a;
+  --primary-foreground: #17212b;
   --ring: #79a7ff;
-  --workspace-header: #17212d;
+  --workspace-header: #212c39;
   --workspace-action: #2858d8;
   --workspace-action-hover: #244fcf;
   --workspace-selected: #294eaa;
   --workspace-selected-foreground: #ffffff;
   --workspace-icon-surface: #263b60;
-  --workspace-field: #17212d;
+  --workspace-field: #17212b;
   --workspace-field-border: #64748b;
   font-size: 14px;
 }
@@ -567,12 +567,16 @@ body {
   flex-shrink: 0;
 }
 
-.movaro-workspace-nav-item[aria-current="page"] {
-  background: var(--workspace-selected);
-  color: var(--workspace-selected-foreground);
+.movaro-workspace-nav-item:is(
+  [aria-current="page"],
+  [aria-current="location"]
+) {
+  background: transparent;
+  color: var(--foreground);
+  font-weight: 750;
 }
 
-.movaro-workspace-nav-item[href]:hover:not([aria-current="page"]) {
+.movaro-workspace-nav-item[href]:hover:not([aria-current]) {
   background: var(--muted);
   color: var(--foreground);
 }
@@ -830,13 +834,13 @@ body {
 :root[data-theme="light"] .movaro-workspace-dialog,
 :root[data-theme="light"]:has(.movaro-workspace-shell)
   [data-slot="popover-content"] {
-  --background: #f0f3f8;
+  --background: #f4f6fa;
   --foreground: #182436;
   --card: #ffffff;
   --card-foreground: var(--foreground);
-  --muted: #e9eef7;
-  --muted-foreground: #53647b;
-  --border: #dce3ed;
+  --muted: #e9eef6;
+  --muted-foreground: #576b80;
+  --border: #dce3ec;
   --primary: #2857cd;
   --primary-foreground: #ffffff;
   --ring: #2857cd;
@@ -1114,4 +1118,78 @@ body {
       background-color var(--motion-theme) ease,
       border-color var(--motion-theme) ease;
   }
+}
+
+/* Flat data sections use the shared table and button primitives. */
+.movaro-workspace-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.movaro-workspace-tabs [data-slot="button"] {
+  height: auto;
+  min-height: 36px;
+  padding: 8px 0 12px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted-foreground);
+}
+
+.movaro-workspace-tabs [aria-pressed="true"],
+.movaro-workspace-tabs [aria-current="page"] {
+  border-bottom-color: var(--primary);
+  color: var(--foreground);
+}
+
+.movaro-workspace-tabs [data-slot="button"]:hover {
+  background: transparent;
+  color: var(--foreground);
+}
+
+.movaro-workspace-flat-table [data-slot="table-head"],
+.movaro-workspace-flat-table [data-slot="table-cell"] {
+  padding-inline: 8px;
+}
+
+.movaro-workspace-flat-table [data-slot="table-head"] {
+  height: 40px;
+}
+
+.movaro-workspace-flat-table [data-slot="table-head"]:first-child,
+.movaro-workspace-flat-table [data-slot="table-cell"]:first-child {
+  padding-inline-start: 0;
+}
+
+.movaro-workspace-flat-table [data-slot="table-head"]:last-child,
+.movaro-workspace-flat-table [data-slot="table-cell"]:last-child {
+  padding-inline-end: 0;
+}
+
+.movaro-workspace-flat-table .movaro-workspace-avatar {
+  width: 36px;
+  height: 36px;
+  flex-basis: 36px;
+}
+
+.movaro-workspace-flat-table [data-slot="table-row"]:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.movaro-workspace-flat-table [data-slot="table-row"]:hover {
+  background: transparent;
+}
+
+.movaro-workspace-flat-table [data-slot="table-row"]:has(a):hover {
+  background: var(--muted);
+}
+
+.movaro-workspace-profile-avatar {
+  width: 48px;
+  height: 48px;
+  flex-basis: 48px;
+  border-radius: 50%;
+  background: var(--workspace-icon-surface);
+  font-size: 16px;
 }

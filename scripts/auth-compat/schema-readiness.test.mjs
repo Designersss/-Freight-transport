@@ -98,6 +98,10 @@ test("readiness rejects partial auth schema without changing liveness", async ()
         "ALTER TABLE company_regions RENAME CONSTRAINT readiness_missing_region_fk TO company_regions_region_fkey",
       ],
       [
+        "ALTER TABLE equipment_drivers RENAME CONSTRAINT equipment_drivers_equipment_fkey TO readiness_missing_equipment_fk",
+        "ALTER TABLE equipment_drivers RENAME CONSTRAINT readiness_missing_equipment_fk TO equipment_drivers_equipment_fkey",
+      ],
+      [
         "ALTER TABLE admin_rate_limits RENAME TO readiness_missing_admin_limits",
         "ALTER TABLE readiness_missing_admin_limits RENAME TO admin_rate_limits",
       ],

@@ -4,6 +4,7 @@ import {
   type CompanyDirectory,
   createAuthHttpRuntime,
   type EquipmentDirectory,
+  type FleetDirectory,
   type GeographyReader,
   type StorageConfig,
 } from "@freight/auth/runtime";
@@ -25,6 +26,7 @@ export class AuthService implements OnModuleDestroy {
     geography?: GeographyReader,
     equipment?: EquipmentDirectory,
     company?: CompanyDirectory,
+    fleet?: FleetDirectory,
   ) {
     this.runtime = createAuthHttpRuntime(
       config,
@@ -33,6 +35,7 @@ export class AuthService implements OnModuleDestroy {
       geography,
       equipment,
       company,
+      fleet,
     );
   }
 
@@ -73,6 +76,7 @@ export class AuthModule {
               config,
               databaseUrl,
               storage,
+              database,
               database,
               database,
               database,

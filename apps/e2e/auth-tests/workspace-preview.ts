@@ -7,7 +7,8 @@ type WorkspacePreview =
   | "dialog"
   | "owner-dark"
   | "owner-light"
-  | "owner-mobile";
+  | "owner-mobile"
+  | `rd06-${string}`;
 
 // Only call from isolated synthetic account tests after authenticated UI asserts.
 export async function captureWorkspace(
@@ -23,11 +24,21 @@ export async function captureWorkspace(
     "/company",
     "/directories/equipment",
   ];
+  const fleetPath =
+    /^\/(?:drivers|equipment|companies)(?:\/[A-Za-z0-9_-]+(?:\/edit)?)?$/.test(
+      url.pathname,
+    ) || url.pathname === "/join-company";
+  const fleetQuery =
+    (url.pathname === "/drivers" && url.search === "?ended=1") ||
+    (url.pathname === "/equipment" && url.search === "?archived=1");
+  const isFleet = name.startsWith("rd06-");
   if (
     url.hostname !== "127.0.0.1" ||
     !["3110", "3111"].includes(url.port) ||
-    !paths.includes(url.pathname) ||
-    url.search ||
+    !(isFleet
+      ? fleetPath && url.port === "3110"
+      : paths.includes(url.pathname)) ||
+    (url.search && !(isFleet && fleetQuery)) ||
     url.hash
   )
     throw new Error("Preview requires an isolated authenticated workspace");
@@ -37,5 +48,6 @@ export async function captureWorkspace(
   await page.screenshot({
     path: testInfo.outputPath(`movaro-preview-${name}.png`),
     animations: "disabled",
+    fullPage: isFleet,
   });
 }

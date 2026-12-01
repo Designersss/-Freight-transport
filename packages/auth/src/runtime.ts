@@ -12,6 +12,8 @@ import { handleDeactivation } from "./deactivation-http.js";
 import { handleEmailChange } from "./email-change-http.js";
 import type { EquipmentDirectory } from "./equipment-directory.js";
 import { handleEquipmentDirectory } from "./equipment-http.js";
+import type { FleetDirectory } from "./fleet-contracts.js";
+import { handleFleet } from "./fleet-http.js";
 import { handleGeographySearch } from "./geography-http.js";
 import type { GeographyReader } from "./geography-reader.js";
 import { reserveMailRequest } from "./mail-rate-limit.js";
@@ -43,6 +45,7 @@ export {
 export type { CompanyDirectory } from "./company-directory.js";
 export { type AuthConfig, parseAuthConfig } from "./config.js";
 export type { EquipmentDirectory } from "./equipment-directory.js";
+export type { FleetDirectory } from "./fleet-contracts.js";
 export type { GeographyReader } from "./geography-reader.js";
 
 export interface AuthHttpRuntime {
@@ -66,6 +69,7 @@ export function createAuthHttpRuntime(
   geography?: GeographyReader,
   equipment?: EquipmentDirectory,
   company?: CompanyDirectory,
+  fleet?: FleetDirectory,
 ): AuthHttpRuntime {
   const pool = new Pool({
     connectionString: databaseUrl,
@@ -81,7 +85,15 @@ export function createAuthHttpRuntime(
 
   return {
     handleTelegramBotCommand: (payload) =>
-      handleTelegramBotCommand(pool, payload, config.AUTH_SECRET, geography),
+      handleTelegramBotCommand(
+        pool,
+        payload,
+        config.AUTH_SECRET,
+        geography,
+        fleet,
+        config.AUTH_TELEGRAM_BOT_USERNAME,
+        equipment,
+      ),
     async handle(request) {
       const url = new URL(request.url);
       if (
@@ -128,6 +140,10 @@ export function createAuthHttpRuntime(
       if (path === "/company")
         return company
           ? handleOwnedCompany(request, config, auth, pool, company)
+          : failure(503, "AUTH_REQUEST_FAILED");
+      if (path === "/fleet")
+        return fleet
+          ? handleFleet(request, config, auth, pool, fleet)
           : failure(503, "AUTH_REQUEST_FAILED");
       if (path === "/account/deactivate")
         return handleDeactivation(request, config, auth, pool);

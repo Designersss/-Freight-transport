@@ -1,6 +1,11 @@
 import "server-only";
 
-import { publicCabinet, publicProfile } from "@freight/auth/contracts";
+import {
+  type FleetCommand,
+  fleetCommandWrites,
+  publicCabinet,
+  publicProfile,
+} from "@freight/auth/contracts";
 import { forwardTrustedProxyIp } from "@freight/auth/proxy-ip";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -15,7 +20,13 @@ type CabinetAccess =
   | { kind: "allowed"; profile: Profile }
   | { kind: "anonymous" | "denied" | "unavailable" };
 
-export async function readCabinetResource(path: string) {
+export async function readCabinetResource(
+  path: string,
+  command?: FleetCommand,
+) {
+  if (command && (path !== "fleet" || fleetCommandWrites(command))) {
+    return new Response(null, { status: 400 });
+  }
   const incoming = await headers();
   const cookie = incoming.get("cookie");
   if (!cookie) return new Response(null, { status: 401 });
@@ -27,8 +38,18 @@ export async function readCabinetResource(path: string) {
   const agent = incoming.get("user-agent");
   if (agent) forwarded.set("user-agent", agent);
   // Reuse the fixed-origin, no-store auth bridge; no Host or URL from clients.
+  if (command) {
+    forwarded.set("content-type", "application/json");
+    forwarded.set(
+      "origin",
+      new URL(process.env.AUTH_WEB_ORIGIN ?? "http://127.0.0.1:3000").origin,
+    );
+  }
   return forwardAuth(
-    new Request(`http://localhost/api/auth/${path}`, { headers: forwarded }),
+    new Request(`http://localhost/api/auth/${path}`, {
+      headers: forwarded,
+      ...(command ? { method: "POST", body: JSON.stringify(command) } : {}),
+    }),
     path,
   );
 }

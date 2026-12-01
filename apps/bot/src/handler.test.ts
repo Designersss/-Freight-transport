@@ -48,6 +48,12 @@ function fixture(
   draft?: Draft,
   canEdit = true,
   role?: Role,
+  fleetResponse?: (
+    command: Extract<
+      TelegramBotCommand,
+      { action: "fleet-list" | "fleet-card" }
+    >,
+  ) => unknown,
 ) {
   let current = draft;
   const commands: TelegramBotCommand[] = [];
@@ -104,6 +110,57 @@ function fixture(
         role = current?.role ?? role;
         current = undefined;
         return schema.parse("created");
+      }
+      if (command.action === "fleet-categories") {
+        return schema.parse({
+          items: [
+            {
+              id: requestId,
+              nameRu: "Экскаватор",
+              nameEn: "Excavator",
+              active: true,
+            },
+          ],
+          hasMore: false,
+        });
+      }
+      if (command.action === "fleet-mutation") {
+        return schema.parse(
+          command.input.action === "equipment-create"
+            ? { outcome: "saved", equipmentId: requestId }
+            : { outcome: "saved" },
+        );
+      }
+      if (command.action === "fleet-invitation") {
+        return schema.parse(
+          command.input.action === "invitation-create"
+            ? {
+                url: `https://t.me/movaro_test_bot?start=invite_${deepLink}`,
+                expiresAt: new Date(Date.now() + 604800000).toISOString(),
+              }
+            : { outcome: "joined", companyId: requestId },
+        );
+      }
+      if (
+        fleetResponse &&
+        (command.action === "fleet-list" || command.action === "fleet-card")
+      ) {
+        return schema.parse(fleetResponse(command));
+      }
+      if (command.action === "fleet-card") {
+        return schema.parse(null);
+      }
+      if (command.action === "fleet-list") {
+        return schema.parse(
+          command.input.action === "my-companies"
+            ? { outcome: "found", items: [], hasMore: false }
+            : {
+                outcome: "found",
+                companyStatus: "ACTIVE",
+                items: [],
+                hasMore: false,
+              },
+        );
       }
       if (command.action === "cabinet-read") {
         return schema.parse(
@@ -319,6 +376,15 @@ describe("Telegram private chat handler", () => {
       expect(items.some((item) => item.text === "🏢 Моя компания")).toBe(
         role === "COMPANY_OWNER",
       );
+      expect(items.some((item) => item.text === "Спецтехника")).toBe(
+        role === "COMPANY_OWNER",
+      );
+      expect(items.some((item) => item.text === "Водители")).toBe(
+        role === "COMPANY_OWNER",
+      );
+      expect(items.some((item) => item.text === "Мои компании")).toBe(
+        role === "DRIVER",
+      );
       const profile = items.find((item) => item.text === "👤 Мой профиль");
       if (!profile || !("callback_data" in profile))
         throw new Error("Expected profile button");
@@ -343,6 +409,337 @@ describe("Telegram private chat handler", () => {
       );
     },
   );
+
+  it("creates equipment only after mandatory fields and confirmation", async () => {
+    const { handle, sent, commands, telegram } = fixture(
+      false,
+      undefined,
+      true,
+      "COMPANY_OWNER",
+    );
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: "/start" },
+    });
+    let updateId = 2;
+    function callback(label: string) {
+      const screen = sent.at(-1);
+      const markup = screen?.markup;
+      if (!screen || !markup || !("inline_keyboard" in markup))
+        throw new Error("Expected menu");
+      const button = markup.inline_keyboard
+        .flat()
+        .find((b) => b.text === label);
+      if (!button || !("callback_data" in button))
+        throw new Error("Expected callback");
+      return {
+        id: "equipment",
+        from: user,
+        message: { ...message(), message_id: screen.id },
+        data: button.callback_data,
+      };
+    }
+    async function click(label: string) {
+      await handle({ update_id: updateId++, callback_query: callback(label) });
+    }
+    async function enter(label: string, value: string) {
+      await click(label);
+      const prompt = sent.at(-1);
+      if (!prompt) throw new Error("Expected input");
+      await handle({
+        update_id: updateId++,
+        message: {
+          ...message(),
+          text: value,
+          reply_to_message: { message_id: prompt.id },
+        },
+      });
+    }
+    await click("Спецтехника");
+    expect(telegram.editScreen).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.any(Number),
+      expect.stringContaining("Пока нет записей."),
+      expect.anything(),
+      expect.any(Boolean),
+    );
+    await click("Добавить технику");
+    await click("Экскаватор");
+    await enter("Марка", "JCB");
+    await enter("Модель", "3CX");
+    expect(() => callback("Подтвердить")).toThrow();
+    await enter("Госномер", "А 123 / test");
+    await click("Подтвердить");
+    expect(commands.filter((c) => c.action === "fleet-mutation")).toHaveLength(
+      0,
+    );
+    const confirm = callback("Подтвердить");
+    await handle({ update_id: updateId++, callback_query: confirm });
+    await handle({ update_id: updateId++, callback_query: confirm });
+    expect(commands.filter((c) => c.action === "fleet-mutation")).toEqual([
+      {
+        action: "fleet-mutation",
+        actor,
+        input: {
+          action: "equipment-create",
+          categoryId: requestId,
+          brand: "JCB",
+          model: "3CX",
+          registrationNumber: "А 123 / test",
+        },
+      },
+    ]);
+  });
+
+  it("identifies drivers and confirms unassignment beyond the first page", async () => {
+    const machine = {
+      id: requestId,
+      brand: "B".repeat(120),
+      model: "M".repeat(120),
+      registrationNumber: "А 123 / test",
+      status: "ACTIVE",
+      category: {
+        id: requestId,
+        nameRu: "Экскаватор",
+        nameEn: "Excavator",
+        active: true,
+      },
+    };
+    const drivers = Array.from({ length: 6 }, (_, index) => ({
+      driverUserId: `driver-${index}`,
+      joinedAt: "2026-01-01T00:00:00.000Z",
+      endedAt: null,
+      driver: {
+        userId: `driver-${index}`,
+        firstName: "Synthetic",
+        lastName: "Driver",
+        status: "ACTIVE",
+        user: { username: `driver_${index}` },
+      },
+    }));
+    const { handle, sent, commands, telegram } = fixture(
+      false,
+      undefined,
+      true,
+      "COMPANY_OWNER",
+      (command) => {
+        if (
+          command.action === "fleet-list" &&
+          command.input.action === "equipment-list"
+        ) {
+          return {
+            outcome: "found",
+            companyStatus: "ACTIVE",
+            items: [machine],
+            hasMore: false,
+          };
+        }
+        if (
+          command.action === "fleet-card" &&
+          command.input.action === "equipment-read"
+        ) {
+          const offset = command.input.offset;
+          return {
+            outcome: "found",
+            equipment: {
+              ...machine,
+              companyStatus: "ACTIVE",
+              drivers: {
+                items: drivers.slice(offset, offset + 5),
+                hasMore: offset + 5 < drivers.length,
+              },
+            },
+          };
+        }
+        throw new Error("Unexpected fleet command");
+      },
+    );
+    let updateId = 1;
+    function callback(label: string) {
+      const screen = sent.at(-1);
+      const markup = screen?.markup;
+      if (!screen || !markup || !("inline_keyboard" in markup))
+        throw new Error("Expected menu");
+      const button = markup.inline_keyboard
+        .flat()
+        .find((item) => item.text === label);
+      if (!button || !("callback_data" in button))
+        throw new Error("Expected callback");
+      return {
+        id: "assignment",
+        from: user,
+        message: { ...message(), message_id: screen.id },
+        data: button.callback_data,
+      };
+    }
+    async function click(label: string) {
+      await handle({ update_id: updateId++, callback_query: callback(label) });
+    }
+    await handle({
+      update_id: updateId++,
+      message: { ...message(), text: "/start" },
+    });
+    await click("Спецтехника");
+    await click(
+      `${machine.registrationNumber} · ${machine.brand} ${machine.model}`.slice(
+        0,
+        60,
+      ),
+    );
+    await click("Следующая страница →");
+    expect(commands.at(-1)).toMatchObject({
+      action: "fleet-card",
+      input: { action: "equipment-read", equipmentId: requestId, offset: 5 },
+    });
+    await click("Открепить: @driver_5 · Synthetic Driver");
+    expect(telegram.editScreen).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.any(Number),
+      expect.stringContaining(
+        `@driver_5 · Synthetic Driver\n${machine.registrationNumber} · ${machine.brand} ${machine.model}`,
+      ),
+      expect.anything(),
+      expect.any(Boolean),
+    );
+    const confirm = callback("Подтвердить");
+    expect(commands.filter((c) => c.action === "fleet-mutation")).toHaveLength(
+      0,
+    );
+    await handle({ update_id: updateId++, callback_query: confirm });
+    await handle({ update_id: updateId++, callback_query: confirm });
+    expect(commands.filter((c) => c.action === "fleet-mutation")).toEqual([
+      {
+        action: "fleet-mutation",
+        actor,
+        input: {
+          action: "driver-unassign",
+          driverUserId: "driver-5",
+          equipmentId: requestId,
+        },
+      },
+    ]);
+  });
+
+  it("rejects expired fleet input and returns to a fresh cabinet", async () => {
+    const { handle, sent, commands, telegram } = fixture(
+      false,
+      undefined,
+      true,
+      "COMPANY_OWNER",
+    );
+    let updateId = 1;
+    async function click(label: string) {
+      const screen = sent.at(-1);
+      const markup = screen?.markup;
+      if (!screen || !markup || !("inline_keyboard" in markup))
+        throw new Error("Expected menu");
+      const button = markup.inline_keyboard
+        .flat()
+        .find((item) => item.text === label);
+      if (!button || !("callback_data" in button))
+        throw new Error("Expected callback");
+      await handle({
+        update_id: updateId++,
+        callback_query: {
+          id: "expiry",
+          from: user,
+          message: { ...message(), message_id: screen.id },
+          data: button.callback_data,
+        },
+      });
+    }
+    await handle({
+      update_id: updateId++,
+      message: { ...message(), text: "/start" },
+    });
+    await click("Спецтехника");
+    await click("Добавить технику");
+    await click("Экскаватор");
+    await click("Марка");
+    const prompt = sent.at(-1);
+    if (!prompt) throw new Error("Expected input");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 300001);
+    try {
+      await handle({
+        update_id: updateId++,
+        message: {
+          ...message(),
+          text: "JCB",
+          reply_to_message: { message_id: prompt.id },
+        },
+      });
+      expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+        actor.chatId,
+        "Время ввода истекло. Откройте /start.",
+      );
+      expect(commands.some((c) => c.action === "fleet-mutation")).toBe(false);
+      await handle({
+        update_id: updateId++,
+        message: { ...message(), text: "/start" },
+      });
+      await click("Спецтехника");
+      expect(commands.at(-1)).toMatchObject({
+        action: "fleet-list",
+        input: { action: "equipment-list", archived: false, offset: 0 },
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("accepts a driver invitation only after a live confirmation", async () => {
+    const { handle, sent, commands } = fixture(
+      false,
+      undefined,
+      true,
+      "DRIVER",
+    );
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: `/start invite_${deepLink}` },
+    });
+    expect(commands.some((command) => command.action === "claim")).toBe(false);
+    expect(
+      commands.some((command) => command.action === "fleet-invitation"),
+    ).toBe(false);
+    const screen = sent.at(-1);
+    const markup = screen?.markup;
+    if (!screen || !markup || !("inline_keyboard" in markup))
+      throw new Error("Expected invitation confirmation");
+    const button = markup.inline_keyboard
+      .flat()
+      .find((item) => item.text === "Принять приглашение");
+    if (!button || !("callback_data" in button))
+      throw new Error("Expected confirmation button");
+    const callback = {
+      id: "invite",
+      from: user,
+      message: { ...message(), message_id: screen.id },
+      data: button.callback_data,
+    };
+    await handle({ update_id: 2, callback_query: callback });
+    await handle({ update_id: 3, callback_query: callback });
+    expect(
+      commands.filter((command) => command.action === "fleet-invitation"),
+    ).toEqual([
+      {
+        action: "fleet-invitation",
+        actor,
+        input: { action: "invitation-accept", token: deepLink },
+      },
+    ]);
+  });
+
+  it("does not accept an invitation for a dispatcher", async () => {
+    const { handle, commands } = fixture(false, undefined, true, "DISPATCHER");
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: `/start invite_${deepLink}` },
+    });
+    expect(
+      commands.some((command) => command.action === "fleet-invitation"),
+    ).toBe(false);
+  });
 
   it("edits one profile field and returns to the settings menu", async () => {
     const { handle, sent, commands, telegram } = fixture(

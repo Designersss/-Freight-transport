@@ -386,3 +386,23 @@ export const ownedCompany = z.strictObject({
     }),
   ),
 });
+
+export {
+  type FleetActor,
+  type FleetCommand,
+  type FleetDirectory,
+  type FleetFailure,
+  fleetCommandAllowed,
+  fleetCommandInput,
+  fleetCommandOutput,
+  fleetCommandWrites,
+  fleetDriverListOutput,
+  fleetDriverReadOutput,
+  fleetEquipmentCreatedOutput,
+  fleetEquipmentListOutput,
+  fleetEquipmentReadOutput,
+  fleetInvitationCreatedOutput,
+  fleetInvitationJoinedOutput,
+  fleetInvitationListOutput,
+  fleetMyCompaniesOutput,
+} from "./fleet-contracts.js";

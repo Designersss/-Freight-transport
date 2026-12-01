@@ -41,6 +41,42 @@ test("Internal bot commands validate ownership and require browser confirmation"
   }
 
   try {
+    const list = {
+      action: "fleet-list",
+      actor,
+      input: { action: "my-companies", offset: 0 },
+    };
+    assert.equal((await send(list)).result, null);
+    assert.deepEqual(
+      await send(
+        {
+          ...list,
+          input: { action: "invitation-create" },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
+    assert.deepEqual(
+      await send(
+        {
+          ...list,
+          input: { ...list.input, companyId: browser },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
+    assert.deepEqual(
+      await send(
+        {
+          ...list,
+          actor: { ...actor, chatId: otherId },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
     const request = await startTelegramBotRequest(pool, browser, {
       intent: "register",
       locale: "ru",
@@ -537,16 +573,28 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
   assert.equal(target.hostname, "127.0.0.1");
   assert.equal(target.pathname, "/freight_auth_compat");
   const pool = new pg.Pool({ connectionString: databaseUrl });
+  const database = new DatabaseService(databaseUrl);
   const userId = String(randomBytes(6).readUIntBE(0, 6) + 1);
   const actor = { chatType: "private", chatId: userId, userId };
   const secret = randomBytes(32).toString("hex");
   const username = `cabinet_${userId}`;
-  async function send(command, status = 200) {
-    const response = await handleTelegramBotCommand(pool, command, secret);
+  async function send(command, status = 200, directory = database) {
+    const response = await handleTelegramBotCommand(
+      pool,
+      command,
+      secret,
+      undefined,
+      directory,
+    );
     assert.equal(response.status, status);
     return response.json();
   }
   const cabinet = { action: "cabinet-read", actor };
+  const companies = {
+    action: "fleet-list",
+    actor,
+    input: { action: "my-companies", offset: 0 },
+  };
   try {
     assert.equal((await send(cabinet)).result, null);
     assert.deepEqual(await send({ ...cabinet, userId }, 400), {
@@ -599,7 +647,133 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       username,
       companyName: null,
     });
+    assert.deepEqual((await send(companies)).result, {
+      outcome: "found",
+      items: [],
+      hasMore: false,
+    });
+
+    // Exercise the transport boundary with a full synthetic upstream page.
+    // The actor is still resolved against the real linked account above.
+    const memberships = Array.from({ length: 12 }, (_, index) => ({
+      company: {
+        id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+        name: `Company ${index + 1}`,
+      },
+      joinedAt: "2026-01-01T00:00:00.000Z",
+    }));
+    const directory = {
+      async executeFleet(principal, command) {
+        assert.equal(principal.role, "DRIVER");
+        assert.equal(command.action, "my-companies");
+        return {
+          outcome: "found",
+          items: memberships.slice(command.offset),
+          hasMore: false,
+        };
+      },
+    };
+    assert.deepEqual((await send(companies, 200, directory)).result, {
+      outcome: "found",
+      items: memberships.slice(0, 10),
+      hasMore: true,
+    });
+    assert.deepEqual(
+      (
+        await send(
+          { ...companies, input: { ...companies.input, offset: 10 } },
+          200,
+          directory,
+        )
+      ).result,
+      {
+        outcome: "found",
+        items: memberships.slice(10),
+        hasMore: false,
+      },
+    );
+    assert.equal(
+      (
+        await send({
+          ...companies,
+          input: { action: "equipment-list", archived: false, offset: 0 },
+        })
+      ).result,
+      null,
+    );
+    // Paginate the private card without changing the shared Web command.
+    const companyId = "00000000-0000-4000-8000-000000000001";
+    const category = {
+      id: companyId,
+      nameRu: "Экскаватор",
+      nameEn: "Excavator",
+      active: true,
+    };
+    const equipment = Array.from({ length: 6 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      brand: "Synthetic",
+      model: `Machine ${index + 1}`,
+      registrationNumber: "Test number",
+      status: "ACTIVE",
+      category,
+    }));
+    const driverCard = {
+      driverUserId: "synthetic-driver",
+      joinedAt: "2026-01-01T00:00:00.000Z",
+      endedAt: null,
+      driver: {
+        userId: "synthetic-driver",
+        firstName: "Synthetic",
+        lastName: "Driver",
+        status: "ACTIVE",
+        user: { username },
+      },
+      company: { id: companyId, name: "Synthetic", status: "ACTIVE" },
+      equipment,
+      rates: [],
+      eligibleCategories: [],
+    };
+    const cardDirectory = {
+      async executeFleet(principal, command) {
+        assert.equal(principal.role, "DRIVER");
+        assert.deepEqual(command, { action: "my-company", companyId });
+        return { outcome: "found", driver: driverCard };
+      },
+    };
+    const cardCommand = {
+      action: "fleet-card",
+      actor,
+      input: { action: "my-company", companyId },
+    };
+    const firstCard = (await send(cardCommand, 200, cardDirectory)).result;
+    assert.deepEqual(firstCard.driver.equipment, equipment.slice(0, 5));
+    assert.equal(firstCard.truncated, true);
+    const secondCard = (
+      await send(
+        { ...cardCommand, input: { ...cardCommand.input, offset: 5 } },
+        200,
+        cardDirectory,
+      )
+    ).result;
+    assert.deepEqual(secondCard.driver.equipment, equipment.slice(5));
+    assert.equal(secondCard.truncated, false);
+    assert.deepEqual(
+      await send(
+        { ...cardCommand, input: { ...cardCommand.input, offset: -1 } },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
     const otherId = String(Number(userId) + 1);
+    assert.equal(
+      (
+        await send({
+          ...companies,
+          actor: { chatType: "private", chatId: otherId, userId: otherId },
+        })
+      ).result,
+      null,
+    );
     assert.equal(
       (
         await send({
@@ -608,6 +782,46 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
         })
       ).result,
       null,
+    );
+    assert.equal(
+      (
+        await send({
+          action: "fleet-categories",
+          actor,
+          input: { query: "", offset: 0 },
+        })
+      ).result,
+      null,
+    );
+    const mutation = {
+      action: "fleet-mutation",
+      actor,
+      input: {
+        action: "equipment-status",
+        equipmentId: "00000000-0000-4000-8000-000000000001",
+        status: "ARCHIVED",
+      },
+    };
+    assert.equal((await send(mutation)).result, null);
+    assert.deepEqual(
+      await send(
+        {
+          ...mutation,
+          input: { ...mutation.input, companyId: mutation.input.equipmentId },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
+    assert.deepEqual(
+      await send(
+        {
+          ...mutation,
+          input: { action: "invitation-create" },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
     );
     const change = {
       action: "profile-update",
@@ -646,9 +860,10 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       [newUsername],
     );
     assert.equal((await send(cabinet)).result, null);
+    assert.equal((await send(companies)).result, null);
     assert.equal((await send(change)).result, null);
     assert.equal((await send(rename)).result.code, "AUTH_REQUEST_FAILED");
   } finally {
-    await pool.end();
+    await Promise.all([pool.end(), database.onModuleDestroy()]);
   }
 });

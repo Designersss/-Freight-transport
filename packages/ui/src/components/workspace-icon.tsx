@@ -1,7 +1,10 @@
 import {
+  ArrowLeft,
   Building2,
   CalendarDays,
   ChartNoAxesColumn,
+  Check,
+  ChevronDown,
   ClipboardList,
   Inbox,
   LogOut,
@@ -11,7 +14,10 @@ import {
 } from "lucide-react";
 
 const icons = {
+  back: ArrowLeft,
   calendar: CalendarDays,
+  check: Check,
+  chevronDown: ChevronDown,
   chart: ChartNoAxesColumn,
   company: Building2,
   equipment: Truck,

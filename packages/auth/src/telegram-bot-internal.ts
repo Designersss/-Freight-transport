@@ -1,16 +1,41 @@
 import type { Pool } from "pg";
 import { z } from "zod";
 import {
+  equipmentCategoryPage,
+  equipmentCategorySearchInput,
   geographySearchInput,
   geographySearchOutput,
   profileSettingsInput,
+  publicRole,
   telegramDraftMutationInput,
   usernameChangeInput,
 } from "./contracts.js";
+import type { EquipmentDirectory } from "./equipment-directory.js";
+import {
+  type FleetActor,
+  type FleetDirectory,
+  type FleetOwnerMutation,
+  fleetCommandAllowed,
+  fleetCommandWrites,
+  fleetDriverListOutput,
+  fleetDriverReadOutput,
+  fleetEquipmentCreatedOutput,
+  fleetEquipmentListOutput,
+  fleetEquipmentReadOutput,
+  fleetInvitationCreatedOutput,
+  fleetInvitationJoinedOutput,
+  fleetInvitationListOutput,
+  fleetMyCompaniesOutput,
+  fleetOwnerMutationInput,
+} from "./fleet-contracts.js";
 import type { GeographyReader } from "./geography-reader.js";
-import { reserveTelegramActorRequest } from "./mail-rate-limit.js";
+import {
+  reserveCompanyRequest,
+  reserveTelegramActorRequest,
+} from "./mail-rate-limit.js";
 import { updatePersonalData } from "./profile.js";
 import {
+  activeBotAccount,
   changeTelegramBotIntent,
   claimTelegramBotRequest,
   prepareTelegramBotApproval,
@@ -19,6 +44,7 @@ import {
   readTelegramBotCabinet,
   rejectTelegramBotRequest,
   saveTelegramBotContact,
+  type TelegramBotActor,
 } from "./telegram-bot-requests.js";
 import {
   beginBotOnlyRegistrationDraft,
@@ -55,7 +81,98 @@ const request = { actor, requestId: z.uuid() };
 const draft = { actor, draftId: z.uuid() };
 const revision = z.number().int().min(0).max(2_147_483_646);
 
+const listOffset = z.number().int().min(0).max(10000);
+const fleetListInput = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("equipment-list"),
+    offset: listOffset,
+    archived: z.boolean(),
+  }),
+  z.strictObject({
+    action: z.literal("driver-list"),
+    offset: listOffset,
+    ended: z.boolean(),
+  }),
+  z.strictObject({ action: z.literal("my-companies"), offset: listOffset }),
+  z.strictObject({ action: z.literal("invitation-list"), offset: listOffset }),
+]);
+export type TelegramFleetList = z.infer<typeof fleetListInput>;
+
+const fleetCardInput = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("equipment-read"),
+    equipmentId: z.uuid(),
+    offset: listOffset,
+  }),
+  z.strictObject({
+    action: z.literal("driver-read"),
+    driverUserId: z
+      .string()
+      .min(1)
+      .max(128)
+      .refine((value) => !value.includes("\0")),
+    offset: listOffset.optional(),
+  }),
+  z.strictObject({
+    action: z.literal("my-company"),
+    companyId: z.uuid(),
+    offset: listOffset.optional(),
+  }),
+]);
+export type TelegramFleetCard = z.infer<typeof fleetCardInput>;
+
+const fleetInvitationInput = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("invitation-create") }),
+  z.strictObject({
+    action: z.literal("invitation-accept"),
+    token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  }),
+]);
+type TelegramFleetInvitation = z.infer<typeof fleetInvitationInput>;
+
+export type TelegramFleetMutation = FleetOwnerMutation;
+export const telegramFleetSavedOutput = z.union([
+  z.strictObject({ outcome: z.literal("saved") }),
+  z.strictObject({ outcome: z.literal("saved"), hourlyRate: z.string() }),
+  fleetEquipmentCreatedOutput,
+  z.strictObject({ outcome: z.literal("revoked") }),
+]);
+
+export const telegramEquipmentCardOutput = fleetEquipmentReadOutput;
+export const telegramDriverCardOutput = fleetDriverReadOutput.extend({
+  truncated: z.boolean(),
+});
+export const telegramInvitationOutput = z.strictObject({
+  url: z.url(),
+  expiresAt: z.iso.datetime(),
+});
+
 export const telegramBotCommandInput = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("fleet-categories"),
+    actor,
+    input: equipmentCategorySearchInput,
+  }),
+  z.strictObject({
+    action: z.literal("fleet-list"),
+    actor,
+    input: fleetListInput,
+  }),
+  z.strictObject({
+    action: z.literal("fleet-card"),
+    actor,
+    input: fleetCardInput,
+  }),
+  z.strictObject({
+    action: z.literal("fleet-invitation"),
+    actor,
+    input: fleetInvitationInput,
+  }),
+  z.strictObject({
+    action: z.literal("fleet-mutation"),
+    actor,
+    input: fleetOwnerMutationInput,
+  }),
   z.strictObject({
     action: z.literal("claim"),
     actor,
@@ -128,16 +245,194 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
 
 export type TelegramBotCommand = z.infer<typeof telegramBotCommandInput>;
 
+async function readBotFleetPrincipal(
+  pool: Pool,
+  actor: TelegramBotActor,
+): Promise<FleetActor | null> {
+  if (!privateTelegramActor(actor)) return null;
+  const result = await pool.query<{ userId: string; role: unknown }>(
+    `SELECT u.id AS "userId", p.role
+     FROM "account" a JOIN "user" u ON u.id = a."userId"
+     JOIN user_profiles p ON p.user_id = u.id
+     WHERE a."providerId" = 'telegram' AND a."accountId" = 'bot:' || $1
+       AND (${activeBotAccount})`,
+    [actor.userId],
+  );
+  const row = result.rows[0];
+  const role = publicRole.safeParse(row?.role);
+  return row && role.success ? { userId: row.userId, role: role.data } : null;
+}
+
+function limitBotPage<T extends { items: unknown[]; hasMore: boolean }>(
+  page: T,
+) {
+  return {
+    ...page,
+    items: page.items.slice(0, 10),
+    hasMore: page.hasMore || page.items.length > 10,
+  };
+}
+
+async function executeBotFleet(
+  pool: Pool,
+  actor: TelegramBotActor,
+  input:
+    | TelegramFleetList
+    | TelegramFleetCard
+    | TelegramFleetInvitation
+    | TelegramFleetMutation,
+  secret: string,
+  directory?: FleetDirectory,
+  botUsername?: string,
+): Promise<unknown> {
+  const principal = await readBotFleetPrincipal(pool, actor);
+  if (!principal || !fleetCommandAllowed(principal, input)) return null;
+  if (!directory) throw new Error("Fleet directory unavailable");
+  if (input.action === "invitation-create" && !botUsername) return null;
+  const retry = await reserveCompanyRequest(
+    pool,
+    secret,
+    principal.userId,
+    fleetCommandWrites(input),
+  );
+  if (retry !== null) return null;
+  const command =
+    input.action === "driver-read"
+      ? { action: input.action, driverUserId: input.driverUserId }
+      : input.action === "my-company"
+        ? { action: input.action, companyId: input.companyId }
+        : input;
+  const raw: unknown = JSON.parse(
+    JSON.stringify(await directory.executeFleet(principal, command)),
+  );
+  switch (input.action) {
+    case "equipment-create":
+    case "equipment-update":
+    case "invitation-revoke":
+    case "equipment-status":
+    case "driver-end":
+    case "driver-assign":
+    case "driver-unassign":
+    case "driver-rate": {
+      const parsed = telegramFleetSavedOutput.safeParse(raw);
+      return parsed.success ? parsed.data : null;
+    }
+    case "equipment-read": {
+      const parsed = fleetEquipmentReadOutput.safeParse(raw);
+      if (!parsed.success) return null;
+      const drivers = parsed.data.equipment.drivers;
+      return {
+        ...parsed.data,
+        equipment: {
+          ...parsed.data.equipment,
+          drivers: {
+            items: drivers.items.slice(0, 5),
+            hasMore: drivers.hasMore || drivers.items.length > 5,
+          },
+        },
+      };
+    }
+    case "driver-read":
+    case "my-company": {
+      const parsed = fleetDriverReadOutput.safeParse(raw);
+      if (!parsed.success) return null;
+      const { equipment, rates, eligibleCategories } = parsed.data.driver;
+      const offset = input.offset ?? 0;
+      const end = offset + 5;
+      return {
+        ...parsed.data,
+        truncated:
+          equipment.length > end ||
+          rates.length > end ||
+          eligibleCategories.length > end,
+        driver: {
+          ...parsed.data.driver,
+          equipment: equipment.slice(offset, end),
+          rates: rates.slice(offset, end),
+          eligibleCategories: eligibleCategories.slice(offset, end),
+        },
+      };
+    }
+    case "invitation-create": {
+      const parsed = fleetInvitationCreatedOutput.safeParse(raw);
+      if (!parsed.success || !botUsername) return null;
+      const url = new URL(`https://t.me/${botUsername}`);
+      url.searchParams.set("start", `invite_${parsed.data.token}`);
+      return telegramInvitationOutput.parse({
+        url: url.href,
+        expiresAt: parsed.data.invitation.expiresAt,
+      });
+    }
+    case "invitation-accept": {
+      const parsed = fleetInvitationJoinedOutput.safeParse(raw);
+      return parsed.success ? parsed.data : null;
+    }
+    case "invitation-list": {
+      const parsed = fleetInvitationListOutput.safeParse(raw);
+      return parsed.success ? limitBotPage(parsed.data) : null;
+    }
+    default: {
+      const schema =
+        input.action === "equipment-list"
+          ? fleetEquipmentListOutput
+          : input.action === "driver-list"
+            ? fleetDriverListOutput
+            : fleetMyCompaniesOutput;
+      const parsed = schema.safeParse(raw);
+      return parsed.success ? limitBotPage(parsed.data) : null;
+    }
+  }
+}
+
 // Only the authenticated internal transport may invoke these commands.
 // Actor and contact evidence must come from genuine Telegram updates;
 // the bot must match contacts and callbacks to a live private prompt.
 async function execute(
   pool: Pool,
   command: TelegramBotCommand,
+  secret: string,
   geography?: GeographyReader,
+  fleet?: FleetDirectory,
+  botUsername?: string,
+  equipment?: EquipmentDirectory,
 ): Promise<unknown> {
   const access = { channel: "bot" as const, actor: command.actor };
   switch (command.action) {
+    case "fleet-categories": {
+      const principal = await readBotFleetPrincipal(pool, command.actor);
+      if (principal?.role !== "COMPANY_OWNER") return null;
+      if (!equipment) throw new Error("Equipment directory unavailable");
+      const retry = await reserveCompanyRequest(
+        pool,
+        secret,
+        principal.userId,
+        false,
+      );
+      if (retry !== null) return null;
+      const page = equipmentCategoryPage.parse(
+        await equipment.listCategories(
+          true,
+          command.input.query,
+          command.input.offset,
+        ),
+      );
+      return {
+        items: page.items.slice(0, 10),
+        hasMore: page.hasMore || page.items.length > 10,
+      };
+    }
+    case "fleet-list":
+    case "fleet-card":
+    case "fleet-invitation":
+    case "fleet-mutation":
+      return executeBotFleet(
+        pool,
+        command.actor,
+        command.input,
+        secret,
+        fleet,
+        botUsername,
+      );
     case "account-state":
       return readTelegramBotAccountState(pool, command.actor);
     case "cabinet-read":
@@ -293,6 +588,9 @@ export async function handleTelegramBotCommand(
   payload: unknown,
   rateLimitSecret: string,
   geography?: GeographyReader,
+  fleet?: FleetDirectory,
+  botUsername?: string,
+  equipment?: EquipmentDirectory,
 ): Promise<Response> {
   const parsed = telegramBotCommandInput.safeParse(payload);
   if (!parsed.success) return json({ code: "INVALID_REQUEST" }, 400);
@@ -307,7 +605,16 @@ export async function handleTelegramBotCommand(
       response.headers.set("retry-after", String(retry));
       return response;
     }
-    return json({ result: await execute(pool, parsed.data, geography) }, 200);
+    const result = await execute(
+      pool,
+      parsed.data,
+      rateLimitSecret,
+      geography,
+      fleet,
+      botUsername,
+      equipment,
+    );
+    return json({ result }, 200);
   } catch {
     // No DB error details, proof values, request bodies or personal data.
     return json({ code: "AUTH_REQUEST_FAILED" }, 503);

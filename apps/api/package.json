@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run --exclude '**/*.integration.test.ts'",
-    "test:integration": "vitest run src/health/readiness.integration.test.ts src/geography/geography.integration.test.ts src/equipment/equipment-categories.integration.test.ts src/companies/companies.integration.test.ts",
+    "test:integration": "vitest run src/health/readiness.integration.test.ts src/geography/geography.integration.test.ts src/equipment/equipment-categories.integration.test.ts src/companies/companies.integration.test.ts src/equipment/driver-equipment.integration.test.ts",
     "openapi:generate": "node dist/openapi/export.js"
   },
   "dependencies": {
