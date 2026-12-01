@@ -245,7 +245,8 @@ export type FleetFailure =
   | "denied"
   | "not-found"
   | "archived"
-  | "membership-exists";
+  | "membership-exists"
+  | "conflict";
 
 export interface FleetDirectory {
   executeFleet(actor: FleetActor, command: FleetCommand): Promise<unknown>;
