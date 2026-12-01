@@ -701,6 +701,69 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       ).result,
       null,
     );
+    // Paginate the private card without changing the shared Web command.
+    const companyId = "00000000-0000-4000-8000-000000000001";
+    const category = {
+      id: companyId,
+      nameRu: "Экскаватор",
+      nameEn: "Excavator",
+      active: true,
+    };
+    const equipment = Array.from({ length: 6 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      brand: "Synthetic",
+      model: `Machine ${index + 1}`,
+      registrationNumber: "Test number",
+      status: "ACTIVE",
+      category,
+    }));
+    const driverCard = {
+      driverUserId: "synthetic-driver",
+      joinedAt: "2026-01-01T00:00:00.000Z",
+      endedAt: null,
+      driver: {
+        userId: "synthetic-driver",
+        firstName: "Synthetic",
+        lastName: "Driver",
+        status: "ACTIVE",
+        user: { username },
+      },
+      company: { id: companyId, name: "Synthetic", status: "ACTIVE" },
+      equipment,
+      rates: [],
+      eligibleCategories: [],
+    };
+    const cardDirectory = {
+      async executeFleet(principal, command) {
+        assert.equal(principal.role, "DRIVER");
+        assert.deepEqual(command, { action: "my-company", companyId });
+        return { outcome: "found", driver: driverCard };
+      },
+    };
+    const cardCommand = {
+      action: "fleet-card",
+      actor,
+      input: { action: "my-company", companyId },
+    };
+    const firstCard = (await send(cardCommand, 200, cardDirectory)).result;
+    assert.deepEqual(firstCard.driver.equipment, equipment.slice(0, 5));
+    assert.equal(firstCard.truncated, true);
+    const secondCard = (
+      await send(
+        { ...cardCommand, input: { ...cardCommand.input, offset: 5 } },
+        200,
+        cardDirectory,
+      )
+    ).result;
+    assert.deepEqual(secondCard.driver.equipment, equipment.slice(5));
+    assert.equal(secondCard.truncated, false);
+    assert.deepEqual(
+      await send(
+        { ...cardCommand, input: { ...cardCommand.input, offset: -1 } },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
     const otherId = String(Number(userId) + 1);
     assert.equal(
       (
