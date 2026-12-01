@@ -1,0 +1,64 @@
+name: Orvano approved asset transfer
+
+on:
+  push:
+    branches: [chore/orvano-asset-transfer]
+
+permissions:
+  contents: read
+
+jobs:
+  raster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Reproduce public assets in isolated container
+        run: |
+          docker run --rm -v "$PWD/packages/ui/assets/brand:/source:ro" python:3.13-slim-trixie sh -ec '
+            apt-get update -qq
+            apt-get install -y --no-install-recommends libcairo2 >/dev/null
+            pip install --quiet CairoSVG==2.8.2 Pillow==12.3.0
+            python - <<'"'"'PY'"'"'
+          import base64
+          import hashlib
+          import io
+          from pathlib import Path
+          import cairosvg
+          from PIL import Image
+
+          source = Path("/source")
+          specs = [
+              ("favicon.svg", "icon-16.png", 16, 16),
+              ("favicon.svg", "icon-32.png", 32, 32),
+              ("favicon.svg", "icon-48.png", 48, 48),
+              ("favicon.svg", "icon-192.png", 192, 192),
+              ("favicon.svg", "icon-512.png", 512, 512),
+              ("telegram-avatar.svg", "icon-maskable-512.png", 512, 512),
+              ("telegram-avatar.svg", "telegram-avatar.png", 1024, 1024),
+              ("telegram-avatar.svg", "apple-touch-icon.png", 180, 180),
+              ("logo-dark.svg", "logo-dark.png", 936, 256),
+              ("logo-light.svg", "logo-light.png", 936, 256),
+          ]
+          assets = {
+              name: cairosvg.svg2png(
+                  bytestring=(source / svg).read_bytes(),
+                  output_width=w, output_height=h,
+              )
+              for svg, name, w, h in specs
+          }
+          output = io.BytesIO()
+          Image.open(io.BytesIO(assets["icon-48.png"])).save(
+              output, format="ICO", sizes=[(16, 16), (32, 32), (48, 48)]
+          )
+          assets["favicon.ico"] = output.getvalue()
+          for name, data in assets.items():
+              digest = hashlib.sha256(data).hexdigest()
+              print(f"ORVANO_SHA {name} {digest}")
+              encoded = base64.b64encode(data).decode("ascii")
+              for offset in range(0, len(encoded), 1200):
+                  print(f"ORVANO_ASSET {name} {offset // 1200} {encoded[offset:offset+1200]}")
+          PY
+          '
