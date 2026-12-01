@@ -63,6 +63,7 @@ export function CalendarGrid({
         editable={false}
         selectable={false}
         navLinks={false}
+        eventInteractive={true}
         eventClick={({ event }) => {
           const detail = document.getElementById(`calendar-event-${event.id}`);
           detail?.focus();
