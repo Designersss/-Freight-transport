@@ -399,7 +399,7 @@ describe("Telegram private chat handler", () => {
   );
 
   it("creates equipment only after mandatory fields and confirmation", async () => {
-    const { handle, sent, commands } = fixture(
+    const { handle, sent, commands, telegram } = fixture(
       false,
       undefined,
       true,
@@ -444,6 +444,13 @@ describe("Telegram private chat handler", () => {
       });
     }
     await click("Спецтехника");
+    expect(telegram.editScreen).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.any(Number),
+      expect.stringContaining("Пока нет записей."),
+      expect.anything(),
+      expect.any(Boolean),
+    );
     await click("Добавить технику");
     await click("Экскаватор");
     await enter("Марка", "JCB");
