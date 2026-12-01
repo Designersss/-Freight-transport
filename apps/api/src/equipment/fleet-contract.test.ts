@@ -157,7 +157,8 @@ describe("Fleet contract", () => {
       { hourlyRate: "1000" },
     ]) {
       expect(
-        fleetCalendarListOutput.safeParse(output({ ...event, ...extra })).success,
+        fleetCalendarListOutput.safeParse(output({ ...event, ...extra }))
+          .success,
       ).toBe(false);
     }
   });
