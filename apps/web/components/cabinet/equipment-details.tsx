@@ -60,6 +60,11 @@ export function EquipmentDetails({
               {equipment.brand} {equipment.model}
             </h2>
             <Badge variant="outline">{status[equipment.status]}</Badge>
+            <Button asChild variant="outline" className="sm:ml-auto">
+              <Link href={`/calendar?view=equipment&resource=${encodeURIComponent(equipment.id)}`} prefetch={false}>
+                {t.calendarOpen}
+              </Link>
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
