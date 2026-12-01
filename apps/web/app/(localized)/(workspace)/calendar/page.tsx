@@ -5,6 +5,7 @@ import { Link } from "@freight/ui/navigation";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import type { z } from "zod";
+import { CalendarGrid } from "../../../../components/cabinet/calendar-grid";
 import { readCalendarRange } from "../../../../lib/calendar-range";
 import {
   readFleetPageOffset,
@@ -14,7 +15,7 @@ import {
 
 type CalendarEvent = z.infer<typeof fleetCalendarListOutput>["items"][number];
 
-function EventRow({ event, locale }: { event: CalendarEvent; locale: Locale }) {
+function eventLabel(event: CalendarEvent, locale: Locale) {
   const t = messages[locale].workspace;
   const labels = {
     BOOKING: t.calendarBooking,
@@ -23,22 +24,35 @@ function EventRow({ event, locale }: { event: CalendarEvent; locale: Locale }) {
     DRIVER_BUSY: t.calendarDriverBusy,
     MY_BOOKING: t.calendarMyBooking,
   };
-  const timeZone = "timeZone" in event ? event.timeZone : "UTC";
-  const formatter = new Intl.DateTimeFormat(
-    locale === "ru" ? "ru-RU" : "en-GB",
-    { dateStyle: "medium", timeStyle: "short", timeZone },
-  );
-  const name =
+  return labels[event.kind];
+}
+
+function eventName(event: CalendarEvent) {
+  return
     "equipment" in event
       ? `${event.equipment.brand} ${event.equipment.model} · ${event.equipment.registrationNumber}`
       : "driver" in event
         ? `${event.driver.firstName} ${event.driver.lastName}`
         : event.companyName;
+}
+
+function eventKey(event: CalendarEvent) {
+  return "id" in event
+    ? event.id
+    : `${event.driverUserId}:${event.startAt}:${event.endAt}`;
+}
+
+function EventRow({ event, locale }: { event: CalendarEvent; locale: Locale }) {
+  const timeZone = "timeZone" in event ? event.timeZone : "UTC";
+  const formatter = new Intl.DateTimeFormat(
+    locale === "ru" ? "ru-RU" : "en-GB",
+    { dateStyle: "medium", timeStyle: "short", timeZone },
+  );
   return (
     <li className="flex min-w-0 flex-col gap-2 border-b py-3 last:border-b-0 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-4">
       <div className="min-w-0 space-y-1">
-        <p className="break-words font-semibold">{name}</p>
-        <p className="text-muted-foreground">{labels[event.kind]}</p>
+        <p className="break-words font-semibold">{eventName(event)}</p>
+        <p className="text-muted-foreground">{eventLabel(event, locale)}</p>
         {"reason" in event && event.reason && (
           <p className="break-words text-muted-foreground">{event.reason}</p>
         )}
@@ -208,6 +222,25 @@ export default async function Page({
           </Alert>
         ) : (
           <>
+            {offset === 0 && !access.data.hasMore ? (
+              <CalendarGrid
+                date={range.date}
+                period={range.period}
+                locale={locale}
+                label={t.calendarGrid}
+                events={access.data.items.map((event) => ({
+                  id: eventKey(event),
+                  title: `${eventLabel(event, locale)} · ${eventName(event)}`,
+                  start: event.startAt,
+                  end: event.endAt,
+                  kind: event.kind,
+                }))}
+              />
+            ) : (
+              <p className="hidden text-muted-foreground lg:block">
+                {t.calendarGridTooMany}
+              </p>
+            )}
             {access.data.items.length === 0 ? (
               <div className="movaro-workspace-empty">
                 <p className="font-semibold">{t.calendarEmpty}</p>
@@ -216,11 +249,7 @@ export default async function Page({
               <ul className="min-w-0">
                 {access.data.items.map((event) => (
                   <EventRow
-                    key={
-                      "id" in event
-                        ? event.id
-                        : `${event.driverUserId}:${event.startAt}:${event.endAt}`
-                    }
+                    key={eventKey(event)}
                     locale={locale}
                     event={event}
                   />
