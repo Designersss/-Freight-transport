@@ -1,4 +1,7 @@
-import type { fleetCalendarListOutput } from "@freight/auth/contracts";
+import type {
+  FleetCalendarCommand,
+  fleetCalendarListOutput,
+} from "@freight/auth/contracts";
 import { isLocale, type Locale, messages } from "@freight/i18n";
 import { Alert, AlertDescription, Button, PageLayout } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
@@ -140,11 +143,12 @@ export default async function Page({
   const range = readCalendarRange(query.date, query.period);
   const offset = readFleetPageOffset(query.offset);
   const resource = isOwner && typeof query.resource === "string" ? query.resource : "";
-  const scope = view === "equipment"
-    ? { view, ...(resource ? { equipmentId: resource } : {}) }
-    : view === "drivers"
-      ? { view, ...(resource ? { driverUserId: resource } : {}) }
-      : { view };
+  const scope: Extract<FleetCalendarCommand, { action: "calendar-list" }>["scope"] =
+    view === "equipment"
+      ? { view, ...(resource ? { equipmentId: resource } : {}) }
+      : view === "drivers"
+        ? { view, ...(resource ? { driverUserId: resource } : {}) }
+        : { view };
   const [access, company, equipment, driver] = await Promise.all([
     readWorkspaceCalendar({
       action: "calendar-list",
@@ -164,7 +168,10 @@ export default async function Page({
     : member
       ? `${member.firstName} ${member.lastName}`
       : resource ? t.calendarResourceMissing : "";
-  const canManage = company?.kind === "allowed" && company.company.status === "ACTIVE";
+  const canManage =
+    access.kind === "allowed" &&
+    company?.kind === "allowed" &&
+    company.company.status === "ACTIVE";
   if (access.kind === "anonymous") redirect("/login");
   const href = (
     date = range.date,
