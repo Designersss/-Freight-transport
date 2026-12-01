@@ -40,9 +40,11 @@ const ru = {
   calendarCreate: "Запланировать недоступность",
   calendarRelease: "Снять недоступность",
   calendarReleaseConfirm: "Освободить этот период? История сохранится.",
-  calendarInput: "Введите 3 строки: начало, окончание, часовой пояс объекта. Четвёртая строка — необязательная причина. Пример формата:\n2030-01-15T08:00+03:00\n2030-01-15T16:00+03:00\nEurope/Moscow\nПлановое ТО",
+  calendarInput:
+    "Введите 3 строки: начало, окончание, часовой пояс объекта. Четвёртая строка — необязательная причина. Пример формата:\n2030-01-15T08:00+03:00\n2030-01-15T16:00+03:00\nEurope/Moscow\nПлановое ТО",
   calendarCreateConfirm: "Запланировать этот период недоступности?",
-  calendarFailed: "Не удалось выполнить действие. Проверьте период, часовой пояс, пересечения и права доступа.",
+  calendarFailed:
+    "Не удалось выполнить действие. Проверьте период, часовой пояс, пересечения и права доступа.",
   fleetEmpty: "Пока нет записей.",
   fleetSearchCategory: "Поиск категории",
   fleetAllCategories: "Все категории",
@@ -221,9 +223,11 @@ const en: typeof ru = {
   calendarCreate: "Schedule unavailability",
   calendarRelease: "Release unavailability",
   calendarReleaseConfirm: "Release this period? History is retained.",
-  calendarInput: "Enter 3 lines: start, end, object time zone. Optional fourth line: reason. Format example:\n2030-01-15T08:00+03:00\n2030-01-15T16:00+03:00\nEurope/Moscow\nScheduled maintenance",
+  calendarInput:
+    "Enter 3 lines: start, end, object time zone. Optional fourth line: reason. Format example:\n2030-01-15T08:00+03:00\n2030-01-15T16:00+03:00\nEurope/Moscow\nScheduled maintenance",
   calendarCreateConfirm: "Schedule this period of unavailability?",
-  calendarFailed: "Could not complete the action. Check the period, time zone, conflicts and access.",
+  calendarFailed:
+    "Could not complete the action. Check the period, time zone, conflicts and access.",
   fleetEmpty: "No records yet.",
   fleetSearchCategory: "Search categories",
   fleetAllCategories: "All categories",
