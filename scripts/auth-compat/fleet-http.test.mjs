@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import pg from "pg";
 import { DatabaseService } from "../../apps/api/dist/database/database.service.js";
@@ -9,6 +9,14 @@ import {
   parseAuthConfig,
 } from "../../packages/auth/dist/runtime.js";
 import { handleTelegramBotCommand } from "../../packages/auth/dist/telegram-bot-internal.js";
+import { finishTelegramBotLink } from "../../packages/auth/dist/telegram-bot-link.js";
+import {
+  claimTelegramBotRequest,
+  confirmTelegramBotApproval,
+  createTelegramBrowserCapability,
+  prepareTelegramBotApproval,
+  startTelegramBotRequest,
+} from "../../packages/auth/dist/telegram-bot-requests.js";
 
 const origin = "http://127.0.0.1:4000";
 const webOrigin = "http://127.0.0.1:3000";
@@ -273,15 +281,34 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       secondCard.eligibleCategories.map((item) => item.id),
       [categoryId],
     );
-    // Synthetic linked identities in the disposable compatibility database.
-    // Linking itself is covered by telegram-bot-link.test.mjs.
+    // Bind the existing real sessions using the same single-use grant flow.
     async function linkedActor(id) {
       const userId = String(randomBytes(6).readUIntBE(0, 6) + 1);
-      await pool.query(
-        'INSERT INTO "account" (id, "userId", "providerId", "accountId") VALUES ($1, $2, $3, $4)',
-        [randomUUID(), id, "telegram", `bot:${userId}`],
+      const actor = { chatType: "private", chatId: userId, userId };
+      const sessions = await pool.query(
+        'SELECT id FROM "session" WHERE "userId" = $1',
+        [id],
       );
-      return { chatType: "private", chatId: userId, userId };
+      assert.equal(sessions.rows.length, 1);
+      const identity = { userId: id, sessionId: sessions.rows[0].id };
+      const browser = createTelegramBrowserCapability();
+      const request = await startTelegramBotRequest(pool, browser, {
+        intent: "link",
+        locale: "ru",
+        link: { ...identity, revision: 0 },
+      });
+      assert.ok(await claimTelegramBotRequest(pool, request.deepLink, actor, {}));
+      const proof = await prepareTelegramBotApproval(pool, request.id, actor);
+      assert.ok(proof);
+      assert.equal(
+        await confirmTelegramBotApproval(pool, browser, request.id, proof),
+        true,
+      );
+      assert.equal(
+        await finishTelegramBotLink(pool, browser, request.id, identity),
+        "linked",
+      );
+      return actor;
     }
     const ownerIdentity = await pool.query(
       "SELECT owner_user_id FROM companies WHERE id = $1",
