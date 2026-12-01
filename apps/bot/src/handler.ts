@@ -89,7 +89,11 @@ const maxPrompts = 1000;
 const regionsPerPage = 8;
 type Region = { id: string; name: string };
 type FleetCategory = z.infer<typeof equipmentCategoryOutput>;
-type EquipmentFields = { brand: string; model: string; registrationNumber: string };
+type EquipmentFields = {
+  brand: string;
+  model: string;
+  registrationNumber: string;
+};
 
 export function createBotHandler(
   config: BotConfig,
@@ -911,7 +915,11 @@ export function createBotHandler(
             confirmFleetMutation(
               actor,
               locale,
-              { action: "driver-assign", driverUserId: item.driverUserId, equipmentId },
+              {
+                action: "driver-assign",
+                driverUserId: item.driverUserId,
+                equipmentId,
+              },
               `${m.fleetAssignConfirm}\n\n${name}`,
               back,
             ),
@@ -998,7 +1006,8 @@ export function createBotHandler(
           askText(
             actor,
             m.fleetSearchCategory,
-            () => chooseFleetCategory(actor, locale, select, back, query, offset),
+            () =>
+              chooseFleetCategory(actor, locale, select, back, query, offset),
             async (text) => {
               const value = text.trim();
               if (value.length > 100 || value.includes("\0")) {
@@ -1031,7 +1040,11 @@ export function createBotHandler(
       actor,
       [
         m.fleetCategory,
-        !page ? m.unavailable : page.items.length === 0 ? m.fleetEmpty : m.fleetChoose,
+        !page
+          ? m.unavailable
+          : page.items.length === 0
+            ? m.fleetEmpty
+            : m.fleetChoose,
       ].join("\n\n"),
       choices,
     );
@@ -1060,28 +1073,61 @@ export function createBotHandler(
     );
     const summary = [
       `${m.fleetCategory}: ${compact(locale === "ru" ? category.nameRu : category.nameEn)}`,
-      ...fields.map((field) => `${labels[field]}: ${compact(values[field], 120) || "—"}`),
+      ...fields.map(
+        (field) => `${labels[field]}: ${compact(values[field], 120) || "—"}`,
+      ),
     ].join("\n");
     const choices: Choice[] = fields.map((field) => ({
       label: labels[field],
-      run: () => askText(
-        actor,
-        labels[field],
-        () => fleetEquipmentForm(actor, locale, category, back, equipmentId, values),
-        async (text) => {
-          const value = text.trim();
-          if (!value || value.length > (field === "registrationNumber" ? 40 : 120) || /\p{Cc}/u.test(value)) {
-            await say(actor, m.invalid);
-            await fleetEquipmentForm(actor, locale, category, back, equipmentId, values);
-            return;
-          }
-          await fleetEquipmentForm(actor, locale, category, back, equipmentId, { ...values, [field]: value });
-        },
-        locale,
-        title,
-      ),
+      run: () =>
+        askText(
+          actor,
+          labels[field],
+          () =>
+            fleetEquipmentForm(
+              actor,
+              locale,
+              category,
+              back,
+              equipmentId,
+              values,
+            ),
+          async (text) => {
+            const value = text.trim();
+            if (
+              !value ||
+              value.length > (field === "registrationNumber" ? 40 : 120) ||
+              /\p{Cc}/u.test(value)
+            ) {
+              await say(actor, m.invalid);
+              await fleetEquipmentForm(
+                actor,
+                locale,
+                category,
+                back,
+                equipmentId,
+                values,
+              );
+              return;
+            }
+            await fleetEquipmentForm(
+              actor,
+              locale,
+              category,
+              back,
+              equipmentId,
+              { ...values, [field]: value },
+            );
+          },
+          locale,
+          title,
+        ),
     }));
-    if (command.success && (command.data.action === "equipment-create" || command.data.action === "equipment-update")) {
+    if (
+      command.success &&
+      (command.data.action === "equipment-create" ||
+        command.data.action === "equipment-update")
+    ) {
       const input = command.data;
       choices.push({
         label: m.fleetConfirm,
@@ -1197,11 +1243,18 @@ export function createBotHandler(
           actions.push({
             label: m.fleetEditEquipment,
             run: () =>
-              fleetEquipmentForm(actor, locale, item.category, refresh, item.id, {
-                brand: item.brand,
-                model: item.model,
-                registrationNumber: item.registrationNumber,
-              }),
+              fleetEquipmentForm(
+                actor,
+                locale,
+                item.category,
+                refresh,
+                item.id,
+                {
+                  brand: item.brand,
+                  model: item.model,
+                  registrationNumber: item.registrationNumber,
+                },
+              ),
           });
           if (item.status === "ACTIVE" && item.category.active) {
             actions.push({
@@ -1411,39 +1464,81 @@ export function createBotHandler(
   ): Promise<void> {
     const m = messages[locale];
     const page = await api.send(
-      { action: "fleet-list", actor, input: { action: "invitation-list", offset } },
+      {
+        action: "fleet-list",
+        actor,
+        input: { action: "invitation-list", offset },
+      },
       fleetInvitationListOutput.nullable(),
     );
     const choices: Choice[] = [];
     const lines = [m.fleetInvitations];
     if (page) {
-      const formatter = new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "en-GB", { dateStyle: "medium", timeZone: "UTC" });
-      for (const [index, item] of page.items.slice(subpage * 10, (subpage + 1) * 10).entries()) {
-        const active = !item.acceptedAt && !item.revokedAt && Date.parse(item.expiresAt) > Date.now();
-        const status = item.acceptedAt ? m.fleetInvitationAccepted : item.revokedAt ? m.fleetInvitationRevoked : active ? m.fleetInvitationPending : m.fleetInvitationExpired;
-        const label = `${offset + subpage * 10 + index + 1}. ${formatter.format(new Date(item.createdAt))} — ${status}`;
+      const formatter = new Intl.DateTimeFormat(
+        locale === "ru" ? "ru-RU" : "en-GB",
+        { dateStyle: "medium", timeZone: "UTC" },
+      );
+      const items = page.items.slice(subpage * 10, (subpage + 1) * 10);
+      for (const [index, item] of items.entries()) {
+        const active =
+          !item.acceptedAt &&
+          !item.revokedAt &&
+          Date.parse(item.expiresAt) > Date.now();
+        const status = item.acceptedAt
+          ? m.fleetInvitationAccepted
+          : item.revokedAt
+            ? m.fleetInvitationRevoked
+            : active
+              ? m.fleetInvitationPending
+              : m.fleetInvitationExpired;
+        const number = offset + subpage * 10 + index + 1;
+        const label = `${number}. ${formatter.format(new Date(item.createdAt))} — ${status}`;
         lines.push(label);
-        if (active && page.companyStatus === "ACTIVE") choices.push({
-          label: `${m.fleetRevoke}: ${offset + subpage * 10 + index + 1}`,
-          run: () => confirmFleetMutation(
-            actor, locale,
-            { action: "invitation-revoke", invitationId: item.id },
-            `${m.fleetRevokeConfirm}\n\n${label}`,
-            () => fleetInvitations(actor, locale, back, offset, subpage),
-          ),
-        });
+        if (active && page.companyStatus === "ACTIVE") {
+          choices.push({
+            label: `${m.fleetRevoke}: ${number}`,
+            run: () =>
+              confirmFleetMutation(
+                actor,
+                locale,
+                { action: "invitation-revoke", invitationId: item.id },
+                `${m.fleetRevokeConfirm}\n\n${label}`,
+                () => fleetInvitations(actor, locale, back, offset, subpage),
+              ),
+          });
+        }
       }
       if (!page.items.length) lines.push(m.fleetEmpty);
-      if (subpage > 0 || offset > 0) choices.push({
-        label: m.previousRegions,
-        run: () => fleetInvitations(actor, locale, back, subpage > 0 ? offset : offset - 50, subpage > 0 ? subpage - 1 : 4),
-      });
+      if (subpage > 0 || offset > 0) {
+        choices.push({
+          label: m.previousRegions,
+          run: () =>
+            fleetInvitations(
+              actor,
+              locale,
+              back,
+              subpage > 0 ? offset : offset - 50,
+              subpage > 0 ? subpage - 1 : 4,
+            ),
+        });
+      }
       const more = page.items.length > (subpage + 1) * 10;
-      if (more || (page.hasMore && offset < 10000)) choices.push({
-        label: m.nextRegions,
-        run: () => fleetInvitations(actor, locale, back, more ? offset : offset + 50, more ? subpage + 1 : 0),
-      });
-    } else lines.push(m.unavailable);
+      if (more || (page.hasMore && offset < 10000)) {
+        choices.push({
+          label: m.nextRegions,
+          run: () =>
+            fleetInvitations(
+              actor,
+              locale,
+              back,
+              more ? offset : offset + 50,
+              more ? subpage + 1 : 0,
+            ),
+        });
+      }
+    } else {
+      lines.push(m.unavailable);
+    }
     choices.push({ label: m.back, run: back });
     await buttons(actor, lines.join("\n\n"), choices);
   }
@@ -1670,11 +1765,20 @@ export function createBotHandler(
     if (canAddEquipment) {
       choices.push({
         label: m.fleetAddEquipment,
-        run: () => chooseFleetCategory(actor, locale, (item) => fleetEquipmentForm(actor, locale, item, returnToList), returnToList),
+        run: () =>
+          chooseFleetCategory(
+            actor,
+            locale,
+            (item) => fleetEquipmentForm(actor, locale, item, returnToList),
+            returnToList,
+          ),
       });
     }
     if (canReadInvitations) {
-      choices.push({ label: m.fleetInvitations, run: () => fleetInvitations(actor, locale, returnToList) });
+      choices.push({
+        label: m.fleetInvitations,
+        run: () => fleetInvitations(actor, locale, returnToList),
+      });
     }
     if (canInvite) {
       choices.push({

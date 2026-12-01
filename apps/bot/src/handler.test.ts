@@ -107,12 +107,14 @@ function fixture(
       }
       if (command.action === "fleet-categories") {
         return schema.parse({
-          items: [{
-            id: requestId,
-            nameRu: "Экскаватор",
-            nameEn: "Excavator",
-            active: true,
-          }],
+          items: [
+            {
+              id: requestId,
+              nameRu: "Экскаватор",
+              nameEn: "Excavator",
+              active: true,
+            },
+          ],
           hasMore: false,
         });
       }
@@ -413,7 +415,9 @@ describe("Telegram private chat handler", () => {
       const markup = screen?.markup;
       if (!screen || !markup || !("inline_keyboard" in markup))
         throw new Error("Expected menu");
-      const button = markup.inline_keyboard.flat().find((b) => b.text === label);
+      const button = markup.inline_keyboard
+        .flat()
+        .find((b) => b.text === label);
       if (!button || !("callback_data" in button))
         throw new Error("Expected callback");
       return {
@@ -447,7 +451,9 @@ describe("Telegram private chat handler", () => {
     expect(() => callback("Подтвердить")).toThrow();
     await enter("Госномер", "А 123 / test");
     await click("Подтвердить");
-    expect(commands.filter((c) => c.action === "fleet-mutation")).toHaveLength(0);
+    expect(
+      commands.filter((c) => c.action === "fleet-mutation"),
+    ).toHaveLength(0);
     const confirm = callback("Подтвердить");
     await handle({ update_id: updateId++, callback_query: confirm });
     await handle({ update_id: updateId++, callback_query: confirm });
