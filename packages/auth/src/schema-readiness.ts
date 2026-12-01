@@ -49,6 +49,7 @@ export const authMigrations = [
   "20261130190000_driver_equipment_foundation",
   "20261130200000_driver_invitations_rates",
   "20261201110000_calendar_reservations",
+  "20261201210000_profile_time_zone",
 ] as const;
 
 const columns = {
@@ -125,6 +126,7 @@ const columns = {
     "birth_date",
     "telegram_phone_number",
     "locale",
+    "time_zone",
     "photo_key",
     "created_at",
     "updated_at",
@@ -321,6 +323,7 @@ const constraints = [
   ["account", "account_registration_proof_ephemeral"],
   ["registration_email_proofs", "registration_email_proofs_browser_check"],
   ["user_profiles", "user_profiles_locale_check"],
+  ["user_profiles", "user_profiles_time_zone_check"],
   ["account", "account_rotation_proof_consumed"],
   ["account", "account_telegram_proof_consumed"],
   ["session", "session_email_login_proof_consumed"],

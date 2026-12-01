@@ -211,6 +211,7 @@ model UserProfile {
   role        UserRole
   status      UserStatus @default(ACTIVE)
   locale      String     @default("ru")
+  timeZone    String     @default("Europe/Moscow") @map("time_zone") @db.VarChar(100)
   birthDate   DateTime   @map("birth_date") @db.Date
   telegramPhoneNumber String? @map("telegram_phone_number")
   photoKey    String?    @unique(map: "user_profiles_photo_key_uidx") @map("photo_key")
