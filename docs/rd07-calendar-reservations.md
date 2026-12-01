@@ -684,3 +684,32 @@ VPS и main не изменялись.
 head, полный CI через Ready for review, реальные PNG текущей
 сборки и визуальное ревью. RD-07.10 — ручная приёмка владельца,
 merge только после её подтверждения и зелёного quality.
+
+## RD-07.9 — первый полный CI и регрессия шапки
+
+CI 46660908248 на 6658b69: static, security, browser PASS;
+90/90 controlled E2E, 93/93 API unit, 37/37 bot, 20/20 build
+tasks; audit 0 known vulnerabilities, license policy 9/9 PASS.
+Integration FAIL, quality FAIL: real auth E2E 4/5, calendar
+scenario дошёл до смены темы после создания, конфликта,
+снятия недоступности и перехода из карточки. Playwright
+strictness выявила две кнопки «Светлая тема». Реальный артефакт
+15494702359 (35 PNG, из них 10 RD07; SHA256
+33ea47697589d8e0b3baee9b0cafb78d303ab305d4841558ebd72647b23ab018)
+подтвердил двойную шапку на desktop и mobile. Проверены все
+10 RD07 PNG; они предварительные, не актуальны после исправления.
+Root cause: WebHeader hideOnWorkspace не включал /calendar.
+PR возвращён в Draft; исправлено в 44f0719, добавлен regression
+assert banner count=1 на прямом входе и mobile, strict selector
+не ослаблен. FullCalendar eventInteractive явно включён,
+добавлен Enter -> focus event details regression. Снимки
+light/EN, реальный личный календарь водителя и расширенная
+матрица ещё открыты. Повторный полный CI обязателен.
+VPS, main, БД и зависимости не изменялись. Локальная среда
+с закреплёнными инструментами недоступна.
+Навыки: movaro-code-style, movaro-review, movaro-frontend,
+movaro-design, movaro-testing, movaro-accessibility.
+Источники: https://nextjs.org/docs/app/api-reference/functions/use-pathname ;
+https://playwright.dev/docs/locators ;
+https://fullcalendar.io/docs/eventInteractive ;
+https://fullcalendar.io/docs/event-parsing .
