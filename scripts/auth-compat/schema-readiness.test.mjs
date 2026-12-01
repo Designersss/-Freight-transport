@@ -134,6 +134,14 @@ test("readiness rejects partial auth schema without changing liveness", async ()
         "ALTER TABLE telegram_bot_requests RENAME CONSTRAINT readiness_missing_recovery_check TO telegram_bot_requests_registration_recovery_check",
       ],
       [
+        "ALTER TABLE equipment_occupancies RENAME CONSTRAINT equipment_occupancies_no_overlap TO readiness_missing_equipment_exclusion",
+        "ALTER TABLE equipment_occupancies RENAME CONSTRAINT readiness_missing_equipment_exclusion TO equipment_occupancies_no_overlap",
+      ],
+      [
+        "ALTER TABLE driver_bookings RENAME CONSTRAINT driver_bookings_no_overlap TO readiness_missing_driver_exclusion",
+        "ALTER TABLE driver_bookings RENAME CONSTRAINT readiness_missing_driver_exclusion TO driver_bookings_no_overlap",
+      ],
+      [
         "ALTER TABLE user_profiles RENAME CONSTRAINT user_profiles_birth_date_check TO readiness_missing_birth_check",
         "ALTER TABLE user_profiles RENAME CONSTRAINT readiness_missing_birth_check TO user_profiles_birth_date_check",
       ],
