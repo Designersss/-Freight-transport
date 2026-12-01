@@ -1,0 +1,32 @@
+name: RD06 dependency resolution (temporary)
+on:
+  push:
+    branches: [chore/rd06-lockfile-resolution]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@10.34.8
+      - name: Resolve lockfile with pinned pnpm
+        run: |
+          pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
+          git diff --check
+          git diff --stat
+          echo 'LOCKFILE_DIFF_BEGIN'
+          git diff --no-color -- pnpm-lock.yaml
+          echo 'LOCKFILE_DIFF_END'
+          sha256sum pnpm-lock.yaml
+      - name: Verify frozen resolution and audit
+        run: |
+          pnpm install --lockfile-only --frozen-lockfile --ignore-scripts
+          pnpm audit --audit-level=moderate
