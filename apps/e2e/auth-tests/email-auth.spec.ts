@@ -736,15 +736,16 @@ test.describe("Independent company owner", () => {
       await expect(page).toHaveURL("/equipment/new");
       await expect(main.getByLabel("Госномер")).toBeVisible();
       await expect(main.getByLabel("Госномер")).toHaveAttribute("required", "");
-      await main.getByRole("button", { name: "Сохранить", exact: true }).click();
+      await main
+        .getByRole("button", { name: "Сохранить", exact: true })
+        .click();
       await expect(main.getByLabel("Госномер")).toHaveAttribute(
         "aria-invalid",
         "true",
       );
-      await expect(main.getByLabel("Категория", { exact: true })).toHaveAttribute(
-        "aria-invalid",
-        "true",
-      );
+      await expect(
+        main.getByLabel("Категория", { exact: true }),
+      ).toHaveAttribute("aria-invalid", "true");
       await expect(page).toHaveURL("/equipment/new");
       await expect
         .poll(() =>
