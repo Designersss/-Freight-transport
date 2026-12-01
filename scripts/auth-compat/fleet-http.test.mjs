@@ -40,14 +40,21 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     database,
   );
   const pool = new pg.Pool({ connectionString: databaseUrl });
-  const call = (path, body, cookie, requestOrigin = webOrigin) =>
+  const clientIps = new Map();
+  const call = (
+    path,
+    body,
+    cookie,
+    requestOrigin = webOrigin,
+    ip = clientIps.get(cookie) ?? "192.0.2.61",
+  ) =>
     runtime.handle(
       new Request(`${origin}${base}${path}`, {
         method: "POST",
         headers: {
           origin: requestOrigin,
           "content-type": "application/json",
-          "x-movaro-client-ip": "192.0.2.61",
+          "x-movaro-client-ip": ip,
           ...(cookie ? { cookie } : {}),
         },
         body: JSON.stringify(body),
@@ -60,7 +67,7 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       "SELECT id FROM regions WHERE country_code = 'RU' AND active LIMIT 1",
     );
     assert.equal(rows.length, 1);
-    async function register(role) {
+    async function register(role, ip) {
       const suffix = randomBytes(8).toString("hex");
       const email = `fleet_${suffix}@example.test`;
       const browser = randomBytes(32).toString("base64url");
@@ -93,6 +100,8 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
           },
         },
         `movaro-registration-browser=${browser}`,
+        webOrigin,
+        ip,
       );
       assert.equal(result.status, 200);
       const cookie = result.headers
@@ -100,12 +109,14 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
         .map((value) => value.split(";")[0])
         .join("; ");
       assert.match(cookie, /session_token=/);
+      clientIps.set(cookie, ip);
       return cookie;
     }
-    const owner = await register("COMPANY_OWNER");
-    const foreign = await register("COMPANY_OWNER");
-    const driver = await register("DRIVER");
-    const dispatcher = await register("DISPATCHER");
+    // Each synthetic browser keeps its own ingress IP and rate-limit budget.
+    const owner = await register("COMPANY_OWNER", "192.0.2.62");
+    const foreign = await register("COMPANY_OWNER", "192.0.2.63");
+    const driver = await register("DRIVER", "192.0.2.64");
+    const dispatcher = await register("DISPATCHER", "192.0.2.65");
     const list = { action: "equipment-list", offset: 0, archived: false };
     assert.equal((await fleet(list)).status, 401);
     assert.equal((await fleet(list, dispatcher)).status, 403);
