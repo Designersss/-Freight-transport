@@ -92,7 +92,7 @@ function FormExample({ locale }: { locale: "ru" | "en" }) {
 }
 
 const meta = {
-  title: "MOVARO/Forms/Validation",
+  title: "Orvano/Forms/Validation",
   component: FormExample,
   args: { locale: "ru" },
 } satisfies Meta<typeof FormExample>;

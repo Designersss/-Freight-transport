@@ -235,7 +235,7 @@ test("registration wizard preserves profile after conflict and network failure",
   await expect(username).toHaveValue("test_user2");
   expect(attempts).toBe(2);
   await expect(page).toHaveURL(/\/signup\/username$/);
-  await expect(page).toHaveTitle("MOVARO");
+  await expect(page).toHaveTitle("Orvano");
 });
 
 test("direct registration respects reduced motion and keyboard", async ({

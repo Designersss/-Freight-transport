@@ -24,22 +24,9 @@ export function AuthPanel({
             fill="none"
             className="h-9 w-14"
           >
-            <path
-              d="M7 32 21 9 35 32"
-              stroke="#9185ff"
-              strokeWidth="13"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M29 32 43 9 57 32"
-              stroke="#6255ed"
-              strokeWidth="13"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+            <circle cx="32" cy="20" r="13" stroke="#829aff" strokeWidth="6" />
           </svg>
-          <span>MOVARO</span>
+          <span>Orvano</span>
         </Link>
         <div
           className={

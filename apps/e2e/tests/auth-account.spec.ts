@@ -38,7 +38,7 @@ test("email change requires an explicit confirmation for each link", async ({
   await expect(page).toHaveURL(/\/email-change-confirmation$/);
   expect(confirmations).toBe(0);
   // App Router may commit streamed metadata after the localized controls.
-  await expect(page).toHaveTitle("MOVARO");
+  await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
   await confirm.click();
   await expect(page.getByRole("status")).toContainText("Проверьте новую почту");
@@ -57,7 +57,7 @@ test("email change requires an explicit confirmation for each link", async ({
   await page.getByRole("button", { name: "Confirm email change" }).click();
   await expect(page.getByRole("status")).toContainText("Email changed.");
   await expectNoHorizontalOverflow(page);
-  await expect(page).toHaveTitle("MOVARO");
+  await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
   await page.getByRole("link", { name: "Back to sign in" }).click();
   await expect(page).toHaveURL(/\/login$/);

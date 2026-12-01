@@ -25,8 +25,8 @@ test("web exposes install metadata and valid icons in both locales", async ({
   );
   expect(await response.json()).toMatchObject({
     id: "/",
-    name: "MOVARO",
-    short_name: "MOVARO",
+    name: "Orvano",
+    short_name: "Orvano",
     start_url: "/",
     scope: "/",
     display: "standalone",

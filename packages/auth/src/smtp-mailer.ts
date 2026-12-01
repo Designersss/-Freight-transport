@@ -69,11 +69,11 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
       const verification = registration;
       const subject = change
         ? kind === "email-change-old"
-          ? "MOVARO — Confirm email change / Подтвердите смену email"
-          : "MOVARO — Confirm new email / Подтвердите новый email"
+          ? "Orvano — Confirm email change / Подтвердите смену email"
+          : "Orvano — Confirm new email / Подтвердите новый email"
         : verification
-          ? "MOVARO — Confirm your email / Подтвердите email"
-          : "MOVARO — Reset password / Сброс пароля";
+          ? "Orvano — Confirm your email / Подтвердите email"
+          : "Orvano — Reset password / Сброс пароля";
       const instruction = change
         ? kind === "email-change-old"
           ? "Подтвердите запрос на смену email / Confirm your email change request (15 min):"

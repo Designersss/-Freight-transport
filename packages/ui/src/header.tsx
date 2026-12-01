@@ -77,7 +77,7 @@ export function Header({
     >
       {showBrand ? (
         <Link className="movaro-wordmark" href="/">
-          MOVARO
+          Orvano
         </Link>
       ) : (
         <span aria-hidden="true" />

@@ -259,7 +259,7 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
     "href",
     `https://t.me/synthetic_movaro_bot?start=${deepLink}`,
   );
-  await expect(page).toHaveTitle("MOVARO");
+  await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
   await expectNoHorizontalOverflow(page);
   await gotoLocalized(

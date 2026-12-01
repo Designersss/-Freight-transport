@@ -21,15 +21,15 @@
 }
 :root {
   color-scheme: dark;
-  --background: #11141b;
-  --foreground: #edf0f7;
-  --card: #1a1f2a;
-  --card-foreground: #edf0f7;
-  --muted: #222936;
-  --muted-foreground: #a7b1c2;
-  --border: #343c4b;
+  --background: #141414;
+  --foreground: #f4f4f4;
+  --card: #1f1f1f;
+  --card-foreground: #f4f4f4;
+  --muted: #282828;
+  --muted-foreground: #a8a8a8;
+  --border: #2d2d2d;
   --primary: #829aff;
-  --primary-foreground: #101725;
+  --primary-foreground: #141414;
   --ring: #93a8ff;
   --success: #86efac;
   --destructive: #ff9a9f;
@@ -374,24 +374,24 @@ body {
 .movaro-workspace-popover,
 .movaro-workspace-dialog,
 :root:has(.movaro-workspace-shell) [data-slot="popover-content"] {
-  --background: #17212b;
-  --foreground: #f4f6f9;
-  --card: #242f3d;
+  --background: #141414;
+  --foreground: #f4f4f4;
+  --card: #1f1f1f;
   --card-foreground: var(--foreground);
-  --muted: #2c3948;
-  --muted-foreground: #a2b1c1;
-  --border: #344250;
+  --muted: #282828;
+  --muted-foreground: #a8a8a8;
+  --border: #2d2d2d;
   --primary: #79a7ff;
-  --primary-foreground: #17212b;
+  --primary-foreground: #141414;
   --ring: #79a7ff;
-  --workspace-header: #212c39;
+  --workspace-header: #141414;
   --workspace-action: #2858d8;
   --workspace-action-hover: #244fcf;
-  --workspace-selected: #294eaa;
+  --workspace-selected: #282828;
   --workspace-selected-foreground: #ffffff;
-  --workspace-icon-surface: #263b60;
-  --workspace-field: #17212b;
-  --workspace-field-border: #64748b;
+  --workspace-icon-surface: #292929;
+  --workspace-field: #141414;
+  --workspace-field-border: #6c6c6c;
   font-size: 14px;
 }
 
@@ -919,7 +919,7 @@ body {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: #07101bb0;
+  background: #000000b0;
 }
 
 .movaro-dialog-content {
@@ -1192,4 +1192,23 @@ body {
   border-radius: 50%;
   background: var(--workspace-icon-surface);
   font-size: 16px;
+}
+
+/* Graphite preview: color and card surfaces only; all geometry stays intact. */
+:root:not([data-theme="light"])
+  .movaro-workspace-nav-item:is(
+    [aria-current="page"],
+    [aria-current="location"]
+  ) {
+  background: var(--workspace-selected);
+  color: var(--workspace-selected-foreground);
+}
+
+:root:not([data-theme="light"]) .movaro-workspace-sidebar nav,
+:root:not([data-theme="light"]) .movaro-workspace-account {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+:root:not([data-theme="light"]) [data-slot="card"] {
+  border-radius: var(--radius);
 }

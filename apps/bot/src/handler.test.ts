@@ -283,7 +283,7 @@ describe("Telegram private chat handler", () => {
       expect(telegram.editScreen).toHaveBeenLastCalledWith(
         actor.chatId,
         first.id,
-        expect.stringContaining("MOVARO · О сервисе"),
+        expect.stringContaining("Orvano · О сервисе"),
         expect.anything(),
         true,
       );
@@ -1127,7 +1127,7 @@ describe("Telegram private chat handler", () => {
       expect.stringContaining("Чтобы продолжить на сайте"),
       {
         inline_keyboard: [
-          [{ text: "Открыть MOVARO", url: "https://movaro.test/signup" }],
+          [{ text: "Открыть Orvano", url: "https://movaro.test/signup" }],
         ],
       },
     );

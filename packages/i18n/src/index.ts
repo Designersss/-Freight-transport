@@ -32,7 +32,7 @@ const ru = {
     registrationTelegramMethod: "Регистрация через аккаунт Telegram",
     telegramBotTitle: "Подтвердите действие в Telegram",
     telegramBotWait:
-      "Откройте бота MOVARO и проверьте код. Не подтверждайте чужие запросы.",
+      "Откройте бота Orvano и проверьте код. Не подтверждайте чужие запросы.",
     telegramBotOpen: "Открыть Telegram",
     telegramBotWaiting: "Ожидаем подтверждения…",
     telegramBotReturn: "Проверяем подтверждение Telegram…",
@@ -45,7 +45,7 @@ const ru = {
     telegramBotRestart: "Начать заново",
     telegramBotDraft: "Продолжить регистрацию",
     telegramBotChatActive:
-      "Откройте бота MOVARO и отправьте /start, чтобы продолжить регистрацию в чате.",
+      "Откройте бота Orvano и отправьте /start, чтобы продолжить регистрацию в чате.",
     telegramBotSwitchChat: "Продолжить в Telegram",
     telegramBotSwitchWeb: "Продолжить на сайте",
     telegramBotRegistered: "Аккаунт создан. Войдите через Telegram.",
@@ -62,7 +62,7 @@ const ru = {
     signupStep: "Шаг",
     signupOf: "из",
     roleTitle: "Выберите роль",
-    roleDescription: "Как вы будете работать в MOVARO?",
+    roleDescription: "Как вы будете работать в Orvano?",
     roleDescriptions: {
       COMPANY_OWNER: "Управляйте компанией, техникой и сотрудниками.",
       DISPATCHER: "Принимайте заявки и координируйте работу.",
@@ -497,7 +497,7 @@ const ru = {
     upcomingJobs: "Предстоящие работы",
     activeJobs: "Работы в процессе",
     monthlyEarnings: "Заработок за месяц",
-    greeting: "Здесь будет сводка вашей работы в MOVARO.",
+    greeting: "Здесь будет сводка вашей работы в Orvano.",
     schedule: "Ближайшие работы",
     requestsEmpty: "Раздел заявок пока недоступен",
     requestsDescription:
@@ -516,7 +516,7 @@ const ru = {
   web: {
     title: "Управление арендой техники",
     description:
-      "MOVARO — платформа для управления бизнесом по сдаче техники в аренду.",
+      "Orvano — платформа для управления бизнесом по сдаче техники в аренду.",
     dataLicenses: "Источники данных и лицензии",
     geographySource: "Географические данные: GeoNames.",
     geographyChanges:
@@ -593,7 +593,7 @@ const en: typeof ru = {
     registrationTelegramMethod: "Register using your Telegram account",
     telegramBotTitle: "Confirm the action in Telegram",
     telegramBotWait:
-      "Open the MOVARO bot and compare the code. Never approve someone else's request.",
+      "Open the Orvano bot and compare the code. Never approve someone else's request.",
     telegramBotOpen: "Open Telegram",
     telegramBotWaiting: "Waiting for confirmation…",
     telegramBotReturn: "Checking your Telegram confirmation…",
@@ -606,7 +606,7 @@ const en: typeof ru = {
     telegramBotRestart: "Start again",
     telegramBotDraft: "Continue registration",
     telegramBotChatActive:
-      "Open the MOVARO bot and send /start to continue your registration in chat.",
+      "Open the Orvano bot and send /start to continue your registration in chat.",
     telegramBotSwitchChat: "Continue in Telegram",
     telegramBotSwitchWeb: "Continue on the website",
     telegramBotRegistered: "Account created. Sign in with Telegram.",
@@ -623,7 +623,7 @@ const en: typeof ru = {
     signupStep: "Step",
     signupOf: "of",
     roleTitle: "Choose your role",
-    roleDescription: "How will you use MOVARO?",
+    roleDescription: "How will you use Orvano?",
     roleDescriptions: {
       COMPANY_OWNER: "Manage your company, equipment and employees.",
       DISPATCHER: "Handle requests and coordinate work.",
@@ -1052,7 +1052,7 @@ const en: typeof ru = {
     upcomingJobs: "Upcoming jobs",
     activeJobs: "Jobs in progress",
     monthlyEarnings: "Monthly earnings",
-    greeting: "Your MOVARO activity summary will appear here.",
+    greeting: "Your Orvano activity summary will appear here.",
     schedule: "Upcoming jobs",
     requestsEmpty: "Requests are not available yet",
     requestsDescription:
@@ -1072,7 +1072,7 @@ const en: typeof ru = {
   web: {
     title: "Equipment rental management",
     description:
-      "MOVARO is a platform for managing an equipment rental business.",
+      "Orvano is a platform for managing an equipment rental business.",
     dataLicenses: "Data sources and licenses",
     geographySource: "Geographic data: GeoNames.",
     geographyChanges:

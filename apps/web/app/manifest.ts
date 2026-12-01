@@ -3,13 +3,13 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "MOVARO",
-    short_name: "MOVARO",
+    name: "Orvano",
+    short_name: "Orvano",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#11141b",
-    theme_color: "#11141b",
+    background_color: "#141414",
+    theme_color: "#141414",
     icons: [
       {
         src: "/pwa/icon-192.png",

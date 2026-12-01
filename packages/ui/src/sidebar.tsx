@@ -21,7 +21,7 @@ export function Sidebar({ brandHref, navigationLabel, items }: SidebarProps) {
   return (
     <aside className="movaro-sidebar">
       <Link className="movaro-wordmark movaro-sidebar-brand" href={brandHref}>
-        MOVARO
+        Orvano
       </Link>
       <nav aria-label={navigationLabel} className="movaro-sidebar-nav">
         {items.map((item) => (

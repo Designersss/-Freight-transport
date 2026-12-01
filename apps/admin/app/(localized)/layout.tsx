@@ -10,7 +10,7 @@ import { getLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "MOVARO",
+  title: "Orvano",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

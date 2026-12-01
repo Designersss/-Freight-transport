@@ -11,11 +11,11 @@ import { WebHeader } from "../../components/web-header";
 import { hasPublicSessionCookie } from "../../lib/session-cookie";
 
 export const metadata: Metadata = {
-  title: "MOVARO",
+  title: "Orvano",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "MOVARO",
+    title: "Orvano",
     statusBarStyle: "default",
   },
   icons: {

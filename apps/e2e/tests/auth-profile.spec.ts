@@ -182,7 +182,7 @@ for (const variant of [
     await expect(first).toHaveValue("Updated");
     await expect(last).toHaveValue("Driver");
     await expect(birthDate).toHaveValue(variant.pickedDate);
-    await expect(page).toHaveTitle("MOVARO");
+    await expect(page).toHaveTitle("Orvano");
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
   });

@@ -934,7 +934,7 @@ export function createBotHandler(
       { dateStyle: "medium", timeZone: "UTC" },
     );
     const text = [
-      `MOVARO · ${m.calendarMenu} · ${title}`,
+      `Orvano · ${m.calendarMenu} · ${title}`,
       `${format.format(new Date(range.startAt))} — ${format.format(new Date(Date.parse(range.endAt) - 1))}`,
       m.calendarZone,
       "",
@@ -1027,7 +1027,7 @@ export function createBotHandler(
     const m = messages[locale];
     const back = () => cabinet(actor, locale);
     const menu = () => calendarMenu(actor, locale);
-    await buttons(actor, `MOVARO · ${m.calendarMenu}`, [
+    await buttons(actor, `Orvano · ${m.calendarMenu}`, [
       {
         label: m.equipmentMenu,
         run: () => calendarScreen(actor, locale, { view: "equipment" }, menu),
@@ -2123,7 +2123,7 @@ export function createBotHandler(
     await buttons(
       actor,
       [
-        `MOVARO · ${section.title}`,
+        `Orvano · ${section.title}`,
         "",
         !available
           ? m.companyUnavailable
@@ -2416,7 +2416,7 @@ export function createBotHandler(
     }
     await buttons(
       actor,
-      `MOVARO · ${intent}\n\n${m.securityCode}: ${claim.displayCode}\n\n${m.verify}`,
+      `Orvano · ${intent}\n\n${m.securityCode}: ${claim.displayCode}\n\n${m.verify}`,
       actions,
     );
   }
