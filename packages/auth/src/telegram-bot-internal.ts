@@ -1,6 +1,8 @@
 import type { Pool } from "pg";
 import { z } from "zod";
 import {
+  equipmentCategoryPage,
+  equipmentCategorySearchInput,
   geographySearchInput,
   geographySearchOutput,
   profileSettingsInput,
@@ -8,6 +10,7 @@ import {
   telegramDraftMutationInput,
   usernameChangeInput,
 } from "./contracts.js";
+import type { EquipmentDirectory } from "./equipment-directory.js";
 import {
   type FleetActor,
   type FleetDirectory,
@@ -16,10 +19,12 @@ import {
   fleetCommandWrites,
   fleetDriverListOutput,
   fleetDriverReadOutput,
+  fleetEquipmentCreatedOutput,
   fleetEquipmentListOutput,
   fleetEquipmentReadOutput,
   fleetInvitationCreatedOutput,
   fleetInvitationJoinedOutput,
+  fleetInvitationListOutput,
   fleetMyCompaniesOutput,
   fleetOwnerMutationInput,
 } from "./fleet-contracts.js";
@@ -89,6 +94,7 @@ const fleetListInput = z.discriminatedUnion("action", [
     ended: z.boolean(),
   }),
   z.strictObject({ action: z.literal("my-companies"), offset: listOffset }),
+  z.strictObject({ action: z.literal("invitation-list"), offset: listOffset }),
 ]);
 export type TelegramFleetList = z.infer<typeof fleetListInput>;
 
@@ -123,6 +129,8 @@ export type TelegramFleetMutation = FleetOwnerMutation;
 export const telegramFleetSavedOutput = z.union([
   z.strictObject({ outcome: z.literal("saved") }),
   z.strictObject({ outcome: z.literal("saved"), hourlyRate: z.string() }),
+  fleetEquipmentCreatedOutput,
+  z.strictObject({ outcome: z.literal("revoked") }),
 ]);
 
 export const telegramEquipmentCardOutput = fleetEquipmentReadOutput;
@@ -135,6 +143,11 @@ export const telegramInvitationOutput = z.strictObject({
 });
 
 export const telegramBotCommandInput = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("fleet-categories"),
+    actor,
+    input: equipmentCategorySearchInput,
+  }),
   z.strictObject({
     action: z.literal("fleet-list"),
     actor,
@@ -272,6 +285,9 @@ async function executeBotFleet(
     JSON.stringify(await directory.executeFleet(principal, input)),
   );
   switch (input.action) {
+    case "equipment-create":
+    case "equipment-update":
+    case "invitation-revoke":
     case "equipment-status":
     case "driver-end":
     case "driver-assign":
@@ -328,6 +344,10 @@ async function executeBotFleet(
       const parsed = fleetInvitationJoinedOutput.safeParse(raw);
       return parsed.success ? parsed.data : null;
     }
+    case "invitation-list": {
+      const parsed = fleetInvitationListOutput.safeParse(raw);
+      return parsed.success ? parsed.data : null;
+    }
     default: {
       const schema =
         input.action === "equipment-list"
@@ -351,9 +371,25 @@ async function execute(
   geography?: GeographyReader,
   fleet?: FleetDirectory,
   botUsername?: string,
+  equipment?: EquipmentDirectory,
 ): Promise<unknown> {
   const access = { channel: "bot" as const, actor: command.actor };
   switch (command.action) {
+    case "fleet-categories": {
+      const principal = await readBotFleetPrincipal(pool, command.actor);
+      if (principal?.role !== "COMPANY_OWNER") return null;
+      if (!equipment) throw new Error("Equipment directory unavailable");
+      const retry = await reserveCompanyRequest(
+        pool,
+        secret,
+        principal.userId,
+        false,
+      );
+      if (retry !== null) return null;
+      return equipmentCategoryPage.parse(
+        await equipment.listCategories(true, command.input.query, command.input.offset),
+      );
+    }
     case "fleet-list":
     case "fleet-card":
     case "fleet-invitation":
@@ -523,6 +559,7 @@ export async function handleTelegramBotCommand(
   geography?: GeographyReader,
   fleet?: FleetDirectory,
   botUsername?: string,
+  equipment?: EquipmentDirectory,
 ): Promise<Response> {
   const parsed = telegramBotCommandInput.safeParse(payload);
   if (!parsed.success) return json({ code: "INVALID_REQUEST" }, 400);
@@ -544,6 +581,7 @@ export async function handleTelegramBotCommand(
       geography,
       fleet,
       botUsername,
+      equipment,
     );
     return json({ result }, 200);
   } catch {

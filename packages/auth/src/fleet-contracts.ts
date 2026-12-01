@@ -51,7 +51,25 @@ const driverRateInput = z.strictObject({
   hourlyRate: rate,
 });
 
+const equipmentCreateInput = z.strictObject({
+  action: z.literal("equipment-create"),
+  categoryId: id,
+  ...details,
+});
+const equipmentUpdateInput = z.strictObject({
+  action: z.literal("equipment-update"),
+  equipmentId: id,
+  ...details,
+});
+const invitationRevokeInput = z.strictObject({
+  action: z.literal("invitation-revoke"),
+  invitationId: id,
+});
+
 export const fleetOwnerMutationInput = z.discriminatedUnion("action", [
+  equipmentCreateInput,
+  equipmentUpdateInput,
+  invitationRevokeInput,
   equipmentStatusInput,
   driverEndInput,
   driverAssignInput,
@@ -71,16 +89,8 @@ export const fleetCommandInput = z.discriminatedUnion("action", [
     equipmentId: id,
     offset,
   }),
-  z.strictObject({
-    action: z.literal("equipment-create"),
-    categoryId: id,
-    ...details,
-  }),
-  z.strictObject({
-    action: z.literal("equipment-update"),
-    equipmentId: id,
-    ...details,
-  }),
+  equipmentCreateInput,
+  equipmentUpdateInput,
   equipmentStatusInput,
   z.strictObject({
     action: z.literal("driver-list"),
@@ -97,10 +107,7 @@ export const fleetCommandInput = z.discriminatedUnion("action", [
   driverRateInput,
   z.strictObject({ action: z.literal("invitation-list"), offset }),
   z.strictObject({ action: z.literal("invitation-create") }),
-  z.strictObject({
-    action: z.literal("invitation-revoke"),
-    invitationId: id,
-  }),
+  invitationRevokeInput,
   z.strictObject({ action: z.literal("invitation-accept"), token }),
   z.strictObject({ action: z.literal("my-companies"), offset }),
   z.strictObject({ action: z.literal("my-company"), companyId: id }),
