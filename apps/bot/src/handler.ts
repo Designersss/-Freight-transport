@@ -803,7 +803,6 @@ export function createBotHandler(
     assignedIds: string[],
     back: () => Promise<void>,
     offset = 0,
-    subpage = 0,
   ): Promise<void> {
     const m = messages[locale];
     const page = await api.send(
@@ -816,7 +815,7 @@ export function createBotHandler(
     );
     const choices: Choice[] = [];
     if (page?.companyStatus === "ACTIVE") {
-      const items = page.items.slice(subpage * 10, (subpage + 1) * 10);
+      const items = page.items;
       for (const item of items) {
         if (
           item.status !== "ACTIVE" ||
@@ -840,7 +839,7 @@ export function createBotHandler(
             ),
         });
       }
-      if (subpage > 0 || offset > 0) {
+      if (offset > 0) {
         choices.push({
           label: m.previousRegions,
           run: () =>
@@ -850,15 +849,11 @@ export function createBotHandler(
               driverUserId,
               assignedIds,
               back,
-              subpage > 0 ? offset : offset - 50,
-              subpage > 0 ? subpage - 1 : 4,
+              offset - 10,
             ),
         });
       }
-      if (
-        page.items.length > (subpage + 1) * 10 ||
-        (page.hasMore && offset < 10000)
-      ) {
+      if (page.hasMore && offset < 10000) {
         choices.push({
           label: m.nextRegions,
           run: () =>
@@ -868,8 +863,7 @@ export function createBotHandler(
               driverUserId,
               assignedIds,
               back,
-              page.items.length > (subpage + 1) * 10 ? offset : offset + 50,
-              page.items.length > (subpage + 1) * 10 ? subpage + 1 : 0,
+              offset + 10,
             ),
         });
       }
@@ -885,7 +879,6 @@ export function createBotHandler(
     assignedIds: string[],
     back: () => Promise<void>,
     offset = 0,
-    subpage = 0,
   ): Promise<void> {
     const m = messages[locale];
     const page = await api.send(
@@ -898,7 +891,7 @@ export function createBotHandler(
     );
     const choices: Choice[] = [];
     if (page?.companyStatus === "ACTIVE") {
-      const items = page.items.slice(subpage * 10, (subpage + 1) * 10);
+      const items = page.items;
       for (const item of items) {
         if (
           item.driver.status !== "ACTIVE" ||
@@ -925,7 +918,7 @@ export function createBotHandler(
             ),
         });
       }
-      if (subpage > 0 || offset > 0) {
+      if (offset > 0) {
         choices.push({
           label: m.previousRegions,
           run: () =>
@@ -935,15 +928,11 @@ export function createBotHandler(
               equipmentId,
               assignedIds,
               back,
-              subpage > 0 ? offset : offset - 50,
-              subpage > 0 ? subpage - 1 : 4,
+              offset - 10,
             ),
         });
       }
-      if (
-        page.items.length > (subpage + 1) * 10 ||
-        (page.hasMore && offset < 10000)
-      ) {
+      if (page.hasMore && offset < 10000) {
         choices.push({
           label: m.nextRegions,
           run: () =>
@@ -953,8 +942,7 @@ export function createBotHandler(
               equipmentId,
               assignedIds,
               back,
-              page.items.length > (subpage + 1) * 10 ? offset : offset + 50,
-              page.items.length > (subpage + 1) * 10 ? subpage + 1 : 0,
+              offset + 10,
             ),
         });
       }
@@ -1473,7 +1461,6 @@ export function createBotHandler(
     locale: Locale,
     back: () => Promise<void>,
     offset = 0,
-    subpage = 0,
   ): Promise<void> {
     const m = messages[locale];
     const page = await api.send(
@@ -1491,7 +1478,7 @@ export function createBotHandler(
         locale === "ru" ? "ru-RU" : "en-GB",
         { dateStyle: "medium", timeZone: "UTC" },
       );
-      const items = page.items.slice(subpage * 10, (subpage + 1) * 10);
+      const items = page.items;
       for (const [index, item] of items.entries()) {
         const active =
           !item.acceptedAt &&
@@ -1504,7 +1491,7 @@ export function createBotHandler(
             : active
               ? m.fleetInvitationPending
               : m.fleetInvitationExpired;
-        const number = offset + subpage * 10 + index + 1;
+        const number = offset + index + 1;
         const label = `${number}. ${formatter.format(new Date(item.createdAt))} — ${status}`;
         lines.push(label);
         if (active && page.companyStatus === "ACTIVE") {
@@ -1516,13 +1503,13 @@ export function createBotHandler(
                 locale,
                 { action: "invitation-revoke", invitationId: item.id },
                 `${m.fleetRevokeConfirm}\n\n${label}`,
-                () => fleetInvitations(actor, locale, back, offset, subpage),
+                () => fleetInvitations(actor, locale, back, offset),
               ),
           });
         }
       }
       if (!page.items.length) lines.push(m.fleetEmpty);
-      if (subpage > 0 || offset > 0) {
+      if (offset > 0) {
         choices.push({
           label: m.previousRegions,
           run: () =>
@@ -1530,13 +1517,11 @@ export function createBotHandler(
               actor,
               locale,
               back,
-              subpage > 0 ? offset : offset - 50,
-              subpage > 0 ? subpage - 1 : 4,
+              offset - 10,
             ),
         });
       }
-      const more = page.items.length > (subpage + 1) * 10;
-      if (more || (page.hasMore && offset < 10000)) {
+      if (page.hasMore && offset < 10000) {
         choices.push({
           label: m.nextRegions,
           run: () =>
@@ -1544,8 +1529,7 @@ export function createBotHandler(
               actor,
               locale,
               back,
-              more ? offset : offset + 50,
-              more ? subpage + 1 : 0,
+              offset + 10,
             ),
         });
       }
@@ -1639,7 +1623,6 @@ export function createBotHandler(
     actor: Actor,
     locale: Locale,
     input: TelegramFleetList,
-    subpage = 0,
   ): Promise<void> {
     const m = messages[locale];
     const section =
@@ -1649,7 +1632,7 @@ export function createBotHandler(
           ? { title: m.driversMenu, path: "/drivers" }
           : { title: m.companiesMenu, path: "/companies" };
     const back = { label: m.back, run: () => cabinet(actor, locale) };
-    const returnToList = () => fleetList(actor, locale, input, subpage);
+    const returnToList = () => fleetList(actor, locale, input);
     const command = { action: "fleet-list" as const, actor, input };
     let rows: Choice[] = [];
     let hasMore = false;
@@ -1725,32 +1708,19 @@ export function createBotHandler(
         }));
       }
     }
-    const size = 10;
-    const choices = rows.slice(subpage * size, (subpage + 1) * size);
-    if (available && (subpage > 0 || input.offset > 0)) {
+    const choices = rows;
+    if (available && input.offset > 0) {
       choices.push({
         label: m.previousRegions,
         run: () =>
-          subpage > 0
-            ? fleetList(actor, locale, input, subpage - 1)
-            : fleetList(
-                actor,
-                locale,
-                { ...input, offset: input.offset - 50 },
-                4,
-              ),
+          fleetList(actor, locale, { ...input, offset: input.offset - 10 }),
       });
     }
-    if (
-      available &&
-      (rows.length > (subpage + 1) * size || (hasMore && input.offset < 10000))
-    ) {
+    if (available && hasMore && input.offset < 10000) {
       choices.push({
         label: m.nextRegions,
         run: () =>
-          rows.length > (subpage + 1) * size
-            ? fleetList(actor, locale, input, subpage + 1)
-            : fleetList(actor, locale, { ...input, offset: input.offset + 50 }),
+          fleetList(actor, locale, { ...input, offset: input.offset + 10 }),
       });
     }
     if (available && input.action === "equipment-list") {

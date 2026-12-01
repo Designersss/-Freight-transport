@@ -258,6 +258,16 @@ async function readBotFleetPrincipal(
   return row && role.success ? { userId: row.userId, role: role.data } : null;
 }
 
+function limitBotPage<T extends { items: unknown[]; hasMore: boolean }>(
+  page: T,
+) {
+  return {
+    ...page,
+    items: page.items.slice(0, 10),
+    hasMore: page.hasMore || page.items.length > 10,
+  };
+}
+
 async function executeBotFleet(
   pool: Pool,
   actor: TelegramBotActor,
@@ -346,7 +356,7 @@ async function executeBotFleet(
     }
     case "invitation-list": {
       const parsed = fleetInvitationListOutput.safeParse(raw);
-      return parsed.success ? parsed.data : null;
+      return parsed.success ? limitBotPage(parsed.data) : null;
     }
     default: {
       const schema =
@@ -356,7 +366,7 @@ async function executeBotFleet(
             ? fleetDriverListOutput
             : fleetMyCompaniesOutput;
       const parsed = schema.safeParse(raw);
-      return parsed.success ? parsed.data : null;
+      return parsed.success ? limitBotPage(parsed.data) : null;
     }
   }
 }

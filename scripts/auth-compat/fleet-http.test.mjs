@@ -165,6 +165,124 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     const body = await invitations.text();
     assert.ok(!body.includes(invitation.token));
     assert.ok(!body.includes("tokenHash"));
+
+    // The same real driver can join a second company through a distinct link.
+    const foreignInvite = await fleet({ action: "invitation-create" }, foreign);
+    assert.equal(foreignInvite.status, 200);
+    const secondInvitation = await foreignInvite.json();
+    const secondJoin = await fleet(
+      { action: "invitation-accept", token: secondInvitation.token },
+      driver,
+    );
+    assert.equal(secondJoin.status, 200);
+    const secondMembership = await secondJoin.json();
+    assert.notEqual(secondMembership.companyId, membership.companyId);
+
+    const driverList = await fleet(
+      { action: "driver-list", offset: 0, ended: false },
+      owner,
+    );
+    assert.equal(driverList.status, 200);
+    const { items } = await driverList.json();
+    assert.equal(items.length, 1);
+    const driverUserId = items[0].driverUserId;
+    const categoryName = `Fleet ${randomBytes(8).toString("hex")}`;
+    const category = await database.createCategory({
+      nameRu: categoryName,
+      nameEn: categoryName,
+    });
+    assert.equal(category.outcome, "saved");
+    const categoryId = category.category.id;
+    const machine = {
+      action: "equipment-create",
+      categoryId,
+      brand: "JCB",
+      model: "3CX",
+      registrationNumber: "A 123 / test",
+    };
+    assert.equal(
+      (await fleet({ ...machine, registrationNumber: " " }, owner)).status,
+      400,
+    );
+    const firstMachine = await fleet(machine, owner);
+    const secondMachine = await fleet(machine, foreign);
+    assert.equal(firstMachine.status, 200);
+    assert.equal(secondMachine.status, 200);
+    const firstEquipmentId = (await firstMachine.json()).equipmentId;
+    const secondEquipmentId = (await secondMachine.json()).equipmentId;
+    assert.notEqual(firstEquipmentId, secondEquipmentId);
+    const assign = { action: "driver-assign", driverUserId };
+    assert.equal(
+      (await fleet({ ...assign, equipmentId: secondEquipmentId }, owner))
+        .status,
+      404,
+    );
+    assert.equal(
+      (await fleet({ ...assign, equipmentId: firstEquipmentId }, owner))
+        .status,
+      200,
+    );
+    assert.equal(
+      (await fleet({ ...assign, equipmentId: secondEquipmentId }, foreign))
+        .status,
+      200,
+    );
+    const rate = { action: "driver-rate", driverUserId, categoryId };
+    assert.equal(
+      (await fleet({ ...rate, hourlyRate: "800.25" }, owner)).status,
+      200,
+    );
+    assert.equal(
+      (await fleet({ ...rate, hourlyRate: "1200.50" }, foreign)).status,
+      200,
+    );
+    async function readOwnCompany(companyId) {
+      const result = await fleet({ action: "my-company", companyId }, driver);
+      assert.equal(result.status, 200);
+      return (await result.json()).driver;
+    }
+    const firstCard = await readOwnCompany(membership.companyId);
+    const secondCard = await readOwnCompany(secondMembership.companyId);
+    assert.deepEqual(firstCard.equipment.map((item) => item.id), [
+      firstEquipmentId,
+    ]);
+    assert.deepEqual(secondCard.equipment.map((item) => item.id), [
+      secondEquipmentId,
+    ]);
+    assert.equal(firstCard.rates[0].hourlyRate, "800.25");
+    assert.equal(secondCard.rates[0].hourlyRate, "1200.50");
+    assert.deepEqual(
+      firstCard.eligibleCategories.map((item) => item.id),
+      [categoryId],
+    );
+    assert.deepEqual(
+      secondCard.eligibleCategories.map((item) => item.id),
+      [categoryId],
+    );
+    const end = await fleet({ action: "driver-end", driverUserId }, owner);
+    assert.equal(end.status, 200);
+    assert.equal(
+      (
+        await fleet(
+          { action: "my-company", companyId: membership.companyId },
+          driver,
+        )
+      ).status,
+      404,
+    );
+    const remaining = await fleet(
+      { action: "my-companies", offset: 0 },
+      driver,
+    );
+    assert.equal(remaining.status, 200);
+    assert.deepEqual(
+      (await remaining.json()).items.map((item) => item.company.id),
+      [secondMembership.companyId],
+    );
+    assert.deepEqual(
+      await readOwnCompany(secondMembership.companyId),
+      secondCard,
+    );
   } finally {
     await Promise.all([
       runtime.close(),
