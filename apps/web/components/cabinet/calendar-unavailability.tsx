@@ -135,7 +135,10 @@ export function CreateUnavailability({
       mutation.setError(t.calendarInvalidLocalTime);
       return;
     }
-    if (Date.parse(startAt) >= Date.parse(endAt) || Date.parse(endAt) <= Date.now()) {
+    if (
+      Date.parse(startAt) >= Date.parse(endAt) ||
+      Date.parse(endAt) <= Date.now()
+    ) {
       setError("end", { message: t.calendarInvalidPeriod });
       return;
     }
@@ -184,27 +187,77 @@ export function CreateUnavailability({
           <DialogTitle>{t.calendarCreate}</DialogTitle>
           <DialogDescription>{resourceName}</DialogDescription>
         </DialogHeader>
-        <form noValidate onSubmit={handleSubmit(submit)} className="flex flex-col gap-4">
-          <fieldset disabled={mutation.pending} className="flex min-w-0 flex-col gap-4">
+        <form
+          noValidate
+          onSubmit={handleSubmit(submit)}
+          className="flex flex-col gap-4"
+        >
+          <fieldset
+            disabled={mutation.pending}
+            className="flex min-w-0 flex-col gap-4"
+          >
             <Field>
               <FieldLabel htmlFor={`${id}-start`}>{t.calendarStart}</FieldLabel>
-              <Input id={`${id}-start`} type="datetime-local" required {...register("start", { required: t.calendarInvalidLocalTime })} aria-invalid={Boolean(errors.start)} aria-describedby={errors.start ? `${id}-start-error` : undefined} />
-              <FieldError id={`${id}-start-error`}>{errors.start?.message}</FieldError>
+              <Input
+                id={`${id}-start`}
+                type="datetime-local"
+                required
+                {...register("start", { required: t.calendarInvalidLocalTime })}
+                aria-invalid={Boolean(errors.start)}
+                aria-describedby={
+                  errors.start ? `${id}-start-error` : undefined
+                }
+              />
+              <FieldError id={`${id}-start-error`}>
+                {errors.start?.message}
+              </FieldError>
             </Field>
             <Field>
               <FieldLabel htmlFor={`${id}-end`}>{t.calendarEnd}</FieldLabel>
-              <Input id={`${id}-end`} type="datetime-local" required {...register("end", { required: t.calendarInvalidLocalTime })} aria-invalid={Boolean(errors.end)} aria-describedby={errors.end ? `${id}-end-error` : undefined} />
-              <FieldError id={`${id}-end-error`}>{errors.end?.message}</FieldError>
+              <Input
+                id={`${id}-end`}
+                type="datetime-local"
+                required
+                {...register("end", { required: t.calendarInvalidLocalTime })}
+                aria-invalid={Boolean(errors.end)}
+                aria-describedby={errors.end ? `${id}-end-error` : undefined}
+              />
+              <FieldError id={`${id}-end-error`}>
+                {errors.end?.message}
+              </FieldError>
             </Field>
             <Field>
-              <FieldLabel htmlFor={`${id}-zone`}>{t.calendarTimeZone}</FieldLabel>
-              <Input id={`${id}-zone`} placeholder="Europe/Moscow" maxLength={100} required {...register("timeZone", { required: t.calendarInvalidLocalTime })} aria-invalid={Boolean(errors.timeZone)} aria-describedby={`${id}-zone-hint`} />
-              <p id={`${id}-zone-hint`} className="text-muted-foreground text-xs">{t.calendarTimeZoneHint}</p>
+              <FieldLabel htmlFor={`${id}-zone`}>
+                {t.calendarTimeZone}
+              </FieldLabel>
+              <Input
+                id={`${id}-zone`}
+                placeholder="Europe/Moscow"
+                maxLength={100}
+                required
+                {...register("timeZone", {
+                  required: t.calendarInvalidLocalTime,
+                })}
+                aria-invalid={Boolean(errors.timeZone)}
+                aria-describedby={`${id}-zone-hint`}
+              />
+              <p
+                id={`${id}-zone-hint`}
+                className="text-muted-foreground text-xs"
+              >
+                {t.calendarTimeZoneHint}
+              </p>
               <FieldError>{errors.timeZone?.message}</FieldError>
             </Field>
             <Field>
-              <FieldLabel htmlFor={`${id}-reason`}>{t.calendarReason}</FieldLabel>
-              <Input id={`${id}-reason`} maxLength={200} {...register("reason")} />
+              <FieldLabel htmlFor={`${id}-reason`}>
+                {t.calendarReason}
+              </FieldLabel>
+              <Input
+                id={`${id}-reason`}
+                maxLength={200}
+                {...register("reason")}
+              />
             </Field>
           </fieldset>
           {mutation.error && (
@@ -213,7 +266,16 @@ export function CreateUnavailability({
             </Alert>
           )}
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={mutation.pending} onClick={() => { reset(); mutation.setError(""); setOpen(false); }}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutation.pending}
+              onClick={() => {
+                reset();
+                mutation.setError("");
+                setOpen(false);
+              }}
+            >
               {auth.cancelAction}
             </Button>
             <Button type="submit" disabled={mutation.pending}>
@@ -242,11 +304,14 @@ export function ReleaseUnavailability({
   const [open, setOpen] = useState(false);
   const mutation = useCalendarMutation(locale);
   return (
-    <Dialog open={open} onOpenChange={(value) => {
-      if (mutation.busy.current) return;
-      mutation.setError("");
-      setOpen(value);
-    }}>
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        if (mutation.busy.current) return;
+        mutation.setError("");
+        setOpen(value);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="outline">{t.calendarRelease}</Button>
       </DialogTrigger>
@@ -262,7 +327,9 @@ export function ReleaseUnavailability({
       >
         <DialogHeader>
           <DialogTitle>{t.calendarRelease}</DialogTitle>
-          <DialogDescription>{resourceName}. {t.calendarReleaseHint}</DialogDescription>
+          <DialogDescription>
+            {resourceName}. {t.calendarReleaseHint}
+          </DialogDescription>
         </DialogHeader>
         {mutation.error && (
           <Alert variant="destructive">
@@ -270,12 +337,26 @@ export function ReleaseUnavailability({
           </Alert>
         )}
         <DialogFooter>
-          <Button variant="outline" disabled={mutation.pending} onClick={() => setOpen(false)}>
+          <Button
+            variant="outline"
+            disabled={mutation.pending}
+            onClick={() => setOpen(false)}
+          >
             {auth.cancelAction}
           </Button>
-          <Button disabled={mutation.pending} onClick={async () => {
-            if (await mutation.save({ action: "unavailability-release", equipmentId, id })) setOpen(false);
-          }}>
+          <Button
+            disabled={mutation.pending}
+            onClick={async () => {
+              if (
+                await mutation.save({
+                  action: "unavailability-release",
+                  equipmentId,
+                  id,
+                })
+              )
+                setOpen(false);
+            }}
+          >
             {mutation.pending ? auth.submitting : t.calendarRelease}
           </Button>
         </DialogFooter>
