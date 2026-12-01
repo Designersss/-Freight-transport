@@ -12,6 +12,12 @@ export {
   type CalendarIntervalInput,
   parseCalendarInterval,
 } from "./calendar-interval.js";
+export {
+  type CalendarPair,
+  intervalsOverlap,
+  type PairShift,
+  solveCalendarPairs,
+} from "./calendar-pairs.js";
 export { readOwnedCompany, updateOwnedCompany } from "./companies.js";
 export {
   assignCompanyDriver,
@@ -31,6 +37,11 @@ export {
   readOwnedDriver,
   readOwnedEquipment,
 } from "./company-fleet-read.js";
+export {
+  type CalendarPlaceInput,
+  findOwnedCalendarPairs,
+  readOwnedDriverAvailability,
+} from "./driver-calendar.js";
 export {
   acceptDriverInvitation,
   createDriverInvitation,
