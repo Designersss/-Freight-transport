@@ -48,6 +48,7 @@ export const authMigrations = [
   "20261130150000_remove_profile_company_name",
   "20261130190000_driver_equipment_foundation",
   "20261130200000_driver_invitations_rates",
+  "20261201110000_calendar_reservations",
 ] as const;
 
 const columns = {
@@ -224,6 +225,28 @@ const columns = {
     "assigned_at",
     "ended_at",
   ],
+  equipment_occupancies: [
+    "id",
+    "company_id",
+    "equipment_id",
+    "kind",
+    "start_at",
+    "end_at",
+    "time_zone",
+    "reason",
+    "created_at",
+    "released_at",
+  ],
+  driver_bookings: [
+    "id",
+    "company_id",
+    "driver_user_id",
+    "start_at",
+    "end_at",
+    "time_zone",
+    "created_at",
+    "released_at",
+  ],
   telegram_registration_completions: [
     "id",
     "browser_hash",
@@ -344,6 +367,15 @@ const constraints = [
   ["company_equipment", "company_equipment_brand_check"],
   ["company_equipment", "company_equipment_model_check"],
   ["company_equipment", "company_equipment_number_check"],
+  ["equipment_occupancies", "equipment_occupancies_equipment_fkey"],
+  ["equipment_occupancies", "equipment_occupancies_interval_check"],
+  ["equipment_occupancies", "equipment_occupancies_timezone_check"],
+  ["equipment_occupancies", "equipment_occupancies_reason_check"],
+  ["equipment_occupancies", "equipment_occupancies_release_check"],
+  ["driver_bookings", "driver_bookings_membership_fkey"],
+  ["driver_bookings", "driver_bookings_interval_check"],
+  ["driver_bookings", "driver_bookings_timezone_check"],
+  ["driver_bookings", "driver_bookings_release_check"],
   ["equipment_drivers", "equipment_drivers_pkey"],
   ["equipment_drivers", "equipment_drivers_membership_fkey"],
   ["equipment_drivers", "equipment_drivers_equipment_fkey"],
@@ -372,6 +404,11 @@ const constraints = [
     "telegram_registration_drafts",
     "telegram_registration_drafts_profile_check",
   ],
+];
+
+const exclusionConstraints = [
+  ["equipment_occupancies", "equipment_occupancies_no_overlap"],
+  ["driver_bookings", "driver_bookings_no_overlap"],
 ];
 
 // Read only metadata and migration history. Do not repair schema, invoke
@@ -452,6 +489,17 @@ export async function checkAuthSchema(pool: Pool): Promise<void> {
            )
          )
          AND NOT EXISTS (
+           SELECT 1 FROM jsonb_array_elements($6::jsonb) AS expected(item)
+           WHERE NOT EXISTS (
+             SELECT 1 FROM pg_constraint c
+             JOIN pg_index i ON i.indexrelid = c.conindid
+             WHERE c.conrelid = to_regclass(format('%I', expected.item->>0))
+               AND c.conname = expected.item->>1 AND c.contype = 'x'
+               AND c.convalidated AND i.indisexclusion
+               AND i.indisvalid AND i.indisready AND i.indislive
+           )
+         )
+         AND NOT EXISTS (
            SELECT 1 FROM pg_attribute a
            WHERE a.attrelid = 'public.user_profiles'::regclass
              AND a.attname = 'company_name' AND a.attnum > 0 AND NOT a.attisdropped
@@ -466,6 +514,7 @@ export async function checkAuthSchema(pool: Pool): Promise<void> {
         JSON.stringify(triggers),
         JSON.stringify(uniqueIndexes),
         JSON.stringify(constraints),
+        JSON.stringify(exclusionConstraints),
       ],
     );
     if (result.rows[0]?.ready !== true)
