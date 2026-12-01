@@ -90,8 +90,14 @@ const calendarListInput = z.strictObject({
   endAt: z.iso.datetime({ precision: 3 }),
   offset,
   scope: z.discriminatedUnion("view", [
-    z.strictObject({ view: z.literal("equipment"), equipmentId: id.optional() }),
-    z.strictObject({ view: z.literal("drivers"), driverUserId: userId.optional() }),
+    z.strictObject({
+      view: z.literal("equipment"),
+      equipmentId: id.optional(),
+    }),
+    z.strictObject({
+      view: z.literal("drivers"),
+      driverUserId: userId.optional(),
+    }),
     z.strictObject({ view: z.literal("mine") }),
   ]),
 });
