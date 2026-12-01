@@ -70,7 +70,9 @@ export function solveCalendarPairs(shifts: readonly PairShift[]) {
     return { outcome: "invalid" as const };
   }
   if (!visit(0)) {
-    return { outcome: exhausted ? ("limit" as const) : ("unavailable" as const) };
+    return {
+      outcome: exhausted ? ("limit" as const) : ("unavailable" as const),
+    };
   }
   return {
     outcome: "available" as const,
