@@ -106,6 +106,19 @@ export async function setCompanyEquipmentStatus(
     ) {
       return { outcome: "invalid-category" as const };
     }
+    if (status !== "ACTIVE" && status !== equipment.status) {
+      const occupied = await tx.equipmentOccupancy.findFirst({
+        where: {
+          companyId: company.id,
+          equipmentId,
+          releasedAt: null,
+          endAt: { gt: new Date() },
+          ...(status === "MAINTENANCE" ? { kind: "BOOKING" as const } : {}),
+        },
+        select: { id: true },
+      });
+      if (occupied) return { outcome: "conflict" as const };
+    }
     await tx.companyEquipment.update({
       where: { id: equipment.id },
       data: { status },
