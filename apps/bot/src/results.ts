@@ -1,4 +1,4 @@
-import { publicUsernameSettings } from "@freight/auth/contracts";
+import { publicUsernameSettings, timeZoneInput } from "@freight/auth/contracts";
 import { z } from "zod";
 
 export type Locale = "ru" | "en";
@@ -16,6 +16,7 @@ export const cabinetResult = z
     lastName: z.string(),
     username: z.string(),
     companyName: z.string().nullable(),
+    timeZone: timeZoneInput,
   })
   .nullable();
 export const claimResult = z

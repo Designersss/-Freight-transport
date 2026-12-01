@@ -56,6 +56,7 @@ function fixture(
   ) => unknown,
 ) {
   let current = draft;
+  let timeZone = "Europe/Moscow";
   const commands: TelegramBotCommand[] = [];
   const api: BotInternalApi = {
     async send(command, schema) {
@@ -78,6 +79,7 @@ function fixture(
         return schema.parse(current);
       }
       if (command.action === "profile-update") {
+        timeZone = command.input.timeZone ?? timeZone;
         return schema.parse(
           role
             ? {
@@ -85,7 +87,7 @@ function fixture(
                 firstName: command.input.firstName ?? "Synthetic",
                 lastName: command.input.lastName ?? "User",
                 birthDate: command.input.birthDate ?? "1990-01-01",
-                timeZone: command.input.timeZone ?? "Europe/Moscow",
+                timeZone,
               }
             : null,
         );
@@ -174,6 +176,7 @@ function fixture(
                 lastName: "User",
                 username: "synthetic_user",
                 companyName: role === "COMPANY_OWNER" ? "Test Company" : null,
+                timeZone,
               }
             : null,
         );
@@ -572,7 +575,7 @@ describe("Telegram private chat handler", () => {
       update_id: updateId++,
       message: {
         ...message(),
-        text: "2030-01-15T08:00+03:00\n2030-01-15T16:00+03:00\nEurope/Moscow\nТО",
+        text: "2030-01-15 08:00\n2030-01-15 16:00\nТО",
         reply_to_message: { message_id: prompt.id },
       },
     });

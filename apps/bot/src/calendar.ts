@@ -3,6 +3,7 @@ import {
   fleetCalendarCommandInput,
   type fleetCalendarListOutput,
 } from "@freight/auth/contracts";
+import { Temporal } from "temporal-polyfill";
 import type { z } from "zod";
 
 export type CalendarScope = Extract<
@@ -14,46 +15,77 @@ export type CalendarEvent = z.infer<
 >["items"][number];
 export type CalendarPeriod = "day" | "week" | "month";
 
-export function calendarRange(period: CalendarPeriod, date = new Date()) {
-  const start = new Date(date);
-  start.setUTCHours(0, 0, 0, 0);
-  if (period === "week")
-    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
-  if (period === "month") start.setUTCDate(1);
-  function move(amount: number) {
-    const next = new Date(start);
-    if (period === "month") next.setUTCMonth(next.getUTCMonth() + amount);
-    else
-      next.setUTCDate(next.getUTCDate() + amount * (period === "week" ? 7 : 1));
-    return next;
-  }
+export function calendarRange(
+  period: CalendarPeriod,
+  timeZone: string,
+  date?: string,
+  now = new Date(),
+) {
+  const day = date
+    ? Temporal.PlainDate.from(date)
+    : Temporal.Instant.fromEpochMilliseconds(now.getTime())
+        .toZonedDateTimeISO(timeZone)
+        .toPlainDate();
+  const start =
+    period === "month"
+      ? day.with({ day: 1 })
+      : period === "week"
+        ? day.subtract({ days: day.dayOfWeek - 1 })
+        : day;
+  const move = (amount: number) =>
+    period === "month"
+      ? start.add({ months: amount })
+      : start.add({ days: amount * (period === "week" ? 7 : 1) });
+  const instant = (value: Temporal.PlainDate) =>
+    value.toZonedDateTime(timeZone).toInstant().toString({
+      fractionalSecondDigits: 3,
+    });
   return {
-    startAt: start.toISOString(),
-    endAt: move(1).toISOString(),
-    previous: move(-1),
-    next: move(1),
+    date: day.toString(),
+    startAt: instant(start),
+    endAt: instant(move(1)),
+    previous: move(-1).toString(),
+    next: move(1).toString(),
   };
 }
 
-// The backend verifies that each explicit offset matches the named zone.
-export function parseDowntimeMessage(equipmentId: string, value: string) {
-  const [start, end, zone, ...reasonParts] = value
+function localTimestamp(value: string, timeZone: string) {
+  if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}$/.test(value)) return null;
+  try {
+    return Temporal.ZonedDateTime.from(
+      `${value.replace(" ", "T")}[${timeZone}]`,
+      { disambiguation: "reject", overflow: "reject" },
+    ).toString({
+      timeZoneName: "never",
+      calendarName: "never",
+      fractionalSecondDigits: 3,
+    });
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+
+// The server rechecks the supplied zone against the locked account profile.
+export function parseDowntimeMessage(
+  equipmentId: string,
+  value: string,
+  timeZone: string,
+) {
+  const [start, end, ...reasonParts] = value
     .split("\n")
     .map((line) => line.trim());
-  if (!start || !end || !zone || reasonParts.length > 1) return null;
-  const timestamp = (text: string) => {
-    const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(Z|[+-]\d{2}:\d{2})$/.exec(
-      text,
-    );
-    return match ? `${match[1]}:00.000${match[2]}` : "";
-  };
+  if (!start || !end || reasonParts.length > 1) return null;
+  const startAt = localTimestamp(start, timeZone);
+  const endAt = localTimestamp(end, timeZone);
+  if (!startAt || !endAt) return null;
   const reason = reasonParts[0];
   const parsed = fleetCalendarCommandInput.safeParse({
     action: "unavailability-create",
     equipmentId,
-    startAt: timestamp(start),
-    endAt: timestamp(end),
-    timeZone: zone,
+    startAt,
+    endAt,
+    timeZone,
     ...(reason ? { reason } : {}),
   });
   if (!parsed.success || parsed.data.action !== "unavailability-create")

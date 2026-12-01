@@ -31,7 +31,7 @@ const ru = {
   calendarToday: "Сегодня",
   calendarPrevious: "← Предыдущий период",
   calendarNext: "Следующий период →",
-  calendarZone: "Границы периода: UTC",
+  calendarZone: "Часовой пояс аккаунта:",
   calendarBooking: "Резерв техники",
   calendarDowntime: "Недоступность",
   calendarAssigned: "Назначение",
@@ -41,7 +41,7 @@ const ru = {
   calendarRelease: "Снять недоступность",
   calendarReleaseConfirm: "Освободить этот период? История сохранится.",
   calendarInput:
-    "Введите 3 строки: начало, окончание, часовой пояс объекта. Четвёртая строка — необязательная причина. Пример формата:\n2030-01-15T08:00+03:00\n2030-01-15T16:00+03:00\nEurope/Moscow\nПлановое ТО",
+    "Введите начало и окончание двумя строками, третья — необязательная причина. Время указывается в часовом поясе аккаунта. Пример:\n2030-01-15 08:00\n2030-01-15 16:00\nПлановое ТО",
   calendarCreateConfirm: "Запланировать этот период недоступности?",
   calendarFailed:
     "Не удалось выполнить действие. Проверьте период, часовой пояс, пересечения и права доступа.",
@@ -163,6 +163,8 @@ const ru = {
   editFirstName: "Имя",
   editLastName: "Фамилия",
   editBirthDate: "Дата рождения",
+  editTimeZone: "Часовой пояс",
+  timeZone: "Введите название часового пояса, например Europe/Moscow. Выбрать его из списка можно в настройках на сайте.",
   editCompanyName: "Компания",
   editRole: "Роль",
   editUsername: "Username",
@@ -214,7 +216,7 @@ const en: typeof ru = {
   calendarToday: "Today",
   calendarPrevious: "← Previous period",
   calendarNext: "Next period →",
-  calendarZone: "Date range: UTC",
+  calendarZone: "Account time zone:",
   calendarBooking: "Equipment reservation",
   calendarDowntime: "Unavailable",
   calendarAssigned: "Assignment",
@@ -224,7 +226,7 @@ const en: typeof ru = {
   calendarRelease: "Release unavailability",
   calendarReleaseConfirm: "Release this period? History is retained.",
   calendarInput:
-    "Enter 3 lines: start, end, object time zone. Optional fourth line: reason. Format example:\n2030-01-15T08:00+03:00\n2030-01-15T16:00+03:00\nEurope/Moscow\nScheduled maintenance",
+    "Enter the start and end on two lines, with an optional reason on the third. Use your account time zone. Example:\n2030-01-15 08:00\n2030-01-15 16:00\nScheduled maintenance",
   calendarCreateConfirm: "Schedule this period of unavailability?",
   calendarFailed:
     "Could not complete the action. Check the period, time zone, conflicts and access.",
@@ -349,6 +351,8 @@ const en: typeof ru = {
   editFirstName: "First name",
   editLastName: "Last name",
   editBirthDate: "Date of birth",
+  editTimeZone: "Time zone",
+  timeZone: "Enter a time zone name, such as Europe/Moscow. You can also choose one from the list in website settings.",
   editCompanyName: "Company",
   editRole: "Role",
   editUsername: "Username",

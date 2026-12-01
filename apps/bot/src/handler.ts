@@ -718,7 +718,7 @@ export function createBotHandler(
   async function editAccount(
     actor: Actor,
     locale: Locale,
-    field: "firstName" | "lastName" | "birthDate" | "username",
+    field: "firstName" | "lastName" | "birthDate" | "username" | "timeZone",
   ): Promise<void> {
     const m = messages[locale];
     if (!(await readCabinet(actor)))
@@ -796,7 +796,11 @@ export function createBotHandler(
       .filter(Boolean)
       .join(" · ");
 
-  function calendarEventText(event: CalendarEvent, locale: Locale) {
+  function calendarEventText(
+    event: CalendarEvent,
+    locale: Locale,
+    timeZone: string,
+  ) {
     const m = messages[locale];
     const labels = {
       BOOKING: m.calendarBooking,
@@ -811,7 +815,6 @@ export function createBotHandler(
         : "driver" in event
           ? `${event.driver.firstName} ${event.driver.lastName}`
           : event.companyName;
-    const timeZone = "timeZone" in event ? event.timeZone : "UTC";
     const format = new Intl.DateTimeFormat(
       locale === "ru" ? "ru-RU" : "en-GB",
       {
@@ -835,6 +838,7 @@ export function createBotHandler(
     actor: Actor,
     locale: Locale,
     event: CalendarEvent,
+    timeZone: string,
     back: () => Promise<void>,
   ) {
     const m = messages[locale];
@@ -861,7 +865,7 @@ export function createBotHandler(
           run: () =>
             buttons(
               actor,
-              `${m.calendarReleaseConfirm}\n\n${calendarEventText(event, locale)}`,
+              `${m.calendarReleaseConfirm}\n\n${calendarEventText(event, locale, timeZone)}`,
               [
                 {
                   label: m.fleetConfirm,
@@ -890,7 +894,7 @@ export function createBotHandler(
         });
       }
     }
-    await buttons(actor, calendarEventText(event, locale), [
+    await buttons(actor, calendarEventText(event, locale, timeZone), [
       ...actions,
       { label: m.back, run: back },
     ]);
@@ -902,11 +906,14 @@ export function createBotHandler(
     scope: CalendarScope,
     back: () => Promise<void>,
     period: CalendarPeriod = "week",
-    date = new Date(),
+    date: string | undefined = undefined,
     offset = 0,
   ): Promise<void> {
     const m = messages[locale];
-    const range = calendarRange(period, date);
+    const account = await readCabinet(actor);
+    if (!account) return accountNotice(actor, locale, "unavailable");
+    const { timeZone } = account;
+    const range = calendarRange(period, timeZone, date);
     const page = await api.send(
       {
         action: "fleet-calendar",
@@ -922,7 +929,7 @@ export function createBotHandler(
       fleetCalendarListOutput.nullable(),
     );
     const refresh = () =>
-      calendarScreen(actor, locale, scope, back, period, date, offset);
+      calendarScreen(actor, locale, scope, back, period, range.date, offset);
     const title =
       scope.view === "equipment"
         ? m.equipmentMenu
@@ -931,12 +938,12 @@ export function createBotHandler(
           : m.calendarMenu;
     const format = new Intl.DateTimeFormat(
       locale === "ru" ? "ru-RU" : "en-GB",
-      { dateStyle: "medium", timeZone: "UTC" },
+      { dateStyle: "medium", timeZone },
     );
     const text = [
       `Orvano · ${m.calendarMenu} · ${title}`,
       `${format.format(new Date(range.startAt))} — ${format.format(new Date(Date.parse(range.endAt) - 1))}`,
-      m.calendarZone,
+      `${m.calendarZone} ${timeZone}`,
       "",
       !page
         ? m.calendarFailed
@@ -945,8 +952,13 @@ export function createBotHandler(
           : m.fleetEmpty,
     ].join("\n");
     const choices: Choice[] = (page?.items ?? []).map((event) => ({
-      label: compact(calendarEventText(event, locale), 90),
+      label: compact(calendarEventText(event, locale, timeZone), 90),
       run: async () => {
+        const currentAccount = await readCabinet(actor);
+        if (currentAccount?.timeZone !== timeZone) {
+          await refresh();
+          return;
+        }
         const latest = await api.send(
           {
             action: "fleet-calendar",
@@ -969,20 +981,20 @@ export function createBotHandler(
           await refresh();
           return;
         }
-        await calendarEventDetails(actor, locale, current, refresh);
+        await calendarEventDetails(actor, locale, current, timeZone, refresh);
       },
     }));
     if (page && offset > 0)
       choices.push({
         label: m.previousRegions,
         run: () =>
-          calendarScreen(actor, locale, scope, back, period, date, offset - 10),
+          calendarScreen(actor, locale, scope, back, period, range.date, offset - 10),
       });
     if (page?.hasMore && offset < 10000)
       choices.push({
         label: m.nextRegions,
         run: () =>
-          calendarScreen(actor, locale, scope, back, period, date, offset + 10),
+          calendarScreen(actor, locale, scope, back, period, range.date, offset + 10),
       });
     const periods = [
       ["day", m.calendarDay],
@@ -992,7 +1004,7 @@ export function createBotHandler(
     for (const [value, label] of periods) {
       choices.push({
         label: period === value ? `✓ ${label}` : label,
-        run: () => calendarScreen(actor, locale, scope, back, value, date),
+        run: () => calendarScreen(actor, locale, scope, back, value, range.date),
       });
     }
     choices.push(
@@ -1013,7 +1025,7 @@ export function createBotHandler(
       { label: m.back, run: back },
     );
     const url = new URL("/calendar", config.AUTH_WEB_ORIGIN);
-    url.searchParams.set("date", date.toISOString().slice(0, 10));
+    url.searchParams.set("date", range.date);
     url.searchParams.set("period", period);
     url.searchParams.set("view", scope.view);
     if ("equipmentId" in scope && scope.equipmentId)
@@ -1048,12 +1060,15 @@ export function createBotHandler(
     back: () => Promise<void>,
   ) {
     const m = messages[locale];
+    const account = await readCabinet(actor);
+    if (!account) return accountNotice(actor, locale, "unavailable");
+    const { timeZone } = account;
     await askText(
       actor,
-      m.calendarInput,
+      `${m.calendarZone} ${timeZone}\n\n${m.calendarInput}`,
       back,
       async (value) => {
-        const input = parseDowntimeMessage(equipmentId, value);
+        const input = parseDowntimeMessage(equipmentId, value, timeZone);
         if (!input) {
           await say(actor, m.invalid);
           await createCalendarDowntime(actor, locale, equipmentId, name, back);
@@ -1064,8 +1079,8 @@ export function createBotHandler(
           [
             m.calendarCreateConfirm,
             compact(name),
-            input.startAt,
-            input.endAt,
+            input.startAt.slice(0, 16).replace("T", " "),
+            input.endAt.slice(0, 16).replace("T", " "),
             input.timeZone,
             ...(input.reason ? [compact(input.reason, 200)] : []),
           ].join("\n"),
@@ -2161,10 +2176,16 @@ export function createBotHandler(
         ["lastName", m.editLastName],
         ["birthDate", m.editBirthDate],
         ["username", m.editUsername],
+        ["timeZone", m.editTimeZone],
       ] as const;
       await buttons(
         actor,
-        [m.settingsTitle, "", notice ?? m.settingsHint].join("\n"),
+        [
+          m.settingsTitle,
+          `${m.calendarZone} ${account.timeZone}`,
+          "",
+          notice ?? m.settingsHint,
+        ].join("\n"),
         [
           ...fields.map(([field, label]) => ({
             label,

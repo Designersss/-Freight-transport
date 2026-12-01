@@ -646,6 +646,7 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       lastName: "Driver",
       username,
       companyName: null,
+      timeZone: "Europe/Moscow",
     });
     assert.deepEqual((await send(companies)).result, {
       outcome: "found",
