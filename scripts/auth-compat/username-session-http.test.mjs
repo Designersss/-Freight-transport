@@ -497,7 +497,10 @@ test("verified registration atomically claims one username", async () => {
     assert.equal((await (await listSessions()).json()).sessions.length, 3);
 
     const retained = await call("/profile", undefined, cookie);
-    assert.deepEqual(await retained.json(), personalProfile);
+    assert.deepEqual(await retained.json(), {
+      ...personalProfile,
+      timeZone: "Europe/Moscow",
+    });
     assert.equal((await profileRows()).rowCount, 1);
 
     await pool.query(
