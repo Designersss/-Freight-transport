@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { ingressHeaders } from "./ingress-headers";
 import { checkWorkspaceMobile } from "./workspace-mobile";
-import { captureWorkspace } from "./workspace-preview";
+import { captureDesignPage, captureWorkspace } from "./workspace-preview";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.20") });
 
@@ -34,6 +34,7 @@ test("administrator uses the isolated admin application and can sign out", async
   });
   await page.goto(`${origin}/`);
   await expect(page).toHaveURL(`${origin}/login`);
+  await captureDesignPage(page, test.info(), "admin-login");
   const localePath = `${origin}/api/auth/profile/locale`;
   expect((await page.request.get(localePath)).status()).toBe(401);
   await page.getByLabel("Электронная почта").fill(email);
@@ -122,6 +123,7 @@ test("administrator uses the isolated admin application and can sign out", async
     page.getByRole("switch", { name: "Статус: Экскаватор", exact: true }),
   ).toHaveAttribute("aria-checked", "true");
   await checkWorkspaceMobile(page, "Разделы");
+  await captureDesignPage(page, test.info(), "admin-categories");
   const suffix = randomBytes(5).toString("hex");
   const name = `Тест ${suffix}`;
   const addCategory = page.getByRole("button", { name: "Добавить категорию" });
