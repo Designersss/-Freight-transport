@@ -84,7 +84,7 @@ export async function createEquipmentUnavailability(
   equipmentId: string,
   input: CalendarIntervalInput & { reason?: string },
 ) {
-  const period = parseCalendarInterval(input);
+  const period = parseCalendarInterval(input, true);
   const reason = input.reason?.trim() || null;
   if (
     !period ||
@@ -103,6 +103,14 @@ export async function createEquipmentUnavailability(
         select: { status: true },
       });
       if (!equipment) return { outcome: "not-found" as const };
+      // lockOwnedCompany holds the owner profile row until commit.
+      const profile = await tx.userProfile.findUniqueOrThrow({
+        where: { userId: ownerUserId },
+        select: { timeZone: true },
+      });
+      if (profile.timeZone !== period.timeZone) {
+        return { outcome: "invalid" as const };
+      }
       if (equipment.status === "ARCHIVED") {
         return { outcome: "archived" as const };
       }

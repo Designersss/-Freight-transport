@@ -87,6 +87,7 @@ describe("Calendar reservation database constraints", () => {
             firstName: "Synthetic",
             lastName: "User",
             role,
+            timeZone: "UTC",
             birthDate: new Date("1998-05-15T00:00:00.000Z"),
           },
         },
@@ -384,6 +385,26 @@ describe("Calendar reservation database constraints", () => {
         period,
       ),
     ).toEqual({ outcome: "denied" });
+    await client.userProfile.update({
+      where: { userId: owner.ownerUserId },
+      data: { timeZone: "Europe/Moscow" },
+    });
+    try {
+      expect(
+        await createEquipmentUnavailability(
+          client,
+          owner.ownerUserId,
+          first.equipmentId,
+          period,
+        ),
+      ).toEqual({ outcome: "invalid" });
+      expect(await check()).toMatchObject({ available: true });
+    } finally {
+      await client.userProfile.update({
+        where: { userId: owner.ownerUserId },
+        data: { timeZone: "UTC" },
+      });
+    }
     const created = await createEquipmentUnavailability(
       client,
       owner.ownerUserId,

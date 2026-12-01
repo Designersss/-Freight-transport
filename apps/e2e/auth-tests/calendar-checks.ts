@@ -177,7 +177,9 @@ export async function checkCalendar(page: Page) {
       .getByText(/Unavailable · JCB 3CX/),
   ).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect(main.getByRole("region", { name: "Calendar grid" })).toBeHidden();
+  await expect(
+    main.getByRole("region", { name: "Calendar grid" }),
+  ).toBeHidden();
   await expect(
     main.getByText("Scheduled maintenance", { exact: true }),
   ).toHaveCount(0);
@@ -242,4 +244,3 @@ export async function checkCalendar(page: Page) {
     await changeZone("Europe/Moscow");
   }
 }
-

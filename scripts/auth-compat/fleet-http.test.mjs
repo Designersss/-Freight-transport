@@ -348,13 +348,23 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     const downtime = {
       action: "unavailability-create",
       equipmentId: firstEquipmentId,
-      startAt: "2030-01-15T08:00:00.000Z",
-      endAt: "2030-01-15T16:00:00.000Z",
-      timeZone: "UTC",
+      startAt: "2030-01-15T11:00:00.000+03:00",
+      endAt: "2030-01-15T19:00:00.000+03:00",
+      timeZone: "Europe/Moscow",
       reason: "Synthetic repair",
     };
     assert.equal((await fleet(downtime, foreign)).status, 404);
     assert.equal((await fleet(downtime, driver)).status, 403);
+    const staleZone = {
+      ...downtime,
+      startAt: "2030-01-15T08:00:00.000Z",
+      endAt: "2030-01-15T16:00:00.000Z",
+      timeZone: "UTC",
+    };
+    assert.equal((await fleet(staleZone, owner)).status, 400);
+    assert.deepEqual(await botCalendar(ownerActor, staleZone), {
+      outcome: "invalid",
+    });
     const createdDowntime = await fleet(downtime, owner);
     assert.equal(createdDowntime.status, 200);
     const { id: downtimeId } = await createdDowntime.json();

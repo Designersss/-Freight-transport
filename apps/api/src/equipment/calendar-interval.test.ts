@@ -36,6 +36,31 @@ describe("Calendar local time", () => {
     });
   });
 
+  it("rejects both occurrences of an ambiguous local hour for account scheduling", () => {
+    for (const offset of ["+02:00", "+01:00"]) {
+      expect(
+        parseCalendarInterval(
+          {
+            startAt: `2026-10-25T02:30:00${offset}`,
+            endAt: "2026-10-25T04:30:00+01:00",
+            timeZone: "Europe/Amsterdam",
+          },
+          true,
+        ),
+      ).toBeNull();
+    }
+    expect(
+      parseCalendarInterval(
+        {
+          startAt: "2026-10-25T03:30:00+01:00",
+          endAt: "2026-10-25T04:30:00+01:00",
+          timeZone: "Europe/Amsterdam",
+        },
+        true,
+      ),
+    ).not.toBeNull();
+  });
+
   it("rejects wrong offsets, invalid dates and empty or reversed intervals", () => {
     const valid = {
       startAt: "2030-01-04T08:00:00+03:00",
