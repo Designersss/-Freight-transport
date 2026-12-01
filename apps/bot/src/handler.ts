@@ -15,6 +15,7 @@ import {
   geographySearchOutput,
   profileSettingsInput,
   publicProfile,
+  timeZoneInput,
   usernameInput,
 } from "@freight/auth/contracts";
 import {
@@ -731,7 +732,9 @@ export function createBotHandler(
         const schema =
           field === "username"
             ? usernameInput
-            : profileSettingsInput.shape[field];
+            : field === "timeZone"
+              ? timeZoneInput
+              : profileSettingsInput.shape[field];
         const parsed = schema.safeParse(value.trim());
         if (!parsed.success) {
           await say(actor, m.invalid);
