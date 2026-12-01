@@ -772,6 +772,21 @@ export function createBotHandler(
   const compact = (value: string, limit = 100) =>
     Array.from(value.replace(/\s+/gu, " ")).slice(0, limit).join("");
 
+  const equipmentName = (item: EquipmentFields) =>
+    `${item.registrationNumber} · ${item.brand} ${item.model}`;
+
+  const driverName = (driver: {
+    firstName: string;
+    lastName: string;
+    user: { username: string | null };
+  }) =>
+    [
+      driver.user.username ? `@${driver.user.username}` : "",
+      `${driver.firstName} ${driver.lastName}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
   async function confirmFleetMutation(
     actor: Actor,
     locale: Locale,
@@ -800,6 +815,7 @@ export function createBotHandler(
     actor: Actor,
     locale: Locale,
     driverUserId: string,
+    driverLabel: string,
     assignedIds: string[],
     back: () => Promise<void>,
     offset = 0,
@@ -823,18 +839,15 @@ export function createBotHandler(
           assignedIds.includes(item.id)
         )
           continue;
-        const name = compact(
-          `${item.brand} ${item.model} · ${item.registrationNumber}`,
-          60,
-        );
+        const name = equipmentName(item);
         choices.push({
-          label: name,
+          label: compact(name, 60),
           run: () =>
             confirmFleetMutation(
               actor,
               locale,
               { action: "driver-assign", driverUserId, equipmentId: item.id },
-              `${m.fleetAssignConfirm}\n\n${name}`,
+              `${m.fleetAssignConfirm}\n\n${driverLabel}\n${name}`,
               back,
             ),
         });
@@ -847,6 +860,7 @@ export function createBotHandler(
               actor,
               locale,
               driverUserId,
+              driverLabel,
               assignedIds,
               back,
               offset - 10,
@@ -861,6 +875,7 @@ export function createBotHandler(
               actor,
               locale,
               driverUserId,
+              driverLabel,
               assignedIds,
               back,
               offset + 10,
@@ -876,6 +891,7 @@ export function createBotHandler(
     actor: Actor,
     locale: Locale,
     equipmentId: string,
+    equipmentLabel: string,
     assignedIds: string[],
     back: () => Promise<void>,
     offset = 0,
@@ -898,12 +914,9 @@ export function createBotHandler(
           assignedIds.includes(item.driverUserId)
         )
           continue;
-        const name = compact(
-          `${item.driver.firstName} ${item.driver.lastName}`,
-          60,
-        );
+        const name = driverName(item.driver);
         choices.push({
-          label: name,
+          label: compact(name, 60),
           run: () =>
             confirmFleetMutation(
               actor,
@@ -913,7 +926,7 @@ export function createBotHandler(
                 driverUserId: item.driverUserId,
                 equipmentId,
               },
-              `${m.fleetAssignConfirm}\n\n${name}`,
+              `${m.fleetAssignConfirm}\n\n${name}\n${equipmentLabel}`,
               back,
             ),
         });
@@ -926,6 +939,7 @@ export function createBotHandler(
               actor,
               locale,
               equipmentId,
+              equipmentLabel,
               assignedIds,
               back,
               offset - 10,
@@ -940,6 +954,7 @@ export function createBotHandler(
               actor,
               locale,
               equipmentId,
+              equipmentLabel,
               assignedIds,
               back,
               offset + 10,
@@ -1076,7 +1091,7 @@ export function createBotHandler(
     const summary = [
       `${m.fleetCategory}: ${compact(locale === "ru" ? category.nameRu : category.nameEn)}`,
       ...fields.map(
-        (field) => `${labels[field]}: ${compact(values[field], 120) || "—"}`,
+        (field) => `${labels[field]}: ${values[field] || "—"}`,
       ),
     ].join("\n");
     const choices: Choice[] = fields.map((field) => ({
@@ -1218,6 +1233,8 @@ export function createBotHandler(
     const lines: string[] = [];
     const actions: Choice[] = [];
     const refresh = () => fleetCard(actor, locale, input, back);
+    const offset = input.offset ?? 0;
+    let hasMore = false;
     let path: string;
     if (input.action === "equipment-read") {
       path = `/equipment/${input.equipmentId}`;
@@ -1228,18 +1245,16 @@ export function createBotHandler(
       if (result) {
         const item = result.equipment;
         lines.push(
-          compact(`${item.brand} ${item.model}`),
+          `${item.brand} ${item.model}`,
           `${m.fleetCategory}: ${category(item.category)}`,
-          `${m.fleetNumber}: ${compact(item.registrationNumber)}`,
+          `${m.fleetNumber}: ${item.registrationNumber}`,
           status[item.status],
           "",
           m.fleetAssignedDrivers,
-          ...item.drivers.items.map(({ driver }) =>
-            compact(`${driver.firstName} ${driver.lastName}`),
-          ),
+          ...item.drivers.items.map(({ driver }) => compact(driverName(driver))),
         );
         if (!item.drivers.items.length) lines.push(m.fleetEmpty);
-        if (item.drivers.hasMore) lines.push(m.fleetMore);
+        hasMore = item.drivers.hasMore;
         if (item.companyStatus === "BLOCKED") lines.push(m.companyUnavailable);
         if (item.companyStatus === "ACTIVE" && item.status !== "ARCHIVED") {
           actions.push({
@@ -1266,6 +1281,7 @@ export function createBotHandler(
                   actor,
                   locale,
                   item.id,
+                  equipmentName(item),
                   item.drivers.items.map((member) => member.driverUserId),
                   refresh,
                 ),
@@ -1300,18 +1316,15 @@ export function createBotHandler(
                     equipmentId: item.id,
                     status: target,
                   },
-                  `${description}\n\n${compact(`${item.brand} ${item.model} · ${item.registrationNumber}`)}`,
+                  `${description}\n\n${equipmentName(item)}`,
                   refresh,
                 ),
             });
           }
           for (const member of item.drivers.items) {
-            const name = compact(
-              `${member.driver.firstName} ${member.driver.lastName}`,
-              45,
-            );
+            const name = driverName(member.driver);
             actions.push({
-              label: `${m.fleetUnassign}: ${name}`,
+              label: `${m.fleetUnassign}: ${compact(name, 45)}`,
               run: () =>
                 confirmFleetMutation(
                   actor,
@@ -1321,7 +1334,7 @@ export function createBotHandler(
                     driverUserId: member.driverUserId,
                     equipmentId: item.id,
                   },
-                  `${m.fleetUnassignConfirm}\n\n${name}`,
+                  `${m.fleetUnassignConfirm}\n\n${name}\n${equipmentName(item)}`,
                   refresh,
                 ),
             });
@@ -1350,9 +1363,7 @@ export function createBotHandler(
               : m.accountUnavailable,
           "",
           m.fleetAssignedEquipment,
-          ...card.equipment.map((item) =>
-            compact(`${item.brand} ${item.model} · ${item.registrationNumber}`),
-          ),
+          ...card.equipment.map((item) => compact(equipmentName(item))),
         );
         if (!card.equipment.length) lines.push(m.fleetEmpty);
         lines.push(
@@ -1370,7 +1381,7 @@ export function createBotHandler(
           ...card.eligibleCategories.map(category),
         );
         if (!card.eligibleCategories.length) lines.push(m.fleetEmpty);
-        if (result.truncated) lines.push(m.fleetMore);
+        hasMore = result.truncated;
         if (card.company.status === "BLOCKED") lines.push(m.companyUnavailable);
         if (
           input.action === "driver-read" &&
@@ -1386,6 +1397,7 @@ export function createBotHandler(
                   actor,
                   locale,
                   driverUserId,
+                  driverName(card.driver),
                   card.equipment.map((item) => item.id),
                   refresh,
                 ),
@@ -1412,12 +1424,9 @@ export function createBotHandler(
             });
           }
           for (const item of card.equipment) {
-            const name = compact(
-              `${item.brand} ${item.model} · ${item.registrationNumber}`,
-              45,
-            );
+            const name = equipmentName(item);
             actions.push({
-              label: `${m.fleetUnassign}: ${name}`,
+              label: `${m.fleetUnassign}: ${compact(name, 45)}`,
               run: () =>
                 confirmFleetMutation(
                   actor,
@@ -1427,7 +1436,7 @@ export function createBotHandler(
                     driverUserId,
                     equipmentId: item.id,
                   },
-                  `${m.fleetUnassignConfirm}\n\n${name}`,
+                  `${m.fleetUnassignConfirm}\n\n${driverName(card.driver)}\n${name}`,
                   refresh,
                 ),
             });
@@ -1439,18 +1448,34 @@ export function createBotHandler(
                 actor,
                 locale,
                 { action: "driver-end", driverUserId },
-                `${m.fleetRemoveConfirm}\n\n${compact(`${card.driver.firstName} ${card.driver.lastName}`)}`,
+                `${m.fleetRemoveConfirm}\n\n${driverName(card.driver)}`,
                 refresh,
               ),
           });
         }
       }
     }
+    if (offset > 0) {
+      actions.push({
+        label: m.previousRegions,
+        run: () =>
+          fleetCard(actor, locale, { ...input, offset: offset - 5 }, back),
+      });
+    }
+    if (hasMore && offset < 10000) {
+      actions.push({
+        label: m.nextRegions,
+        run: () =>
+          fleetCard(actor, locale, { ...input, offset: offset + 5 }, back),
+      });
+    }
     await buttons(
       actor,
-      [m.fleetDetails, "", ...(lines.length ? lines : [m.unavailable])].join(
-        "\n",
-      ),
+      [
+        `${m.fleetDetails} · ${Math.floor(offset / 5) + 1}`,
+        "",
+        ...(lines.length ? lines : [m.unavailable]),
+      ].join("\n"),
       [...actions, { label: m.back, run: back }],
       [[{ text: m.website, url: new URL(path, config.AUTH_WEB_ORIGIN).href }]],
     );
@@ -1638,10 +1663,7 @@ export function createBotHandler(
         hasMore = result.hasMore;
         canAddEquipment = result.companyStatus === "ACTIVE" && !input.archived;
         rows = result.items.map((item) => ({
-          label: compact(
-            `${item.brand} ${item.model} · ${item.registrationNumber}`,
-            60,
-          ),
+          label: compact(equipmentName(item), 60),
           run: () =>
             fleetCard(
               actor,
@@ -1663,7 +1685,7 @@ export function createBotHandler(
         canInvite = result.companyStatus === "ACTIVE";
         canReadInvitations = true;
         rows = result.items.map(({ driver, driverUserId }) => ({
-          label: compact(`${driver.firstName} ${driver.lastName}`, 60),
+          label: compact(driverName(driver), 60),
           run: () =>
             fleetCard(
               actor,
