@@ -53,6 +53,22 @@ jobs:
           pnpm db:status
       - name: Run real calendar integration
         run: pnpm --filter @freight/api exec vitest run src/equipment/calendar-reservations.integration.test.ts
+      - name: Create isolated auth compatibility database
+        run: |
+          docker compose exec -T postgres createdb -U freight freight_auth_compat
+          DATABASE_URL="$AUTH_COMPAT_DATABASE_URL" pnpm db:deploy
+        env:
+          AUTH_COMPAT_DATABASE_URL: postgresql://freight:ci-local-only@127.0.0.1:5432/freight_auth_compat
+      - name: Start local mail service
+        run: docker compose --profile local-mail up -d mailpit
+      - name: Install pinned compatibility dependencies
+        run: npm --prefix scripts/auth-compat ci --ignore-scripts --no-audit --no-fund
+      - name: Verify Web and Telegram parity
+        env:
+          AUTH_COMPAT_DATABASE_URL: postgresql://freight:ci-local-only@127.0.0.1:5432/freight_auth_compat
+          AUTH_COMPAT_SMTP_PORT: "1025"
+          AUTH_COMPAT_MAILPIT_PORT: "8025"
+        run: node --test --test-concurrency=1 scripts/auth-compat/fleet-http.test.mjs
       - name: Stop isolated database
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile local-mail down -v
