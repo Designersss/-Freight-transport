@@ -51,9 +51,9 @@ export async function captureFleetPreviews(
     );
   await owner.goto("/equipment/new");
   await main.getByLabel("Категория", { exact: true }).click();
-  await main.getByRole("textbox", { name: "Поиск категории" }).fill(
-    "Экскаватор-погрузчик",
-  );
+  await owner
+    .getByRole("textbox", { name: "Поиск категории" })
+    .fill("Экскаватор-погрузчик");
   await owner
     .getByRole("button", { name: "Экскаватор-погрузчик", exact: true })
     .click();
