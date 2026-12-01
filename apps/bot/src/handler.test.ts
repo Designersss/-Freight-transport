@@ -451,9 +451,9 @@ describe("Telegram private chat handler", () => {
     expect(() => callback("Подтвердить")).toThrow();
     await enter("Госномер", "А 123 / test");
     await click("Подтвердить");
-    expect(
-      commands.filter((c) => c.action === "fleet-mutation"),
-    ).toHaveLength(0);
+    expect(commands.filter((c) => c.action === "fleet-mutation")).toHaveLength(
+      0,
+    );
     const confirm = callback("Подтвердить");
     await handle({ update_id: updateId++, callback_query: confirm });
     await handle({ update_id: updateId++, callback_query: confirm });

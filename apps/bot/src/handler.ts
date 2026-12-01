@@ -990,14 +990,28 @@ export function createBotHandler(
         choices.push({
           label: m.previousRegions,
           run: () =>
-            chooseFleetCategory(actor, locale, select, back, query, offset - 10),
+            chooseFleetCategory(
+              actor,
+              locale,
+              select,
+              back,
+              query,
+              offset - 10,
+            ),
         });
       }
       if (page.hasMore && offset < 10000) {
         choices.push({
           label: m.nextRegions,
           run: () =>
-            chooseFleetCategory(actor, locale, select, back, query, offset + 10),
+            chooseFleetCategory(
+              actor,
+              locale,
+              select,
+              back,
+              query,
+              offset + 10,
+            ),
         });
       }
       choices.push({
@@ -1401,9 +1415,8 @@ export function createBotHandler(
                       driverUserId,
                       item.id,
                       category(item),
-                      card.rates.find(
-                        (rate) => rate.category.id === item.id,
-                      )?.hourlyRate,
+                      card.rates.find((rate) => rate.category.id === item.id)
+                        ?.hourlyRate,
                       refresh,
                     ),
                   refresh,
