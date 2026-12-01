@@ -41,6 +41,10 @@ jobs:
       - name: Install isolated auth compatibility dependencies
         run: |
           npm --prefix scripts/auth-compat ci --ignore-scripts --no-audit --no-fund
+      - name: Start isolated object storage
+        env:
+          POSTGRES_PASSWORD: ci-local-only
+        run: docker compose up -d --wait seaweedfs
       - name: Real browser design previews with isolated auth database
         run: node scripts/auth-compat/graphite-preview.mjs
       - name: Upload synthetic workspace visual previews
@@ -51,3 +55,8 @@ jobs:
           path: apps/e2e/test-results/**/movaro-preview-*.png
           if-no-files-found: error
           retention-days: 7
+      - name: Stop isolated object storage
+        if: always()
+        env:
+          POSTGRES_PASSWORD: ci-local-only
+        run: docker compose down -v
