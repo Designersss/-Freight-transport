@@ -225,7 +225,9 @@ test("real signup, email ownership, login and session revocation", async ({
   await captureDesignPage(page, test.info(), "driver-dashboard");
   await page.goto("/calendar");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Календарь");
-  await expect(page.getByRole("region", { name: "Календарная сетка (UTC)" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Календарная сетка (UTC)" }),
+  ).toBeVisible();
   await captureDesignPage(page, test.info(), "driver-calendar");
   await page.goto("/dashboard");
   const sidebar = page.locator("#workspace-sidebar");
