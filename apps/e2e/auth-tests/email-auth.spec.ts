@@ -222,7 +222,7 @@ test("real signup, email ownership, login and session revocation", async ({
     page.getByRole("button", { name: "Развернуть меню" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Развернуть меню" }).click();
-  await checkWorkspaceMobile(page);
+  await checkWorkspaceMobile(page, "Разделы");
   expect((await page.request.get("/api/auth/company")).status()).toBe(403);
   await page.goto("/company");
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
