@@ -1,4 +1,5 @@
 import {
+  fleetCalendarListOutput,
   fleetCommandAllowed,
   fleetCommandInput,
   fleetCommandOutput,
@@ -96,5 +97,68 @@ describe("Fleet contract", () => {
       items: invitation.items.map((item) => ({ ...item, tokenHash: "secret" })),
     };
     expect(fleetCommandOutput.safeParse(leaked).success).toBe(false);
+  });
+
+  it("restricts calendar commands to their roles and rejects scope overrides", () => {
+    const owner = { userId: "owner", role: "COMPANY_OWNER" as const };
+    const driver = { userId: "driver", role: "DRIVER" as const };
+    const dispatcher = { userId: "dispatcher", role: "DISPATCHER" as const };
+    const list = {
+      action: "calendar-list",
+      startAt: "2030-01-01T00:00:00.000Z",
+      endAt: "2030-01-02T00:00:00.000Z",
+      offset: 0,
+      scope: { view: "mine" },
+    };
+    const command = fleetCommandInput.parse(list);
+    expect(fleetCommandAllowed(driver, command)).toBe(true);
+    expect(fleetCommandAllowed(owner, command)).toBe(false);
+    expect(fleetCommandAllowed(dispatcher, command)).toBe(false);
+    expect(fleetCommandWrites(command)).toBe(false);
+    expect(
+      fleetCommandInput.safeParse({
+        ...list,
+        scope: { view: "mine", driverUserId: "another-driver" },
+      }).success,
+    ).toBe(false);
+    expect(
+      fleetCommandInput.safeParse({ ...list, companyId: id }).success,
+    ).toBe(false);
+    const create = fleetCommandInput.parse({
+      action: "unavailability-create",
+      equipmentId: id,
+      startAt: list.startAt,
+      endAt: list.endAt,
+      timeZone: "UTC",
+    });
+    expect(fleetCommandAllowed(owner, create)).toBe(true);
+    expect(fleetCommandAllowed(driver, create)).toBe(false);
+    expect(fleetCommandWrites(create)).toBe(true);
+  });
+
+  it("rejects foreign commercial fields on a busy driver event", () => {
+    const event = {
+      kind: "DRIVER_BUSY",
+      startAt: "2030-01-01T08:00:00.000Z",
+      endAt: "2030-01-01T16:00:00.000Z",
+      driverUserId: "driver",
+      driver: { firstName: "Test", lastName: "Driver" },
+    };
+    const output = (item: unknown) => ({
+      outcome: "found",
+      items: [item],
+      hasMore: false,
+    });
+    expect(fleetCalendarListOutput.safeParse(output(event)).success).toBe(true);
+    for (const extra of [
+      { id },
+      { companyId: id },
+      { companyName: "Other company" },
+      { hourlyRate: "1000" },
+    ]) {
+      expect(
+        fleetCalendarListOutput.safeParse(output({ ...event, ...extra })).success,
+      ).toBe(false);
+    }
   });
 });
