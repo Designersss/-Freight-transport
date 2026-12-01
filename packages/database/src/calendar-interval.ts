@@ -34,8 +34,10 @@ function parseInstant(
       Date.parse(`${wallTime(date, formatter)}Z`) -
       Math.floor(date.getTime() / 1000) * 1000;
     const currentOffset = offset(instant);
+    if (!Number.isFinite(currentOffset)) return null;
     for (const shift of [-86_400_000, 86_400_000]) {
       const nearbyOffset = offset(new Date(instant.getTime() + shift));
+      if (!Number.isFinite(nearbyOffset)) return null;
       if (nearbyOffset === currentOffset) continue;
       const alternative = new Date(
         instant.getTime() + currentOffset - nearbyOffset,
