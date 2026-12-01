@@ -1166,6 +1166,7 @@ export function createBotHandler(
     actor: Actor,
     locale: Locale,
     driverUserId: string,
+    driverLabel: string,
     categoryId: string,
     categoryName: string,
     current: string | undefined,
@@ -1176,6 +1177,7 @@ export function createBotHandler(
       actor,
       [
         m.fleetEnterRate,
+        driverLabel,
         categoryName,
         current ? `${current} ${m.fleetRateUnit}` : "",
       ]
@@ -1195,6 +1197,7 @@ export function createBotHandler(
             actor,
             locale,
             driverUserId,
+            driverLabel,
             categoryId,
             categoryName,
             current,
@@ -1206,7 +1209,7 @@ export function createBotHandler(
           actor,
           locale,
           parsed.data,
-          `${m.fleetRateConfirm}\n\n${categoryName} · ${parsed.data.hourlyRate} ${m.fleetRateUnit}`,
+          `${m.fleetRateConfirm}\n\n${driverLabel}\n${categoryName} · ${parsed.data.hourlyRate} ${m.fleetRateUnit}`,
           back,
         );
       },
@@ -1413,8 +1416,9 @@ export function createBotHandler(
                       actor,
                       locale,
                       driverUserId,
+                      driverName(card.driver),
                       item.id,
-                      category(item),
+                      locale === "ru" ? item.nameRu : item.nameEn,
                       card.rates.find((rate) => rate.category.id === item.id)
                         ?.hourlyRate,
                       refresh,
@@ -2255,7 +2259,18 @@ export function createBotHandler(
       return;
     }
     const prompt = prompts.get(actor.userId);
-    if (!prompt || prompt.expiresAt <= Date.now()) return;
+    if (!prompt) return;
+    if (prompt.expiresAt <= Date.now()) {
+      if (
+        prompt.kind === "text" &&
+        message.reply_to_message?.message_id === prompt.messageId
+      ) {
+        prompts.delete(actor.userId);
+        await retire(actor, prompt.navigation.messageId, prompt.messageId);
+        await say(actor, messages[locale].staleInput);
+      }
+      return;
+    }
     if (
       prompt.kind === "contact" &&
       message.contact &&
