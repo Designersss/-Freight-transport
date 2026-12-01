@@ -1416,6 +1416,11 @@ export type GetAuthProfile200 = {
   role: GetAuthProfile200Role;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   birthDate: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
 };
 
 export type GetAuthProfile400 = {
@@ -1455,6 +1460,11 @@ export type UpdateAuthProfileBody = {
   lastName: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   birthDate: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone?: string;
 };
 
 export type UpdateAuthProfile200Role = typeof UpdateAuthProfile200Role[keyof typeof UpdateAuthProfile200Role];
@@ -1480,6 +1490,11 @@ export type UpdateAuthProfile200 = {
   role: UpdateAuthProfile200Role;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   birthDate: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
 };
 
 export type UpdateAuthProfile400 = {

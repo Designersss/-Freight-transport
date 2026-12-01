@@ -21,6 +21,8 @@ for (const variant of [
     year: "Год",
     invalidBirthDate: "Введите корректную дату рождения.",
     submit: "Сохранить данные",
+    timeZone: "Часовой пояс",
+    zoneSearch: "Поиск часового пояса",
   },
   {
     locale: "en",
@@ -37,6 +39,8 @@ for (const variant of [
     year: "Year",
     invalidBirthDate: "Enter a valid date of birth.",
     submit: "Save details",
+    timeZone: "Time zone",
+    zoneSearch: "Search time zones",
   },
 ]) {
   test(`profile settings validate and preserve input: ${variant.locale}/${variant.theme}`, async ({
@@ -86,6 +90,7 @@ for (const variant of [
         firstName: "Updated",
         lastName: "Driver",
         birthDate: "1998-05-16",
+        timeZone: "Europe/Stockholm",
       });
       return route.fulfill({
         status: 503,
@@ -161,6 +166,14 @@ for (const variant of [
       .click();
     await expect(calendar).toHaveCount(0);
     await expect(birthDate).toHaveValue(variant.pickedDate);
+    const zone = settings.getByRole("button", { name: variant.timeZone });
+    await expect(zone).toContainText("Europe/Moscow");
+    await zone.click();
+    const search = page.getByRole("textbox", { name: variant.zoneSearch });
+    await search.fill("Europe/Stockholm");
+    await page.getByRole("button", { name: /Europe\/Stockholm/ }).click();
+    await expect(search).toHaveCount(0);
+    await expect(zone).toContainText("Europe/Stockholm");
     await page
       .getByRole("button", { name: alternate.toUpperCase(), exact: true })
       .click();
@@ -176,6 +189,7 @@ for (const variant of [
     await expect(page.locator("html")).toHaveAttribute("lang", variant.locale);
     expect(savedLocales).toEqual([alternate, variant.locale]);
     await expect(birthDate).toHaveValue(variant.pickedDate);
+    await expect(zone).toContainText("Europe/Stockholm");
     await submit.click();
     await expect(settings.getByRole("alert")).toBeVisible();
     await expect(submit).toBeEnabled();
@@ -183,6 +197,7 @@ for (const variant of [
     await expect(first).toHaveValue("Updated");
     await expect(last).toHaveValue("Driver");
     await expect(birthDate).toHaveValue(variant.pickedDate);
+    await expect(zone).toContainText("Europe/Stockholm");
     await expect(page).toHaveTitle("Orvano");
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
