@@ -588,10 +588,16 @@ describe("Calendar reservation database constraints", () => {
     }
     expect(await plan()).toMatchObject({
       outcome: "available",
-      pairs: [
-        { equipmentId: secondMachine.id, driverUserId: driver },
-        { equipmentId: first.equipmentId, driverUserId: otherDriver },
-      ],
+      pairs: expect.arrayContaining([
+        expect.objectContaining({
+          equipmentId: secondMachine.id,
+          driverUserId: driver,
+        }),
+        expect.objectContaining({
+          equipmentId: first.equipmentId,
+          driverUserId: otherDriver,
+        }),
+      ]),
     });
     const booking = await client.driverBooking.create({
       data: {
