@@ -895,7 +895,19 @@ export function createBotHandler(
     ].join("\n");
     const choices: Choice[] = (page?.items ?? []).map((event) => ({
       label: compact(calendarEventText(event, locale), 90),
-      run: () => calendarEventDetails(actor, locale, event, refresh),
+      run: async () => {
+        const latest = await api.send(
+          { action: "fleet-calendar", actor, input: { action: "calendar-list", scope, startAt: range.startAt, endAt: range.endAt, offset } },
+          fleetCalendarListOutput.nullable(),
+        );
+        const current = latest?.items.find((item) => JSON.stringify(item) === JSON.stringify(event));
+        if (!current) {
+          await say(actor, m.calendarFailed);
+          await refresh();
+          return;
+        }
+        await calendarEventDetails(actor, locale, current, refresh);
+      },
     }));
     if (page && offset > 0) choices.push({ label: m.previousRegions, run: () => calendarScreen(actor, locale, scope, back, period, date, offset - 10) });
     if (page?.hasMore && offset < 10000) choices.push({ label: m.nextRegions, run: () => calendarScreen(actor, locale, scope, back, period, date, offset + 10) });
