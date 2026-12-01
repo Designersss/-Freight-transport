@@ -18,6 +18,7 @@ export {
   type PairShift,
   solveCalendarPairs,
 } from "./calendar-pairs.js";
+export { type CalendarReadInput, listCalendarEvents } from "./calendar-read.js";
 export { readOwnedCompany, updateOwnedCompany } from "./companies.js";
 export {
   assignCompanyDriver,
