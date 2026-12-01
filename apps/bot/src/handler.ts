@@ -1696,7 +1696,7 @@ export function createBotHandler(
         }));
       }
     }
-    const choices = rows;
+    const choices = [...rows];
     if (available && input.offset > 0) {
       choices.push({
         label: m.previousRegions,
