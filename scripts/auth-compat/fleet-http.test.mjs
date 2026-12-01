@@ -297,7 +297,9 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
         locale: "ru",
         link: { ...identity, revision: 0 },
       });
-      assert.ok(await claimTelegramBotRequest(pool, request.deepLink, actor, {}));
+      assert.ok(
+        await claimTelegramBotRequest(pool, request.deepLink, actor, {}),
+      );
       const proof = await prepareTelegramBotApproval(pool, request.id, actor);
       assert.ok(proof);
       assert.equal(
