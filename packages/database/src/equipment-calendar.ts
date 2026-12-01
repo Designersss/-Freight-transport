@@ -113,8 +113,8 @@ export async function createEquipmentUnavailability(
           (id, company_id, equipment_id, kind, start_at, end_at, time_zone, reason)
         VALUES
           (${id}::uuid, ${company.id}::uuid, ${equipmentId}::uuid,
-           'UNAVAILABILITY', ${period.startAt}, ${period.endAt},
-           ${period.timeZone}, ${reason})
+           'UNAVAILABILITY', ${period.startAt.toISOString()}::timestamptz,
+           ${period.endAt.toISOString()}::timestamptz, ${period.timeZone}, ${reason})
       `;
       return { outcome: "saved" as const, id };
     });
