@@ -380,3 +380,61 @@ OpenAPI exporter, Orval drift check, Prisma 6 relation queries, Zod 4 API.
 - https://zod.dev/api
 
 Изменений в БД, новых зависимостей и развёртывания на VPS нет.
+
+## RD-07.6a — первый Web-срез календаря
+
+Quick Checks 46640209977 выполнил pinned OpenAPI/Orval generation,
+затем корректно завершился failure из-за несовпадения generated
+файлов. Артефакт 15485566286 скачан, SHA-256 проверен:
+821e9da4f30ad048683e293d756dea34a981a44a920633c56424a28add69b74e.
+Оба файла восстановлены из точного CI diff, сверены с Git blob
+SHA из ZIP перед commit: openapi.json cb54262896ad0d8d9f9021b7d07dc3e5f51fcb1a,
+api.ts 7cee2cd8ff46e0f87ea3cbd0e133833e0b7ee41d.
+Коммиты 2251276/0db4e72. Drift check 46640905242 PASS.
+Lint четырёх предыдущих файлов и трёх новых файлов (46641641875)
+исправлен строго по журналу Biome; новый Quick Checks требуется.
+
+Добавлен защищённый /calendar для owner/driver, отдельное loading
+состояние маршрута, меню и RU/EN строки. Текущий срез — список
+реальных событий API, день/неделя/месяц как диапазоны списка,
+предыдущий/следующий период, сегодня, переключение техники/водителей
+и пагинация. Dispatcher не получает доступ. Часовые границы UTC;
+события техники и личные события отображаются в их timezone,
+обезличенные интервалы водителей — UTC. Список адаптивен через
+существующую сетку, браузерная проверка не выполнена.
+Первичная навигация дат через URL ограничена 2000–2099; это
+техническое временное решение, не бизнес-лимит, пересмотреть
+при подключении графического календаря.
+Smoke точного calendar-range.ts blob 2a46431 (до форматирования):
+tsc 5.8.3 strict, Node 22.16.0, 8/8 assertions PASS (границы
+недели/месяца, високосный день, некорректная дата, переход года).
+Не заменяет Vitest, pinned typecheck или E2E.
+
+Предложение зависимости до установки: FullCalendar Standard
+@fullcalendar/react 7.1.5 + temporal-polyfill 1.0.8, MIT.
+На теге fullcalendar/fullcalendar v7.1.5 React manifest требует
+react/react-dom ^17 || ^18 || ^19, temporal-polyfill ^1.0.7;
+точная версия 1.0.8 опубликована в npm. V7 включает daygrid/timegrid/list
+через subpath exports и поддержку timezone через Temporal.
+Premium/resource scheduler не устанавливать. Нужны согласование
+версий владельцем, pinned pnpm lockfile generation, license/security
+checks, реальный Next 16/React 19 build. Локально pnpm/Biome/Docker
+недоступны; package.json и lockfile пока не изменены.
+
+Графическая сетка месяца/недели/дня, фильтр конкретного ресурса,
+формы недоступности, карточки техники/водителя и Telegram UI —
+следующие срезы. Скриншотов актуальной сборки пока нет; не выдавать
+промежуточный список за завершённый визуальный блок.
+
+Навыки ref 92e9cf5/0db4e72: movaro-code-style, movaro-design,
+movaro-frontend, movaro-ux, movaro-accessibility, movaro-review.
+Сверены DESIGN.md, рабочая навигация, RD-06 страницы, auth bridge,
+i18n, package.json, tsconfig и Biome.
+
+- https://fullcalendar.io/docs/react
+- https://fullcalendar.io/docs/temporal-polyfill
+- https://fullcalendar.io/license
+- https://github.com/fullcalendar/fullcalendar/blob/v7.1.5/packages/react/package.json
+- https://www.npmjs.com/package/temporal-polyfill?activeTab=versions
+
+VPS, миграции, зависимости и main не изменялись.
