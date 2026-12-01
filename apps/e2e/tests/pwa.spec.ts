@@ -98,7 +98,9 @@ test("web exposes install metadata and valid icons in both locales", async ({
   const favicon = await page.request.get("/favicon.svg", { maxRedirects: 0 });
   expect(favicon.status()).toBe(200);
   expect(favicon.headers()["content-type"]).toContain("image/svg+xml");
-  const hash = createHash("sha256").update(await favicon.body()).digest("hex");
+  const hash = createHash("sha256")
+    .update(await favicon.body())
+    .digest("hex");
   expect(hash).toBe(
     "02bcb5fb4ba9338c0eafac79c85f6afb77fbcf1e9333349f45d7fc4a09fc5e0c",
   );

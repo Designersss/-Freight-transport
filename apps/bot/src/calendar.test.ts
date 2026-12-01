@@ -43,7 +43,7 @@ describe("Telegram calendar input", () => {
       "2030-01-15T08:00\n2030-01-15T16:00\nUTC",
       "2030-01-15T16:00Z\n2030-01-15T08:00Z\nUTC",
       "2030-01-15T08:00Z\n2030-01-15T16:00Z\nUTC\na\nb",
-      "2030-01-15T08:00Z\n2030-01-15T16:00Z\nUTC\n" + "x".repeat(201),
+      `2030-01-15T08:00Z\n2030-01-15T16:00Z\nUTC\n${"x".repeat(201)}`,
     ]) {
       expect(parseDowntimeMessage(equipmentId, value)).toBeNull();
     }
