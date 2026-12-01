@@ -374,6 +374,9 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.equal(events.items[0].id, downtimeId);
     assert.equal(events.items[0].kind, "UNAVAILABILITY");
     assert.equal(events.items[0].reason, downtime.reason);
+    assert.equal(events.items[0].startAt, "2030-01-15T08:00:00.000Z");
+    assert.equal(events.items[0].endAt, "2030-01-15T16:00:00.000Z");
+    assert.equal(events.items[0].timeZone, "Europe/Moscow");
     assert.deepEqual(await botCalendar(ownerActor, equipmentCalendar), events);
     assert.equal(await botCalendar(driverActor, equipmentCalendar), null);
     const release = {
@@ -428,8 +431,8 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.equal(busyBody.items.length, 1);
     assert.deepEqual(busyBody.items[0], {
       kind: "DRIVER_BUSY",
-      startAt: downtime.startAt,
-      endAt: downtime.endAt,
+      startAt: "2030-01-15T08:00:00.000Z",
+      endAt: "2030-01-15T16:00:00.000Z",
       driverUserId,
       driver: { firstName: "Fleet", lastName: "Test" },
     });
