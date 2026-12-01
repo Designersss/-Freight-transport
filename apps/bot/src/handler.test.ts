@@ -105,6 +105,24 @@ function fixture(
         current = undefined;
         return schema.parse("created");
       }
+      if (command.action === "fleet-categories") {
+        return schema.parse({
+          items: [{
+            id: requestId,
+            nameRu: "Экскаватор",
+            nameEn: "Excavator",
+            active: true,
+          }],
+          hasMore: false,
+        });
+      }
+      if (command.action === "fleet-mutation") {
+        return schema.parse(
+          command.input.action === "equipment-create"
+            ? { outcome: "saved", equipmentId: requestId }
+            : { outcome: "saved" },
+        );
+      }
       if (command.action === "fleet-invitation") {
         return schema.parse(
           command.input.action === "invitation-create"
@@ -377,6 +395,76 @@ describe("Telegram private chat handler", () => {
       );
     },
   );
+
+  it("creates equipment only after mandatory fields and confirmation", async () => {
+    const { handle, sent, commands } = fixture(
+      false,
+      undefined,
+      true,
+      "COMPANY_OWNER",
+    );
+    await handle({
+      update_id: 1,
+      message: { ...message(), text: "/start" },
+    });
+    let updateId = 2;
+    function callback(label: string) {
+      const screen = sent.at(-1);
+      const markup = screen?.markup;
+      if (!screen || !markup || !("inline_keyboard" in markup))
+        throw new Error("Expected menu");
+      const button = markup.inline_keyboard.flat().find((b) => b.text === label);
+      if (!button || !("callback_data" in button))
+        throw new Error("Expected callback");
+      return {
+        id: "equipment",
+        from: user,
+        message: { ...message(), message_id: screen.id },
+        data: button.callback_data,
+      };
+    }
+    async function click(label: string) {
+      await handle({ update_id: updateId++, callback_query: callback(label) });
+    }
+    async function enter(label: string, value: string) {
+      await click(label);
+      const prompt = sent.at(-1);
+      if (!prompt) throw new Error("Expected input");
+      await handle({
+        update_id: updateId++,
+        message: {
+          ...message(),
+          text: value,
+          reply_to_message: { message_id: prompt.id },
+        },
+      });
+    }
+    await click("Спецтехника");
+    await click("Добавить технику");
+    await click("Экскаватор");
+    await enter("Марка", "JCB");
+    await enter("Модель", "3CX");
+    expect(() => callback("Подтвердить")).toThrow();
+    await enter("Госномер", "А 123 / test");
+    await click("Подтвердить");
+    expect(commands.filter((c) => c.action === "fleet-mutation")).toHaveLength(0);
+    const confirm = callback("Подтвердить");
+    await handle({ update_id: updateId++, callback_query: confirm });
+    await handle({ update_id: updateId++, callback_query: confirm });
+    expect(commands.filter((c) => c.action === "fleet-mutation")).toEqual([
+      {
+        action: "fleet-mutation",
+        actor,
+        input: {
+          action: "equipment-create",
+          categoryId: requestId,
+          brand: "JCB",
+          model: "3CX",
+          registrationNumber: "А 123 / test",
+        },
+      },
+    ]);
+  });
 
   it("accepts a driver invitation only after a live confirmation", async () => {
     const { handle, sent, commands } = fixture(

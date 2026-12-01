@@ -680,6 +680,16 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       ).result,
       null,
     );
+    assert.equal(
+      (
+        await send({
+          action: "fleet-categories",
+          actor,
+          input: { query: "", offset: 0 },
+        })
+      ).result,
+      null,
+    );
     const mutation = {
       action: "fleet-mutation",
       actor,

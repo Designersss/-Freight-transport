@@ -386,9 +386,17 @@ async function execute(
         false,
       );
       if (retry !== null) return null;
-      return equipmentCategoryPage.parse(
-        await equipment.listCategories(true, command.input.query, command.input.offset),
+      const page = equipmentCategoryPage.parse(
+        await equipment.listCategories(
+          true,
+          command.input.query,
+          command.input.offset,
+        ),
       );
+      return {
+        items: page.items.slice(0, 10),
+        hasMore: page.hasMore || page.items.length > 10,
+      };
     }
     case "fleet-list":
     case "fleet-card":

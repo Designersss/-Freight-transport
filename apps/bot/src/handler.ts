@@ -962,7 +962,6 @@ export function createBotHandler(
     back: () => Promise<void>,
     query = "",
     offset = 0,
-    subpage = 0,
   ): Promise<void> {
     const m = messages[locale];
     const page = await api.send(
@@ -971,61 +970,69 @@ export function createBotHandler(
     );
     const choices: Choice[] = [];
     if (page) {
-      for (const item of page.items.slice(subpage * 10, (subpage + 1) * 10)) {
-        if (item.active) choices.push({
-          label: compact(locale === "ru" ? item.nameRu : item.nameEn, 60),
-          run: () => select(item),
-        });
+      for (const item of page.items) {
+        if (item.active) {
+          choices.push({
+            label: compact(locale === "ru" ? item.nameRu : item.nameEn, 60),
+            run: () => select(item),
+          });
+        }
       }
-      if (subpage > 0 || offset > 0) {
+      if (offset > 0) {
         choices.push({
           label: m.previousRegions,
-          run: () => chooseFleetCategory(
-            actor, locale, select, back, query,
-            subpage > 0 ? offset : offset - 100,
-            subpage > 0 ? subpage - 1 : 9,
-          ),
+          run: () =>
+            chooseFleetCategory(actor, locale, select, back, query, offset - 10),
         });
       }
-      const more = page.items.length > (subpage + 1) * 10;
-      if (more || (page.hasMore && offset < 10000)) {
+      if (page.hasMore && offset < 10000) {
         choices.push({
           label: m.nextRegions,
-          run: () => chooseFleetCategory(
-            actor, locale, select, back, query,
-            more ? offset : offset + 100,
-            more ? subpage + 1 : 0,
-          ),
+          run: () =>
+            chooseFleetCategory(actor, locale, select, back, query, offset + 10),
         });
       }
       choices.push({
         label: m.fleetSearchCategory,
-        run: () => askText(
-          actor,
-          m.fleetSearchCategory,
-          () => chooseFleetCategory(actor, locale, select, back, query, offset, subpage),
-          async (text) => {
-            const value = text.trim();
-            if (value.length > 100 || value.includes("\0")) {
-              await say(actor, m.invalid);
-              await chooseFleetCategory(actor, locale, select, back, query, offset, subpage);
-              return;
-            }
-            await chooseFleetCategory(actor, locale, select, back, value);
-          },
-          locale,
-          m.fleetCategory,
-        ),
+        run: () =>
+          askText(
+            actor,
+            m.fleetSearchCategory,
+            () => chooseFleetCategory(actor, locale, select, back, query, offset),
+            async (text) => {
+              const value = text.trim();
+              if (value.length > 100 || value.includes("\0")) {
+                await say(actor, m.invalid);
+                await chooseFleetCategory(
+                  actor,
+                  locale,
+                  select,
+                  back,
+                  query,
+                  offset,
+                );
+                return;
+              }
+              await chooseFleetCategory(actor, locale, select, back, value);
+            },
+            locale,
+            m.fleetCategory,
+          ),
       });
-      if (query) choices.push({
-        label: m.fleetAllCategories,
-        run: () => chooseFleetCategory(actor, locale, select, back),
-      });
+      if (query) {
+        choices.push({
+          label: m.fleetAllCategories,
+          run: () => chooseFleetCategory(actor, locale, select, back),
+        });
+      }
     }
     choices.push({ label: m.back, run: back });
     await buttons(
       actor,
-      [m.fleetCategory, !page ? m.unavailable : page.items.length === 0 ? m.fleetEmpty : m.fleetChoose].join("\n\n"),
+      [
+        m.fleetCategory,
+        !page ? m.unavailable : page.items.length === 0 ? m.fleetEmpty : m.fleetChoose,
+      ].join("\n\n"),
       choices,
     );
   }
@@ -1051,6 +1058,10 @@ export function createBotHandler(
         ? { action: "equipment-update", equipmentId, ...values }
         : { action: "equipment-create", categoryId: category.id, ...values },
     );
+    const summary = [
+      `${m.fleetCategory}: ${compact(locale === "ru" ? category.nameRu : category.nameEn)}`,
+      ...fields.map((field) => `${labels[field]}: ${compact(values[field], 120) || "—"}`),
+    ].join("\n");
     const choices: Choice[] = fields.map((field) => ({
       label: labels[field],
       run: () => askText(
@@ -1074,16 +1085,18 @@ export function createBotHandler(
       const input = command.data;
       choices.push({
         label: m.fleetConfirm,
-        run: () => confirmFleetMutation(actor, locale, input, m.fleetEquipmentSaveConfirm, back),
+        run: () =>
+          confirmFleetMutation(
+            actor,
+            locale,
+            input,
+            `${m.fleetEquipmentSaveConfirm}\n\n${summary}`,
+            back,
+          ),
       });
     }
     choices.push({ label: m.back, run: back });
-    await buttons(actor, [
-      title,
-      "",
-      `${m.fleetCategory}: ${compact(locale === "ru" ? category.nameRu : category.nameEn)}`,
-      ...fields.map((field) => `${labels[field]}: ${compact(values[field]) || "—"}`),
-    ].join("\n"), choices);
+    await buttons(actor, `${title}\n\n${summary}`, choices);
   }
 
   async function enterFleetRate(
