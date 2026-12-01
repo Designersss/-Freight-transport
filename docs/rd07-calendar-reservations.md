@@ -438,3 +438,70 @@ i18n, package.json, tsconfig и Biome.
 - https://www.npmjs.com/package/temporal-polyfill?activeTab=versions
 
 VPS, миграции, зависимости и main не изменялись.
+
+## RD-07.6b — графический календарь FullCalendar
+
+Владелец 01.12.2026 согласовал @fullcalendar/react 7.1.5 и
+temporal-polyfill 1.0.8. Обе зависимости зафиксированы точными
+версиями в apps/web/package.json. Pnpm 10.34.8 на закреплённом
+Node GitHub Actions сгенерировал lockfile в отдельном read-only
+job 46643323654 (артефакт 15485194865). Архив проверен локально:
+SHA-256 d1e41fdcdcdbab8eb0e42c06649c5caf5818c70dc406bc4172583a75842dbc8f,
+Git blob pnpm-lock.yaml 020ab899ed77bf3e38e223ad06c67cedecb99dde.
+Commit ac9ba15 содержит точный результат генерации. Diff добавляет
+только FullCalendar/Temporal и требуемые транзитивные пакеты,
+не обновляет старые зависимости. Временный workflow удалён 47c00cf.
+Обычный frozen install и OpenAPI drift check прошли в 46643834208;
+два замечания Biome (импорты и union) исправлены по журналу.
+Quick Checks предыдущего среза 46642161152 PASS.
+
+CalendarGrid — изолированный React client component: Standard
+dayGridMonth/timeGridWeek/timeGridDay, locale ru/en-gb, первый день
+недели понедельник, внешние существующие кнопки периода, UTC,
+read-only. Тема Classic использует локальные CSS variables MOVARO,
+Manrope наследуется от оболочки; не устанавливаем второй UI toolkit
+или Premium scheduler. Статус события указан в заголовке, ремонт
+и чужая занятость дополнительно выделены muted. Доступный список
+с деталями и локальным временем события остаётся под сеткой.
+Мобильный экран использует список; сетка скрыта ниже lg. Отключены
+редактирование, выделение и навигация из сетки. Период берётся из
+URL, соседние месяцы не отображаются без соответствующей выборки.
+При offset > 0 или hasMore не показываем неполную сетку, вместо
+этого объясняем ограничение и оставляем пагинацию. Это временная
+граница текущего API, не ограничение количества событий в бизнесе.
+Высота сетки 640px и порог lg — технические решения до визуальной
+проверки. Bundle и скорость пока не измерены.
+
+Новый независимый real-auth Playwright сценарий с отдельным IP
+198.51.100.14 использует реальную синтетическую компанию, машину
+и unavailability API. Запланированы 6 PNG: пустой месяц,
+заполненный месяц, неделя, день, mobile 375px, EN/light.
+Проверяется отображение реального события, часового пояса,
+переключение периодов, reflow и локализация. Capture allowlist
+ограничен безопасными URL /calendar и тестовыми query.
+Тесты ещё не запускались; PNG не получены. Не заявлять, что
+визуальная приёмка выполнена. Полный CI остаётся перед приёмкой
+RD-07; требуется license/security scan и production build.
+
+Следующие срезы: выбор конкретного ресурса, действия недоступности
+и ссылки из карточек, Telegram UI, полный review и screenshots.
+VPS и БД не изменялись. Локально Node 22.16 вместо 24, pnpm
+недоступен, npm registry EAI_AGAIN, Biome и Docker отсутствуют.
+
+Навыки ref 8d1c083: movaro-code-style, movaro-design, movaro-frontend,
+movaro-accessibility, movaro-ux, movaro-performance, movaro-testing,
+movaro-devops, movaro-review. Изучены текущие стили, навигация,
+контракты, package/lock, tsconfig, Biome, E2E и CI. Применены
+изолированный client component, статический диапазон, семантические
+токены, реальный сценарий и воспроизводимый lockfile.
+
+- https://fullcalendar.io/docs/react
+- https://fullcalendar.io/docs/timeZone
+- https://fullcalendar.io/docs/headerToolbar
+- https://fullcalendar.io/docs/showNonCurrentDates
+- https://fullcalendar.io/docs/event-object
+- https://fullcalendar.io/docs/color-palettes
+- https://github.com/fullcalendar/fullcalendar/blob/v7.1.5/packages/preact/src/themes/classic/palette.css
+
+Документация v7 и palette исходников закреплённого тега прочитаны.
+Проверки на текущем head и реальная визуальная матрица открыты.
