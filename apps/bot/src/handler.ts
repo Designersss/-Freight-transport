@@ -1090,9 +1090,7 @@ export function createBotHandler(
     );
     const summary = [
       `${m.fleetCategory}: ${compact(locale === "ru" ? category.nameRu : category.nameEn)}`,
-      ...fields.map(
-        (field) => `${labels[field]}: ${values[field] || "—"}`,
-      ),
+      ...fields.map((field) => `${labels[field]}: ${values[field] || "—"}`),
     ].join("\n");
     const choices: Choice[] = fields.map((field) => ({
       label: labels[field],
@@ -1254,7 +1252,9 @@ export function createBotHandler(
           status[item.status],
           "",
           m.fleetAssignedDrivers,
-          ...item.drivers.items.map(({ driver }) => compact(driverName(driver))),
+          ...item.drivers.items.map(({ driver }) =>
+            compact(driverName(driver)),
+          ),
         );
         if (!item.drivers.items.length) lines.push(m.fleetEmpty);
         hasMore = item.drivers.hasMore;
