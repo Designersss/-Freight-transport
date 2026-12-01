@@ -207,3 +207,59 @@ docs/storybook.md, официальный PostgreSQL 17 и Prisma ORM v6.
 pnpm, Docker, psql и Biome отсутствуют. Quick Checks — на новом head;
 полная PostgreSQL integration и readiness проверяются в quality CI
 перед приёмкой. Не заявлять, что SQL и гонки уже прошли реальные тесты.
+
+## RD-07.3 — доступность и недоступность техники
+
+Добавлены parseCalendarInterval, readOwnedEquipmentAvailability,
+createEquipmentUnavailability и releaseEquipmentUnavailability.
+Вход: явные ISO timestamps с offset, именованный часовой пояс.
+Проверка локального времени через Intl.DateTimeFormat отбрасывает
+неверный offset, несуществующие даты и DST gaps; неоднозначное время
+допустимо только при однозначном offset. UTC instants сравниваются
+по полуоткрытым интервалам. Новых зависимостей нет.
+
+Чтение доступности из согласованного snapshot проверяет владельца,
+компанию, категорию, статус техники и пересечения активных периодов.
+Это информационная проверка, не гарантия бронирования.
+Запись недоступности и снятие используют lockOwnedCompany и
+параметризованный SQL; GiST exclusion остаётся окончательным барьером.
+Причина необязательная (до 200 символов после trim). Создание периода
+с уже прошедшим окончанием и снятие истёкшего периода запрещены.
+Повтор снятия возвращает saved, не удаляет запись; ручное снятие
+BOOKING невозможно. При пересечении SQLSTATE 23P01 возвращается
+conflict; прочие ошибки не скрываются.
+
+Переход в MAINTENANCE запрещён при неосвобождённом текущем или
+будущем резерве заказа. Переход в ARCHIVED запрещён также при
+действующем или будущем периоде недоступности. Операции используют
+общую блокировку компании; отдельный тест проверяет гонку архива
+и создания недоступности. В существующем Fleet HTTP конфликт
+отображается как 409 FLEET_CONFLICT. Детальное сообщение и список
+конфликтов в UI будут реализованы в интерфейсном срезе.
+
+Добавлены 3 unit-сценария часовых поясов (11 проверочных утверждений)
+и 3 PostgreSQL integration сценария прав, резерва и гонки архива.
+Отдельный smoke выполнен на Node 22.16.0 с точным содержимым
+calendar-interval.ts (blob 510a714): 11/11 assertions PASS.
+Это не запуск Vitest, не строгий typecheck и не реальная БД.
+Предыдущий Quick Checks 46633699600: Prisma generate/OpenAPI PASS,
+Lint FAIL на двух местах форматирования теста; исправлены по логу.
+Полный quality CI остаётся на контрольной точке перед приёмкой.
+
+Следующие срезы: глобальная занятость водителей, транзакционный
+подбор пар и резервов для будущих заявок, защита изменений участия
+и закреплений, публичный API календаря, Web/Telegram и скриншоты.
+Новые календарные операции пока не доступны через UI или HTTP.
+VPS и применённые миграции не менялись.
+
+Навыки: movaro-code-style, movaro-architecture, movaro-backend,
+movaro-database, movaro-security, movaro-testing, movaro-review
+(ref ed2b4bb). Источники: текущие RD-06/07 модели и контракты,
+параметризованные Prisma SQL, PostgreSQL 17 range types и Intl.
+
+- https://www.prisma.io/docs/orm/v6/prisma-client/using-raw-sql/raw-queries
+- https://www.postgresql.org/docs/17/rangetypes.html
+- https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat
+
+Локальные pnpm, Biome, Docker и psql отсутствуют; Node не совпадает
+с закреплённой версией. Интеграционные тесты пока не подтверждены.
