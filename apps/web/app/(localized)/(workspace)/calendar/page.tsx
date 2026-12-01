@@ -222,7 +222,7 @@ export default async function Page({
             </div>
           )}
           {view !== "mine" && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
               <CalendarResourceFilter
                 key={view}
                 locale={locale}
@@ -252,8 +252,8 @@ export default async function Page({
               )}
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+            <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
               {(["day", "week", "month"] as const).map((period) => (
                 <Button
                   asChild
@@ -276,7 +276,7 @@ export default async function Page({
                 </Button>
               ))}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
               <Button asChild variant="outline">
                 <Link href={href(range.previous)} prefetch={false}>
                   {t.calendarPrevious}
@@ -344,7 +344,7 @@ export default async function Page({
                 <p className="font-semibold">{t.calendarEmpty}</p>
               </div>
             ) : (
-              <ul className="min-w-0">
+              <ul className="min-w-0 [overflow-wrap:anywhere]">
                 {access.data.items.map((event) => (
                   <EventRow
                     key={eventKey(event)}
