@@ -81,12 +81,8 @@ export async function captureFleetPreviews(
     throw new Error("Invalid synthetic invitation");
   // Do not capture the token-bearing URL or the one-time link dialog.
   await driver.goto(`/join-company#${token}`);
-  await driverMain
-    .getByRole("button", { name: "Принять приглашение" })
-    .click();
-  await expect(
-    driverMain.getByText("Вы вступили в компанию."),
-  ).toBeVisible();
+  await driverMain.getByRole("button", { name: "Принять приглашение" }).click();
+  await expect(driverMain.getByText("Вы вступили в компанию.")).toBeVisible();
   await expect(driver).toHaveURL("/join-company");
   await captureWorkspace(driver, info, "rd06-join-success");
 
@@ -134,7 +130,9 @@ export async function captureFleetPreviews(
 
   await main.getByRole("button", { name: "Закрепить технику" }).click();
   const assignment = owner.getByRole("dialog", { name: "Закрепить технику" });
-  await expect(assignment.getByRole("button", { name: /CAT 432/ })).toBeVisible();
+  await expect(
+    assignment.getByRole("button", { name: /CAT 432/ }),
+  ).toBeVisible();
   await captureWorkspace(owner, info, "rd06-assignment");
   await owner.keyboard.press("Escape");
   await expect(assignment).toHaveCount(0);
@@ -180,7 +178,9 @@ export async function captureFleetPreviews(
   await captureWorkspace(driver, info, "rd06-companies");
   await company.click();
   await expect(driverMain.getByText("JCB 3CX", { exact: true })).toBeVisible();
-  await expect(driverMain.getByText("850,50 ₽/ч", { exact: true })).toBeVisible();
+  await expect(
+    driverMain.getByText("850,50 ₽/ч", { exact: true }),
+  ).toBeVisible();
   await captureWorkspace(driver, info, "rd06-company-card");
   await fleet(owner, { action: "driver-end", driverUserId });
   await owner.goto("/drivers?ended=1");

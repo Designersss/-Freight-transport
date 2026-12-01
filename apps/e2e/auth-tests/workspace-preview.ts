@@ -35,7 +35,9 @@ export async function captureWorkspace(
   if (
     url.hostname !== "127.0.0.1" ||
     !["3110", "3111"].includes(url.port) ||
-    !(isFleet ? fleetPath && url.port === "3110" : paths.includes(url.pathname)) ||
+    !(isFleet
+      ? fleetPath && url.port === "3110"
+      : paths.includes(url.pathname)) ||
     (url.search && !(isFleet && fleetQuery)) ||
     url.hash
   )
