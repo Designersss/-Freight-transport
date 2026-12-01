@@ -51,7 +51,7 @@ function fixture(
   fleetResponse?: (
     command: Extract<
       TelegramBotCommand,
-      { action: "fleet-list" | "fleet-card" }
+      { action: "fleet-list" | "fleet-card" | "fleet-calendar" }
     >,
   ) => unknown,
 ) {
@@ -143,7 +143,7 @@ function fixture(
       }
       if (
         fleetResponse &&
-        (command.action === "fleet-list" || command.action === "fleet-card")
+        (command.action === "fleet-list" || command.action === "fleet-card" || command.action === "fleet-calendar")
       ) {
         return schema.parse(fleetResponse(command));
       }
@@ -409,6 +409,109 @@ describe("Telegram private chat handler", () => {
       );
     },
   );
+
+  it("opens the appropriate calendar scope for each public role", async () => {
+    for (const role of ["COMPANY_OWNER", "DRIVER", "DISPATCHER"] as const) {
+      const { handle, sent, commands } = fixture(false, undefined, true, role, (command) => {
+        if (command.action !== "fleet-calendar") throw new Error("Unexpected command");
+        return { outcome: "found", items: [], hasMore: false };
+      });
+      await handle({ update_id: 1, message: { ...message(), text: "/start" } });
+      let updateId = 2;
+      function button(label: string) {
+        const screen = sent.at(-1);
+        const markup = screen?.markup;
+        if (!screen || !markup || !("inline_keyboard" in markup)) throw new Error("Expected menu");
+        const item = markup.inline_keyboard.flat().find((b) => b.text === label);
+        if (!item || !("callback_data" in item)) return null;
+        return { id: "calendar", from: user, message: { ...message(), message_id: screen.id }, data: item.callback_data };
+      }
+      async function click(label: string) {
+        const callback = button(label);
+        if (!callback) throw new Error("Expected calendar callback");
+        await handle({ update_id: updateId++, callback_query: callback });
+      }
+      if (role === "DISPATCHER") {
+        expect(button("Календарь")).toBeNull();
+        continue;
+      }
+      await click("Календарь");
+      if (role === "COMPANY_OWNER") await click("Водители");
+      expect(commands.at(-1)).toMatchObject({
+        action: "fleet-calendar",
+        actor,
+        input: { action: "calendar-list", scope: { view: role === "DRIVER" ? "mine" : "drivers" }, offset: 0 },
+      });
+      await click("День");
+      const last = commands.at(-1);
+      if (last?.action !== "fleet-calendar" || last.input.action !== "calendar-list") throw new Error("Expected calendar list");
+      expect(Date.parse(last.input.endAt) - Date.parse(last.input.startAt)).toBe(86400000);
+    }
+  });
+
+  it("confirms calendar downtime creation and release only once", async () => {
+    const machine = {
+      id: requestId,
+      brand: "JCB",
+      model: "3CX",
+      registrationNumber: "123",
+      status: "ACTIVE",
+      category: { id: requestId, nameRu: "Экскаватор", nameEn: "Excavator", active: true },
+    };
+    const event = {
+      id: requestId,
+      equipmentId: requestId,
+      kind: "UNAVAILABILITY",
+      startAt: "2030-01-15T05:00:00.000Z",
+      endAt: "2030-01-15T13:00:00.000Z",
+      timeZone: "Europe/Moscow",
+      reason: "ТО",
+      equipment: { brand: machine.brand, model: machine.model, registrationNumber: machine.registrationNumber },
+    };
+    const { handle, sent, commands } = fixture(false, undefined, true, "COMPANY_OWNER", (command) => {
+      if (command.action === "fleet-list") return { outcome: "found", companyStatus: "ACTIVE", items: [machine], hasMore: false };
+      if (command.action === "fleet-card") return { outcome: "found", equipment: { ...machine, companyStatus: "ACTIVE", drivers: { items: [], hasMore: false } } };
+      if (command.input.action === "calendar-list") return { outcome: "found", items: [event], hasMore: false };
+      if (command.input.action === "unavailability-create") return { outcome: "saved", id: requestId };
+      if (command.input.action === "unavailability-release") return { outcome: "saved" };
+      throw new Error("Unexpected command");
+    });
+    let updateId = 1;
+    function callback(label: string | RegExp) {
+      const screen = sent.at(-1);
+      const markup = screen?.markup;
+      if (!screen || !markup || !("inline_keyboard" in markup)) throw new Error("Expected menu");
+      const item = markup.inline_keyboard.flat().find((b) => typeof label === "string" ? b.text === label : label.test(b.text));
+      if (!item || !("callback_data" in item)) throw new Error("Expected callback");
+      return { id: "calendar", from: user, message: { ...message(), message_id: screen.id }, data: item.callback_data };
+    }
+    async function click(label: string | RegExp) {
+      await handle({ update_id: updateId++, callback_query: callback(label) });
+    }
+    await handle({ update_id: updateId++, message: { ...message(), text: "/start" } });
+    await click("Спецтехника");
+    await click("123 · JCB 3CX");
+    await click("Запланировать недоступность");
+    const prompt = sent.at(-1);
+    if (!prompt) throw new Error("Expected input");
+    await handle({ update_id: updateId++, message: { ...message(), text: "2030-01-15T08:00+03:00\n2030-01-15T16:00+03:00\nEurope/Moscow\nТО", reply_to_message: { message_id: prompt.id } } });
+    expect(commands.filter((c) => c.action === "fleet-calendar")).toHaveLength(0);
+    const confirm = callback("Подтвердить");
+    await handle({ update_id: updateId++, callback_query: confirm });
+    await handle({ update_id: updateId++, callback_query: confirm });
+    expect(commands.filter((c) => c.action === "fleet-calendar")).toEqual([
+      { action: "fleet-calendar", actor, input: { action: "unavailability-create", equipmentId: requestId, startAt: "2030-01-15T08:00:00.000+03:00", endAt: "2030-01-15T16:00:00.000+03:00", timeZone: "Europe/Moscow", reason: "ТО" } },
+    ]);
+    await click("Календарь");
+    await click(/^Недоступность 123/);
+    await click("Снять недоступность");
+    const release = callback("Подтвердить");
+    await handle({ update_id: updateId++, callback_query: release });
+    await handle({ update_id: updateId++, callback_query: release });
+    expect(commands.filter((c) => c.action === "fleet-calendar" && c.input.action === "unavailability-release")).toEqual([
+      { action: "fleet-calendar", actor, input: { action: "unavailability-release", equipmentId: requestId, id: requestId } },
+    ]);
+  });
 
   it("creates equipment only after mandatory fields and confirmation", async () => {
     const { handle, sent, commands, telegram } = fixture(
