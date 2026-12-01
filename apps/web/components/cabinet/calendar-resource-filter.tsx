@@ -42,7 +42,7 @@ export function CalendarResourceFilter({
       <DialogTrigger asChild>
         <Button
           variant="outline"
-          className="h-auto min-h-9 max-w-full whitespace-normal text-left"
+          className="h-auto min-h-9 min-w-0 max-w-full whitespace-normal text-left [overflow-wrap:anywhere]"
         >
           {label || title}
         </Button>
