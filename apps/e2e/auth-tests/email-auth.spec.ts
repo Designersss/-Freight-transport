@@ -10,7 +10,7 @@ import { captureCalendarPreviews } from "./calendar-preview";
 import { captureFleetPreviews } from "./fleet-preview";
 import { ingressHeaders } from "./ingress-headers";
 import { checkWorkspaceMobile } from "./workspace-mobile";
-import { captureWorkspace } from "./workspace-preview";
+import { captureDesignPage, captureWorkspace } from "./workspace-preview";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.10") });
 
@@ -96,7 +96,19 @@ test("real signup, email ownership, login and session revocation", async ({
   const email = `${randomBytes(12).toString("hex")}@example.test`;
   const password = randomBytes(24).toString("hex");
 
+  for (const [path, name] of [
+    ["/", "landing"],
+    ["/login", "login"],
+    ["/forgot-password", "forgot-password"],
+    ["/licenses", "licenses"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await captureDesignPage(page, test.info(), name);
+  }
   await page.goto("/signup");
+  await expect(page.getByLabel("Электронная почта")).toBeVisible();
+  await captureDesignPage(page, test.info(), "signup");
   const suggestion = await page.request.post("/api/auth/username", {
     headers: { origin: new URL(page.url()).origin },
     data: { action: "suggest", firstName: "Иван", lastName: "Петров" },
@@ -116,6 +128,7 @@ test("real signup, email ownership, login and session revocation", async ({
     "Подтверждение почты",
   );
   await expect(page).toHaveURL("/signup/wait");
+  await captureDesignPage(page, test.info(), "signup-wait");
   const blocked = await page.request.post("/api/auth/sign-in/email", {
     headers: { origin: new URL(page.url()).origin },
     data: { email, password },
@@ -168,11 +181,13 @@ test("real signup, email ownership, login and session revocation", async ({
     "Выберите роль",
   );
   await expect(page.getByLabel("Пароль", { exact: true })).toHaveCount(0);
+  await captureDesignPage(page, test.info(), "signup-role");
   const proofSession = await page.request.get("/api/auth/get-session");
   expect(await proofSession.json()).toBeNull();
   const next = page.getByRole("button", { name: "Продолжить", exact: true });
   await page.getByRole("button", { name: /^Водитель / }).click();
   await expect(page).toHaveURL("/signup/profile");
+  await captureDesignPage(page, test.info(), "signup-driver-profile");
   await page.getByLabel("Имя", { exact: true }).fill("Test");
   await page.getByLabel("Фамилия", { exact: true }).fill("Driver");
   await page.getByLabel("Дата рождения").fill("15.05.1998");
@@ -181,6 +196,7 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(page).toHaveURL("/signup/username");
   const initialUsername = page.getByLabel("Username", { exact: true });
   await expect(initialUsername).toHaveValue("test_driver");
+  await captureDesignPage(page, test.info(), "signup-username");
   const registeredUsername = `driver_${randomBytes(8).toString("hex")}`;
   await initialUsername.fill(registeredUsername);
   const [signup] = await Promise.all([
@@ -206,6 +222,12 @@ test("real signup, email ownership, login and session revocation", async ({
   await expect(
     page.getByText("Водитель", { exact: true }).first(),
   ).toBeVisible();
+  await captureDesignPage(page, test.info(), "driver-dashboard");
+  await page.goto("/calendar");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Календарь");
+  await expect(page.getByRole("region", { name: "Календарная сетка (UTC)" })).toBeVisible();
+  await captureDesignPage(page, test.info(), "driver-calendar");
+  await page.goto("/dashboard");
   const sidebar = page.locator("#workspace-sidebar");
   const collapse = sidebar.getByRole("button", { name: "Свернуть меню" });
   await expect(collapse).toHaveAttribute("aria-expanded", "true");
@@ -588,6 +610,8 @@ async function registerCompanyOwner(
   await page.goto(link.href);
   await expect(page).toHaveURL("/signup/role");
   await page.getByRole("button", { name: /^Владелец компании / }).click();
+  await expect(page).toHaveURL("/signup/profile");
+  await captureDesignPage(page, test.info(), "signup-owner-profile");
   await page.getByLabel("Имя", { exact: true }).fill("Test");
   await page.getByLabel("Фамилия", { exact: true }).fill("Owner");
   await page.getByLabel("Дата рождения").fill("15.05.1998");
