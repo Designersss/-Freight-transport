@@ -6,12 +6,12 @@ import {
   equipmentCategoryPage,
   fleetCalendarListOutput,
   fleetCommandInput,
-  fleetUnavailabilityCreatedOutput,
   fleetDriverListOutput,
   fleetEquipmentListOutput,
   fleetInvitationJoinedOutput,
   fleetInvitationListOutput,
   fleetMyCompaniesOutput,
+  fleetUnavailabilityCreatedOutput,
   geographySearchOutput,
   profileSettingsInput,
   publicProfile,
@@ -805,23 +805,29 @@ export function createBotHandler(
       DRIVER_BUSY: m.calendarBusy,
       MY_BOOKING: m.calendarWork,
     };
-    const name = "equipment" in event
-      ? equipmentName(event.equipment)
-      : "driver" in event
-        ? `${event.driver.firstName} ${event.driver.lastName}`
-        : event.companyName;
+    const name =
+      "equipment" in event
+        ? equipmentName(event.equipment)
+        : "driver" in event
+          ? `${event.driver.firstName} ${event.driver.lastName}`
+          : event.companyName;
     const timeZone = "timeZone" in event ? event.timeZone : "UTC";
-    const format = new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "en-GB", {
-      dateStyle: "short",
-      timeStyle: "short",
-      timeZone,
-    });
+    const format = new Intl.DateTimeFormat(
+      locale === "ru" ? "ru-RU" : "en-GB",
+      {
+        dateStyle: "short",
+        timeStyle: "short",
+        timeZone,
+      },
+    );
     return [
       labels[event.kind],
       compact(name),
       `${format.format(new Date(event.startAt))} — ${format.format(new Date(event.endAt))}`,
       timeZone,
-      ...("reason" in event && event.reason ? [compact(event.reason, 200)] : []),
+      ...("reason" in event && event.reason
+        ? [compact(event.reason, 200)]
+        : []),
     ].join("\n");
   }
 
@@ -833,32 +839,54 @@ export function createBotHandler(
   ) {
     const m = messages[locale];
     const actions: Choice[] = [];
-    if (event.kind === "UNAVAILABILITY" && Date.parse(event.endAt) > Date.now()) {
+    if (
+      event.kind === "UNAVAILABILITY" &&
+      Date.parse(event.endAt) > Date.now()
+    ) {
       const current = await api.send(
         {
           action: "fleet-card",
           actor,
-          input: { action: "equipment-read", equipmentId: event.equipmentId, offset: 0 },
+          input: {
+            action: "equipment-read",
+            equipmentId: event.equipmentId,
+            offset: 0,
+          },
         },
         telegramEquipmentCardOutput.nullable(),
       );
       if (current?.equipment.companyStatus === "ACTIVE") {
         actions.push({
           label: m.calendarRelease,
-          run: () => buttons(actor, `${m.calendarReleaseConfirm}\n\n${calendarEventText(event, locale)}`, [
-            {
-              label: m.fleetConfirm,
-              run: async () => {
-                const result = await api.send(
-                  { action: "fleet-calendar", actor, input: { action: "unavailability-release", equipmentId: event.equipmentId, id: event.id } },
-                  z.strictObject({ outcome: z.literal("saved") }).nullable(),
-                );
-                await say(actor, result ? m.fleetSaved : m.calendarFailed);
-                await back();
-              },
-            },
-            { label: m.back, run: back },
-          ]).then(() => undefined),
+          run: () =>
+            buttons(
+              actor,
+              `${m.calendarReleaseConfirm}\n\n${calendarEventText(event, locale)}`,
+              [
+                {
+                  label: m.fleetConfirm,
+                  run: async () => {
+                    const result = await api.send(
+                      {
+                        action: "fleet-calendar",
+                        actor,
+                        input: {
+                          action: "unavailability-release",
+                          equipmentId: event.equipmentId,
+                          id: event.id,
+                        },
+                      },
+                      z
+                        .strictObject({ outcome: z.literal("saved") })
+                        .nullable(),
+                    );
+                    await say(actor, result ? m.fleetSaved : m.calendarFailed);
+                    await back();
+                  },
+                },
+                { label: m.back, run: back },
+              ],
+            ).then(() => undefined),
         });
       }
     }
@@ -880,27 +908,62 @@ export function createBotHandler(
     const m = messages[locale];
     const range = calendarRange(period, date);
     const page = await api.send(
-      { action: "fleet-calendar", actor, input: { action: "calendar-list", scope, startAt: range.startAt, endAt: range.endAt, offset } },
+      {
+        action: "fleet-calendar",
+        actor,
+        input: {
+          action: "calendar-list",
+          scope,
+          startAt: range.startAt,
+          endAt: range.endAt,
+          offset,
+        },
+      },
       fleetCalendarListOutput.nullable(),
     );
-    const refresh = () => calendarScreen(actor, locale, scope, back, period, date, offset);
-    const title = scope.view === "equipment" ? m.equipmentMenu : scope.view === "drivers" ? m.driversMenu : m.calendarMenu;
-    const format = new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "en-GB", { dateStyle: "medium", timeZone: "UTC" });
+    const refresh = () =>
+      calendarScreen(actor, locale, scope, back, period, date, offset);
+    const title =
+      scope.view === "equipment"
+        ? m.equipmentMenu
+        : scope.view === "drivers"
+          ? m.driversMenu
+          : m.calendarMenu;
+    const format = new Intl.DateTimeFormat(
+      locale === "ru" ? "ru-RU" : "en-GB",
+      { dateStyle: "medium", timeZone: "UTC" },
+    );
     const text = [
       `MOVARO · ${m.calendarMenu} · ${title}`,
       `${format.format(new Date(range.startAt))} — ${format.format(new Date(Date.parse(range.endAt) - 1))}`,
       m.calendarZone,
       "",
-      !page ? m.calendarFailed : page.items.length ? m.fleetChoose : m.fleetEmpty,
+      !page
+        ? m.calendarFailed
+        : page.items.length
+          ? m.fleetChoose
+          : m.fleetEmpty,
     ].join("\n");
     const choices: Choice[] = (page?.items ?? []).map((event) => ({
       label: compact(calendarEventText(event, locale), 90),
       run: async () => {
         const latest = await api.send(
-          { action: "fleet-calendar", actor, input: { action: "calendar-list", scope, startAt: range.startAt, endAt: range.endAt, offset } },
+          {
+            action: "fleet-calendar",
+            actor,
+            input: {
+              action: "calendar-list",
+              scope,
+              startAt: range.startAt,
+              endAt: range.endAt,
+              offset,
+            },
+          },
           fleetCalendarListOutput.nullable(),
         );
-        const current = latest?.items.find((item) => JSON.stringify(item) === JSON.stringify(event));
+        const current = latest?.items.find(
+          (item) => JSON.stringify(item) === JSON.stringify(event),
+        );
         if (!current) {
           await say(actor, m.calendarFailed);
           await refresh();
@@ -909,24 +972,54 @@ export function createBotHandler(
         await calendarEventDetails(actor, locale, current, refresh);
       },
     }));
-    if (page && offset > 0) choices.push({ label: m.previousRegions, run: () => calendarScreen(actor, locale, scope, back, period, date, offset - 10) });
-    if (page?.hasMore && offset < 10000) choices.push({ label: m.nextRegions, run: () => calendarScreen(actor, locale, scope, back, period, date, offset + 10) });
-    const periods = [["day", m.calendarDay], ["week", m.calendarWeek], ["month", m.calendarMonth]] as const;
+    if (page && offset > 0)
+      choices.push({
+        label: m.previousRegions,
+        run: () =>
+          calendarScreen(actor, locale, scope, back, period, date, offset - 10),
+      });
+    if (page?.hasMore && offset < 10000)
+      choices.push({
+        label: m.nextRegions,
+        run: () =>
+          calendarScreen(actor, locale, scope, back, period, date, offset + 10),
+      });
+    const periods = [
+      ["day", m.calendarDay],
+      ["week", m.calendarWeek],
+      ["month", m.calendarMonth],
+    ] as const;
     for (const [value, label] of periods) {
-      choices.push({ label: period === value ? `✓ ${label}` : label, run: () => calendarScreen(actor, locale, scope, back, value, date) });
+      choices.push({
+        label: period === value ? `✓ ${label}` : label,
+        run: () => calendarScreen(actor, locale, scope, back, value, date),
+      });
     }
     choices.push(
-      { label: m.calendarPrevious, run: () => calendarScreen(actor, locale, scope, back, period, range.previous) },
-      { label: m.calendarToday, run: () => calendarScreen(actor, locale, scope, back, period) },
-      { label: m.calendarNext, run: () => calendarScreen(actor, locale, scope, back, period, range.next) },
+      {
+        label: m.calendarPrevious,
+        run: () =>
+          calendarScreen(actor, locale, scope, back, period, range.previous),
+      },
+      {
+        label: m.calendarToday,
+        run: () => calendarScreen(actor, locale, scope, back, period),
+      },
+      {
+        label: m.calendarNext,
+        run: () =>
+          calendarScreen(actor, locale, scope, back, period, range.next),
+      },
       { label: m.back, run: back },
     );
     const url = new URL("/calendar", config.AUTH_WEB_ORIGIN);
     url.searchParams.set("date", date.toISOString().slice(0, 10));
     url.searchParams.set("period", period);
     url.searchParams.set("view", scope.view);
-    if ("equipmentId" in scope && scope.equipmentId) url.searchParams.set("resource", scope.equipmentId);
-    if ("driverUserId" in scope && scope.driverUserId) url.searchParams.set("resource", scope.driverUserId);
+    if ("equipmentId" in scope && scope.equipmentId)
+      url.searchParams.set("resource", scope.equipmentId);
+    if ("driverUserId" in scope && scope.driverUserId)
+      url.searchParams.set("resource", scope.driverUserId);
     await buttons(actor, text, choices, [[{ text: m.website, url: url.href }]]);
   }
 
@@ -935,8 +1028,14 @@ export function createBotHandler(
     const back = () => cabinet(actor, locale);
     const menu = () => calendarMenu(actor, locale);
     await buttons(actor, `MOVARO · ${m.calendarMenu}`, [
-      { label: m.equipmentMenu, run: () => calendarScreen(actor, locale, { view: "equipment" }, menu) },
-      { label: m.driversMenu, run: () => calendarScreen(actor, locale, { view: "drivers" }, menu) },
+      {
+        label: m.equipmentMenu,
+        run: () => calendarScreen(actor, locale, { view: "equipment" }, menu),
+      },
+      {
+        label: m.driversMenu,
+        run: () => calendarScreen(actor, locale, { view: "drivers" }, menu),
+      },
       { label: m.back, run: back },
     ]);
   }
@@ -949,35 +1048,46 @@ export function createBotHandler(
     back: () => Promise<void>,
   ) {
     const m = messages[locale];
-    await askText(actor, m.calendarInput, back, async (value) => {
-      const input = parseDowntimeMessage(equipmentId, value);
-      if (!input) {
-        await say(actor, m.invalid);
-        await createCalendarDowntime(actor, locale, equipmentId, name, back);
-        return;
-      }
-      await buttons(actor, [
-        m.calendarCreateConfirm,
-        compact(name),
-        input.startAt,
-        input.endAt,
-        input.timeZone,
-        ...(input.reason ? [compact(input.reason, 200)] : []),
-      ].join("\n"), [
-        {
-          label: m.fleetConfirm,
-          run: async () => {
-            const result = await api.send(
-              { action: "fleet-calendar", actor, input },
-              fleetUnavailabilityCreatedOutput.nullable(),
-            );
-            await say(actor, result ? m.fleetSaved : m.calendarFailed);
-            await back();
-          },
-        },
-        { label: m.back, run: back },
-      ]);
-    }, locale, m.calendarCreate);
+    await askText(
+      actor,
+      m.calendarInput,
+      back,
+      async (value) => {
+        const input = parseDowntimeMessage(equipmentId, value);
+        if (!input) {
+          await say(actor, m.invalid);
+          await createCalendarDowntime(actor, locale, equipmentId, name, back);
+          return;
+        }
+        await buttons(
+          actor,
+          [
+            m.calendarCreateConfirm,
+            compact(name),
+            input.startAt,
+            input.endAt,
+            input.timeZone,
+            ...(input.reason ? [compact(input.reason, 200)] : []),
+          ].join("\n"),
+          [
+            {
+              label: m.fleetConfirm,
+              run: async () => {
+                const result = await api.send(
+                  { action: "fleet-calendar", actor, input },
+                  fleetUnavailabilityCreatedOutput.nullable(),
+                );
+                await say(actor, result ? m.fleetSaved : m.calendarFailed);
+                await back();
+              },
+            },
+            { label: m.back, run: back },
+          ],
+        );
+      },
+      locale,
+      m.calendarCreate,
+    );
   }
 
   async function confirmFleetMutation(
@@ -1453,13 +1563,26 @@ export function createBotHandler(
         hasMore = item.drivers.hasMore;
         actions.push({
           label: m.calendarMenu,
-          run: () => calendarScreen(actor, locale, { view: "equipment", equipmentId: item.id }, refresh),
+          run: () =>
+            calendarScreen(
+              actor,
+              locale,
+              { view: "equipment", equipmentId: item.id },
+              refresh,
+            ),
         });
         if (item.companyStatus === "BLOCKED") lines.push(m.companyUnavailable);
         if (item.companyStatus === "ACTIVE" && item.status !== "ARCHIVED") {
           actions.push({
             label: m.calendarCreate,
-            run: () => createCalendarDowntime(actor, locale, item.id, equipmentName(item), refresh),
+            run: () =>
+              createCalendarDowntime(
+                actor,
+                locale,
+                item.id,
+                equipmentName(item),
+                refresh,
+              ),
           });
           actions.push({
             label: m.fleetEditEquipment,
@@ -1589,7 +1712,13 @@ export function createBotHandler(
         if (input.action === "driver-read" && !card.endedAt) {
           actions.push({
             label: m.calendarMenu,
-            run: () => calendarScreen(actor, locale, { view: "drivers", driverUserId: card.driverUserId }, refresh),
+            run: () =>
+              calendarScreen(
+                actor,
+                locale,
+                { view: "drivers", driverUserId: card.driverUserId },
+                refresh,
+              ),
           });
         }
         if (card.company.status === "BLOCKED") lines.push(m.companyUnavailable);
@@ -2110,7 +2239,13 @@ export function createBotHandler(
         ...(account.role === "COMPANY_OWNER"
           ? [{ label: m.calendarMenu, run: () => calendarMenu(actor, locale) }]
           : account.role === "DRIVER"
-            ? [{ label: m.calendarMenu, run: () => calendarScreen(actor, locale, { view: "mine" }, back.run) }]
+            ? [
+                {
+                  label: m.calendarMenu,
+                  run: () =>
+                    calendarScreen(actor, locale, { view: "mine" }, back.run),
+                },
+              ]
             : []),
         ...(account.role === "COMPANY_OWNER"
           ? [
