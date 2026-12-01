@@ -27,7 +27,12 @@ export async function readOwnedDriverAvailability(
   input: CalendarIntervalInput,
 ) {
   const period = parseCalendarInterval(input);
-  if (!period || !driverUserId || driverUserId.length > 128) {
+  if (
+    !period ||
+    !driverUserId ||
+    driverUserId.length > 128 ||
+    driverUserId.includes("\0")
+  ) {
     return { outcome: "invalid" as const };
   }
   return database.$transaction(
@@ -103,7 +108,12 @@ function parsePlaces(places: readonly CalendarPlaceInput[]) {
       if (!period || own.some((other) => intervalsOverlap(other, period))) {
         return null;
       }
-      own.push({ ...period, categoryId: place.categoryId, placeIndex, shiftIndex });
+      own.push({
+        ...period,
+        categoryId: place.categoryId,
+        placeIndex,
+        shiftIndex,
+      });
     }
     shifts.push(...own);
   }
@@ -212,7 +222,10 @@ export async function findOwnedCalendarPairs(
       ) {
         return { outcome: "limit" as const };
       }
-      const equipmentPeriods = collectPeriods(equipmentBusy, (r) => r.equipmentId);
+      const equipmentPeriods = collectPeriods(
+        equipmentBusy,
+        (r) => r.equipmentId,
+      );
       const driverPeriods = collectPeriods(driverBusy, (r) => r.driverUserId);
       const choices: PairShift[] = shifts.map((shift) => {
         const candidates: CalendarPair[] = [];
