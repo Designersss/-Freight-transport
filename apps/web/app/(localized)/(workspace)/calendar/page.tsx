@@ -90,7 +90,8 @@ function EventRow({
           </time>
         </p>
         <p className="text-muted-foreground text-xs">{timeZone}</p>
-        {canManage && event.kind === "UNAVAILABILITY" &&
+        {canManage &&
+          event.kind === "UNAVAILABILITY" &&
           Date.parse(event.endAt) > Date.now() && (
             <ReleaseUnavailability
               locale={locale}
@@ -142,8 +143,12 @@ export default async function Page({
     : "mine";
   const range = readCalendarRange(query.date, query.period);
   const offset = readFleetPageOffset(query.offset);
-  const resource = isOwner && typeof query.resource === "string" ? query.resource : "";
-  const scope: Extract<FleetCalendarCommand, { action: "calendar-list" }>["scope"] =
+  const resource =
+    isOwner && typeof query.resource === "string" ? query.resource : "";
+  const scope: Extract<
+    FleetCalendarCommand,
+    { action: "calendar-list" }
+  >["scope"] =
     view === "equipment"
       ? { view, ...(resource ? { equipmentId: resource } : {}) }
       : view === "drivers"
@@ -161,13 +166,16 @@ export default async function Page({
     view === "equipment" && resource ? readWorkspaceEquipment(resource) : null,
     view === "drivers" && resource ? readWorkspaceDriver(resource) : null,
   ]);
-  const machine = equipment?.kind === "allowed" ? equipment.data.equipment : null;
+  const machine =
+    equipment?.kind === "allowed" ? equipment.data.equipment : null;
   const member = driver?.kind === "allowed" ? driver.driver.driver : null;
   const resourceName = machine
     ? `${machine.brand} ${machine.model} · ${machine.registrationNumber}`
     : member
       ? `${member.firstName} ${member.lastName}`
-      : resource ? t.calendarResourceMissing : "";
+      : resource
+        ? t.calendarResourceMissing
+        : "";
   const canManage =
     access.kind === "allowed" &&
     company?.kind === "allowed" &&
@@ -179,7 +187,8 @@ export default async function Page({
     nextView = view,
     page = 0,
     nextResource = nextView === view ? resource : "",
-  ) => `/calendar?date=${date}&period=${period}&view=${nextView}&offset=${page}${nextResource ? `&resource=${encodeURIComponent(nextResource)}` : ""}`;
+  ) =>
+    `/calendar?date=${date}&period=${period}&view=${nextView}&offset=${page}${nextResource ? `&resource=${encodeURIComponent(nextResource)}` : ""}`;
   const formatter = new Intl.DateTimeFormat(
     locale === "ru" ? "ru-RU" : "en-GB",
     { dateStyle: "medium", timeZone: "UTC" },
@@ -224,7 +233,10 @@ export default async function Page({
               />
               {resource && (
                 <Button asChild variant="outline">
-                  <Link href={href(range.date, range.period, view, 0, "")} prefetch={false}>
+                  <Link
+                    href={href(range.date, range.period, view, 0, "")}
+                    prefetch={false}
+                  >
                     {t.calendarClearFilter}
                   </Link>
                 </Button>
