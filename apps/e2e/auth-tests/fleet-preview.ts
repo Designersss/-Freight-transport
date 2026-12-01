@@ -8,10 +8,9 @@ async function fleet(page: Page, data: Record<string, unknown>) {
     headers: { origin: "http://127.0.0.1:3110" },
     data,
   });
-  expect(
-    response.status(),
-    `Fleet ${String(data.action)} HTTP status`,
-  ).toBe(200);
+  expect(response.status(), `Fleet ${String(data.action)} HTTP status`).toBe(
+    200,
+  );
   const body: unknown = await response.json();
   return body;
 }
@@ -51,9 +50,12 @@ async function verifyAcceptedInvitation(owner: Page) {
         .getByText("Слишком много попыток. Попробуйте позже.", { exact: true })
         .count(),
     };
-    throw new Error(`Accepted invitation UI missing: ${JSON.stringify(state)}`, {
-      cause: error,
-    });
+    throw new Error(
+      `Accepted invitation UI missing: ${JSON.stringify(state)}`,
+      {
+        cause: error,
+      },
+    );
   }
 }
 
