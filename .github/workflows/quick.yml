@@ -31,8 +31,21 @@ jobs:
         run: npm install --global pnpm@10.34.8
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Verify OpenAPI and generated client
-        run: pnpm api:check
+      - name: Generate OpenAPI and client with pinned tools
+        run: pnpm api:generate
+      - name: Verify generated contract is committed
+        id: api_contract
+        run: node scripts/check-api-contract.mjs
+      - name: Retain generated contract for review on mismatch
+        if: ${{ failure() && steps.api_contract.outcome == 'failure' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: movaro-generated-api
+          path: |
+            packages/client-api/openapi.json
+            packages/client-api/src/generated/
+          if-no-files-found: error
+          retention-days: 7
       - name: Lint
         run: pnpm lint
       - name: Typecheck
