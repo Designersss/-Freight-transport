@@ -11,7 +11,7 @@ const sections = {
   COMPANY_OWNER: [
     ["exchange", "inbox"],
     ["requests", "requests"],
-    ["calendar", "calendar"],
+    ["calendar", "calendar", "/calendar"],
     ["company", "company", "/company"],
     ["equipment", "equipment", "/equipment"],
     ["drivers", "users", "/drivers"],
@@ -25,7 +25,7 @@ const sections = {
   DRIVER: [
     ["availableRequests", "inbox"],
     ["jobs", "requests"],
-    ["calendar", "calendar"],
+    ["calendar", "calendar", "/calendar"],
     ["companies", "company", "/companies"],
     ["earnings", "wallet"],
   ],
