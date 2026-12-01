@@ -48,7 +48,9 @@ export async function captureWorkspace(
       : isCalendar
         ? calendarPath
         : paths.includes(url.pathname)) ||
-    (url.search && !(isFleet && fleetQuery) && !(isCalendar && calendarQuery)) ||
+    (url.search &&
+      !(isFleet && fleetQuery) &&
+      !(isCalendar && calendarQuery)) ||
     url.hash
   )
     throw new Error("Preview requires an isolated authenticated workspace");
