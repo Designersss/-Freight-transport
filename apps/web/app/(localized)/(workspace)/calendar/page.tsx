@@ -56,12 +56,13 @@ function EventRow({
   event,
   locale,
   canManage,
+  timeZone,
 }: {
   event: CalendarEvent;
   locale: Locale;
   canManage: boolean;
+  timeZone: string;
 }) {
-  const timeZone = "timeZone" in event ? event.timeZone : "UTC";
   const formatter = new Intl.DateTimeFormat(
     locale === "ru" ? "ru-RU" : "en-GB",
     { dateStyle: "medium", timeStyle: "short", timeZone },
@@ -141,7 +142,8 @@ export default async function Page({
       ? "drivers"
       : "equipment"
     : "mine";
-  const range = readCalendarRange(query.date, query.period);
+  const timeZone = session.profile.timeZone;
+  const range = readCalendarRange(query.date, query.period, timeZone);
   const offset = readFleetPageOffset(query.offset);
   const resource =
     isOwner && typeof query.resource === "string" ? query.resource : "";
@@ -191,7 +193,7 @@ export default async function Page({
     `/calendar?date=${date}&period=${period}&view=${nextView}&offset=${page}${nextResource ? `&resource=${encodeURIComponent(nextResource)}` : ""}`;
   const formatter = new Intl.DateTimeFormat(
     locale === "ru" ? "ru-RU" : "en-GB",
-    { dateStyle: "medium", timeZone: "UTC" },
+    { dateStyle: "medium", timeZone },
   );
   return (
     <PageLayout title={t.calendar}>
@@ -243,11 +245,12 @@ export default async function Page({
               )}
               {canManage && machine && machine.status !== "ARCHIVED" && (
                 <CreateUnavailability
-                  key={`${machine.id}:${range.date}`}
+                  key={`${machine.id}:${range.date}:${timeZone}`}
                   locale={locale}
                   equipmentId={machine.id}
                   resourceName={resourceName}
                   date={range.date}
+                  timeZone={timeZone}
                 />
               )}
             </div>
@@ -302,7 +305,7 @@ export default async function Page({
               )}
             </h2>
             <p className="text-muted-foreground text-xs">
-              {t.calendarPeriodZone}
+              {t.calendarPeriodZone} {timeZone}
             </p>
           </div>
         </div>
@@ -326,6 +329,7 @@ export default async function Page({
                 period={range.period}
                 locale={locale}
                 label={t.calendarGrid}
+                timeZone={timeZone}
                 events={access.data.items.map((event) => ({
                   id: eventKey(event),
                   title: `${eventLabel(event, locale)} · ${eventName(event)}`,
@@ -351,6 +355,7 @@ export default async function Page({
                     locale={locale}
                     event={event}
                     canManage={canManage}
+                    timeZone={timeZone}
                   />
                 ))}
               </ul>

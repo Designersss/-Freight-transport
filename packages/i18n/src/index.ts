@@ -222,7 +222,8 @@ const ru = {
     timeZone: "Часовой пояс",
     timeZoneSearch: "Поиск часового пояса",
     timeZoneEmpty: "Часовые пояса не найдены.",
-    timeZoneHint: "Используется для отображения календаря и планирования работ.",
+    timeZoneHint:
+      "Используется для отображения календаря и планирования работ.",
     invalidTimeZone: "Выберите корректный часовой пояс.",
     personalSave: "Сохранить данные",
     personalSaved: "Персональные данные сохранены.",
@@ -424,9 +425,8 @@ const ru = {
     calendarToday: "Сегодня",
     calendarPrevious: "Предыдущий период",
     calendarNext: "Следующий период",
-    calendarPeriodZone:
-      "Сетка календаря — UTC. В списке время событий указано в их часовом поясе.",
-    calendarGrid: "Календарная сетка (UTC)",
+    calendarPeriodZone: "Часовой пояс аккаунта:",
+    calendarGrid: "Календарная сетка",
     calendarGridTooMany:
       "Слишком много событий для полной сетки. Выберите более короткий период или используйте список.",
     calendarEmpty: "На этот период нет событий.",
@@ -987,9 +987,8 @@ const en: typeof ru = {
     calendarToday: "Today",
     calendarPrevious: "Previous period",
     calendarNext: "Next period",
-    calendarPeriodZone:
-      "Calendar grid: UTC. Event times in the list use the indicated time zone.",
-    calendarGrid: "Calendar grid (UTC)",
+    calendarPeriodZone: "Account time zone:",
+    calendarGrid: "Calendar grid",
     calendarGridTooMany:
       "Too many events for a complete grid. Choose a shorter period or use the list.",
     calendarEmpty: "No events in this period.",

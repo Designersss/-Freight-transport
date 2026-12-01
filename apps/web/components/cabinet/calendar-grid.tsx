@@ -39,12 +39,14 @@ export function CalendarGrid({
   locale,
   events,
   label,
+  timeZone,
 }: {
   date: string;
   period: CalendarPeriod;
   locale: Locale;
   events: CalendarGridEvent[];
   label: string;
+  timeZone: string;
 }) {
   return (
     <section
@@ -52,12 +54,12 @@ export function CalendarGrid({
       className="movaro-calendar-grid hidden min-w-0 lg:block"
     >
       <FullCalendar
-        key={`${period}:${date}:${locale}`}
+        key={`${period}:${date}:${locale}:${timeZone}`}
         plugins={plugins}
         initialDate={date}
         initialView={views[period]}
         locale={locale === "ru" ? ruLocale : enGbLocale}
-        timeZone="UTC"
+        timeZone={timeZone}
         firstDay={1}
         headerToolbar={false}
         editable={false}

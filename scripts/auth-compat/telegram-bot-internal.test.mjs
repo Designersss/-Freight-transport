@@ -875,7 +875,10 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       timeZone: "Europe/Moscow",
     });
     const zoneChange = { ...change, input: { timeZone: "Asia/Yekaterinburg" } };
-    assert.equal((await send(zoneChange)).result.timeZone, "Asia/Yekaterinburg");
+    assert.equal(
+      (await send(zoneChange)).result.timeZone,
+      "Asia/Yekaterinburg",
+    );
     assert.deepEqual(
       await send({ ...change, input: { timeZone: "Invalid/Zone" } }, 400),
       { code: "INVALID_REQUEST" },

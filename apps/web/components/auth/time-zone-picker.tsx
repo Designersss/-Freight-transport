@@ -98,9 +98,7 @@ export function TimeZonePicker({
               maxLength={100}
             />
             <div className="max-h-56 overflow-y-auto">
-              {filtered.length === 0 && (
-                <p role="status">{t.timeZoneEmpty}</p>
-              )}
+              {filtered.length === 0 && <p role="status">{t.timeZoneEmpty}</p>}
               {filtered.map((item) => (
                 <Button
                   key={item.id}

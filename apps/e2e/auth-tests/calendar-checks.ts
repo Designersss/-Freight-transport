@@ -33,7 +33,7 @@ export async function checkCalendar(page: Page) {
   const base = "/calendar?date=2030-01-15&period=month&view=equipment";
   await page.goto(base);
   await expect(page.getByRole("banner")).toHaveCount(1);
-  const grid = main.getByRole("region", { name: "Календарная сетка (UTC)" });
+  const grid = main.getByRole("region", { name: "Календарная сетка" });
   await expect(grid).toBeVisible();
   await expect(main.getByText("На этот период нет событий.")).toBeVisible();
 
@@ -54,6 +54,7 @@ export async function checkCalendar(page: Page) {
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
   await expect(main.getByText("Плановое ТО", { exact: true })).toBeVisible();
   await expect(main.getByText("Europe/Moscow", { exact: true })).toBeVisible();
+  await expect(main.getByText("Часовой пояс аккаунта: Europe/Moscow")).toBeVisible();
 
   for (const [label, period] of [
     ["Неделя", "week"],
@@ -101,7 +102,8 @@ export async function checkCalendar(page: Page) {
   const form = page.getByRole("dialog", {
     name: "Запланировать недоступность",
   });
-  await form.getByLabel("Часовой пояс объекта").fill("Europe/Moscow");
+  await expect(form.getByLabel("Часовой пояс объекта")).toHaveCount(0);
+  await expect(form.getByText("Часовой пояс аккаунта: Europe/Moscow")).toBeVisible();
   await form.getByLabel("Причина (необязательно)").fill("Дополнительное ТО");
   try {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -167,12 +169,12 @@ export async function checkCalendar(page: Page) {
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Calendar");
   await expect(
     main
-      .getByRole("region", { name: "Calendar grid (UTC)" })
+      .getByRole("region", { name: "Calendar grid" })
       .getByText(/Unavailable · JCB 3CX/),
   ).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(
-    main.getByRole("region", { name: "Calendar grid (UTC)" }),
+    main.getByRole("region", { name: "Calendar grid" }),
   ).toBeHidden();
   await expect(
     main.getByText("Scheduled maintenance", { exact: true }),

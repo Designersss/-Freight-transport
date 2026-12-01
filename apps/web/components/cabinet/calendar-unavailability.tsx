@@ -89,7 +89,6 @@ function useCalendarMutation(locale: Locale) {
 type Values = {
   start: string;
   end: string;
-  timeZone: string;
   reason: string;
 };
 
@@ -98,11 +97,13 @@ export function CreateUnavailability({
   equipmentId,
   resourceName,
   date,
+  timeZone,
 }: {
   locale: Locale;
   equipmentId: string;
   resourceName: string;
   date: string;
+  timeZone: string;
 }) {
   const t = messages[locale].workspace;
   const auth = messages[locale].auth;
@@ -120,7 +121,6 @@ export function CreateUnavailability({
     defaultValues: {
       start: `${date}T08:00`,
       end: `${date}T16:00`,
-      timeZone: "",
       reason: "",
     },
   });
@@ -128,7 +128,6 @@ export function CreateUnavailability({
     if (mutation.busy.current) return;
     clearErrors();
     mutation.setError("");
-    const timeZone = values.timeZone.trim();
     const startAt = calendarLocalInstant(values.start, timeZone);
     const endAt = calendarLocalInstant(values.end, timeZone);
     if (!startAt || !endAt) {
@@ -228,29 +227,9 @@ export function CreateUnavailability({
                 {errors.end?.message}
               </FieldError>
             </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-zone`}>
-                {t.calendarTimeZone}
-              </FieldLabel>
-              <Input
-                id={`${id}-zone`}
-                placeholder="Europe/Moscow"
-                maxLength={100}
-                required
-                {...register("timeZone", {
-                  required: t.calendarInvalidLocalTime,
-                })}
-                aria-invalid={Boolean(errors.timeZone)}
-                aria-describedby={`${id}-zone-hint`}
-              />
-              <p
-                id={`${id}-zone-hint`}
-                className="text-muted-foreground text-xs"
-              >
-                {t.calendarTimeZoneHint}
-              </p>
-              <FieldError>{errors.timeZone?.message}</FieldError>
-            </Field>
+            <p className="text-muted-foreground text-xs">
+              {t.calendarPeriodZone} {timeZone}
+            </p>
             <Field>
               <FieldLabel htmlFor={`${id}-reason`}>
                 {t.calendarReason}
