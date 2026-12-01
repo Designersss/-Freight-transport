@@ -420,7 +420,7 @@ const ru = {
     calendarPrevious: "Предыдущий период",
     calendarNext: "Следующий период",
     calendarPeriodZone:
-      "Границы периода: UTC. Время событий — в указанном часовом поясе.",
+      "Сетка календаря — UTC. В списке время событий указано в их часовом поясе.",
     calendarGrid: "Календарная сетка (UTC)",
     calendarGridTooMany:
       "Слишком много событий для полной сетки. Выберите более короткий период или используйте список.",
@@ -954,7 +954,7 @@ const en: typeof ru = {
     calendarPrevious: "Previous period",
     calendarNext: "Next period",
     calendarPeriodZone:
-      "Date range: UTC. Event times use the indicated time zone.",
+      "Calendar grid: UTC. Event times in the list use the indicated time zone.",
     calendarGrid: "Calendar grid (UTC)",
     calendarGridTooMany:
       "Too many events for a complete grid. Choose a shorter period or use the list.",
