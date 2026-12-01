@@ -1195,10 +1195,11 @@ body {
 }
 
 /* Graphite preview: color and card surfaces only; all geometry stays intact. */
-:root:not([data-theme="light"]) .movaro-workspace-nav-item:is(
-  [aria-current="page"],
-  [aria-current="location"]
-) {
+:root:not([data-theme="light"])
+  .movaro-workspace-nav-item:is(
+    [aria-current="page"],
+    [aria-current="location"]
+  ) {
   background: var(--workspace-selected);
   color: var(--workspace-selected-foreground);
 }
