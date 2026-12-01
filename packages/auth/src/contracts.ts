@@ -389,9 +389,14 @@ export const ownedCompany = z.strictObject({
 
 export {
   type FleetActor,
+  type FleetCalendarCommand,
   type FleetCommand,
   type FleetDirectory,
   type FleetFailure,
+  fleetAvailabilityOutput,
+  fleetCalendarCommandInput,
+  fleetCalendarCommandOutput,
+  fleetCalendarListOutput,
   fleetCommandAllowed,
   fleetCommandInput,
   fleetCommandOutput,
@@ -405,4 +410,5 @@ export {
   fleetInvitationJoinedOutput,
   fleetInvitationListOutput,
   fleetMyCompaniesOutput,
+  fleetUnavailabilityCreatedOutput,
 } from "./fleet-contracts.js";
