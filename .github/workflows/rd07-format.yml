@@ -1,4 +1,4 @@
-name: RD-07 formatter
+name: RD-07 targeted bot checks
 
 on:
   pull_request:
@@ -28,25 +28,7 @@ jobs:
           node-version-file: .nvmrc
       - run: npm install --global pnpm@10.34.8
       - run: pnpm install --frozen-lockfile
-      - name: Apply pinned Biome
-        run: |
-          pnpm exec biome check --write \
-            apps/bot/src/calendar.ts \
-            apps/bot/src/calendar.test.ts \
-            apps/bot/src/handler.ts \
-            apps/bot/src/handler.test.ts \
-            apps/bot/src/messages.ts \
-            'apps/web/app/(localized)/(workspace)/calendar/page.tsx' \
-            apps/web/components/cabinet/calendar-resource-filter.tsx \
-            apps/web/components/cabinet/calendar-unavailability.tsx \
-            apps/e2e/auth-tests/calendar-preview.ts
-      - name: Record exact formatter output
-        run: |
-          git diff --full-index
-          git diff --full-index > rd07-format.patch
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: movaro-rd07-format
-          path: rd07-format.patch
-          if-no-files-found: error
-          retention-days: 7
+      - name: Build bot with pinned workspace dependencies
+        run: pnpm exec turbo run build --filter=@freight/bot
+      - name: Test bot handlers and calendar
+        run: pnpm --filter @freight/bot test
