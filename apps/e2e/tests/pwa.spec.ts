@@ -63,22 +63,26 @@ test("web exposes install metadata and valid icons in both locales", async ({
     {
       path: "/pwa/icon-192.png",
       size: 192,
-      sha256: "eb6f1b36cd3bdea27b7c70c285c65d51980a90a3f6ac66d74735df1114d0caab",
+      sha256:
+        "eb6f1b36cd3bdea27b7c70c285c65d51980a90a3f6ac66d74735df1114d0caab",
     },
     {
       path: "/pwa/icon-512.png",
       size: 512,
-      sha256: "332f5918098bf0b17c3b51235523cc70f6d68d12af9eb80226d4a324f88efef9",
+      sha256:
+        "332f5918098bf0b17c3b51235523cc70f6d68d12af9eb80226d4a324f88efef9",
     },
     {
       path: "/pwa/icon-maskable-512.png",
       size: 512,
-      sha256: "5edf7a83afd16094dfa81fb8737107cf5546d294f883a19a468d5938c54dca0f",
+      sha256:
+        "5edf7a83afd16094dfa81fb8737107cf5546d294f883a19a468d5938c54dca0f",
     },
     {
       path: "/pwa/apple-touch-icon.png",
       size: 180,
-      sha256: "bddf1cb0f90166cb959ccda7a54c034f90fccbc996f25e06cf724c11d14dbee1",
+      sha256:
+        "bddf1cb0f90166cb959ccda7a54c034f90fccbc996f25e06cf724c11d14dbee1",
     },
   ]) {
     const asset = await page.request.get(icon.path, { maxRedirects: 0 });

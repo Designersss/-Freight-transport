@@ -10,9 +10,9 @@ test("anonymous admin only sees localized sign-in without protected navigation",
   await expect(
     page.getByRole("link", { name: "Orvano", exact: true }),
   ).toBeVisible();
-  await expect(page.locator('link[rel="icon"][href="/favicon.svg"]')).toHaveCount(
-    1,
-  );
+  await expect(
+    page.locator('link[rel="icon"][href="/favicon.svg"]'),
+  ).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Вход в администрирование",
   );
