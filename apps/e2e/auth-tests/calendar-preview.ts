@@ -104,6 +104,18 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
   await form.getByLabel("Часовой пояс объекта").fill("Europe/Moscow");
   await form.getByLabel("Причина (необязательно)").fill("Дополнительное ТО");
   await captureWorkspace(page, info, "rd07-calendar-create");
+  try {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(form).toBeVisible();
+    await expect(form.getByLabel("Начало", { exact: true })).toBeVisible();
+    await expect.poll(() => form.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await captureWorkspace(page, info, "rd07-calendar-create-mobile");
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect.poll(() => form.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
   await form
     .getByRole("button", { name: "Запланировать недоступность" })
     .click();
@@ -146,5 +158,11 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
       .getByText(/Unavailable · JCB 3CX/),
   ).toBeVisible();
   await captureWorkspace(page, info, "rd07-calendar-light-en");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(main.getByRole("region", { name: "Calendar grid (UTC)" })).toBeHidden();
+  await expect(main.getByText("Scheduled maintenance", { exact: true })).toHaveCount(0);
+  await expect(main.getByText("Плановое ТО", { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await captureWorkspace(page, info, "rd07-calendar-mobile-light-en");
   await page.setViewportSize(viewport);
 }
