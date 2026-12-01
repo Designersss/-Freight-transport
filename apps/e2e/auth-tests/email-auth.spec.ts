@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { type APIRequestContext, expect, test } from "@playwright/test";
+import { captureFleetPreviews } from "./fleet-preview";
 import { ingressHeaders } from "./ingress-headers";
 import { checkWorkspaceMobile } from "./workspace-mobile";
 import { captureWorkspace } from "./workspace-preview";
@@ -562,6 +563,7 @@ test.describe("Independent company owner", () => {
   test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.11") });
 
   test("owner creates a company and updates its own settings", async ({
+    browser,
     page,
     playwright,
   }) => {
@@ -759,6 +761,53 @@ test.describe("Independent company owner", () => {
     } finally {
       await page.setViewportSize(viewport);
     }
+    const previewDriver = await browser.newContext({
+      baseURL: "http://127.0.0.1:3110",
+      extraHTTPHeaders: ingressHeaders("198.51.100.12"),
+      viewport: { width: 1280, height: 800 },
+    });
+    try {
+      const driver = await previewDriver.newPage();
+      const driverEmail = `${randomBytes(12).toString("hex")}@example.test`;
+      await driver.goto("/signup");
+      await driver.getByLabel("Электронная почта").fill(driverEmail);
+      await driver
+        .getByLabel("Пароль", { exact: true })
+        .fill(randomBytes(24).toString("hex"));
+      const driverNext = driver.getByRole("button", {
+        name: "Продолжить",
+        exact: true,
+      });
+      await driverNext.click();
+      await expect(driver).toHaveURL("/signup/wait");
+      const driverMail = await playwright.request.newContext({
+        extraHTTPHeaders: {},
+      });
+      const driverLink = await (async () => {
+        try {
+          return await verificationLink(driverMail, driverEmail);
+        } finally {
+          await driverMail.dispose();
+        }
+      })();
+      await driver.goto(driverLink.href);
+      await expect(driver).toHaveURL("/signup/role");
+      await driver.getByRole("button", { name: /^Водитель / }).click();
+      await driver.getByLabel("Имя", { exact: true }).fill("Иван");
+      await driver.getByLabel("Фамилия", { exact: true }).fill("Петров");
+      await driver.getByLabel("Дата рождения").fill("15.05.1998");
+      await driverNext.click();
+      await expect(driver).toHaveURL("/signup/username");
+      await driver
+        .getByLabel("Username", { exact: true })
+        .fill(`preview_${randomBytes(8).toString("hex")}`);
+      await driver.getByRole("button", { name: "Создать аккаунт" }).click();
+      await expect(driver).toHaveURL("/dashboard");
+      await captureFleetPreviews(page, driver, test.info());
+    } finally {
+      await previewDriver.close();
+    }
+
     await page.goto("/company");
     await page.getByRole("button", { name: "EN", exact: true }).click();
     await expect(page).toHaveURL("/company");
