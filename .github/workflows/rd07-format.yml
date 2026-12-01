@@ -1,0 +1,56 @@
+name: RD-07 formatter
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - .github/workflows/rd07-format.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rd07-format-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/rd-07-calendar-reservations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@10.34.8
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Format only current calendar slice
+        run: |
+          pnpm exec biome format --write \
+            'apps/web/app/(localized)/(workspace)/calendar/page.tsx' \
+            apps/web/components/cabinet/calendar-unavailability.tsx \
+            apps/web/components/cabinet/calendar-resource-filter.tsx \
+            apps/web/components/cabinet/calendar-grid.tsx \
+            apps/web/components/cabinet/driver-details.tsx \
+            apps/web/components/cabinet/driver-fleet-actions.tsx \
+            apps/web/components/cabinet/equipment-details.tsx \
+            apps/web/lib/calendar-local-time.ts \
+            packages/i18n/src/index.ts \
+            apps/e2e/auth-tests/calendar-preview.ts \
+            apps/e2e/auth-tests/workspace-preview.ts
+      - name: Record exact formatter output
+        run: |
+          git diff --full-index
+          git diff --full-index > rd07-format.patch
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: movaro-rd07-format
+          path: rd07-format.patch
+          if-no-files-found: error
+          retention-days: 7
