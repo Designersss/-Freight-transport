@@ -21,6 +21,7 @@ const failure = z.object({
     "not-found",
     "archived",
     "membership-exists",
+    "conflict",
   ]),
 });
 
@@ -91,6 +92,7 @@ export async function handleFleet(
           return fail(404, "NOT_FOUND");
         case "archived":
         case "membership-exists":
+        case "conflict":
           return fail(409, "FLEET_CONFLICT");
       }
     }
