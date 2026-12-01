@@ -637,3 +637,50 @@ Fleet contracts, Design System, Telegram Bot API inline keyboards.
 Далее RD-07.8: ревью всех интеграционных сценариев и прав,
 конкурентные тесты, полнота матрицы UI. RD-07.9: полный CI,
 реальные скриншоты и визуальное ревью перед ручной приёмкой.
+
+## RD-07.8 — интеграционные проверки календаря
+
+Quick Checks 46648818143 на 357cceb PASS. Расширены PostgreSQL
+integration tests: параллельное создание и снятие недоступности
+через реальные сервисы, 51 событие и пагинация, отсутствие
+освобождённых и смежных интервалов в диапазоне, изоляция чужой
+техники, блокировка компании, завершение участия в компании и
+деактивация профиля. Использованы изолированные синтетические
+ресурсы и два независимых клиента БД. Runtime, схема, зависимости
+и миграции не менялись.
+
+Расширен существующий fleet-http compatibility test: реальные
+Web-сессии и привязка синтетических Telegram-аккаунтов штатным
+single-use grant flow; создание недоступности Web -> чтение и
+снятие Telegram, создание Telegram -> чтение и снятие Web.
+Обезличенные чужие интервалы и личный календарь совпадают между
+каналами. Попытки запрещённого доступа отвергаются. Telegram
+transport handler использует настоящую БД и directory, не mock,
+но это не тест реального клиента Telegram.
+
+Целевой CI 46651272772 PASS: 13/13 PostgreSQL calendar tests.
+Промежуточный 46651712656: календарь PASS, cross-channel fixture
+отклонён БД с account_telegram_link_guard (23514) при попытке
+прямой вставки привязки. Исправлен тест на штатный binding flow,
+защита БД не отключалась. Повторный 46652175998 на 9ea8eb0 PASS:
+13/13 PostgreSQL tests, fleet-http 1/1 test (все assertions),
+миграции и API build. Точный результат Biome перенесён с
+проверкой Git blob SHA: calendar test 9f6e7f9cfc49d72bcf3076b8456722052377f5e8,
+fleet HTTP test 039d4f28be2b8e681dff640aeb1eeb8597eedf6a.
+Временный targeted runner удалён 8f79958; обычные Quick Checks
+и обязательный quality CI сохранены. Полный CI ещё не запущен,
+реальные браузерные скриншоты и Telegram client приёмка открыты.
+
+Использованные навыки (ref 357cceb): movaro-code-style,
+movaro-testing, movaro-database, movaro-security, movaro-review.
+Сверены исходники PostgreSQL constraints, Prisma services,
+Fleet contracts, существующие integration/compatibility tests
+и CI, официальные PostgreSQL 17 range types и Prisma ORM v6
+transactions. Локально Node 22 вместо 24, pnpm/Biome/Docker/psql
+недоступны; целевые проверки выполнены на закреплённом runner.
+VPS и main не изменялись.
+
+Далее RD-07.9: ревью всех изменений, Quick Checks на актуальном
+head, полный CI через Ready for review, реальные PNG текущей
+сборки и визуальное ревью. RD-07.10 — ручная приёмка владельца,
+merge только после её подтверждения и зелёного quality.
