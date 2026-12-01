@@ -4,6 +4,7 @@ import {
   Alert,
   AlertDescription,
   Badge,
+  Button,
   Card,
   CardContent,
   CardHeader,
@@ -14,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@freight/ui";
+import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
 import {
   DriverAssignmentAction,
@@ -87,6 +89,13 @@ export function DriverDetails({
                   ? t.driverActive
                   : t.driverInactive}
             </Badge>
+            {mode === "owner" && !driver.endedAt && (
+              <Button asChild variant="outline" className="sm:ml-auto">
+                <Link href={`/calendar?view=drivers&resource=${encodeURIComponent(driver.driverUserId)}`} prefetch={false}>
+                  {t.calendarOpen}
+                </Link>
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent className="min-w-0">
