@@ -201,3 +201,33 @@ body:has(.movaro-auth) .movaro-header .movaro-wordmark {
     text-align: left;
   }
 }
+
+/* Graphite preview of the existing auth layout. Light mode is unchanged. */
+:root:not([data-theme="light"]) body:has(.movaro-auth) {
+  background: #141414;
+  background-image: none;
+}
+
+:root:not([data-theme="light"]) .movaro-auth {
+  --foreground: #f4f4f4;
+  --background: #141414;
+  --card: #1f1f1f;
+  --muted: #282828;
+  --muted-foreground: #a8a8a8;
+  --border: #6c6c6c;
+  --primary: #79a7ff;
+  --primary-foreground: #141414;
+  --ring: #79a7ff;
+}
+
+:root:not([data-theme="light"])
+  .movaro-auth
+  [data-slot="button"][data-variant="default"] {
+  background: #2858d8;
+}
+
+:root:not([data-theme="light"])
+  .movaro-auth
+  [data-slot="button"][data-variant="default"]:hover:not(:disabled) {
+  background: #244fcf;
+}
