@@ -91,23 +91,35 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
   await expect(page).toHaveURL(new RegExp(`resource=${equipmentId}$`));
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
   await grid.getByText(/Недоступность · JCB 3CX/).click();
-  const existing = main.getByRole("listitem").filter({ hasText: "Плановое ТО" });
+  const existing = main
+    .getByRole("listitem")
+    .filter({ hasText: "Плановое ТО" });
   await expect(existing).toBeFocused();
-  await main.getByRole("button", { name: "Запланировать недоступность" }).click();
-  const form = page.getByRole("dialog", { name: "Запланировать недоступность" });
+  await main
+    .getByRole("button", { name: "Запланировать недоступность" })
+    .click();
+  const form = page.getByRole("dialog", {
+    name: "Запланировать недоступность",
+  });
   await form.getByLabel("Часовой пояс объекта").fill("Europe/Moscow");
   await form.getByLabel("Причина (необязательно)").fill("Дополнительное ТО");
   await captureWorkspace(page, info, "rd07-calendar-create");
-  await form.getByRole("button", { name: "Запланировать недоступность" }).click();
+  await form
+    .getByRole("button", { name: "Запланировать недоступность" })
+    .click();
   await expect(form.getByRole("alert")).toContainText(
     "Период конфликтует с существующей занятостью или состоянием техники.",
   );
   await captureWorkspace(page, info, "rd07-calendar-conflict");
   await form.getByLabel("Начало", { exact: true }).fill("2030-01-15T17:00");
   await form.getByLabel("Окончание", { exact: true }).fill("2030-01-15T18:00");
-  await form.getByRole("button", { name: "Запланировать недоступность" }).click();
+  await form
+    .getByRole("button", { name: "Запланировать недоступность" })
+    .click();
   await expect(form).toHaveCount(0);
-  const added = main.getByRole("listitem").filter({ hasText: "Дополнительное ТО" });
+  const added = main
+    .getByRole("listitem")
+    .filter({ hasText: "Дополнительное ТО" });
   await expect(added).toBeVisible();
   await added.getByRole("button", { name: "Снять недоступность" }).click();
   const release = page.getByRole("dialog", { name: "Снять недоступность" });
@@ -118,7 +130,9 @@ export async function captureCalendarPreviews(page: Page, info: TestInfo) {
   await expect(existing).toBeVisible();
   await page.goto(`/equipment/${equipmentId}`);
   await main.getByRole("link", { name: "Открыть календарь" }).click();
-  await expect(page).toHaveURL(`/calendar?view=equipment&resource=${equipmentId}`);
+  await expect(page).toHaveURL(
+    `/calendar?view=equipment&resource=${equipmentId}`,
+  );
   await expect(main.getByRole("button", { name: /JCB 3CX/ })).toBeVisible();
   await page.goto(base);
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
