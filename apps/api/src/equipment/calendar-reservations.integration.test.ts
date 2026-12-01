@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
 import {
   createDatabaseClient,
+  createEquipmentUnavailability,
   type DatabaseClient,
   type DatabaseTransaction,
+  readOwnedEquipmentAvailability,
+  releaseEquipmentUnavailability,
+  setCompanyEquipmentStatus,
 } from "@freight/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseApiConfig } from "../config/api-config.js";
@@ -315,5 +319,130 @@ describe("Calendar reservation database constraints", () => {
         },
       }),
     ).toBe(1);
+  });
+
+  it("checks availability and manages only the owner's unavailability", async () => {
+    const owner = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const foreign = await client.company.findUniqueOrThrow({
+      where: { id: second.companyId },
+      select: { ownerUserId: true },
+    });
+    const period = {
+      startAt: "2030-01-10T08:00:00Z",
+      endAt: "2030-01-10T16:00:00Z",
+      timeZone: "UTC",
+    };
+    const check = () =>
+      readOwnedEquipmentAvailability(
+        client,
+        owner.ownerUserId,
+        first.equipmentId,
+        period,
+      );
+    expect(await check()).toMatchObject({ outcome: "found", available: true });
+    expect(
+      await createEquipmentUnavailability(
+        client,
+        foreign.ownerUserId,
+        first.equipmentId,
+        period,
+      ),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await createEquipmentUnavailability(
+        client,
+        driver,
+        first.equipmentId,
+        period,
+      ),
+    ).toEqual({ outcome: "denied" });
+    const created = await createEquipmentUnavailability(
+      client,
+      owner.ownerUserId,
+      first.equipmentId,
+      { ...period, reason: "Repair" },
+    );
+    expect(created.outcome).toBe("saved");
+    if (created.outcome !== "saved") throw new Error("Unavailability failed");
+    expect(await check()).toMatchObject({
+      outcome: "found",
+      available: false,
+      reason: "occupied",
+    });
+    expect(
+      await createEquipmentUnavailability(
+        client,
+        owner.ownerUserId,
+        first.equipmentId,
+        period,
+      ),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await releaseEquipmentUnavailability(
+        client,
+        foreign.ownerUserId,
+        first.equipmentId,
+        created.id,
+      ),
+    ).toEqual({ outcome: "not-found" });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(
+        await releaseEquipmentUnavailability(
+          client,
+          owner.ownerUserId,
+          first.equipmentId,
+          created.id,
+        ),
+      ).toEqual({ outcome: "saved" });
+    }
+    expect(await check()).toMatchObject({ available: true });
+    expect(
+      await client.equipmentOccupancy.findUniqueOrThrow({
+        where: { id: created.id },
+      }),
+    ).toMatchObject({ reason: "Repair", releasedAt: expect.any(Date) });
+  });
+
+  it("protects reservations against status changes and manual release", async () => {
+    const owner = await client.company.findUniqueOrThrow({
+      where: { id: second.companyId },
+      select: { ownerUserId: true },
+    });
+    const period = interval(11, 8, 16);
+    const bookingId = await insertEquipment(client, second, period);
+    for (const status of ["MAINTENANCE", "ARCHIVED"] as const) {
+      expect(
+        await setCompanyEquipmentStatus(
+          client,
+          owner.ownerUserId,
+          second.equipmentId,
+          status,
+        ),
+      ).toEqual({ outcome: "conflict" });
+    }
+    expect(
+      await releaseEquipmentUnavailability(
+        client,
+        owner.ownerUserId,
+        second.equipmentId,
+        bookingId,
+      ),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await createEquipmentUnavailability(
+        client,
+        owner.ownerUserId,
+        second.equipmentId,
+        { startAt: period.start, endAt: period.end, timeZone: "UTC" },
+      ),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await client.companyEquipment.findUniqueOrThrow({
+        where: { id: second.equipmentId },
+      }),
+    ).toMatchObject({ status: "ACTIVE" });
   });
 });
