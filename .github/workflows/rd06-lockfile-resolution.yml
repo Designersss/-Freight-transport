@@ -17,6 +17,10 @@ jobs:
           node-version-file: .nvmrc
       - name: Install pinned pnpm
         run: npm install --global pnpm@10.34.8
+      - name: Verify published package metadata
+        run: |
+          pnpm view cross-spawn@7.1.0 version license engines dependencies --json
+          pnpm view glob@14.0.6 version license engines dependencies --json
       - name: Resolve lockfile with pinned pnpm
         run: |
           pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
