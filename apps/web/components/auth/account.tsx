@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { requestSignOut } from "../../lib/sign-out";
 import { useCabinetActions } from "../cabinet/cabinet-shell";
+import { PwaInstallSettings } from "../pwa-runtime";
 import { saveProfileLocale } from "../web-header";
 import { DeactivationSettings } from "./deactivation-settings";
 import { EmailChangeSettings } from "./email-change-settings";
@@ -191,10 +192,10 @@ export function Account({
               <UsernameSettings locale={locale} />
             )}
             {profileLoaded && profile && section === "preferences" && (
-              <AppearanceSettings
-                locale={locale}
-                saveLocale={saveProfileLocale}
-              />
+              <>
+                <AppearanceSettings locale={locale} saveLocale={saveProfileLocale} />
+                <PwaInstallSettings locale={locale} />
+              </>
             )}
             {profileLoaded && profile && section === "security" && (
               <>

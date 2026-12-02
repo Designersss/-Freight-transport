@@ -34,7 +34,7 @@ test("web exposes install metadata and valid icons in both locales", async ({
     id: "/",
     name: "Orvano",
     short_name: "Orvano",
-    start_url: "/",
+    start_url: "/dashboard",
     scope: "/",
     display: "standalone",
     icons: [
@@ -108,4 +108,22 @@ test("web exposes install metadata and valid icons in both locales", async ({
   await page.goto("/");
   await expect(page).toHaveURL("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("PWA handles offline navigation without caching private responses", async ({ page, context }) => {
+  await gotoLocalized(page, "/login", "en");
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await context.setOffline(true);
+  try {
+    await expect(page.getByText("No internet connection. Check your network.", { exact: true })).toBeVisible();
+    const response = await page.goto("/account");
+    expect(response?.status()).toBe(503);
+    await expect(page.getByRole("heading", { name: "Orvano" })).toBeVisible();
+    await expect(page.getByText("No internet connection / Нет подключения к интернету")).toBeVisible();
+    expect(await page.evaluate(() => caches.keys())).toEqual([]);
+  } finally {
+    await context.setOffline(false);
+  }
+  await page.goto("/login");
+  await expect(page.getByRole("link", { name: "Orvano", exact: true })).toBeVisible();
 });

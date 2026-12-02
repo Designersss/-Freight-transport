@@ -3,6 +3,7 @@ import { Button, PageLayout } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
+import { PwaInstallSettings } from "../../components/pwa-runtime";
 
 export default async function Page() {
   const locale = await getLocale();
@@ -22,6 +23,9 @@ export default async function Page() {
             {messages[locale].auth.signup}
           </Link>
         </Button>
+      </div>
+      <div className="mt-6 max-w-md">
+        <PwaInstallSettings locale={locale} />
       </div>
       <Link
         href="/licenses"

@@ -1387,3 +1387,38 @@ body {
   from { transform: translateY(0); }
   to { transform: translateY(100%); }
 }
+
+.orvano-pwa-launch {
+  display: none;
+}
+
+.orvano-pwa-offline {
+  padding: 8px 16px;
+  background: var(--muted);
+  color: var(--foreground);
+  text-align: center;
+  font-size: 13px;
+}
+
+@media (display-mode: standalone) {
+  .orvano-pwa-launch {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: var(--background);
+    color: var(--muted-foreground);
+  }
+
+  .orvano-pwa-launch .orvano-brand-logo {
+    width: 168px;
+  }
+
+  .orvano-pwa-dashboard-loading {
+    display: none;
+  }
+}
