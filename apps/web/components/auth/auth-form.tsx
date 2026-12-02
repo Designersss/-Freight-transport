@@ -27,6 +27,7 @@ import {
 import { Link, useRouter } from "@freight/ui/navigation";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import { PwaLaunch } from "../pwa-launch";
 import { AuthPanel } from "./auth-panel";
 import { TelegramButton } from "./telegram-button";
 
@@ -61,6 +62,7 @@ export function AuthForm({
   const router = useRouter();
   const [notice, setNotice] = useState<AuthFeedback>("");
   const [telegramPending, setTelegramPending] = useState(false);
+  const [entering, setEntering] = useState(false);
   const inFlight = useRef(false);
   const [failure, setFailure] = useState<AuthFeedback>("");
   const {
@@ -177,6 +179,7 @@ export function AuthForm({
         return;
       }
       if (mode === "login") {
+        setEntering(true);
         const preferred = await readAccountLocale();
         if (preferred) writeLocaleCookie(preferred);
         window.location.replace("/dashboard");
@@ -191,6 +194,7 @@ export function AuthForm({
       }
       setNotice("resetSent");
     } catch {
+      setEntering(false);
       setFailure("unavailable");
     } finally {
       if (mode === "login") resetField("password");
@@ -201,6 +205,7 @@ export function AuthForm({
 
   return (
     <AuthPanel title={title} description={description}>
+      {entering && <PwaLaunch locale={locale} />}
       {telegramError && mode === "login" && (
         <Alert variant="destructive" className="mb-4">
           <AlertDescription>{t.telegramError}</AlertDescription>

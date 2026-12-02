@@ -81,12 +81,15 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
         : verification
           ? "Продолжите регистрацию / Continue registration (60 min):"
           : "Установите новый пароль / Reset your password (15 min):";
+      const handoff = registration
+        ? `\n\nЕсли вы начали регистрацию в приложении Orvano, скопируйте код и вставьте его в исходном приложении. / If you started registration in the Orvano app, copy this code and paste it in the original app:\n${link.hash.slice(7)}`
+        : "";
       try {
         const result = await transport.sendMail({
           from: config.SMTP_FROM,
           to: email,
           subject,
-          text: `${instruction}\n${deliveryLink.href}\n\nЕсли вы не запрашивали письмо, проигнорируйте его. / If you did not request this message, ignore it.`,
+          text: `${instruction}\n${deliveryLink.href}${handoff}\n\nЕсли вы не запрашивали письмо, проигнорируйте его. / If you did not request this message, ignore it.`,
           disableFileAccess: true,
           disableUrlAccess: true,
         });

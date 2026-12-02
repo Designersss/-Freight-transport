@@ -2413,7 +2413,10 @@ export function createBotHandler(
     const url = new URL("/telegram/return", config.AUTH_WEB_ORIGIN);
     url.hash = new URLSearchParams({ requestId: claim.id, proof }).toString();
     await telegram.sendMessage(actor.chatId, m.return, {
-      inline_keyboard: [[{ text: m.website, url: url.href }]],
+      inline_keyboard: [
+        [{ text: m.website, url: url.href }],
+        [{ text: m.copyConfirmation, copy_text: { text: proof } }],
+      ],
     });
   }
 

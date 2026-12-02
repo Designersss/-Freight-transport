@@ -139,7 +139,9 @@ const ru = {
   securityCode: "Код подтверждения",
   link: "Привязка Telegram",
   verify: "Проверьте код на сайте. Не подтверждайте чужой запрос.",
-  return: "Откройте ссылку в исходном браузере. Никому её не пересылайте.",
+  return:
+    "Если вы вошли через приложение Orvano, скопируйте код, вернитесь в приложение и вставьте его. На компьютере откройте ссылку в исходном браузере. Никому не передавайте код или ссылку.",
+  copyConfirmation: "Скопировать код подтверждения",
   rejected: "Запрос отклонён.",
   contactClosed: "Запрос контакта завершён.",
   firstName: "Введите имя.",
@@ -327,7 +329,9 @@ const en: typeof ru = {
   link: "Link Telegram",
   verify:
     "Check the code on the website. Never approve someone else's request.",
-  return: "Open this link in the original browser. Never forward it.",
+  return:
+    "If you started in the Orvano app, copy the code, return to the app and paste it. On a computer, open the link in the original browser. Never share the code or link.",
+  copyConfirmation: "Copy confirmation code",
   rejected: "Request rejected.",
   contactClosed: "Contact request closed.",
   firstName: "Enter your first name.",

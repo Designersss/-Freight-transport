@@ -1061,6 +1061,10 @@ describe("Telegram private chat handler", () => {
     expect(url.pathname).toBe("/telegram/return");
     expect(url.search).toBe("");
     expect(new URLSearchParams(url.hash.slice(1)).get("proof")).toBe(proof);
+    expect(returned.inline_keyboard[1]?.[0]).toEqual({
+      text: expect.any(String),
+      copy_text: { text: proof },
+    });
   });
 
   it("ignores groups, forwarded updates, stale messages and foreign senders", async () => {

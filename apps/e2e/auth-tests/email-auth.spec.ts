@@ -150,12 +150,11 @@ test("real signup, email ownership, login and profile settings", async ({
   } finally {
     await stranger.close();
   }
-  await page.goto("/login");
-  try {
-    await page.goto(link.href);
-  } catch {
-    throw new Error("Verification navigation failed");
-  }
+  await expect(page).toHaveURL("/signup/wait");
+  await page.getByLabel("Код подтверждения", { exact: true }).fill(
+    new URLSearchParams(link.hash.slice(1)).get("token") ?? "",
+  );
+  await page.getByRole("button", { name: "Подтвердить код" }).click();
   await expect(page).toHaveURL("/signup/role");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");

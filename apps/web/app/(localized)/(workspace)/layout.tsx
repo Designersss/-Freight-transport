@@ -1,11 +1,12 @@
-import { isLocale, messages } from "@freight/i18n";
+import { isLocale, type Locale, messages } from "@freight/i18n";
 import { parseTheme, themeCookie, workspaceSidebarCookie } from "@freight/ui";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { cabinetSections } from "../../../components/cabinet/cabinet-navigation";
 import { CabinetShell } from "../../../components/cabinet/cabinet-shell";
+import { PwaLaunch } from "../../../components/pwa-launch";
 import { WebHeader } from "../../../components/web-header";
 import { hasPublicSessionCookie } from "../../../lib/session-cookie";
 import { readWorkspaceAccess } from "../../../lib/workspace-access";
@@ -13,6 +14,20 @@ import { readWorkspaceAccess } from "../../../lib/workspace-access";
 export default async function Layout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
   if (!isLocale(locale)) notFound();
+  return (
+    <Suspense fallback={<PwaLaunch locale={locale} />}>
+      <Workspace locale={locale}>{children}</Workspace>
+    </Suspense>
+  );
+}
+
+async function Workspace({
+  locale,
+  children,
+}: {
+  locale: Locale;
+  children: ReactNode;
+}) {
   const browserCookies = await cookies();
   const initialTheme = parseTheme(browserCookies.get(themeCookie)?.value);
   const access = await readWorkspaceAccess();

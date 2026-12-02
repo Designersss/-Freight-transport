@@ -34,6 +34,12 @@ const ru = {
     telegramBotWait:
       "Откройте бота Orvano и проверьте код. Не подтверждайте чужие запросы.",
     telegramBotOpen: "Открыть Telegram",
+    telegramPasteHint:
+      "Если Telegram открыл другой браузер, вернитесь сюда и вставьте код подтверждения из бота.",
+    proofCode: "Код подтверждения",
+    proofSubmit: "Подтвердить код",
+    emailPasteHint:
+      "Если письмо открывается в другом браузере, скопируйте код из письма и вставьте его здесь.",
     telegramBotWaiting: "Ожидаем подтверждения…",
     telegramBotReturn: "Проверяем подтверждение Telegram…",
     telegramBotReturnError:
@@ -618,6 +624,12 @@ const en: typeof ru = {
     telegramBotWait:
       "Open the Orvano bot and compare the code. Never approve someone else's request.",
     telegramBotOpen: "Open Telegram",
+    telegramPasteHint:
+      "If Telegram opened another browser, return here and paste the confirmation code from the bot.",
+    proofCode: "Confirmation code",
+    proofSubmit: "Confirm code",
+    emailPasteHint:
+      "If your email opens in another browser, copy the code from the email and paste it here.",
     telegramBotWaiting: "Waiting for confirmation…",
     telegramBotReturn: "Checking your Telegram confirmation…",
     telegramBotReturnError:

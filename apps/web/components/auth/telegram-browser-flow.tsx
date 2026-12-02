@@ -19,6 +19,7 @@ import {
   telegramStatusResponse,
 } from "../../lib/telegram-browser";
 import { AuthPanel } from "./auth-panel";
+import { ProofCodeForm } from "./proof-code-form";
 import { useProofFragment } from "./use-proof-fragment";
 
 type Destination = "/dashboard" | "/account/telegram" | "/signup/telegram";
@@ -143,6 +144,9 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
     "loading" | "waiting" | "expired" | "consumed" | "error"
   >("loading");
   const [cancelling, setCancelling] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [codeFailed, setCodeFailed] = useState(false);
+  const confirmingRef = useRef(false);
   const polling = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -209,8 +213,30 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
     };
   }, [wait, state, cancelling, router]);
 
+  async function confirmCode(proof: string) {
+    if (!wait || confirmingRef.current || cancelling) return;
+    confirmingRef.current = true;
+    setConfirming(true);
+    setCodeFailed(false);
+    try {
+      if (!/^[A-Za-z0-9_-]{43}$/.test(proof)) {
+        setCodeFailed(true);
+        return;
+      }
+      await telegramBrowserRequest(
+        { action: "confirm", requestId: wait.requestId, proof },
+        success,
+      );
+    } catch {
+      setCodeFailed(true);
+    } finally {
+      confirmingRef.current = false;
+      setConfirming(false);
+    }
+  }
+
   async function cancel() {
-    if (!wait || cancelling) return;
+    if (!wait || cancelling || confirmingRef.current) return;
     polling.current?.abort();
     setCancelling(true);
     try {
@@ -246,9 +272,20 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
                 {t.telegramBotOpen}
               </a>
             </Button>
+            <ProofCodeForm
+              locale={locale}
+              hint={t.telegramPasteHint}
+              disabled={cancelling || confirming}
+              onSubmit={confirmCode}
+            />
+            {codeFailed && (
+              <Alert variant="destructive">
+                <AlertDescription>{t.telegramBotReturnError}</AlertDescription>
+              </Alert>
+            )}
             <Button
               variant="outline"
-              disabled={cancelling}
+              disabled={cancelling || confirming}
               onClick={() => void cancel()}
             >
               {cancelling ? t.submitting : t.telegramBotCancel}

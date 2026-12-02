@@ -34,6 +34,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { rememberTelegramDraftId } from "../../lib/telegram-browser";
 import { AuthPanel } from "./auth-panel";
+import { ProofCodeForm } from "./proof-code-form";
 import {
   emptyProfile,
   ProfileFields,
@@ -120,6 +121,7 @@ export function SignupWizard({
   const [verificationFinished, setVerificationFinished] = useState(false);
   const confirmationBusy = confirmEntry && !verificationFinished;
   const [verificationAttempt, setVerificationAttempt] = useState(0);
+  const [manualChecking, setManualChecking] = useState(false);
   const verificationWork = useRef<{
     attempt: number;
     result: Promise<EmailVerification>;
@@ -154,7 +156,8 @@ export function SignupWizard({
     profile.formState.isSubmitting ||
     names.formState.isSubmitting ||
     telegramPending ||
-    confirmationBusy;
+    confirmationBusy ||
+    manualChecking;
   const { status, setAvailability } = useUsernameAvailability(
     username,
     step === "username" && !busy && !usernameError,
@@ -351,6 +354,40 @@ export function SignupWizard({
       setFailure("unavailable");
     } finally {
       inFlight.current = false;
+    }
+  }
+
+  async function submitCode(code: string) {
+    if (inFlight.current) return;
+    const parsed = registrationEmailRead.safeParse({ token: code });
+    if (!parsed.success) {
+      setFailure("invalidLink");
+      return;
+    }
+    inFlight.current = true;
+    setManualChecking(true);
+    setFailure("");
+    try {
+      const result = await verifyEmailProof(parsed.data.token);
+      if ("failure" in result) {
+        setFailure(result.failure);
+        return;
+      }
+      proof.current = parsed.data.token;
+      confirmed.current = true;
+      profileValidated.current = false;
+      profile.reset(emptyProfile);
+      names.reset({ username: "" });
+      manuallyEdited.current = false;
+      setAvailability(null);
+      credentials.setValue("email", result.email);
+      credentials.resetField("password");
+      rememberTelegramDraftId(null);
+      setDirection("forward");
+      router.replace(signupPaths.role, { locale });
+    } finally {
+      inFlight.current = false;
+      setManualChecking(false);
     }
   }
 
@@ -621,7 +658,21 @@ export function SignupWizard({
                 >
                   {busy ? t.submitting : t.resend}
                 </Button>
+                <ProofCodeForm
+                  locale={locale}
+                  hint={t.emailPasteHint}
+                  disabled={busy}
+                  onSubmit={submitCode}
+                />
               </>
+            )}
+            {confirmEntry && !confirmationBusy && (
+              <ProofCodeForm
+                locale={locale}
+                hint={t.emailPasteHint}
+                disabled={busy}
+                onSubmit={submitCode}
+              />
             )}
           </div>
         )}
