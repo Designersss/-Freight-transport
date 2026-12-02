@@ -31,14 +31,22 @@ export function CalendarSidebar({
         </span>
         {active && <span className="text-xs">{t.calendarFiltersActive}</span>}
         <span
-          className={open ? "rotate-180 motion-safe:transition-transform" : "motion-safe:transition-transform"}
+          className={
+            open
+              ? "rotate-180 motion-safe:transition-transform"
+              : "motion-safe:transition-transform"
+          }
         >
           <WorkspaceIcon name="chevronDown" />
         </span>
       </Button>
       <div
         id={id}
-        className={open ? "flex min-w-0 flex-col gap-3" : "hidden min-w-0 flex-col gap-3 xl:flex"}
+        className={
+          open
+            ? "flex min-w-0 flex-col gap-3"
+            : "hidden min-w-0 flex-col gap-3 xl:flex"
+        }
       >
         {children}
       </div>

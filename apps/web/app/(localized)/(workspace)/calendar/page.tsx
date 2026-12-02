@@ -234,7 +234,15 @@ export default async function Page({
   const partial =
     access.kind === "allowed" && (offset > 0 || access.data.hasMore);
   const eventFilterHref = (nextKind: typeof kind, nextSearch = search) =>
-    href(range.date, range.period, view, offset, resource, nextKind, nextSearch);
+    href(
+      range.date,
+      range.period,
+      view,
+      offset,
+      resource,
+      nextKind,
+      nextSearch,
+    );
   return (
     <PageLayout title={t.calendar}>
       <div className="orvano-calendar flex min-w-0 flex-col gap-4">
