@@ -138,12 +138,13 @@ export function EquipmentDetails({
             </TableHeader>
             <TableBody>
               {equipment.drivers.items.map(({ driver, driverUserId }) => (
-                <TableRow key={driverUserId}>
+                <TableRow key={driverUserId} data-row-link="">
                   <TableCell>
                     <Link
                       href={`/drivers/${encodeURIComponent(driverUserId)}`}
                       prefetch={false}
-                      className="font-semibold hover:underline"
+                      data-row-link-target=""
+                      className="font-semibold"
                     >
                       {driver.firstName} {driver.lastName}
                     </Link>
@@ -157,7 +158,7 @@ export function EquipmentDetails({
                       : t.driverInactive}
                   </TableCell>
                   {canUnassign && (
-                    <TableCell className="text-right">
+                    <TableCell className="text-right" data-row-actions="">
                       <DriverAssignmentAction
                         locale={locale}
                         driverUserId={driverUserId}

@@ -156,9 +156,24 @@ export function DriverDetails({
               </TableHeader>
               <TableBody>
                 {driver.equipment.map((item) => (
-                  <TableRow key={item.id}>
+                  <TableRow
+                    key={item.id}
+                    data-row-link={mode === "owner" ? "" : undefined}
+                  >
                     <TableCell className="font-semibold">
-                      {item.brand} {item.model}
+                      {mode === "owner" ? (
+                        <Link
+                          href={`/equipment/${item.id}`}
+                          prefetch={false}
+                          data-row-link-target=""
+                        >
+                          {item.brand} {item.model}
+                        </Link>
+                      ) : (
+                        <span>
+                          {item.brand} {item.model}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>
                       {categoryName(item.category)}
@@ -175,7 +190,7 @@ export function DriverDetails({
                       </Badge>
                     </TableCell>
                     {canEdit && (
-                      <TableCell className="text-right">
+                      <TableCell className="text-right" data-row-actions="">
                         <DriverAssignmentAction
                           locale={locale}
                           driverUserId={driver.driverUserId}

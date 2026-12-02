@@ -55,12 +55,13 @@ export default async function Page({
               </TableHeader>
               <TableBody>
                 {access.data.items.map(({ company, joinedAt }) => (
-                  <TableRow key={company.id}>
+                  <TableRow key={company.id} data-row-link="">
                     <TableCell>
                       <Link
                         href={`/companies/${company.id}`}
                         prefetch={false}
-                        className="font-semibold hover:underline"
+                        data-row-link-target=""
+                        className="font-semibold"
                       >
                         {company.name}
                       </Link>

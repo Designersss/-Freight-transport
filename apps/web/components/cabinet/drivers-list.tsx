@@ -99,7 +99,7 @@ export function DriversList({
                   (Array.from(driver.lastName)[0] ?? "")
                 ).toUpperCase();
                 return (
-                  <TableRow key={item.driverUserId}>
+                  <TableRow key={item.driverUserId} data-row-link="">
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <span
@@ -109,7 +109,8 @@ export function DriversList({
                           {initials}
                         </span>
                         <Link
-                          className="font-semibold hover:underline"
+                          data-row-link-target=""
+                          className="font-semibold"
                           href={`/drivers/${encodeURIComponent(item.driverUserId)}`}
                           prefetch={false}
                         >

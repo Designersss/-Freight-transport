@@ -1196,8 +1196,33 @@ body {
   background: transparent;
 }
 
-.movaro-workspace-flat-table [data-slot="table-row"]:has(a):hover {
+.movaro-workspace-flat-table [data-row-link] {
+  position: relative;
+  cursor: pointer;
+}
+
+.movaro-workspace-flat-table [data-row-link]:hover,
+.movaro-workspace-flat-table [data-row-link]:focus-within {
   background: var(--muted);
+}
+
+/* Stretch the native detail link without changing table or keyboard semantics. */
+.movaro-workspace-flat-table [data-row-link-target]::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: "";
+}
+
+.movaro-workspace-flat-table [data-row-link-target]:focus-visible::after {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* Independent controls remain above the link's hit area. */
+.movaro-workspace-flat-table [data-row-actions] [data-slot="button"] {
+  position: relative;
+  z-index: 2;
 }
 
 .movaro-workspace-profile-avatar {

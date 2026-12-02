@@ -80,12 +80,13 @@ export function EquipmentList({
           </TableHeader>
           <TableBody>
             {page.items.map((item) => (
-              <TableRow key={item.id}>
+              <TableRow key={item.id} data-row-link="">
                 <TableCell>
                   <Link
                     href={`/equipment/${item.id}`}
                     prefetch={false}
-                    className="font-semibold hover:underline"
+                    data-row-link-target=""
+                    className="font-semibold"
                   >
                     {item.brand} {item.model}
                   </Link>
