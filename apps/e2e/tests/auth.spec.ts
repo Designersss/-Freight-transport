@@ -284,7 +284,9 @@ test("password recovery code stays in the original browser", async ({
   await gotoLocalized(page, "/forgot-password", "en");
   await page.getByLabel("Email address").fill("user@example.test");
   await page.getByRole("button", { name: "Send link" }).click();
-  await page.getByRole("link", { name: "Enter the code from your email" }).click();
+  await page
+    .getByRole("link", { name: "Enter the code from your email" })
+    .click();
   await expect(page).toHaveURL("/reset-password");
   const code = page.getByLabel("Confirmation code");
   const submit = page.getByRole("button", { name: "Save password" });
