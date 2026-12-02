@@ -300,7 +300,9 @@ export function WorkspaceShell({
           <nav
             className="movaro-workspace-mobile orvano-mobile-dock"
             aria-label={t.mobileNavigation}
-            style={{ gridTemplateColumns: `repeat(${tabCount}, minmax(0, 1fr))` }}
+            style={{
+              gridTemplateColumns: `repeat(${tabCount}, minmax(0, 1fr))`,
+            }}
           >
             <span aria-hidden="true" className="orvano-mobile-track">
               <span
@@ -346,7 +348,10 @@ export function WorkspaceShell({
             )}
             <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
               <DialogTrigger asChild>
-                <Button variant="ghost" data-active={activeTab === tabCount - 1}>
+                <Button
+                  variant="ghost"
+                  data-active={activeTab === tabCount - 1}
+                >
                   <WorkspaceIcon name="more" />
                   {t.more}
                 </Button>
@@ -383,7 +388,9 @@ export function WorkspaceShell({
                   </Link>
                 )}
                 {sectionLinks(
-                  sections.filter((section) => !mobileSections.includes(section)),
+                  sections.filter(
+                    (section) => !mobileSections.includes(section),
+                  ),
                 )}
                 {accountAction}
               </DialogContent>
