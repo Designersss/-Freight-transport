@@ -248,10 +248,7 @@ export function AuthForm({
             </Field>
           )}
           {fields.map((field) => (
-            <Field
-              key={field.name}
-              data-invalid={Boolean(errors[field.name])}
-            >
+            <Field key={field.name} data-invalid={Boolean(errors[field.name])}>
               <div className="flex items-center justify-between gap-2">
                 <FieldLabel htmlFor={field.name}>{field.label}</FieldLabel>
                 {mode === "login" && field.name === "password" && (
@@ -287,9 +284,7 @@ export function AuthForm({
                     field.type === "password" ? PASSWORD_MAX_LENGTH : 254
                   }
                   minLength={
-                    field.type === "password"
-                      ? PASSWORD_MIN_LENGTH
-                      : undefined
+                    field.type === "password" ? PASSWORD_MIN_LENGTH : undefined
                   }
                   aria-invalid={Boolean(errors[field.name])}
                   aria-describedby={

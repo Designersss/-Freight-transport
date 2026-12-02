@@ -50,7 +50,9 @@ test("email change requires a code from each inbox", async ({ page }) => {
   await page.getByRole("link", { name: "Back to sign in" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await gotoLocalized(page, "/email-change-confirmation", "en");
-  await expect(page.getByRole("button", { name: "Confirm code" })).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Confirm code" }),
+  ).toBeDisabled();
   expect(confirmations).toBe(2);
 });
 

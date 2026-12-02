@@ -59,7 +59,9 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
         throw new Error("Invalid auth mail URL");
       }
       // Only the code leaves the trusted mail adapter, never a proof URL.
-      const code = resetLink ? link.pathname.split("/").at(-1) : link.hash.slice(7);
+      const code = resetLink
+        ? link.pathname.split("/").at(-1)
+        : link.hash.slice(7);
       if (!code) throw new Error("Missing auth mail code");
       const verification = registration;
       const subject = change

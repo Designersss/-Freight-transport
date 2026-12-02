@@ -302,7 +302,9 @@ test("password recovery code stays in the original browser", async ({
   await expect(page).toHaveURL("/login?reset=done");
 });
 
-test("a retired reset link does not populate the code field", async ({ page }) => {
+test("a retired reset link does not populate the code field", async ({
+  page,
+}) => {
   await gotoLocalized(page, `/reset-password?token=${"a".repeat(24)}`, "en");
   await expect(page.getByLabel("Confirmation code")).toHaveValue("");
 });

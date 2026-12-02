@@ -58,7 +58,9 @@ async function verificationMessage(
           throw new Error("Invalid Mailpit message body");
         const pattern =
           kind === "registration" ? /^[A-Za-z0-9_-]{43}$/ : /^[A-Za-z0-9]{24}$/;
-        const code = body.Text.split(/\r?\n/).find((line) => pattern.test(line));
+        const code = body.Text.split(/\r?\n/).find((line) =>
+          pattern.test(line),
+        );
         if (!code) continue;
         if (/https?:\/\/[^\s]+/.test(body.Text))
           throw new Error("Auth email must not contain a link");
