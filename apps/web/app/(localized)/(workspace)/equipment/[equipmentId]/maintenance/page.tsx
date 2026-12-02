@@ -54,7 +54,20 @@ export default async function Page({
         : {})}
     >
       {access.kind === "allowed" ? (
-        <DetailSection title={t.maintenanceHistory}>
+        <DetailSection
+          title={t.maintenanceHistory}
+          action={
+            equipment.kind === "allowed" &&
+            equipment.data.equipment.companyStatus === "ACTIVE" &&
+            equipment.data.equipment.status !== "ARCHIVED" ? (
+              <Button asChild>
+                <Link href={`${href}/new`} prefetch={false}>
+                  {t.maintenanceCreate}
+                </Link>
+              </Button>
+            ) : null
+          }
+        >
           {access.data.items.length === 0 ? (
             <p className="text-muted-foreground">{t.maintenanceEmpty}</p>
           ) : (
@@ -70,7 +83,10 @@ export default async function Page({
                     ? formatter.format(new Date(value))
                     : t.maintenanceNotRecorded;
                 return (
-                  <li key={work.id} className="flex min-w-0 flex-col gap-3 py-3">
+                  <li
+                    key={work.id}
+                    className="flex min-w-0 flex-col gap-3 py-3"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0 [overflow-wrap:anywhere]">
                         <p className="font-semibold">{work.title}</p>

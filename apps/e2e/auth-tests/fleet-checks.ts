@@ -112,21 +112,20 @@ export async function checkFleet(owner: Page, driver: Page) {
   await main.getByRole("link", { name: "ТО и ремонт" }).click();
   await expect(owner).toHaveURL(`/equipment/${equipmentId}/maintenance`);
   await expect(main.getByText("Работ пока нет.")).toBeVisible();
-  await fleet(owner, {
-    action: "maintenance-create",
-    equipmentId,
-    input: {
-      id: "71e20ac0-0732-4c80-8c00-000000000099",
-      kind: "SERVICE",
-      mode: "historical",
-      title: "Тестовое обслуживание",
-      startAt: "2020-01-01T08:00:00.000+03:00",
-      endAt: "2020-01-01T10:00:00.000+03:00",
-      timeZone: "Europe/Moscow",
-      costRub: "1500.00",
-    },
-  });
-  await owner.reload();
+  await main.getByRole("link", { name: "Добавить работу" }).click();
+  await expect(owner).toHaveURL(`/equipment/${equipmentId}/maintenance/new`);
+  await main.getByRole("button", { name: "Уже выполнена" }).click();
+  await main.getByLabel("Название работы").fill("Тестовое обслуживание");
+  await main.getByLabel("Начало", { exact: true }).fill("2020-01-01T08:00");
+  await main.getByLabel("Окончание", { exact: true }).fill("2020-01-01T07:00");
+  await main.getByLabel("Стоимость, ₽").fill("1500.00");
+  await main.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(
+    main.getByText("Проверьте даты начала и окончания."),
+  ).toBeVisible();
+  await main.getByLabel("Окончание", { exact: true }).fill("2020-01-01T10:00");
+  await main.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(owner).toHaveURL(`/equipment/${equipmentId}/maintenance`);
   await expect(main.getByText("Тестовое обслуживание")).toBeVisible();
   await expect(main.getByText("Завершено", { exact: true })).toBeVisible();
   await main.getByRole("link", { name: "Назад" }).click();
