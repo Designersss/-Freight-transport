@@ -150,6 +150,7 @@ export async function releaseEquipmentUnavailability(
         companyId: company.id,
         equipmentId,
         kind: "UNAVAILABILITY",
+        maintenanceId: null,
       },
       select: { releasedAt: true, endAt: true },
     });
@@ -160,7 +161,7 @@ export async function releaseEquipmentUnavailability(
       UPDATE equipment_occupancies SET released_at = clock_timestamp()
       WHERE id = ${id}::uuid AND company_id = ${company.id}::uuid
         AND equipment_id = ${equipmentId}::uuid AND kind = 'UNAVAILABILITY'
-        AND released_at IS NULL
+        AND released_at IS NULL AND maintenance_id IS NULL
     `;
     return { outcome: "saved" as const };
   });

@@ -442,6 +442,8 @@ model CompanyEquipment {
   category           EquipmentCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "company_equipment_category_fkey")
   assignments        EquipmentDriver[]
   occupancies        EquipmentOccupancy[]
+  maintenanceRecords EquipmentMaintenance[]
+  meterReadings      EquipmentMeterReading[]
 
   @@unique([companyId, id], map: "company_equipment_company_id_uidx")
   @@index([companyId, status, categoryId], map: "company_equipment_status_category_idx")
@@ -515,7 +517,9 @@ model EquipmentOccupancy {
   reason      String?                @db.VarChar(200)
   createdAt   DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   releasedAt  DateTime?              @map("released_at") @db.Timestamptz(6)
+  maintenanceId String?              @unique(map: "equipment_occupancies_maintenance_uidx") @map("maintenance_id") @db.Uuid
   equipment   CompanyEquipment       @relation(fields: [companyId, equipmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict, map: "equipment_occupancies_equipment_fkey")
+  maintenance EquipmentMaintenance?  @relation(fields: [companyId, equipmentId, maintenanceId], references: [companyId, equipmentId, id], onDelete: Restrict, onUpdate: Restrict, map: "equipment_occupancies_maintenance_fkey")
 
   @@index([companyId, equipmentId, startAt], map: "equipment_occupancies_company_resource_start_idx")
   @@map("equipment_occupancies")
@@ -536,4 +540,63 @@ model DriverBooking {
   @@index([companyId, driverUserId, startAt], map: "driver_bookings_company_resource_start_idx")
   @@index([driverUserId, startAt], map: "driver_bookings_resource_start_idx")
   @@map("driver_bookings")
+}
+
+enum MaintenanceKind {
+  SERVICE
+  REPAIR
+
+  @@map("maintenance_kind")
+}
+
+enum MaintenanceStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+
+  @@map("maintenance_status")
+}
+
+// A planned record owns at most one occupancy. Historical completed work
+// need not reserve a past interval. Lifecycle writes must be transactional.
+model EquipmentMaintenance {
+  id                 String            @id @default(uuid()) @db.Uuid
+  companyId          String            @map("company_id") @db.Uuid
+  equipmentId        String            @map("equipment_id") @db.Uuid
+  kind               MaintenanceKind
+  status             MaintenanceStatus @default(PLANNED)
+  title              String            @db.VarChar(200)
+  description        String?           @db.VarChar(2000)
+  actualStartAt      DateTime?         @map("actual_start_at") @db.Timestamptz(6)
+  actualEndAt        DateTime?         @map("actual_end_at") @db.Timestamptz(6)
+  timeZone           String            @map("time_zone") @db.VarChar(100)
+  cancelledAt        DateTime?         @map("cancelled_at") @db.Timestamptz(6)
+  cancellationReason String?           @map("cancellation_reason") @db.VarChar(200)
+  costRub            Decimal?          @map("cost_rub") @db.Decimal(12, 2)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  equipment          CompanyEquipment  @relation(fields: [companyId, equipmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict, map: "equipment_maintenance_equipment_fkey")
+  occupancies        EquipmentOccupancy[]
+  meterReadings      EquipmentMeterReading[]
+
+  @@unique([companyId, equipmentId, id], map: "equipment_maintenance_company_resource_uidx")
+  @@index([companyId, equipmentId, status, createdAt], map: "equipment_maintenance_resource_status_idx")
+  @@map("equipment_maintenance")
+}
+
+model EquipmentMeterReading {
+  id            String               @id @default(uuid()) @db.Uuid
+  companyId     String               @map("company_id") @db.Uuid
+  equipmentId   String               @map("equipment_id") @db.Uuid
+  maintenanceId String?              @unique(map: "equipment_meter_readings_maintenance_uidx") @map("maintenance_id") @db.Uuid
+  odometerKm    Decimal?             @map("odometer_km") @db.Decimal(12, 2)
+  engineHours   Decimal?             @map("engine_hours") @db.Decimal(12, 2)
+  measuredAt    DateTime             @map("measured_at") @db.Timestamptz(6)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  equipment     CompanyEquipment     @relation(fields: [companyId, equipmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict, map: "equipment_meter_readings_equipment_fkey")
+  maintenance   EquipmentMaintenance? @relation(fields: [companyId, equipmentId, maintenanceId], references: [companyId, equipmentId, id], onDelete: Restrict, onUpdate: Restrict, map: "equipment_meter_readings_maintenance_fkey")
+
+  @@index([companyId, equipmentId, measuredAt], map: "equipment_meter_readings_resource_time_idx")
+  @@map("equipment_meter_readings")
 }

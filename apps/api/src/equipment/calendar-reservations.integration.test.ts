@@ -144,6 +144,8 @@ describe("Calendar reservation database constraints", () => {
       const companyId = { in: companies };
       await client.driverBooking.deleteMany({ where: { companyId } });
       await client.equipmentOccupancy.deleteMany({ where: { companyId } });
+      await client.equipmentMeterReading.deleteMany({ where: { companyId } });
+      await client.equipmentMaintenance.deleteMany({ where: { companyId } });
       await client.equipmentDriver.deleteMany({ where: { companyId } });
       await client.driverCategoryRate.deleteMany({ where: { companyId } });
       await client.companyDriver.deleteMany({ where: { companyId } });
@@ -201,6 +203,117 @@ describe("Calendar reservation database constraints", () => {
     expect(released.releasedAt).not.toBeNull();
     expect(released.startAt.toISOString()).toBe(period.start);
     expect(released.endAt.toISOString()).toBe(period.end);
+  });
+
+  it("isolates maintenance records and reserves the same equipment calendar", async () => {
+    const work = await client.equipmentMaintenance.create({
+      data: {
+        ...first,
+        kind: "SERVICE",
+        title: "Synthetic service",
+        timeZone: "UTC",
+      },
+    });
+    const period = interval(25, 8, 12);
+    const reserve = async (
+      resource: Resource,
+      kind: "BOOKING" | "UNAVAILABILITY",
+      window: { start: string; end: string },
+    ) => {
+      const id = randomUUID();
+      await client.$executeRaw`
+        INSERT INTO equipment_occupancies
+          (id, company_id, equipment_id, kind, start_at, end_at, time_zone, maintenance_id)
+        VALUES
+          (${id}::uuid, ${resource.companyId}::uuid, ${resource.equipmentId}::uuid,
+           ${kind}::equipment_occupancy_kind, ${window.start}::timestamptz,
+           ${window.end}::timestamptz, 'UTC', ${work.id}::uuid)
+      `;
+      return id;
+    };
+    await expect(
+      reserve(second, "UNAVAILABILITY", period),
+    ).rejects.toMatchObject(sqlError("23503"));
+    await expect(reserve(first, "BOOKING", period)).rejects.toMatchObject(
+      sqlError("23514"),
+    );
+    const id = await reserve(first, "UNAVAILABILITY", period);
+    await expect(
+      reserve(first, "UNAVAILABILITY", interval(25, 12, 14)),
+    ).rejects.toMatchObject(sqlError("23505"));
+    await expect(
+      insertEquipment(client, first, interval(25, 9, 10)),
+    ).rejects.toMatchObject(sqlError("23P01"));
+    await insertEquipment(client, first, interval(25, 12, 13));
+    const { ownerUserId } = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    expect(
+      await releaseEquipmentUnavailability(
+        client,
+        ownerUserId,
+        first.equipmentId,
+        id,
+      ),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await client.equipmentOccupancy.findUniqueOrThrow({ where: { id } }),
+    ).toMatchObject({ releasedAt: null, maintenanceId: work.id });
+    await expect(
+      client.$executeRaw`
+        UPDATE equipment_maintenance SET status = 'COMPLETED'
+        WHERE id = ${work.id}::uuid
+      `,
+    ).rejects.toMatchObject(sqlError("23514"));
+    await expect(
+      client.$executeRaw`
+        UPDATE equipment_maintenance SET cost_rub = 'NaN'::numeric
+        WHERE id = ${work.id}::uuid
+      `,
+    ).rejects.toMatchObject(sqlError("23514"));
+    await expect(
+      client.$executeRaw`
+        INSERT INTO equipment_meter_readings
+          (id, company_id, equipment_id, measured_at, engine_hours)
+        VALUES
+          (${randomUUID()}::uuid, ${first.companyId}::uuid, ${first.equipmentId}::uuid,
+           now(), -1)
+      `,
+    ).rejects.toMatchObject(sqlError("23514"));
+    await expect(
+      client.$executeRaw`
+        INSERT INTO equipment_meter_readings
+          (id, company_id, equipment_id, measured_at, engine_hours, maintenance_id)
+        VALUES
+          (${randomUUID()}::uuid, ${second.companyId}::uuid, ${second.equipmentId}::uuid,
+           now(), 12, ${work.id}::uuid)
+      `,
+    ).rejects.toMatchObject(sqlError("23503"));
+    const historical = await client.equipmentMaintenance.create({
+      data: {
+        ...first,
+        kind: "REPAIR",
+        status: "COMPLETED",
+        title: "Historical repair",
+        timeZone: "UTC",
+        actualStartAt: new Date("2026-01-10T08:00:00Z"),
+        actualEndAt: new Date("2026-01-10T12:00:00Z"),
+        costRub: "12500.50",
+      },
+      include: { occupancies: true },
+    });
+    expect(historical.occupancies).toEqual([]);
+    const reading = await client.equipmentMeterReading.create({
+      data: {
+        ...first,
+        maintenanceId: historical.id,
+        measuredAt: new Date("2026-01-10T12:00:00Z"),
+        engineHours: "2450.50",
+      },
+    });
+    expect(reading.engineHours?.toFixed(2)).toBe("2450.50");
+    expect(historical.costRub?.toFixed(2)).toBe("12500.50");
   });
 
   it("enforces driver conflicts globally and retains released history", async () => {
