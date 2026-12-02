@@ -72,6 +72,10 @@ export {
 } from "./equipment-meters.js";
 export { searchActiveLocalities, searchActiveRegions } from "./geography.js";
 export {
+  listOwnedMaintenance,
+  readOwnedMaintenance,
+} from "./maintenance-read.js";
+export {
   evaluateMaintenanceReminder,
   type MaintenanceReminderInput,
 } from "./maintenance-reminder.js";

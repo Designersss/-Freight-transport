@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  fleetMaintenanceCommandInput,
+  fleetMaintenanceCommandOutput,
+} from "./maintenance-contracts.js";
 
 const offset = z.number().int().min(0).max(10000);
 const id = z.uuid();
@@ -135,6 +139,7 @@ export type FleetCalendarCommand = z.infer<typeof fleetCalendarCommandInput>;
 
 export const fleetCommandInput = z.discriminatedUnion("action", [
   fleetCalendarCommandInput,
+  fleetMaintenanceCommandInput,
   z.strictObject({
     action: z.literal("equipment-list"),
     offset,
@@ -199,6 +204,10 @@ export function fleetCommandWrites(command: FleetCommand) {
     case "driver-availability":
     case "equipment-list":
     case "equipment-read":
+    case "maintenance-list":
+    case "maintenance-read":
+    case "maintenance-meters":
+    case "maintenance-rule-list":
     case "driver-list":
     case "driver-read":
     case "invitation-list":
@@ -345,6 +354,7 @@ export const fleetCalendarCommandOutput = z.union([
 
 export const fleetCommandOutput = z.union([
   fleetCalendarCommandOutput,
+  fleetMaintenanceCommandOutput,
   fleetEquipmentListOutput,
   fleetDriverListOutput,
   fleetInvitationListOutput,

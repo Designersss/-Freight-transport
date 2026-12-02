@@ -248,7 +248,7 @@ export function addAuthPaths(document: OpenAPIObject): void {
       access: "public",
       statuses: [400, 401, 403, 404, 405, 409, 429, 503],
       description:
-        "Requires a live public session and configured Web Origin. Owner commands are scoped to the owner's company. Drivers can accept invitations and read their own memberships and calendar. Calendar list uses UTC instants, at most 62 days and 50 events per page; foreign driver bookings expose only busy intervals. Unavailability writes require owner access and explicit timezone/offset; overlaps return 409. Dispatchers are denied. Reads do not mutate business data. Invitation token returned only on creation; do not retry create commands automatically.",
+        "Requires a live public session and configured Web Origin. Owner commands are scoped to the owner's company. Drivers can accept invitations and read their own memberships and calendar. Calendar list uses UTC instants, at most 62 days and 50 events per page; foreign driver bookings expose only busy intervals. Unavailability writes require owner access and explicit timezone/offset; overlaps return 409. Dispatchers are denied. Maintenance, meter history and recurring rule commands require owner access; lists are bounded to 50 records per page, writes use stable IDs or revisions and conflicts return 409. Reads do not mutate business data. Invitation token returned only on creation; do not retry create commands automatically.",
     }),
   );
   add(

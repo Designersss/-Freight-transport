@@ -12,10 +12,12 @@ import {
   endCompanyDriverMembership,
   findOwnedCalendarPairs,
   listCalendarEvents,
+  listOwnedMaintenance,
   listOwnedMaintenanceRules,
   readOwnedDriverAvailability,
   readOwnedEquipmentAvailability,
   readOwnedEquipmentMeters,
+  readOwnedMaintenance,
   recordEquipmentMeter,
   releaseEquipmentUnavailability,
   scanMaintenanceReminders,
@@ -422,6 +424,34 @@ describe("Calendar reservation database constraints", () => {
       occupancies: [{ releasedAt: expect.any(Date) }],
     });
     expect(completed.costRub?.toFixed(2)).toBe("500.25");
+    expect(
+      await readOwnedMaintenance(client, ownerUserId, first.equipmentId, id),
+    ).toMatchObject({
+      outcome: "found",
+      work: {
+        id,
+        status: "COMPLETED",
+        costRub: "500.25",
+        revision: 2,
+        overdue: false,
+        reservation: { releasedAt: expect.any(String) },
+      },
+    });
+    expect(
+      await readOwnedMaintenance(client, foreignOwner, first.equipmentId, id),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await readOwnedMaintenance(client, ownerUserId, second.equipmentId, id),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await listOwnedMaintenance(client, ownerUserId, first.equipmentId),
+    ).toMatchObject({
+      outcome: "found",
+      items: expect.arrayContaining([expect.objectContaining({ id })]),
+    });
+    expect(
+      await listOwnedMaintenance(client, driver, first.equipmentId),
+    ).toEqual({ outcome: "not-found" });
     expect(
       await client.outboxEvent.count({
         where: { aggregateId: id, eventType: "maintenance.work.created.v1" },

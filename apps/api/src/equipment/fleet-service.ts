@@ -6,9 +6,13 @@ import {
 import {
   acceptDriverInvitation,
   assignCompanyDriver,
+  changeCompanyMaintenance,
+  changeMaintenanceRule,
   createCompanyEquipment,
+  createCompanyMaintenance,
   createDriverInvitation,
   createEquipmentUnavailability,
+  createMaintenanceRule,
   type DatabaseClient,
   endCompanyDriverMembership,
   listCalendarEvents,
@@ -16,11 +20,16 @@ import {
   listOwnedDriverInvitations,
   listOwnedDrivers,
   listOwnedEquipment,
+  listOwnedMaintenance,
+  listOwnedMaintenanceRules,
   readDriverCompany,
   readOwnedDriver,
   readOwnedDriverAvailability,
   readOwnedEquipment,
   readOwnedEquipmentAvailability,
+  readOwnedEquipmentMeters,
+  readOwnedMaintenance,
+  recordEquipmentMeter,
   releaseEquipmentUnavailability,
   revokeDriverInvitation,
   setCompanyEquipmentStatus,
@@ -76,6 +85,88 @@ export async function executeFleetCommand(
         user,
         command.equipmentId,
         command.id,
+      );
+    case "maintenance-list":
+      return listOwnedMaintenance(
+        database,
+        user,
+        command.equipmentId,
+        command.offset,
+      );
+    case "maintenance-read":
+      return readOwnedMaintenance(
+        database,
+        user,
+        command.equipmentId,
+        command.id,
+      );
+    case "maintenance-create": {
+      const { description, costRub, ...input } = command.input;
+      return createCompanyMaintenance(database, user, command.equipmentId, {
+        ...input,
+        ...(description !== undefined ? { description } : {}),
+        ...(costRub !== undefined ? { costRub } : {}),
+      });
+    }
+    case "maintenance-change": {
+      const mutation = command.mutation;
+      return changeCompanyMaintenance(
+        database,
+        user,
+        command.equipmentId,
+        command.id,
+        mutation.action === "complete"
+          ? {
+              action: mutation.action,
+              revision: mutation.revision,
+              ...(mutation.costRub !== undefined
+                ? { costRub: mutation.costRub }
+                : {}),
+            }
+          : mutation,
+      );
+    }
+    case "maintenance-meters":
+      return readOwnedEquipmentMeters(
+        database,
+        user,
+        command.equipmentId,
+        command.offset,
+      );
+    case "maintenance-meter-record": {
+      const { odometerKm, engineHours, maintenanceId, ...input } = command.input;
+      return recordEquipmentMeter(database, user, command.equipmentId, {
+        ...input,
+        ...(odometerKm !== undefined ? { odometerKm } : {}),
+        ...(engineHours !== undefined ? { engineHours } : {}),
+        ...(maintenanceId !== undefined ? { maintenanceId } : {}),
+      });
+    }
+    case "maintenance-rule-list":
+      return listOwnedMaintenanceRules(
+        database,
+        user,
+        command.equipmentId,
+        command.offset,
+      );
+    case "maintenance-rule-create": {
+      const input = command.input;
+      if ("dueDate" in input) {
+        const { warningDays, ...values } = input;
+        return createMaintenanceRule(database, user, command.equipmentId, {
+          ...values,
+          ...(warningDays !== undefined ? { warningDays } : {}),
+        });
+      }
+      return createMaintenanceRule(database, user, command.equipmentId, input);
+    }
+    case "maintenance-rule-change":
+      return changeMaintenanceRule(
+        database,
+        user,
+        command.equipmentId,
+        command.id,
+        command.mutation,
       );
     case "equipment-list":
       return listOwnedEquipment(

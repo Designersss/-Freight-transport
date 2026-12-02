@@ -115,3 +115,25 @@ maintenance.meter.recorded.v1 добавляются к существующем
 Integration проверяет, что гонки, конфликтный перенос и stale revision
 не создают лишних событий. Это основа аудита; отдельный защищённый журнал
 и полный снимок изменённых полей ещё не реализованы.
+
+## RD-07.2.2: первый срез API
+
+Существующий Fleet API (POST /fleet в versioned auth API) дополнен
+maintenance-list/read/create/change, maintenance-meters/meter-record,
+maintenance-rule-list/create/change. Все команды только для владельца;
+используются текущие live session, origin, role, rate limits и отображение
+ошибок 400/403/404/409/429/503. Входные strict Zod схемы не принимают
+companyId или actorId; успех проверяется выходной схемой. Чтения не изменяют
+данные. Список ТО/ремонта (50, offset до 10000) и карточка используют scoped
+select и возвращают плановый/фактический интервал, историю, revision,
+точную стоимость и связанное показание, без внутренних tenant ID.
+История архивной техники остаётся читаемой владельцем активной компании.
+
+Исходный OpenAPI exporter использует расширенные fleetCommandInput/Output.
+Сгенерированные openapi.json и Orval client пока не обновлены: локальный
+toolchain недоступен. До продолжения интеграции клиента необходимо выполнить
+pnpm api:generate, зафиксировать generated diff и pnpm api:check. Quick
+Checks с прежними generated файлами может закономерно упасть; не отключать
+контрактную проверку. Добавлены unit assertions схем/прав/read-vs-write
+и integration assertions чтения своего/чужого обслуживания. Редактирование
+регламентов и карточки работ, HTTP-интеграция и generated diff ещё открыты.
