@@ -160,14 +160,44 @@ export async function executeFleetCommand(
       }
       return createMaintenanceRule(database, user, command.equipmentId, input);
     }
-    case "maintenance-rule-change":
+    case "maintenance-rule-change": {
+      const mutation = command.mutation;
+      if (mutation.action === "edit" && "dueDate" in mutation.settings) {
+        const { warningDays, ...settings } = mutation.settings;
+        return changeMaintenanceRule(
+          database,
+          user,
+          command.equipmentId,
+          command.id,
+          {
+            action: "edit",
+            revision: mutation.revision,
+            settings: {
+              ...settings,
+              ...(warningDays !== undefined ? { warningDays } : {}),
+            },
+          },
+        );
+      }
+      if (mutation.action === "edit") {
+        const settings = mutation.settings;
+        if ("dueDate" in settings) return { outcome: "invalid" };
+        return changeMaintenanceRule(
+          database,
+          user,
+          command.equipmentId,
+          command.id,
+          { action: "edit", revision: mutation.revision, settings },
+        );
+      }
       return changeMaintenanceRule(
         database,
         user,
         command.equipmentId,
         command.id,
-        command.mutation,
+        mutation,
       );
+    }
     case "equipment-list":
       return listOwnedEquipment(
         database,

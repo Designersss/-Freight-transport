@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { fleetCommandInput, fleetCommandOutput } from "@freight/auth/contracts";
 import {
   assignCompanyDriver,
   changeCompanyMaintenance,
@@ -27,6 +28,7 @@ import {
 } from "@freight/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseApiConfig } from "../config/api-config.js";
+import { executeFleetCommand } from "./fleet-service.js";
 
 type Resource = { companyId: string; equipmentId: string };
 
@@ -399,9 +401,56 @@ describe("Calendar reservation database constraints", () => {
     expect(
       await client.equipmentMaintenance.findUniqueOrThrow({ where: { id } }),
     ).toMatchObject({ status: "PLANNED", revision: 0 });
+    const edit = fleetCommandInput.parse({
+      action: "maintenance-change",
+      equipmentId: first.equipmentId,
+      id,
+      mutation: {
+        action: "edit",
+        revision: 0,
+        kind: "REPAIR",
+        title: "Updated work",
+        description: "Synthetic description",
+        costRub: "350.25",
+      },
+    });
+    const owner = { userId: ownerUserId, role: "COMPANY_OWNER" as const };
+    expect(
+      await executeFleetCommand(
+        client,
+        { userId: foreignOwner, role: "COMPANY_OWNER" },
+        edit,
+      ),
+    ).toEqual({ outcome: "not-found" });
+    const saved = await executeFleetCommand(client, owner, edit);
+    expect(fleetCommandOutput.parse(saved)).toMatchObject({
+      outcome: "saved",
+      revision: 1,
+    });
+    expect(await executeFleetCommand(client, owner, edit)).toEqual({
+      outcome: "conflict",
+    });
+    expect(
+      await client.equipmentMaintenance.findUniqueOrThrow({
+        where: { id },
+        include: { occupancies: true },
+      }),
+    ).toMatchObject({
+      title: "Updated work",
+      kind: "REPAIR",
+      status: "PLANNED",
+      occupancies: [
+        {
+          reason: "Updated work",
+          startAt: new Date(period.startAt),
+          endAt: new Date(period.endAt),
+          releasedAt: null,
+        },
+      ],
+    });
     const starts = await Promise.all([
-      change({ action: "start", revision: 0 }),
-      change({ action: "start", revision: 0 }, competitor),
+      change({ action: "start", revision: 1 }),
+      change({ action: "start", revision: 1 }, competitor),
     ]);
     expect(starts.map((result) => result.outcome).sort()).toEqual([
       "conflict",
@@ -411,8 +460,8 @@ describe("Calendar reservation database constraints", () => {
       outcome: "conflict",
     });
     expect(
-      await change({ action: "complete", revision: 1, costRub: "500.25" }),
-    ).toMatchObject({ outcome: "saved", revision: 2 });
+      await change({ action: "complete", revision: 2, costRub: "500.25" }),
+    ).toMatchObject({ outcome: "saved", revision: 3 });
     const completed = await client.equipmentMaintenance.findUniqueOrThrow({
       where: { id },
       include: { occupancies: true },
@@ -432,7 +481,7 @@ describe("Calendar reservation database constraints", () => {
         id,
         status: "COMPLETED",
         costRub: "500.25",
-        revision: 2,
+        revision: 3,
         overdue: false,
         reservation: { releasedAt: expect.any(String) },
       },
@@ -461,9 +510,9 @@ describe("Calendar reservation database constraints", () => {
       await client.outboxEvent.count({
         where: { aggregateId: id, eventType: "maintenance.work.changed.v1" },
       }),
-    ).toBe(2);
+    ).toBe(3);
     expect(
-      await change({ action: "cancel", revision: 2, reason: "Test" }),
+      await change({ action: "cancel", revision: 3, reason: "Test" }),
     ).toEqual({ outcome: "invalid" });
     await insertEquipment(client, first, {
       start: period.startAt,
@@ -771,12 +820,56 @@ describe("Calendar reservation database constraints", () => {
         where: { aggregateId: id, eventType: "maintenance.rule.advanced.v1" },
       }),
     ).toBe(1);
+    const settings = {
+      title: "Oil and filter replacement",
+      unit: "MONTHS" as const,
+      interval: 2,
+      dueDate: "2026-03-31",
+      warningDays: 5,
+    };
+    const edit = {
+      action: "edit" as const,
+      revision: 1,
+      settings,
+    };
+    expect(
+      await changeMaintenanceRule(client, ownerUserId, first.equipmentId, id, {
+        ...edit,
+        settings: { ...settings, unit: "DAYS" },
+      }),
+    ).toEqual({ outcome: "invalid" });
+    expect(
+      await changeMaintenanceRule(client, ownerUserId, first.equipmentId, id, edit),
+    ).toMatchObject({ outcome: "saved", revision: 2, cycle: 1 });
+    expect(
+      await changeMaintenanceRule(client, ownerUserId, first.equipmentId, id, edit),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await changeMaintenanceRule(client, ownerUserId, first.equipmentId, id, {
+        ...edit,
+        revision: 2,
+      }),
+    ).toMatchObject({ outcome: "saved", revision: 2, cycle: 1 });
+    expect(
+      await client.equipmentMaintenanceRule.findUniqueOrThrow({ where: { id } }),
+    ).toMatchObject({
+      dueDate: new Date("2026-03-31T00:00:00.000Z"),
+      lastMaintenanceId: work.id,
+      warnedAt: null,
+      notifiedDueAt: null,
+      cycle: 1,
+    });
+    expect(
+      await client.outboxEvent.count({
+        where: { aggregateId: id, eventType: "maintenance.rule.edited.v1" },
+      }),
+    ).toBe(1);
     expect(
       await changeMaintenanceRule(client, ownerUserId, first.equipmentId, id, {
         action: "archive",
-        revision: 1,
+        revision: 2,
       }),
-    ).toMatchObject({ outcome: "saved", revision: 2 });
+    ).toMatchObject({ outcome: "saved", revision: 3 });
   });
 
   it("emits at most one reminder of each type per maintenance cycle", async () => {

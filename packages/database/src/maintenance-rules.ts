@@ -7,8 +7,7 @@ const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const decimalPattern = /^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$/;
 
-export type CreateMaintenanceRuleInput = {
-  id: string;
+type MaintenanceRuleSettings = {
   title: string;
 } & (
   | {
@@ -24,6 +23,10 @@ export type CreateMaintenanceRuleInput = {
       warningValue: string;
     }
 );
+
+export type CreateMaintenanceRuleInput = MaintenanceRuleSettings & {
+  id: string;
+};
 
 function dateOnly(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -73,7 +76,7 @@ export function nextMaintenanceDate(
   return dateOnly(value) ? value : null;
 }
 
-function parseRule(input: CreateMaintenanceRuleInput) {
+function parseRule(input: MaintenanceRuleSettings) {
   if ("dueDate" in input) {
     const dueDate = dateOnly(input.dueDate);
     const warning = input.warningDays ?? 7;
@@ -177,6 +180,7 @@ export async function createMaintenanceRule(
 }
 
 export type MaintenanceRuleAction =
+  | { action: "edit"; revision: number; settings: MaintenanceRuleSettings }
   | { action: "advance"; revision: number; maintenanceId: string }
   | { action: "archive"; revision: number };
 
@@ -194,6 +198,17 @@ export async function changeMaintenanceRule(
     input.revision < 0 ||
     input.revision >= 2_147_483_647 ||
     (input.action === "advance" && !uuidPattern.test(input.maintenanceId))
+  ) {
+    return { outcome: "invalid" as const };
+  }
+  const settings = input.action === "edit" ? parseRule(input.settings) : null;
+  const title = input.action === "edit" ? input.settings.title.trim() : null;
+  if (
+    input.action === "edit" &&
+    (!settings ||
+      !title ||
+      title.length > 200 ||
+      /\p{Cc}/u.test(input.settings.title))
   ) {
     return { outcome: "invalid" as const };
   }
@@ -228,7 +243,41 @@ export async function changeMaintenanceRule(
       };
       if (input.action === "archive") {
         data.archivedAt = new Date();
-      } else {
+      } else if (input.action === "edit") {
+        // Changing the unit requires a new rule: prior cycle history keeps
+        // its original meaning and meter/date interpretation.
+        if (!settings || !title || settings.unit !== rule.unit) {
+          return { outcome: "invalid" as const };
+        }
+        const unchanged =
+          title === rule.title &&
+          rule.interval.eq(settings.interval) &&
+          rule.warning.eq(settings.warning) &&
+          (rule.dueDate?.toISOString() ?? null) ===
+            (settings.dueDate?.toISOString() ?? null) &&
+          (rule.dueValue?.toFixed(2) ?? null) ===
+            (settings.dueValue === null
+              ? null
+              : new Prisma.Decimal(settings.dueValue).toFixed(2));
+        if (unchanged) {
+          return {
+            outcome: "saved" as const,
+            id: rule.id,
+            revision: rule.revision,
+            cycle: rule.cycle,
+          };
+        }
+        data.title = title;
+        data.interval = settings.interval;
+        data.warning = settings.warning;
+        data.dueDate = settings.dueDate;
+        data.dueValue = settings.dueValue;
+        // A new revision supersedes pending notifications for the old
+        // settings. Re-evaluate the edited rule without advancing its cycle.
+        data.warnedAt = null;
+        data.notifiedDueAt = null;
+        data.nextCheckAt = new Date();
+      } else if (input.action === "advance") {
         const work = await tx.equipmentMaintenance.findFirst({
           where: {
             id: input.maintenanceId,
@@ -273,6 +322,8 @@ export async function changeMaintenanceRule(
         data.warnedAt = null;
         data.notifiedDueAt = null;
         data.nextCheckAt = new Date();
+      } else {
+        return { outcome: "invalid" as const };
       }
       const updated = await tx.equipmentMaintenanceRule.update({
         where,
@@ -283,7 +334,9 @@ export async function changeMaintenanceRule(
         eventType:
           input.action === "archive"
             ? "maintenance.rule.archived.v1"
-            : "maintenance.rule.advanced.v1",
+            : input.action === "edit"
+              ? "maintenance.rule.edited.v1"
+              : "maintenance.rule.advanced.v1",
         aggregateId: id,
         payload: {
           companyId: company.id,

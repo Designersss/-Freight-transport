@@ -17,6 +17,14 @@ const period = z.strictObject({
 const kind = z.enum(["SERVICE", "REPAIR"]);
 const status = z.enum(["PLANNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]);
 const mutation = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("edit"),
+    revision,
+    kind,
+    title: field(200),
+    description: field(2000).nullable(),
+    costRub: decimal.nullable(),
+  }),
   z.strictObject({ action: z.literal("start"), revision }),
   z.strictObject({
     action: z.literal("reschedule"),
@@ -45,31 +53,36 @@ const meterInput = z
   .refine(
     (value) => value.odometerKm !== undefined || value.engineHours !== undefined,
   );
-const ruleCommon = { id, title: field(200) };
+const dayRule = z.strictObject({
+  title: field(200),
+  unit: z.literal("DAYS"),
+  interval: z.number().int().min(1).max(3650),
+  dueDate: z.iso.date(),
+  warningDays: z.number().int().min(0).max(3650).optional(),
+});
+const monthRule = dayRule.extend({
+  unit: z.literal("MONTHS"),
+  interval: z.number().int().min(1).max(120),
+});
+const meterRule = z.strictObject({
+  title: field(200),
+  unit: z.enum(["ODOMETER", "ENGINE_HOURS"]),
+  interval: decimal.refine((value) => /[1-9]/.test(value)),
+  dueValue: decimal,
+  warningValue: decimal,
+});
+const ruleSettings = z.union([dayRule, monthRule, meterRule]);
 const ruleInput = z.union([
-  z.strictObject({
-    ...ruleCommon,
-    unit: z.literal("DAYS"),
-    interval: z.number().int().min(1).max(3650),
-    dueDate: z.iso.date(),
-    warningDays: z.number().int().min(0).max(3650).optional(),
-  }),
-  z.strictObject({
-    ...ruleCommon,
-    unit: z.literal("MONTHS"),
-    interval: z.number().int().min(1).max(120),
-    dueDate: z.iso.date(),
-    warningDays: z.number().int().min(0).max(3650).optional(),
-  }),
-  z.strictObject({
-    ...ruleCommon,
-    unit: z.enum(["ODOMETER", "ENGINE_HOURS"]),
-    interval: decimal.refine((value) => /[1-9]/.test(value)),
-    dueValue: decimal,
-    warningValue: decimal,
-  }),
+  dayRule.extend({ id }),
+  monthRule.extend({ id }),
+  meterRule.extend({ id }),
 ]);
 const ruleMutation = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("edit"),
+    revision,
+    settings: ruleSettings,
+  }),
   z.strictObject({ action: z.literal("archive"), revision }),
   z.strictObject({
     action: z.literal("advance"),

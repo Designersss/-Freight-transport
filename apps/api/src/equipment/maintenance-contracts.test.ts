@@ -64,6 +64,60 @@ describe("Maintenance Fleet API contract", () => {
     ).toBe(false);
   });
 
+  it("accepts explicit nullable edits and rejects status or tenant injection", () => {
+    const command = {
+      action: "maintenance-change",
+      equipmentId,
+      id,
+      mutation: {
+        action: "edit",
+        revision: 2,
+        kind: "SERVICE",
+        title: "Updated service",
+        description: null,
+        costRub: null,
+      },
+    };
+    expect(fleetCommandWrites(fleetCommandInput.parse(command))).toBe(true);
+    expect(
+      fleetCommandInput.safeParse({
+        ...command,
+        mutation: { ...command.mutation, status: "COMPLETED" },
+      }).success,
+    ).toBe(false);
+    expect(
+      fleetCommandInput.safeParse({
+        ...command,
+        mutation: { ...command.mutation, costRub: "-1" },
+      }).success,
+    ).toBe(false);
+    const rule = {
+      action: "maintenance-rule-change",
+      equipmentId,
+      id,
+      mutation: {
+        action: "edit",
+        revision: 2,
+        settings: {
+          title: "Updated rule",
+          unit: "MONTHS",
+          interval: 2,
+          dueDate: "2027-01-31",
+        },
+      },
+    };
+    expect(fleetCommandWrites(fleetCommandInput.parse(rule))).toBe(true);
+    expect(
+      fleetCommandInput.safeParse({
+        ...rule,
+        mutation: {
+          ...rule.mutation,
+          settings: { ...rule.mutation.settings, companyId: id },
+        },
+      }).success,
+    ).toBe(false);
+  });
+
   it("preserves revisions in successful mutation output", () => {
     const saved = { outcome: "saved", id, revision: 1, cycle: 1 };
     expect(fleetCommandOutput.parse(saved)).toEqual(saved);

@@ -22,6 +22,14 @@ export interface CreateMaintenanceInput extends CalendarIntervalInput {
 }
 
 export type MaintenanceAction =
+  | {
+      action: "edit";
+      revision: number;
+      kind: "SERVICE" | "REPAIR";
+      title: string;
+      description: string | null;
+      costRub: string | null;
+    }
   | { action: "start"; revision: number }
   | { action: "reschedule"; revision: number; period: CalendarIntervalInput }
   | { action: "complete"; revision: number; costRub?: string }
@@ -184,7 +192,17 @@ export async function changeCompanyMaintenance(
       ? parseCalendarInterval(input.period, true)
       : null;
   const reason = input.action === "cancel" ? cleanText(input.reason, 200) : null;
+  const title = input.action === "edit" ? cleanText(input.title, 200) : null;
+  const description =
+    input.action === "edit" && input.description !== null
+      ? cleanText(input.description, 2000)
+      : null;
   if (
+    (input.action === "edit" &&
+      (!title ||
+        !["SERVICE", "REPAIR"].includes(input.kind) ||
+        (input.description !== null && !description) ||
+        (input.costRub !== null && !amountPattern.test(input.costRub)))) ||
     (input.action === "reschedule" && !period) ||
     (input.action === "cancel" && !reason) ||
     (input.action === "complete" &&
@@ -220,7 +238,22 @@ export async function changeCompanyMaintenance(
       const data: Prisma.EquipmentMaintenanceUpdateInput = {
         revision: { increment: 1 },
       };
-      if (input.action === "start") {
+      if (input.action === "edit") {
+        if (
+          !title ||
+          (work.status === "IN_PROGRESS" && input.kind !== work.kind)
+        ) {
+          return { outcome: "invalid" as const };
+        }
+        data.kind = input.kind;
+        data.title = title;
+        data.description = description;
+        data.costRub = input.costRub;
+        await tx.equipmentOccupancy.update({
+          where: { id: reserve.id, companyId, equipmentId },
+          data: { reason: title },
+        });
+      } else if (input.action === "start") {
         if (work.status !== "PLANNED" || reserve.endAt <= now) {
           return { outcome: "invalid" as const };
         }
