@@ -1,5 +1,5 @@
 import { isLocale } from "@freight/i18n";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { Account } from "../../../../components/auth/account";
 
@@ -11,10 +11,6 @@ export default async function Page({
   const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   const query = await searchParams;
-  return (
-    <Account
-      locale={locale}
-      telegramLinkError={query.telegram === "link-error"}
-    />
-  );
+  if (query.telegram === "link-error") redirect("/account/telegram?telegram=link-error");
+  return <Account locale={locale} />;
 }

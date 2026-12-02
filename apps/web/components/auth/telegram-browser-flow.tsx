@@ -21,7 +21,7 @@ import {
 import { AuthPanel } from "./auth-panel";
 import { useProofFragment } from "./use-proof-fragment";
 
-type Destination = "/dashboard" | "/account" | "/signup/telegram";
+type Destination = "/dashboard" | "/account/telegram" | "/signup/telegram";
 const success = z.strictObject({ success: z.literal(true) });
 
 async function finish(requestId: string): Promise<Destination> {
@@ -33,7 +33,7 @@ async function finish(requestId: string): Promise<Destination> {
     rememberTelegramDraftId(result.draftId);
     return "/signup/telegram";
   }
-  if (result.outcome === "linked") return "/account";
+  if (result.outcome === "linked") return "/account/telegram";
   const preferred = await readAccountLocale();
   if (preferred) writeLocaleCookie(preferred);
   return "/dashboard";

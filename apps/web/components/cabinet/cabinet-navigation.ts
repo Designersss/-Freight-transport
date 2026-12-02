@@ -12,7 +12,6 @@ const sections = {
     ["exchange", "inbox"],
     ["requests", "requests"],
     ["calendar", "calendar", "/calendar"],
-    ["company", "company", "/company"],
     ["equipment", "equipment", "/equipment"],
     ["drivers", "users", "/drivers"],
     ["finances", "wallet"],

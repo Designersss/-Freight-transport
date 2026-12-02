@@ -2,13 +2,15 @@
 
 import { publicProfile, publicSession } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
-import { Button, Card, CardContent, PageLayout, Skeleton } from "@freight/ui";
+import { AppearanceSettings, Button, Card, CardContent, Skeleton } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { requestSignOut } from "../../lib/sign-out";
 import { useCabinetActions } from "../cabinet/cabinet-shell";
+import { saveProfileLocale } from "../web-header";
+import { type AccountSection, SettingsFrame } from "./settings-frame";
 import { DeactivationSettings } from "./deactivation-settings";
 import { EmailChangeSettings } from "./email-change-settings";
 import { PasswordSettings } from "./password-settings";
@@ -20,9 +22,11 @@ import { UsernameSettings } from "./username-settings";
 
 export function Account({
   locale,
+  section = "profile",
   telegramLinkError = false,
 }: {
   locale: Locale;
+  section?: Exclude<AccountSection, "company">;
   telegramLinkError?: boolean;
 }) {
   const t = messages[locale].auth;
@@ -39,7 +43,6 @@ export function Account({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [sessionRevision, setSessionRevision] = useState(0);
   const [deactivated, setDeactivated] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -120,8 +123,8 @@ export function Account({
     session?.user.email && session.user.emailVerified,
   );
   return (
-    <PageLayout title={t.accountTitle}>
-      <div className="movaro-account-settings max-w-3xl">
+    <SettingsFrame locale={locale} section={section} owner={profile?.role === "COMPANY_OWNER"}>
+      <div className="movaro-account-settings min-w-0 max-w-3xl">
         {loading && <Skeleton className="h-20 w-full" />}
         {deactivated && <p role="status">{t.deactivationDone}</p>}
         {error && (
@@ -131,7 +134,7 @@ export function Account({
         )}
         {session ? (
           <div className="movaro-account-sections flex flex-col gap-4">
-            {profileLoaded && profile && (
+            {profileLoaded && profile && (section === "profile" || section === "security") && (
               <Card>
                 <CardContent className="movaro-workspace-account">
                   <div className="min-w-0">
@@ -143,15 +146,10 @@ export function Account({
                     </p>
                     <p className="mt-1 text-sm">{t.roles[profile.role]}</p>
                   </div>
-                  <Button asChild variant="outline">
-                    <Link href="/dashboard" prefetch={false}>
-                      {t.cabinetOpen}
-                    </Link>
-                  </Button>
                 </CardContent>
               </Card>
             )}
-            {profileLoaded && profile && canManagePhoto && (
+            {section === "profile" && profileLoaded && profile && canManagePhoto && (
               <ProfilePhotoSettings
                 key={session.user.id}
                 locale={locale}
@@ -160,19 +158,23 @@ export function Account({
                 {...(cabinet ? { onChanged: cabinet.refreshPhoto } : {})}
               />
             )}
-            {profileLoaded && profile && (
+            {profileLoaded && profile && (section === "profile" || section === "preferences") && (
               <ProfileSettings
                 key={session.user.id}
                 locale={locale}
                 profile={profile}
+                mode={section === "preferences" ? "preferences" : "personal"}
                 onSaved={(updated) => {
                   setProfile(updated);
                   if (cabinet) router.refresh();
                 }}
               />
             )}
-            {profileLoaded && profile && <UsernameSettings locale={locale} />}
-            {profileLoaded && profile && (
+            {section === "profile" && profileLoaded && profile && <UsernameSettings locale={locale} />}
+            {profileLoaded && profile && section === "preferences" && (
+              <AppearanceSettings locale={locale} saveLocale={saveProfileLocale} />
+            )}
+            {profileLoaded && profile && section === "security" && (
               <>
                 {session.user.email !== null && (
                   <EmailChangeSettings
@@ -184,14 +186,9 @@ export function Account({
                 {!telegramOnly && (
                   <PasswordSettings
                     locale={locale}
-                    onChanged={() => setSessionRevision((value) => value + 1)}
+                    onChanged={() => router.refresh()}
                   />
                 )}
-                <TelegramSettings
-                  locale={locale}
-                  callbackError={telegramLinkError}
-                />
-                <SessionSettings key={sessionRevision} locale={locale} />
                 <DeactivationSettings
                   locale={locale}
                   onEnded={(success) => {
@@ -204,6 +201,12 @@ export function Account({
                   }}
                 />
               </>
+            )}
+            {profileLoaded && profile && section === "telegram" && (
+              <TelegramSettings locale={locale} callbackError={telegramLinkError} />
+            )}
+            {profileLoaded && profile && section === "sessions" && (
+              <SessionSettings locale={locale} />
             )}
             <Button
               disabled={busy || loading}
@@ -221,6 +224,6 @@ export function Account({
           )
         )}
       </div>
-    </PageLayout>
+    </SettingsFrame>
   );
 }

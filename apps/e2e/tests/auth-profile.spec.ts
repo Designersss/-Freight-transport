@@ -90,7 +90,6 @@ for (const variant of [
         firstName: "Updated",
         lastName: "Driver",
         birthDate: "1998-05-16",
-        timeZone: "Europe/Stockholm",
       });
       return route.fulfill({
         status: 503,
@@ -166,20 +165,6 @@ for (const variant of [
       .click();
     await expect(calendar).toHaveCount(0);
     await expect(birthDate).toHaveValue(variant.pickedDate);
-    const zone = settings.getByRole("button", { name: variant.timeZone });
-    await expect(zone).toContainText("Europe/Moscow");
-    await expect(zone).toHaveAccessibleName(
-      new RegExp(`${variant.timeZone}.*Europe/Moscow`),
-    );
-    await zone.click();
-    const search = page.getByRole("textbox", { name: variant.zoneSearch });
-    await search.fill("Europe/Stockholm");
-    await page.getByRole("button", { name: /Europe\/Stockholm/ }).click();
-    await expect(search).toHaveCount(0);
-    await expect(zone).toContainText("Europe/Stockholm");
-    await expect(zone).toHaveAccessibleName(
-      new RegExp(`${variant.timeZone}.*Europe/Stockholm`),
-    );
     await page
       .getByRole("button", { name: alternate.toUpperCase(), exact: true })
       .click();
@@ -195,7 +180,6 @@ for (const variant of [
     await expect(page.locator("html")).toHaveAttribute("lang", variant.locale);
     expect(savedLocales).toEqual([alternate, variant.locale]);
     await expect(birthDate).toHaveValue(variant.pickedDate);
-    await expect(zone).toContainText("Europe/Stockholm");
     await submit.click();
     await expect(settings.getByRole("alert")).toBeVisible();
     await expect(submit).toBeEnabled();
@@ -203,8 +187,40 @@ for (const variant of [
     await expect(first).toHaveValue("Updated");
     await expect(last).toHaveValue("Driver");
     await expect(birthDate).toHaveValue(variant.pickedDate);
-    await expect(zone).toContainText("Europe/Stockholm");
     await expect(page).toHaveTitle("Orvano");
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.unroute("**/api/auth/profile/settings");
+    await page.route("**/api/auth/profile/settings", (route) => {
+      expect(route.request().postDataJSON()).toEqual({
+        firstName: "Test",
+        lastName: "Driver",
+        birthDate: "1998-05-15",
+        timeZone: "Europe/Stockholm",
+      });
+      return route.fulfill({ status: 503, json: { code: "AUTH_REQUEST_FAILED" } });
+    });
+    await page.getByRole("link", { name: variant.locale === "ru" ? "Предпочтения" : "Preferences", exact: true }).click();
+    await expect(page).toHaveURL(/\/account\/preferences$/);
+    await expect(page.getByLabel(variant.firstName, { exact: true })).toHaveCount(0);
+    const zoneSettings = page.getByRole("region", { name: variant.timeZone, exact: true });
+    const zone = zoneSettings.getByRole("button", { name: variant.timeZone });
+    await expect(zone).toContainText("Europe/Moscow");
+    await expect(zone).toHaveAccessibleName(
+      new RegExp(`${variant.timeZone}.*Europe/Moscow`),
+    );
+    await zone.click();
+    const search = page.getByRole("textbox", { name: variant.zoneSearch });
+    await search.fill("Europe/Stockholm");
+    await page.getByRole("button", { name: /Europe\/Stockholm/ }).click();
+    await expect(search).toHaveCount(0);
+    await expect(zone).toContainText("Europe/Stockholm");
+    await expect(zone).toHaveAccessibleName(
+      new RegExp(`${variant.timeZone}.*Europe/Stockholm`),
+    );
+    await zoneSettings.getByRole("button", { name: variant.submit }).click();
+    await expect(zoneSettings.getByRole("alert")).toBeVisible();
+    await expect(zone).toContainText("Europe/Stockholm");
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
   });
@@ -418,6 +434,7 @@ test("username settings handle validation, conflicts and server cooldown", async
   await expect(username).toHaveValue("new_driver");
   await expect(username).toHaveAttribute("readonly", "");
   expect(posts).toBe(2);
+  await page.getByRole("link", { name: "Active sessions", exact: true }).click();
   await expect(
     page.getByText("Current session", { exact: true }),
   ).toBeVisible();
@@ -451,6 +468,7 @@ test("username settings handle validation, conflicts and server cooldown", async
         })
       : route.fulfill({ json: { success: true } });
   });
+  await page.getByRole("link", { name: "Security", exact: true }).click();
   const oldPassword = page.getByLabel("Current password", { exact: true });
   const newPassword = page.getByLabel("New password", { exact: true });
   const confirmation = page.getByLabel("Confirm new password");

@@ -69,7 +69,9 @@ export function WorkspaceShell({
   const pathname = usePathname();
   const { overviewHref, settingsHref } = navigation;
   const onOverview = pathname === overviewHref;
-  const onAccount = pathname === settingsHref;
+  const onAccount = Boolean(
+    settingsHref && (pathname === settingsHref || pathname.startsWith(`${settingsHref}/`)),
+  );
 
   useEffect(() => {
     if (!collapsed) return;

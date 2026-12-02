@@ -79,7 +79,7 @@ export {
   WorkspaceIcon,
   type WorkspaceIconName,
 } from "./components/workspace-icon";
-export { Header } from "./header";
+export { AppearanceSettings, Header } from "./header";
 export { formatDateInput, parseDateInput } from "./lib/date-input";
 export { cn } from "./lib/utils";
 export { PageLayout } from "./page-layout";

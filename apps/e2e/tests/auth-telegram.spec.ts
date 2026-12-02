@@ -100,7 +100,7 @@ test("Telegram settings allow one permanent connection", async ({ page }) => {
     });
     return route.fulfill({ json: { url: "https://untrusted.invalid/auth" } });
   });
-  await gotoLocalized(page, "/account?telegram=link-error", "en");
+  await gotoLocalized(page, "/account/telegram?telegram=link-error", "en");
   await page.getByRole("button", { name: "Light theme" }).click();
   const settings = page.getByRole("region", { name: "Telegram", exact: true });
   const connect = settings.getByRole("button", { name: "Connect Telegram" });

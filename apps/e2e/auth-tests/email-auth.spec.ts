@@ -231,7 +231,7 @@ test("real signup, email ownership, login and session revocation", async ({
   await page.getByRole("button", { name: "Развернуть меню" }).click();
   await checkWorkspaceMobile(page, "Разделы");
   expect((await page.request.get("/api/auth/company")).status()).toBe(403);
-  await page.goto("/company");
+  await page.goto("/account/company");
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Раздел доступен только владельцу компании.",
   );
@@ -333,7 +333,7 @@ test("real signup, email ownership, login and session revocation", async ({
   ).toHaveAttribute("aria-current", "page");
   await page.getByRole("button", { name: "Развернуть меню" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Ваш аккаунт",
+    "Настройки",
   );
   const obsoleteProfile = await page.request.post("/api/auth/profile", {
     headers: { origin: "http://127.0.0.1:3110" },
@@ -468,6 +468,8 @@ test("real signup, email ownership, login and session revocation", async ({
     data: { email, password },
   });
   expect(secondary.status()).toBe(200);
+  await page.getByRole("link", { name: "Активные сеансы", exact: true }).click();
+  await expect(page).toHaveURL("/account/sessions");
   const sessions = page.getByRole("region", { name: "Активные сеансы" });
   await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
   await sessions.getByRole("button", { name: "Обновить список" }).click();
@@ -481,6 +483,7 @@ test("real signup, email ownership, login and session revocation", async ({
   expect(secondaryRevoked.status()).toBe(200);
   expect(await secondaryRevoked.json()).toBeNull();
 
+  await page.getByRole("link", { name: "Безопасность", exact: true }).click();
   const newPassword = randomBytes(24).toString("hex");
   await page.getByLabel("Текущий пароль", { exact: true }).fill(password);
   await page.getByLabel("Новый пароль", { exact: true }).fill(newPassword);
@@ -504,6 +507,7 @@ test("real signup, email ownership, login and session revocation", async ({
   if (!rotated) throw new Error("Expected rotated session cookie");
   expect(rotated.httpOnly).toBe(true);
   expect(rotated.value).not.toBe(sessionCookie.value);
+  await page.getByRole("link", { name: "Активные сеансы", exact: true }).click();
   await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
   await expect(sessions.getByRole("listitem")).toHaveCount(1);
   const rotatedCookie = `${rotated.name}=${rotated.value}`;
@@ -618,7 +622,7 @@ test.describe("Independent company owner", () => {
     page,
     playwright,
   }) => {
-    await page.goto("/company");
+    await page.goto("/account/company");
     await expect(page).toHaveURL("/login");
     await registerCompanyOwner(page, playwright.request, "Synthetic company");
     const picker = page.getByRole("button", {
@@ -642,11 +646,13 @@ test.describe("Independent company owner", () => {
     } finally {
       await page.setViewportSize(viewport);
     }
-    await page.getByRole("link", { name: "Моя компания" }).click();
-    await expect(page).toHaveURL("/company");
+    await expect(page.getByRole("link", { name: "Моя компания" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Настройки", exact: true }).click();
+    await page.getByRole("link", { name: "Моя компания", exact: true }).click();
+    await expect(page).toHaveURL("/account/company");
     await expect(page.getByRole("banner")).toHaveCount(1);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Моя компания",
+      "Настройки",
     );
     const name = page.getByLabel("Название компании");
     try {
@@ -774,11 +780,11 @@ test.describe("Independent company owner", () => {
     } finally {
       await page.setViewportSize(viewport);
     }
-    await page.goto("/company");
+    await page.goto("/account/company");
     await page.getByRole("button", { name: "EN", exact: true }).click();
-    await expect(page).toHaveURL("/company");
+    await expect(page).toHaveURL("/account/company");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "My company",
+      "Settings",
     );
     await expect(page.getByLabel("Company name")).toHaveValue(
       "Updated synthetic company",

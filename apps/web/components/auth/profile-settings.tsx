@@ -27,10 +27,12 @@ export function ProfileSettings({
   locale,
   profile,
   onSaved,
+  mode = "personal",
 }: {
   locale: Locale;
   profile: Profile;
   onSaved: (profile: Profile) => void;
+  mode?: "personal" | "preferences";
 }) {
   const t = messages[locale].auth;
   const router = useRouter();
@@ -122,14 +124,16 @@ export function ProfileSettings({
     >
       <Separator />
       <h2 id="personal-settings-title" className="font-semibold">
-        {t.personalTitle}
+        {mode === "preferences" ? t.timeZone : t.personalTitle}
       </h2>
       <form
         noValidate
         onSubmit={handleSubmit(submit)}
         className="flex flex-col gap-3"
       >
-        <PersonalFields form={form} locale={locale} disabled={isSubmitting} />
+        {mode === "personal" ? (
+          <PersonalFields form={form} locale={locale} disabled={isSubmitting} />
+        ) : (
         <Controller
           control={form.control}
           name="timeZone"
@@ -148,6 +152,7 @@ export function ProfileSettings({
             />
           )}
         />
+        )}
         {failure && (
           <Alert variant="destructive">
             <AlertDescription>{t[failure]}</AlertDescription>
