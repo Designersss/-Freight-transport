@@ -38,7 +38,10 @@ function useAppearance(
     const sync = () => setTheme(parseTheme(root.dataset.theme));
     sync();
     const observer = new MutationObserver(sync);
-    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    observer.observe(root, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
     return () => observer.disconnect();
   }, []);
 
@@ -68,7 +71,14 @@ function useAppearance(
     setTheme(next);
   }
 
-  return { theme, changeTheme, changeLocale, localeError, savingLocale, refreshingLocale };
+  return {
+    theme,
+    changeTheme,
+    changeLocale,
+    localeError,
+    savingLocale,
+    refreshingLocale,
+  };
 }
 
 export function AppearanceSettings({
@@ -79,12 +89,26 @@ export function AppearanceSettings({
   saveLocale: (locale: Locale) => Promise<boolean>;
 }) {
   const t = useTranslations("common");
-  const { theme, changeTheme, changeLocale, localeError, savingLocale, refreshingLocale } =
-    useAppearance(locale, "dark", saveLocale);
+  const {
+    theme,
+    changeTheme,
+    changeLocale,
+    localeError,
+    savingLocale,
+    refreshingLocale,
+  } = useAppearance(locale, "dark", saveLocale);
   return (
-    <section aria-labelledby="appearance-settings-title" className="flex flex-col gap-4">
-      <h2 id="appearance-settings-title" className="font-semibold">{t("appearance")}</h2>
-      <fieldset className="flex flex-wrap gap-2" aria-busy={savingLocale || refreshingLocale}>
+    <section
+      aria-labelledby="appearance-settings-title"
+      className="flex flex-col gap-4"
+    >
+      <h2 id="appearance-settings-title" className="font-semibold">
+        {t("appearance")}
+      </h2>
+      <fieldset
+        className="flex flex-wrap gap-2"
+        aria-busy={savingLocale || refreshingLocale}
+      >
         <legend className="mb-2 font-medium">{t("language")}</legend>
         {locales.map((language) => (
           <Button
@@ -99,14 +123,28 @@ export function AppearanceSettings({
           </Button>
         ))}
       </fieldset>
-      {localeError && <p role="alert" className="text-destructive">{t("languageSaveFailed")}</p>}
+      {localeError && (
+        <p role="alert" className="text-destructive">
+          {t("languageSaveFailed")}
+        </p>
+      )}
       <fieldset className="flex flex-wrap gap-2">
         <legend className="mb-2 font-medium">{t("appearance")}</legend>
-        <Button aria-pressed={theme === "dark"} variant={theme === "dark" ? "secondary" : "outline"} onClick={() => changeTheme("dark")}>
-          <Moon aria-hidden="true" size={16} />{t("darkAppearance")}
+        <Button
+          aria-pressed={theme === "dark"}
+          variant={theme === "dark" ? "secondary" : "outline"}
+          onClick={() => changeTheme("dark")}
+        >
+          <Moon aria-hidden="true" size={16} />
+          {t("darkAppearance")}
         </Button>
-        <Button aria-pressed={theme === "light"} variant={theme === "light" ? "secondary" : "outline"} onClick={() => changeTheme("light")}>
-          <Sun aria-hidden="true" size={16} />{t("lightAppearance")}
+        <Button
+          aria-pressed={theme === "light"}
+          variant={theme === "light" ? "secondary" : "outline"}
+          onClick={() => changeTheme("light")}
+        >
+          <Sun aria-hidden="true" size={16} />
+          {t("lightAppearance")}
         </Button>
       </fieldset>
     </section>
@@ -123,8 +161,14 @@ export function Header({
   saveLocale,
 }: HeaderProps) {
   const t = useTranslations("common");
-  const { theme, changeTheme, changeLocale, localeError, savingLocale, refreshingLocale } =
-    useAppearance(locale, initialTheme, saveLocale);
+  const {
+    theme,
+    changeTheme,
+    changeLocale,
+    localeError,
+    savingLocale,
+    refreshingLocale,
+  } = useAppearance(locale, initialTheme, saveLocale);
 
   return (
     <header

@@ -11,6 +11,7 @@ export default async function Page({
   const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   const query = await searchParams;
-  if (query.telegram === "link-error") redirect("/account/telegram?telegram=link-error");
+  if (query.telegram === "link-error")
+    redirect("/account/telegram?telegram=link-error");
   return <Account locale={locale} />;
 }

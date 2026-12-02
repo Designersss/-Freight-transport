@@ -5,7 +5,10 @@ import { getLocale } from "next-intl/server";
 import { Account } from "../../../../../components/auth/account";
 import { SettingsFrame } from "../../../../../components/auth/settings-frame";
 import { CompanySettings } from "../../../../../components/cabinet/company-settings";
-import { readWorkspaceAccess, readWorkspaceCompany } from "../../../../../lib/workspace-access";
+import {
+  readWorkspaceAccess,
+  readWorkspaceCompany,
+} from "../../../../../lib/workspace-access";
 
 export default async function Page({
   params,
@@ -23,7 +26,13 @@ export default async function Page({
     const session = await readWorkspaceAccess();
     const t = messages[locale].workspace;
     return (
-      <SettingsFrame locale={locale} section="company" owner={session.kind === "allowed" && session.profile.role === "COMPANY_OWNER"}>
+      <SettingsFrame
+        locale={locale}
+        section="company"
+        owner={
+          session.kind === "allowed" && session.profile.role === "COMPANY_OWNER"
+        }
+      >
         {access.kind === "allowed" ? (
           <CompanySettings locale={locale} company={access.company} />
         ) : (
@@ -42,7 +51,20 @@ export default async function Page({
       </SettingsFrame>
     );
   }
-  if (section !== "security" && section !== "telegram" && section !== "sessions" && section !== "preferences") notFound();
+  if (
+    section !== "security" &&
+    section !== "telegram" &&
+    section !== "sessions" &&
+    section !== "preferences"
+  )
+    notFound();
   const query = await searchParams;
-  return <Account key={section} locale={locale} section={section} telegramLinkError={query.telegram === "link-error"} />;
+  return (
+    <Account
+      key={section}
+      locale={locale}
+      section={section}
+      telegramLinkError={query.telegram === "link-error"}
+    />
+  );
 }

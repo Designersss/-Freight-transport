@@ -332,9 +332,7 @@ test("real signup, email ownership, login and session revocation", async ({
     page.getByRole("link", { name: "Настройки", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   await page.getByRole("button", { name: "Развернуть меню" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Настройки",
-  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Настройки");
   const obsoleteProfile = await page.request.post("/api/auth/profile", {
     headers: { origin: "http://127.0.0.1:3110" },
     data: {},
@@ -468,7 +466,9 @@ test("real signup, email ownership, login and session revocation", async ({
     data: { email, password },
   });
   expect(secondary.status()).toBe(200);
-  await page.getByRole("link", { name: "Активные сеансы", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Активные сеансы", exact: true })
+    .click();
   await expect(page).toHaveURL("/account/sessions");
   const sessions = page.getByRole("region", { name: "Активные сеансы" });
   await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
@@ -507,7 +507,9 @@ test("real signup, email ownership, login and session revocation", async ({
   if (!rotated) throw new Error("Expected rotated session cookie");
   expect(rotated.httpOnly).toBe(true);
   expect(rotated.value).not.toBe(sessionCookie.value);
-  await page.getByRole("link", { name: "Активные сеансы", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Активные сеансы", exact: true })
+    .click();
   await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
   await expect(sessions.getByRole("listitem")).toHaveCount(1);
   const rotatedCookie = `${rotated.name}=${rotated.value}`;
@@ -646,7 +648,9 @@ test.describe("Independent company owner", () => {
     } finally {
       await page.setViewportSize(viewport);
     }
-    await expect(page.getByRole("link", { name: "Моя компания" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Моя компания" })).toHaveCount(
+      0,
+    );
     await page.getByRole("link", { name: "Настройки", exact: true }).click();
     await page.getByRole("link", { name: "Моя компания", exact: true }).click();
     await expect(page).toHaveURL("/account/company");

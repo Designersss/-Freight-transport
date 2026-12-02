@@ -134,24 +134,24 @@ export function ProfileSettings({
         {mode === "personal" ? (
           <PersonalFields form={form} locale={locale} disabled={isSubmitting} />
         ) : (
-        <Controller
-          control={form.control}
-          name="timeZone"
-          render={({ field }) => (
-            <TimeZonePicker
-              locale={locale}
-              value={field.value ?? profile.timeZone}
-              onChange={(value) => {
-                field.onChange(value);
-                clearErrors("timeZone");
-              }}
-              onBlur={field.onBlur}
-              inputRef={field.ref}
-              disabled={isSubmitting}
-              error={form.formState.errors.timeZone?.message}
-            />
-          )}
-        />
+          <Controller
+            control={form.control}
+            name="timeZone"
+            render={({ field }) => (
+              <TimeZonePicker
+                locale={locale}
+                value={field.value ?? profile.timeZone}
+                onChange={(value) => {
+                  field.onChange(value);
+                  clearErrors("timeZone");
+                }}
+                onBlur={field.onBlur}
+                inputRef={field.ref}
+                disabled={isSubmitting}
+                error={form.formState.errors.timeZone?.message}
+              />
+            )}
+          />
         )}
         {failure && (
           <Alert variant="destructive">

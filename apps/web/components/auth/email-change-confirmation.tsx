@@ -109,7 +109,10 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
               {busy ? t.submitting : t.emailChangeConfirmAction}
             </Button>
             {failure && (
-              <Link className="text-primary hover:underline" href="/account/security">
+              <Link
+                className="text-primary hover:underline"
+                href="/account/security"
+              >
                 {t.emailChangeRestart}
               </Link>
             )}
@@ -120,7 +123,10 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
             <Alert variant="destructive">
               <AlertDescription>{t.emailChangeInvalid}</AlertDescription>
             </Alert>
-            <Link className="text-primary hover:underline" href="/account/security">
+            <Link
+              className="text-primary hover:underline"
+              href="/account/security"
+            >
               {t.emailChangeRestart}
             </Link>
           </>
@@ -128,7 +134,10 @@ export function EmailChangeConfirmation({ locale }: { locale: Locale }) {
         {state === "new-sent" && (
           <>
             <p role="status">{t.emailChangeNext}</p>
-            <Link className="text-primary hover:underline" href="/account/security">
+            <Link
+              className="text-primary hover:underline"
+              href="/account/security"
+            >
               {t.emailChangeBackAccount}
             </Link>
           </>

@@ -70,7 +70,8 @@ export function WorkspaceShell({
   const { overviewHref, settingsHref } = navigation;
   const onOverview = pathname === overviewHref;
   const onAccount = Boolean(
-    settingsHref && (pathname === settingsHref || pathname.startsWith(`${settingsHref}/`)),
+    settingsHref &&
+      (pathname === settingsHref || pathname.startsWith(`${settingsHref}/`)),
   );
 
   useEffect(() => {

@@ -198,12 +198,25 @@ for (const variant of [
         birthDate: "1998-05-15",
         timeZone: "Europe/Stockholm",
       });
-      return route.fulfill({ status: 503, json: { code: "AUTH_REQUEST_FAILED" } });
+      return route.fulfill({
+        status: 503,
+        json: { code: "AUTH_REQUEST_FAILED" },
+      });
     });
-    await page.getByRole("link", { name: variant.locale === "ru" ? "Предпочтения" : "Preferences", exact: true }).click();
+    await page
+      .getByRole("link", {
+        name: variant.locale === "ru" ? "Предпочтения" : "Preferences",
+        exact: true,
+      })
+      .click();
     await expect(page).toHaveURL(/\/account\/preferences$/);
-    await expect(page.getByLabel(variant.firstName, { exact: true })).toHaveCount(0);
-    const zoneSettings = page.getByRole("region", { name: variant.timeZone, exact: true });
+    await expect(
+      page.getByLabel(variant.firstName, { exact: true }),
+    ).toHaveCount(0);
+    const zoneSettings = page.getByRole("region", {
+      name: variant.timeZone,
+      exact: true,
+    });
     const zone = zoneSettings.getByRole("button", { name: variant.timeZone });
     await expect(zone).toContainText("Europe/Moscow");
     await expect(zone).toHaveAccessibleName(
@@ -434,7 +447,9 @@ test("username settings handle validation, conflicts and server cooldown", async
   await expect(username).toHaveValue("new_driver");
   await expect(username).toHaveAttribute("readonly", "");
   expect(posts).toBe(2);
-  await page.getByRole("link", { name: "Active sessions", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Active sessions", exact: true })
+    .click();
   await expect(
     page.getByText("Current session", { exact: true }),
   ).toBeVisible();
