@@ -711,6 +711,21 @@
                                   }
                                 },
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "view"
+                                ],
+                                "properties": {
+                                  "view": {
+                                    "type": "string",
+                                    "enum": [
+                                      "overview"
+                                    ]
+                                  }
+                                },
+                                "additionalProperties": false
                               }
                             ]
                           }
@@ -1310,13 +1325,19 @@
                         {
                           "type": "object",
                           "required": [
+                            "outcome",
                             "items",
-                            "hasMore",
-                            "outcome"
+                            "hasMore"
                           ],
                           "properties": {
+                            "outcome": {
+                              "type": "string",
+                              "enum": [
+                                "found"
+                              ]
+                            },
                             "items": {
-                              "maxItems": 50,
+                              "maxItems": 10000,
                               "type": "array",
                               "items": {
                                 "anyOf": [
@@ -1489,12 +1510,6 @@
                             },
                             "hasMore": {
                               "type": "boolean"
-                            },
-                            "outcome": {
-                              "type": "string",
-                              "enum": [
-                                "found"
-                              ]
                             }
                           },
                           "additionalProperties": false

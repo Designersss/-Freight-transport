@@ -209,6 +209,8 @@ export type ExecuteFleetCommandBody = {
   driverUserId?: string;
 } | {
   view: 'mine';
+} | {
+  view: 'overview';
 };
 } | {
   action: 'equipment-availability';
@@ -384,7 +386,8 @@ export type ExecuteFleetCommandBody = {
 };
 
 export type ExecuteFleetCommand200 = {
-  /** @maxItems 50 */
+  outcome: 'found';
+  /** @maxItems 10000 */
   items: ({
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
@@ -434,7 +437,6 @@ export type ExecuteFleetCommand200 = {
   companyName: string;
 })[];
   hasMore: boolean;
-  outcome: 'found';
 } | {
   outcome: 'found';
   available: boolean;
