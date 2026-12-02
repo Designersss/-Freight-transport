@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { gotoLocalized } from "../locale";
-import { addSyntheticSessionCookie, registerAuthFixtures } from "./auth-fixtures";
+import {
+  addSyntheticSessionCookie,
+  registerAuthFixtures,
+} from "./auth-fixtures";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
 registerAuthFixtures();
