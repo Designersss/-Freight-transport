@@ -32,7 +32,10 @@ async function clickRowCell(page: Page, cell: Locator) {
   await cell.scrollIntoViewIfNeeded();
   const bounds = await cell.boundingBox();
   if (!bounds) throw new Error("Expected visible row cell");
-  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.click(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
 }
 
 async function verifyAcceptedInvitation(owner: Page) {
@@ -232,7 +235,9 @@ export async function checkFleet(owner: Page, driver: Page) {
     name: "Updated synthetic company",
   });
   await expect(company).toBeVisible();
-  const companyRow = driverMain.getByRole("row").filter({ has: company });
+  const companyRow = driverMain
+    .getByRole("row")
+    .filter({ hasText: "Updated synthetic company" });
   const companyHref = await company.getAttribute("href");
   if (!companyHref) throw new Error("Expected company detail link");
   await clickRowCell(driver, companyRow.getByRole("cell").nth(1));
