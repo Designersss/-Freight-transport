@@ -188,6 +188,31 @@ export async function checkFleet(owner: Page, driver: Page) {
         main.getByRole("link", { name: "JCB 3CX", exact: true }),
       ).toBeVisible();
     }
+    const dock = owner.getByRole("navigation", {
+      name: "Мобильная навигация",
+    });
+    await dock.getByRole("link", { name: "Спецтехника", exact: true }).click();
+    await expect(owner).toHaveURL("/equipment");
+    await expect(main.getByRole("table")).toHaveCount(0);
+    const mobileEquipment = main
+      .getByRole("listitem")
+      .filter({ hasText: "JCB 3CX" });
+    await clickRowCell(
+      owner,
+      mobileEquipment.getByText(/А 123 ВС 77/),
+    );
+    await expect(owner).toHaveURL(`/equipment/${equipmentId}`);
+    const statusMenu = main.getByRole("button", { name: "Действия" }).first();
+    await statusMenu.click();
+    const sheet = owner.getByRole("dialog", { name: "Действия" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveCSS("bottom", "0px");
+    await owner.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await dock.getByRole("link", { name: "Водители", exact: true }).click();
+    await expect(main.getByRole("table")).toHaveCount(0);
+    await main.getByRole("link", { name: "Иван Петров" }).click();
+    await expect(owner).toHaveURL(`/drivers/${encodeURIComponent(driverUserId)}`);
   } finally {
     await owner.setViewportSize(desktop);
   }

@@ -158,39 +158,39 @@ export function DriversList({
               </Table>
             </div>
             <ul className="orvano-detail-relations orvano-mobile-list divide-y divide-border rounded-xl bg-card p-2">
-            {page.items.map(({ driver, driverUserId, joinedAt, endedAt }) => (
-              <DetailRelation
-                key={driverUserId}
-                title={`${driver.firstName} ${driver.lastName}`}
-                emblem={`${Array.from(driver.firstName)[0] ?? ""}${Array.from(driver.lastName)[0] ?? ""}`.toUpperCase()}
-                href={`/drivers/${encodeURIComponent(driverUserId)}`}
-                detail={
-                  <>
-                    {driver.user.username ? `@${driver.user.username}` : "—"}
-                    <span className="block">
-                      {t.driverJoined}: {formatter.format(new Date(joinedAt))}
-                    </span>
-                    {endedAt && (
+              {page.items.map(({ driver, driverUserId, joinedAt, endedAt }) => (
+                <DetailRelation
+                  key={driverUserId}
+                  title={`${driver.firstName} ${driver.lastName}`}
+                  emblem={`${Array.from(driver.firstName)[0] ?? ""}${Array.from(driver.lastName)[0] ?? ""}`.toUpperCase()}
+                  href={`/drivers/${encodeURIComponent(driverUserId)}`}
+                  detail={
+                    <>
+                      {driver.user.username ? `@${driver.user.username}` : "—"}
                       <span className="block">
-                        {t.driverEnded}: {formatter.format(new Date(endedAt))}
+                        {t.driverJoined}: {formatter.format(new Date(joinedAt))}
                       </span>
-                    )}
-                  </>
-                }
-                status={
-                  <DetailStatus
-                    label={
-                      endedAt
-                        ? t.driverFormer
-                        : driver.status === "ACTIVE"
-                          ? t.driverActive
-                          : t.driverInactive
-                    }
-                    active={!endedAt && driver.status === "ACTIVE"}
-                  />
-                }
-              />
-            ))}
+                      {endedAt && (
+                        <span className="block">
+                          {t.driverEnded}: {formatter.format(new Date(endedAt))}
+                        </span>
+                      )}
+                    </>
+                  }
+                  status={
+                    <DetailStatus
+                      label={
+                        endedAt
+                          ? t.driverFormer
+                          : driver.status === "ACTIVE"
+                            ? t.driverActive
+                            : t.driverInactive
+                      }
+                      active={!endedAt && driver.status === "ACTIVE"}
+                    />
+                  }
+                />
+              ))}
             </ul>
           </>
         )}
