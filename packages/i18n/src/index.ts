@@ -35,8 +35,7 @@ const ru = {
       "Откройте бота Orvano и сверьте номер запроса. Не подтверждайте чужие запросы.",
     telegramRequestNumber: "Номер запроса",
     telegramBotOpen: "Открыть Telegram",
-    telegramPasteHint:
-      "Скопируйте код подтверждения в боте и вставьте сюда.",
+    telegramPasteHint: "Скопируйте код подтверждения в боте и вставьте сюда.",
     proofCode: "Код подтверждения",
     proofSubmit: "Подтвердить код",
     emailPasteHint:

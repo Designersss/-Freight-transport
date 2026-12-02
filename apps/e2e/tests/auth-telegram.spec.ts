@@ -194,7 +194,10 @@ test("Telegram bot signup accepts a copied proof and resumes the shared draft", 
       });
     if (command.action === "confirm") {
       if (command.proof !== proof)
-        return route.fulfill({ status: 403, json: { code: "AUTH_REQUEST_FAILED" } });
+        return route.fulfill({
+          status: 403,
+          json: { code: "AUTH_REQUEST_FAILED" },
+        });
       expect(command).toEqual({ action: "confirm", requestId, proof });
       expect(route.request().url()).not.toContain(proof);
       confirmed = true;
