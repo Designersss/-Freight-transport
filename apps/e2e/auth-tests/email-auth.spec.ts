@@ -655,6 +655,9 @@ test.describe("Independent company owner", () => {
     await page.getByRole("link", { name: "Моя компания", exact: true }).click();
     await expect(page).toHaveURL("/account/company");
     await expect(page.getByRole("banner")).toHaveCount(1);
+    await expect(
+      page.getByRole("link", { name: "Моя компания", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Настройки",
     );

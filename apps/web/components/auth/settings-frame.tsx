@@ -54,7 +54,7 @@ export function SettingsFrame({
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[224px_minmax(0,1fr)]">
         <nav
           aria-label={t.settingsNavigation}
-          className="flex min-w-0 flex-col gap-1 rounded-xl bg-card p-2"
+          className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-card p-2 lg:grid-cols-1"
         >
           {items.map((item) => (
             <Button

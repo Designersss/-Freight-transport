@@ -210,6 +210,26 @@ for (const variant of [
       })
       .click();
     await expect(page).toHaveURL(/\/account\/preferences$/);
+    await expect(page.getByRole("banner")).toHaveCount(1);
+    const appearance = page.getByRole("region", {
+      name: variant.locale === "ru" ? "Оформление" : "Appearance",
+      exact: true,
+    });
+    const dark = appearance.getByRole("button", {
+      name: variant.locale === "ru" ? "Тёмная" : "Dark",
+      exact: true,
+    });
+    const light = appearance.getByRole("button", {
+      name: variant.locale === "ru" ? "Светлая" : "Light",
+      exact: true,
+    });
+    await light.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(light).toHaveAttribute("aria-pressed", "true");
+    await dark.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(dark).toHaveAttribute("aria-pressed", "true");
+    if (variant.theme === "light") await light.click();
     await expect(
       page.getByLabel(variant.firstName, { exact: true }),
     ).toHaveCount(0);
@@ -231,6 +251,17 @@ for (const variant of [
     await expect(zone).toHaveAccessibleName(
       new RegExp(`${variant.timeZone}.*Europe/Stockholm`),
     );
+    await appearance
+      .getByRole("button", { name: alternate === "ru" ? "Русский" : "English" })
+      .click();
+    await expect(page.locator("html")).toHaveAttribute("lang", alternate);
+    await expect(page).toHaveURL(/\/account\/preferences$/);
+    await page
+      .getByRole("region", { name: alternate === "ru" ? "Оформление" : "Appearance" })
+      .getByRole("button", { name: variant.locale === "ru" ? "Русский" : "English" })
+      .click();
+    await expect(page.locator("html")).toHaveAttribute("lang", variant.locale);
+    await expect(zone).toContainText("Europe/Stockholm");
     await zoneSettings.getByRole("button", { name: variant.submit }).click();
     await expect(zoneSettings.getByRole("alert")).toBeVisible();
     await expect(zone).toContainText("Europe/Stockholm");
