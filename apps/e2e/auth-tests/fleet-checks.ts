@@ -164,7 +164,9 @@ export async function checkFleet(owner: Page, driver: Page) {
   await expect(main.getByText("850,50 ₽/ч", { exact: true })).toBeVisible();
   await owner.goto("/account/preferences");
   const appearance = owner.getByRole("region", { name: "Оформление" });
-  await appearance.getByRole("button", { name: "Светлая", exact: true }).click();
+  await appearance
+    .getByRole("button", { name: "Светлая", exact: true })
+    .click();
   await expect(owner.locator("html")).toHaveAttribute("data-theme", "light");
   await appearance.getByRole("button", { name: "Тёмная", exact: true }).click();
   await expect(owner.locator("html")).toHaveAttribute("data-theme", "dark");

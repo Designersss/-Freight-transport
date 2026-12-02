@@ -205,12 +205,16 @@ export function CreateUnavailability({
               className="flex min-w-0 flex-col gap-4"
             >
               <Field>
-                <FieldLabel htmlFor={`${id}-start`}>{t.calendarStart}</FieldLabel>
+                <FieldLabel htmlFor={`${id}-start`}>
+                  {t.calendarStart}
+                </FieldLabel>
                 <Input
                   id={`${id}-start`}
                   type="datetime-local"
                   required
-                  {...register("start", { required: t.calendarInvalidLocalTime })}
+                  {...register("start", {
+                    required: t.calendarInvalidLocalTime,
+                  })}
                   aria-invalid={Boolean(errors.start)}
                   aria-describedby={
                     errors.start ? `${id}-start-error` : undefined

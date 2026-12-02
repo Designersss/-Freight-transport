@@ -720,9 +720,13 @@ test.describe("Independent company owner", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.goto("/account/preferences");
     const appearance = page.getByRole("region", { name: "Оформление" });
-    await appearance.getByRole("button", { name: "Светлая", exact: true }).click();
+    await appearance
+      .getByRole("button", { name: "Светлая", exact: true })
+      .click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await appearance.getByRole("button", { name: "Тёмная", exact: true }).click();
+    await appearance
+      .getByRole("button", { name: "Тёмная", exact: true })
+      .click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.goto("/dashboard");
     const viewport = page.viewportSize();

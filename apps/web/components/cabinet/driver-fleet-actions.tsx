@@ -230,9 +230,7 @@ function EquipmentPicker({
         <>
           <div className="max-h-56 overflow-y-auto">
             {items?.length === 0 && (
-              <p className="text-muted-foreground">
-                {t.driverAssignEmpty}
-              </p>
+              <p className="text-muted-foreground">{t.driverAssignEmpty}</p>
             )}
             {items?.map((item) => (
               <Button

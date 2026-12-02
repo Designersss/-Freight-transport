@@ -209,16 +209,21 @@ export async function checkCalendar(page: Page) {
   await expect(page.getByRole("banner")).toHaveCount(0);
   await page.goto("/account/preferences");
   const appearance = main.getByRole("region", { name: "Оформление" });
-  await appearance.getByRole("button", { name: "Светлая", exact: true }).click();
+  await appearance
+    .getByRole("button", { name: "Светлая", exact: true })
+    .click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await appearance.getByRole("button", { name: "English", exact: true }).click();
+  await appearance
+    .getByRole("button", { name: "English", exact: true })
+    .click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page).toHaveURL("/account/preferences");
   await page.goto(base);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(
-    main.getByRole("region", { name: "Calendar grid" }),
-  ).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+  await expect(main.getByRole("region", { name: "Calendar grid" })).toHaveCSS(
+    "border-top-color",
+    "rgba(0, 0, 0, 0)",
+  );
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Calendar");
   await expect(
     main

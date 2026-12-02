@@ -120,11 +120,7 @@ export function WorkspaceShell({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           {mobile ? (
-            <Button
-              aria-label={t.accountMenu}
-              variant="ghost"
-              size="default"
-            >
+            <Button aria-label={t.accountMenu} variant="ghost" size="default">
               <UserRound aria-hidden="true" size={18} />
               {t.profile}
             </Button>
