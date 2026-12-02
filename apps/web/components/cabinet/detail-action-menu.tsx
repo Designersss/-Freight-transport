@@ -31,12 +31,7 @@ export function DetailActionMenu({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          ref={triggerRef}
-          aria-label={label}
-          variant="ghost"
-          size="icon"
-        >
+        <Button ref={triggerRef} aria-label={label} variant="ghost" size="icon">
           <WorkspaceIcon name="more" />
         </Button>
       </PopoverTrigger>

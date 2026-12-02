@@ -113,7 +113,8 @@ export function EquipmentStatusActions({
               onSelect: () => choose("ARCHIVED"),
             },
           ]}
-        />      )}
+        />
+      )}
       <Dialog
         open={target !== null}
         onOpenChange={(open) => {

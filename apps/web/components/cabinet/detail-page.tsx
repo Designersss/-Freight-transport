@@ -26,7 +26,11 @@ export function DetailPage({
     <main id="main-content" tabIndex={-1} className="movaro-main">
       <div className="flex min-w-0 flex-col gap-4">
         <div>
-          <Button asChild variant="ghost" className="px-0 text-muted-foreground">
+          <Button
+            asChild
+            variant="ghost"
+            className="px-0 text-muted-foreground"
+          >
             <Link href={backHref} prefetch={false}>
               <WorkspaceIcon name="back" />
               {messages[locale].workspace.workspaceBack}
@@ -35,7 +39,10 @@ export function DetailPage({
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           {emblem && (
-            <span aria-hidden="true" className="movaro-workspace-avatar movaro-workspace-profile-avatar">
+            <span
+              aria-hidden="true"
+              className="movaro-workspace-avatar movaro-workspace-profile-avatar"
+            >
               {emblem}
             </span>
           )}
@@ -44,7 +51,9 @@ export function DetailPage({
               {title}
             </h1>
             {subtitle && (
-              <p className="text-muted-foreground [overflow-wrap:anywhere]">{subtitle}</p>
+              <p className="text-muted-foreground [overflow-wrap:anywhere]">
+                {subtitle}
+              </p>
             )}
           </div>
           {status}
@@ -60,9 +69,18 @@ export function DetailPage({
   );
 }
 
-export function DetailStatus({ label, active = false }: { label: string; active?: boolean }) {
+export function DetailStatus({
+  label,
+  active = false,
+}: {
+  label: string;
+  active?: boolean;
+}) {
   return (
-    <Badge variant="secondary" className={active ? "bg-success/10 text-success" : ""}>
+    <Badge
+      variant="secondary"
+      className={active ? "bg-success/10 text-success" : ""}
+    >
       {label}
     </Badge>
   );
@@ -88,7 +106,13 @@ export function DetailSection({
   );
 }
 
-export function DetailField({ label, children }: { label: string; children: ReactNode }) {
+export function DetailField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
   return (
     <div className="min-w-0">
       <dt className="text-muted-foreground text-xs">{label}</dt>
@@ -117,12 +141,20 @@ export function DetailRelation({
       data-row-link={href ? "" : undefined}
       className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg px-2 py-3"
     >
-      <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-medium text-muted-foreground">
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-medium text-muted-foreground"
+      >
         {emblem}
       </span>
       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {href ? (
-          <Link href={href} prefetch={false} data-row-link-target="" className="font-semibold">
+          <Link
+            href={href}
+            prefetch={false}
+            data-row-link-target=""
+            className="font-semibold"
+          >
             {title}
           </Link>
         ) : (
@@ -132,7 +164,11 @@ export function DetailRelation({
       </div>
       {status}
       {action && <div data-row-actions="">{action}</div>}
-      {href && <span className="text-muted-foreground"><WorkspaceIcon name="chevronRight" /></span>}
+      {href && (
+        <span className="text-muted-foreground">
+          <WorkspaceIcon name="chevronRight" />
+        </span>
+      )}
     </li>
   );
 }

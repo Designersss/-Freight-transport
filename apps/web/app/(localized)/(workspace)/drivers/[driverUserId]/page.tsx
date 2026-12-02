@@ -25,16 +25,16 @@ export default async function Page({
   return (
     <DetailPage locale={locale} backHref="/drivers" title={t.driverCard}>
       <Alert variant="destructive">
-            <AlertDescription>
-              {access.kind === "denied"
-                ? t.companyDenied
-                : access.kind === "missing"
-                  ? t.driverCardMissing
-                  : access.kind === "limited"
-                    ? messages[locale].auth.limited
-                    : t.driverCardFailed}
-            </AlertDescription>
-          </Alert>
+        <AlertDescription>
+          {access.kind === "denied"
+            ? t.companyDenied
+            : access.kind === "missing"
+              ? t.driverCardMissing
+              : access.kind === "limited"
+                ? messages[locale].auth.limited
+                : t.driverCardFailed}
+        </AlertDescription>
+      </Alert>
     </DetailPage>
   );
 }

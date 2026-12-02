@@ -20,25 +20,25 @@ export default async function Page({
   if (access.kind === "allowed") {
     return (
       <DriverDetails
-            locale={locale}
-            driver={access.data.driver}
-            mode="driver"
-          />
+        locale={locale}
+        driver={access.data.driver}
+        mode="driver"
+      />
     );
   }
   return (
     <DetailPage locale={locale} backHref="/companies" title={t.myCompanyCard}>
       <Alert variant="destructive">
-            <AlertDescription>
-              {access.kind === "denied"
-                ? t.myCompaniesDenied
-                : access.kind === "missing"
-                  ? t.myCompanyMissing
-                  : access.kind === "limited"
-                    ? messages[locale].auth.limited
-                    : t.myCompaniesFailed}
-            </AlertDescription>
-          </Alert>
+        <AlertDescription>
+          {access.kind === "denied"
+            ? t.myCompaniesDenied
+            : access.kind === "missing"
+              ? t.myCompanyMissing
+              : access.kind === "limited"
+                ? messages[locale].auth.limited
+                : t.myCompaniesFailed}
+        </AlertDescription>
+      </Alert>
     </DetailPage>
   );
 }

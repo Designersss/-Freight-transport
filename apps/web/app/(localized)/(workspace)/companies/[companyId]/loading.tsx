@@ -8,7 +8,11 @@ export default async function Loading() {
   const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   return (
-    <DetailPage locale={locale} backHref="/companies" title={messages[locale].workspace.myCompanyCard}>
+    <DetailPage
+      locale={locale}
+      backHref="/companies"
+      title={messages[locale].workspace.myCompanyCard}
+    >
       <Skeleton className="h-48 w-full" />
     </DetailPage>
   );

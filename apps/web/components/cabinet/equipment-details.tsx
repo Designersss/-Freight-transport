@@ -1,18 +1,19 @@
 import type { fleetEquipmentReadOutput } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
-import {
-  Alert,
-  AlertDescription,
-  Button,
-  WorkspaceIcon,
-} from "@freight/ui";
+import { Alert, AlertDescription, Button, WorkspaceIcon } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
+import {
+  DetailField,
+  DetailPage,
+  DetailRelation,
+  DetailSection,
+  DetailStatus,
+} from "./detail-page";
 import {
   DriverAssignmentAction,
   EquipmentAssignmentAction,
 } from "./driver-fleet-actions";
-import { DetailField, DetailPage, DetailRelation, DetailSection, DetailStatus } from "./detail-page";
 import { EquipmentStatusActions } from "./equipment-status-actions";
 
 export function EquipmentDetails({
@@ -41,7 +42,12 @@ export function EquipmentDetails({
       title={`${equipment.brand} ${equipment.model}`}
       subtitle={category}
       emblem={<WorkspaceIcon name="equipment" />}
-      status={<DetailStatus label={status[equipment.status]} active={equipment.status === "ACTIVE"} />}
+      status={
+        <DetailStatus
+          label={status[equipment.status]}
+          active={equipment.status === "ACTIVE"}
+        />
+      }
       actions={
         <>
           {!blocked && equipment.status !== "ARCHIVED" && (
@@ -81,11 +87,15 @@ export function EquipmentDetails({
         <dl className="grid gap-4 sm:grid-cols-2">
           <DetailField label={t.equipmentBrand}>{equipment.brand}</DetailField>
           <DetailField label={t.equipmentModel}>{equipment.model}</DetailField>
-          <DetailField label={t.equipmentNumber}>{equipment.registrationNumber}</DetailField>
+          <DetailField label={t.equipmentNumber}>
+            {equipment.registrationNumber}
+          </DetailField>
           <DetailField label={t.equipmentCategory}>
             {category}
             {!equipment.category.active && (
-              <span className="block text-muted-foreground text-xs">{t.driverCategoryInactive}</span>
+              <span className="block text-muted-foreground text-xs">
+                {t.driverCategoryInactive}
+              </span>
             )}
           </DetailField>
         </dl>
@@ -93,11 +103,15 @@ export function EquipmentDetails({
       <DetailSection
         title={t.equipmentDrivers}
         action={
-          !blocked && equipment.status === "ACTIVE" && equipment.category.active ? (
+          !blocked &&
+          equipment.status === "ACTIVE" &&
+          equipment.category.active ? (
             <EquipmentAssignmentAction
               locale={locale}
               equipmentId={equipment.id}
-              assignedIds={equipment.drivers.items.map((item) => item.driverUserId)}
+              assignedIds={equipment.drivers.items.map(
+                (item) => item.driverUserId,
+              )}
             />
           ) : null
         }
@@ -113,15 +127,26 @@ export function EquipmentDetails({
                 detail={driver.user.username ? `@${driver.user.username}` : "—"}
                 emblem={`${Array.from(driver.firstName)[0] ?? ""}${Array.from(driver.lastName)[0] ?? ""}`.toUpperCase()}
                 href={`/drivers/${encodeURIComponent(driverUserId)}`}
-                status={<DetailStatus label={driver.status === "ACTIVE" ? t.driverActive : t.driverInactive} active={driver.status === "ACTIVE"} />}
-                action={canUnassign ? (
-                  <DriverAssignmentAction
-                    locale={locale}
-                    driverUserId={driverUserId}
-                    equipmentId={equipment.id}
-                    assignedIds={[]}
+                status={
+                  <DetailStatus
+                    label={
+                      driver.status === "ACTIVE"
+                        ? t.driverActive
+                        : t.driverInactive
+                    }
+                    active={driver.status === "ACTIVE"}
                   />
-                ) : null}
+                }
+                action={
+                  canUnassign ? (
+                    <DriverAssignmentAction
+                      locale={locale}
+                      driverUserId={driverUserId}
+                      equipmentId={equipment.id}
+                      assignedIds={[]}
+                    />
+                  ) : null
+                }
               />
             ))}
           </ul>

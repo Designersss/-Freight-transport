@@ -26,23 +26,23 @@ export default async function Page({
   if (access.kind === "allowed") {
     return (
       <EquipmentDetails
-            locale={locale}
-            equipment={access.data.equipment}
-            offset={offset}
-          />
+        locale={locale}
+        equipment={access.data.equipment}
+        offset={offset}
+      />
     );
   }
   return (
     <DetailPage locale={locale} backHref="/equipment" title={t.equipmentCard}>
       <Alert variant="destructive">
-            <AlertDescription>
-              {access.kind === "denied"
-                ? t.companyDenied
-                : access.kind === "limited"
-                  ? messages[locale].auth.limited
-                  : t.equipmentFailed}
-            </AlertDescription>
-          </Alert>
+        <AlertDescription>
+          {access.kind === "denied"
+            ? t.companyDenied
+            : access.kind === "limited"
+              ? messages[locale].auth.limited
+              : t.equipmentFailed}
+        </AlertDescription>
+      </Alert>
     </DetailPage>
   );
 }
