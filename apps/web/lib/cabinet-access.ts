@@ -61,6 +61,9 @@ function failure(status: number): CabinetAccess {
 }
 
 export async function readCabinetAccess(): Promise<CabinetAccess> {
+  // Preference cookies alone do not identify a session. Avoid a rate-limited
+  // authentication request for a signed-out visitor.
+  if (!hasPublicSessionCookie(await cookies())) return { kind: "anonymous" };
   try {
     const result = await readCabinetResource("profile");
     if (!result.ok) return failure(result.status);

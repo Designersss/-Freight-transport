@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { gotoLocalized } from "../locale";
-import { registerAuthFixtures } from "./auth-fixtures";
+import { addSyntheticSessionCookie, registerAuthFixtures } from "./auth-fixtures";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
 registerAuthFixtures();
@@ -46,6 +46,7 @@ test("Telegram controls use server capability and reject untrusted redirects", a
 test("Telegram settings allow one permanent connection", async ({ page }) => {
   let linked = false;
   let fresh = false;
+  await addSyntheticSessionCookie(page);
   await page.route("**/api/auth/get-session", (route) =>
     route.fulfill({
       json: {

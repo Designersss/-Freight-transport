@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { gotoLocalized } from "../locale";
-import { registerAuthFixtures } from "./auth-fixtures";
+import { addSyntheticSessionCookie, registerAuthFixtures } from "./auth-fixtures";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
 registerAuthFixtures();
@@ -46,6 +46,7 @@ for (const variant of [
   test(`profile settings validate and preserve input: ${variant.locale}/${variant.theme}`, async ({
     page,
   }) => {
+    await addSyntheticSessionCookie(page);
     await page.route("**/api/auth/get-session", (route) =>
       route.fulfill({
         json: {
@@ -98,15 +99,6 @@ for (const variant of [
     });
     const alternate = variant.locale === "ru" ? "en" : "ru";
     const savedLocales: string[] = [];
-    await page.context().addCookies([
-      {
-        name: "better-auth.session_token",
-        value: "synthetic-session",
-        domain: "127.0.0.1",
-        path: "/",
-        httpOnly: true,
-      },
-    ]);
     await page.route("**/api/auth/profile/locale", (route) => {
       const { locale } = route.request().postDataJSON();
       savedLocales.push(locale);
@@ -277,6 +269,7 @@ for (const variant of [
 test("missing email profile never opens obsolete onboarding", async ({
   page,
 }) => {
+  await addSyntheticSessionCookie(page);
   await page.route("**/api/auth/get-session", (route) =>
     route.fulfill({
       json: {
@@ -328,6 +321,7 @@ test("missing email profile never opens obsolete onboarding", async ({
 test("username settings handle validation, conflicts and server cooldown", async ({
   page,
 }) => {
+  await addSyntheticSessionCookie(page);
   await page.route("**/api/auth/get-session", (route) =>
     route.fulfill({
       json: {
@@ -581,6 +575,7 @@ for (const variant of [
   test(`profile photo settings: ${variant.locale}/${variant.theme}`, async ({
     page,
   }) => {
+    await addSyntheticSessionCookie(page);
     await page.route("**/api/auth/get-session", (route) =>
       route.fulfill({
         json: {

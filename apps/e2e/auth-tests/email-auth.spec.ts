@@ -530,10 +530,22 @@ test("real signup, email ownership, login and session revocation", async ({
   });
   expect(revoked.status()).toBe(200);
   expect((await revoked.json()) === null).toBe(true);
-  await page.goto("/account");
-  await expect(page).toHaveURL("/login");
-  await page.goto("/dashboard");
-  await expect(page).toHaveURL("/login");
+  const remainingCookies = await page.context().cookies();
+  expect(
+    remainingCookies.filter(({ name }) => name.endsWith("session_token")),
+  ).toHaveLength(0);
+  for (const path of [
+    "/account",
+    "/account/security",
+    "/account/sessions",
+    "/account/telegram",
+    "/account/preferences",
+    "/account/company",
+    "/dashboard",
+  ]) {
+    await page.goto(path);
+    await expect(page).toHaveURL("/login");
+  }
 
   // Follow the real SMTP reset link through Web, not the private API.
   const resetRequest = await page.request.post(

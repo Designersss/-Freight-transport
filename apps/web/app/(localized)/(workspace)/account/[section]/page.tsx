@@ -20,10 +20,11 @@ export default async function Page({
   const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   const { section } = await params;
+  const session = await readWorkspaceAccess();
+  if (session.kind === "anonymous") redirect("/login");
   if (section === "company") {
     const access = await readWorkspaceCompany();
     if (access.kind === "anonymous") redirect("/login");
-    const session = await readWorkspaceAccess();
     const t = messages[locale].workspace;
     return (
       <SettingsFrame

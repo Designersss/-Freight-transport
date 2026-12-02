@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { gotoLocalized } from "../locale";
-import { registerAuthFixtures } from "./auth-fixtures";
+import { addSyntheticSessionCookie, registerAuthFixtures } from "./auth-fixtures";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
 registerAuthFixtures();
@@ -72,6 +72,7 @@ test("email settings validate the address and retain current email until confirm
   page,
 }) => {
   let starts = 0;
+  await addSyntheticSessionCookie(page);
   await page.route("**/api/auth/get-session", (route) =>
     route.fulfill({
       json: {
@@ -154,6 +155,7 @@ test("account deactivation requires confirmation and handles stale sessions", as
 }) => {
   let active = true;
   let attempts = 0;
+  await addSyntheticSessionCookie(page);
   await page.route("**/api/auth/get-session", (route) =>
     route.fulfill({
       json: active
@@ -241,4 +243,16 @@ test("account deactivation requires confirmation and handles stale sessions", as
   await expect(page).toHaveURL(/\/login$/);
   await gotoLocalized(page, "/account/security", "en");
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("signed-out settings redirect even when the session API is rate-limited", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/get-session", (route) =>
+    route.fulfill({ status: 429, json: { code: "RATE_LIMITED" } }),
+  );
+  for (const path of ["/account", "/account/security", "/dashboard"]) {
+    await gotoLocalized(page, path, "en");
+    await expect(page).toHaveURL("/login");
+  }
 });
