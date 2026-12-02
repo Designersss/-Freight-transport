@@ -268,7 +268,9 @@ test("Telegram bot signup accepts a copied proof and resumes the shared draft", 
   await expectAccessible(page);
   await expectNoHorizontalOverflow(page);
   const code = page.getByLabel("Confirmation code", { exact: true });
-  await expect(page.getByRole("button", { name: "Confirm code" })).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Confirm code" }),
+  ).toBeDisabled();
   await code.fill(proof);
   await page.getByRole("button", { name: "Confirm code" }).click();
   await expect(page).toHaveURL(/\/signup\/role$/);
