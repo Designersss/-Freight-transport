@@ -32,7 +32,7 @@ export async function checkCalendar(page: Page) {
 
   const base = "/calendar?date=2030-01-15&period=month";
   await page.goto(base);
-  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByRole("banner")).toHaveCount(0);
   const grid = main.getByRole("region", { name: "Календарная сетка" });
   await expect(grid).toBeVisible();
   await expect(grid).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
@@ -86,7 +86,7 @@ export async function checkCalendar(page: Page) {
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
   try {
     await page.setViewportSize({ width: 375, height: 812 });
-    await expect(page.getByRole("banner")).toHaveCount(1);
+    await expect(page.getByRole("banner")).toHaveCount(0);
     await expect(grid).toBeHidden();
     const panel = main.getByRole("button", { name: "Выбор даты" });
     await expect(panel).toHaveAttribute("aria-expanded", "false");
@@ -128,13 +128,20 @@ export async function checkCalendar(page: Page) {
     .getByRole("button", { name: /Недоступность · JCB 3CX/ })
     .press("Enter");
   await expect(existing).toBeFocused();
+  await expect(
+    main.getByRole("button", { name: "Запланировать недоступность" }),
+  ).toHaveCount(0);
+  await page.goto(`/equipment/${equipmentId}`);
   await main
     .getByRole("button", { name: "Запланировать недоступность" })
     .click();
   const form = page.getByRole("dialog", {
     name: "Запланировать недоступность",
   });
-  await form.getByRole("button", { name: /JCB 3CX/ }).click();
+  await expect(form.getByText(/JCB 3CX/)).toBeVisible();
+  await expect(form.getByRole("button", { name: /JCB 3CX/ })).toHaveCount(0);
+  await form.getByLabel("Начало", { exact: true }).fill("2030-01-15T08:00");
+  await form.getByLabel("Окончание", { exact: true }).fill("2030-01-15T16:00");
   await expect(form.getByLabel("Часовой пояс объекта")).toHaveCount(0);
   await expect(
     form.getByText("Часовой пояс аккаунта: Europe/Moscow"),
@@ -179,6 +186,11 @@ export async function checkCalendar(page: Page) {
     .getByRole("button", { name: "Запланировать недоступность" })
     .click();
   await expect(form).toHaveCount(0);
+  await expect(main.getByRole("status")).toContainText(
+    "Недоступность запланирована.",
+  );
+  await expect(page).toHaveURL(`/equipment/${equipmentId}`);
+  await page.goto("/calendar?date=2030-01-15&period=day");
   const added = main
     .getByRole("listitem")
     .filter({ hasText: "Дополнительное ТО" });
@@ -194,11 +206,19 @@ export async function checkCalendar(page: Page) {
   await expect(page).toHaveURL("/calendar");
   await page.goto(base);
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
-  await expect(page.getByRole("banner")).toHaveCount(1);
-  await page.getByRole("button", { name: "Светлая тема" }).click();
+  await expect(page.getByRole("banner")).toHaveCount(0);
+  await page.goto("/account/preferences");
+  const appearance = main.getByRole("region", { name: "Оформление" });
+  await appearance.getByRole("button", { name: "Светлая", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(grid).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await appearance.getByRole("button", { name: "English", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page).toHaveURL("/account/preferences");
+  await page.goto(base);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(
+    main.getByRole("region", { name: "Calendar grid" }),
+  ).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Calendar");
   await expect(
     main

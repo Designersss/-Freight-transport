@@ -235,11 +235,11 @@ test("real signup, email ownership, login and profile settings", async ({
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Раздел доступен только владельцу компании.",
   );
-  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByRole("banner")).toHaveCount(0);
   await expect(page.getByLabel("Название компании")).toHaveCount(0);
-  await page.goto("/dashboard");
-  await page.getByRole("button", { name: "EN", exact: true }).click();
-  await expect(page).toHaveURL("/dashboard");
+  await page.goto("/account/preferences");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(page).toHaveURL("/account/preferences");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   expect(
     await (await page.request.get("/api/auth/profile/locale")).json(),
@@ -258,7 +258,8 @@ test("real signup, email ownership, login and profile settings", async ({
   expect(
     await (await page.request.get("/api/auth/profile/locale")).json(),
   ).toEqual({ locale: "en" });
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.goto("/account/preferences");
+  await page.getByRole("button", { name: "English", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   const secondDevice = await browser.newContext({
     extraHTTPHeaders: ingressHeaders("198.51.100.40"),
@@ -317,9 +318,9 @@ test("real signup, email ownership, login and profile settings", async ({
   } finally {
     await secondDevice.close();
   }
-  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await page.getByRole("button", { name: "Русский", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/account/preferences");
   await page.goto("/dashboard");
   await expect(page).toHaveURL("/dashboard");
   await page.getByRole("button", { name: "Свернуть меню" }).click();
@@ -717,11 +718,13 @@ test.describe("Independent company owner", () => {
     const search = page.getByRole("textbox", { name: "Поиск региона" });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Обзор");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    const theme = page.getByRole("button", { name: "Светлая тема" });
-    await theme.click();
+    await page.goto("/account/preferences");
+    const appearance = page.getByRole("region", { name: "Оформление" });
+    await appearance.getByRole("button", { name: "Светлая", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await theme.click();
+    await appearance.getByRole("button", { name: "Тёмная", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.goto("/dashboard");
     const viewport = page.viewportSize();
     if (!viewport) throw new Error("Expected viewport");
     try {
@@ -738,7 +741,7 @@ test.describe("Independent company owner", () => {
     await page.getByRole("link", { name: "Настройки", exact: true }).click();
     await page.getByRole("link", { name: "Моя компания", exact: true }).click();
     await expect(page).toHaveURL("/account/company");
-    await expect(page.getByRole("banner")).toHaveCount(1);
+    await expect(page.getByRole("banner")).toHaveCount(0);
     await expect(
       page.getByRole("link", { name: "Моя компания", exact: true }),
     ).toHaveAttribute("aria-current", "page");
@@ -795,7 +798,7 @@ test.describe("Independent company owner", () => {
         .getByRole("button", { name: "Меню аккаунта" }),
     ).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("banner")).toHaveCount(1);
+    await expect(page.getByRole("banner")).toHaveCount(0);
     await expect(name).toHaveValue("Updated synthetic company");
     await expect(picker).toContainText("Выбрано регионов: 2");
     await name.fill("Cancelled");
@@ -871,9 +874,11 @@ test.describe("Independent company owner", () => {
     } finally {
       await page.setViewportSize(viewport);
     }
+    await page.goto("/account/preferences");
+    await page.getByRole("button", { name: "English", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page).toHaveURL("/account/preferences");
     await page.goto("/account/company");
-    await page.getByRole("button", { name: "EN", exact: true }).click();
-    await expect(page).toHaveURL("/account/company");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Settings",
     );

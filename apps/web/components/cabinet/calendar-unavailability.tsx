@@ -174,7 +174,10 @@ export function CreateUnavailability({
         }}
       >
         <DialogTrigger asChild>
-          <Button variant="secondary" className="h-auto min-h-9 whitespace-normal">
+          <Button
+            variant="secondary"
+            className="h-auto min-h-9 whitespace-normal"
+          >
             {t.calendarCreate}
           </Button>
         </DialogTrigger>

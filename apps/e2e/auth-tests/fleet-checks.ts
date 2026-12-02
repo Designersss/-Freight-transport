@@ -162,11 +162,13 @@ export async function checkFleet(owner: Page, driver: Page) {
   );
   await expect(main.getByText("JCB 3CX", { exact: true })).toBeVisible();
   await expect(main.getByText("850,50 ₽/ч", { exact: true })).toBeVisible();
-  const theme = owner.getByRole("button", { name: "Светлая тема" });
-  await theme.click();
+  await owner.goto("/account/preferences");
+  const appearance = owner.getByRole("region", { name: "Оформление" });
+  await appearance.getByRole("button", { name: "Светлая", exact: true }).click();
   await expect(owner.locator("html")).toHaveAttribute("data-theme", "light");
-  await theme.click();
+  await appearance.getByRole("button", { name: "Тёмная", exact: true }).click();
   await expect(owner.locator("html")).toHaveAttribute("data-theme", "dark");
+  await owner.goto(`/drivers/${encodeURIComponent(driverUserId)}`);
   const desktop = owner.viewportSize();
   if (!desktop) throw new Error("Expected viewport");
   try {
