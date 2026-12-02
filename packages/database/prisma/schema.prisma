@@ -443,6 +443,7 @@ model CompanyEquipment {
   assignments        EquipmentDriver[]
   occupancies        EquipmentOccupancy[]
   maintenanceRecords EquipmentMaintenance[]
+  maintenanceRules EquipmentMaintenanceRule[]
   meterReadings      EquipmentMeterReading[]
 
   @@unique([companyId, id], map: "company_equipment_company_id_uidx")
@@ -580,6 +581,7 @@ model EquipmentMaintenance {
   equipment          CompanyEquipment  @relation(fields: [companyId, equipmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict, map: "equipment_maintenance_equipment_fkey")
   occupancies        EquipmentOccupancy[]
   meterReadings      EquipmentMeterReading[]
+  advancedRules      EquipmentMaintenanceRule[]
 
   @@unique([companyId, equipmentId, id], map: "equipment_maintenance_company_resource_uidx")
   @@index([companyId, equipmentId, status, createdAt], map: "equipment_maintenance_resource_status_idx")
@@ -600,4 +602,40 @@ model EquipmentMeterReading {
 
   @@index([companyId, equipmentId, measuredAt], map: "equipment_meter_readings_resource_time_idx")
   @@map("equipment_meter_readings")
+}
+
+enum MaintenanceRuleUnit {
+  DAYS
+  MONTHS
+  ODOMETER
+  ENGINE_HOURS
+
+  @@map("maintenance_rule_unit")
+}
+
+model EquipmentMaintenanceRule {
+  id               String              @id @default(uuid()) @db.Uuid
+  companyId        String              @map("company_id") @db.Uuid
+  equipmentId      String              @map("equipment_id") @db.Uuid
+  title            String              @db.VarChar(200)
+  unit             MaintenanceRuleUnit
+  interval         Decimal             @db.Decimal(12, 2)
+  warning          Decimal             @db.Decimal(12, 2)
+  dueDate          DateTime?           @map("due_date") @db.Date
+  dueValue         Decimal?            @map("due_value") @db.Decimal(12, 2)
+  timeZone         String              @map("time_zone") @db.VarChar(100)
+  revision         Int                 @default(0)
+  cycle            Int                 @default(0)
+  lastMaintenanceId String?            @map("last_maintenance_id") @db.Uuid
+  warnedAt         DateTime?           @map("warned_at") @db.Timestamptz(6)
+  notifiedDueAt    DateTime?           @map("notified_due_at") @db.Timestamptz(6)
+  archivedAt       DateTime?           @map("archived_at") @db.Timestamptz(6)
+  nextCheckAt      DateTime            @default(now()) @map("next_check_at") @db.Timestamptz(6)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  equipment        CompanyEquipment    @relation(fields: [companyId, equipmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict, map: "equipment_maintenance_rules_equipment_fkey")
+  lastMaintenance  EquipmentMaintenance? @relation(fields: [companyId, equipmentId, lastMaintenanceId], references: [companyId, equipmentId, id], onDelete: Restrict, onUpdate: Restrict, map: "equipment_maintenance_rules_last_work_fkey")
+
+  @@index([companyId, equipmentId, archivedAt], map: "equipment_maintenance_rules_resource_idx")
+  @@index([archivedAt, nextCheckAt, id], map: "equipment_maintenance_rules_scan_idx")
+  @@map("equipment_maintenance_rules")
 }

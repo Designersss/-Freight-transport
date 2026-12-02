@@ -75,6 +75,14 @@ export {
   evaluateMaintenanceReminder,
   type MaintenanceReminderInput,
 } from "./maintenance-reminder.js";
+export {
+  changeMaintenanceRule,
+  createMaintenanceRule,
+  type CreateMaintenanceRuleInput,
+  listOwnedMaintenanceRules,
+  type MaintenanceRuleAction,
+  nextMaintenanceDate,
+} from "./maintenance-rules.js";
 export { appendOutboxEvent, relayOutboxBatch } from "./outbox.js";
 export {
   claimProfilePhotoCleanup,

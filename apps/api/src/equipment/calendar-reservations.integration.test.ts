@@ -2,14 +2,17 @@ import { randomUUID } from "node:crypto";
 import {
   assignCompanyDriver,
   changeCompanyMaintenance,
+  changeMaintenanceRule,
   createCompanyMaintenance,
   createDatabaseClient,
   createEquipmentUnavailability,
+  createMaintenanceRule,
   type DatabaseClient,
   type DatabaseTransaction,
   endCompanyDriverMembership,
   findOwnedCalendarPairs,
   listCalendarEvents,
+  listOwnedMaintenanceRules,
   readOwnedDriverAvailability,
   readOwnedEquipmentAvailability,
   readOwnedEquipmentMeters,
@@ -149,6 +152,16 @@ describe("Calendar reservation database constraints", () => {
       await client.driverBooking.deleteMany({ where: { companyId } });
       await client.equipmentOccupancy.deleteMany({ where: { companyId } });
       await client.equipmentMeterReading.deleteMany({ where: { companyId } });
+      const rules = await client.equipmentMaintenanceRule.findMany({
+        where: { companyId },
+        select: { id: true },
+      });
+      const aggregateId = { in: rules.map((rule) => rule.id) };
+      await client.eventPublication.deleteMany({
+        where: { event: { aggregateId } },
+      });
+      await client.outboxEvent.deleteMany({ where: { aggregateId } });
+      await client.equipmentMaintenanceRule.deleteMany({ where: { companyId } });
       await client.equipmentMaintenance.deleteMany({ where: { companyId } });
       await client.equipmentDriver.deleteMany({ where: { companyId } });
       await client.driverCategoryRate.deleteMany({ where: { companyId } });
@@ -629,6 +642,88 @@ describe("Calendar reservation database constraints", () => {
       start: moved.startAt,
       end: moved.endAt,
     });
+  });
+
+  it("advances only an explicitly selected completed service rule", async () => {
+    const { ownerUserId } = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const id = randomUUID();
+    const rule = {
+      id,
+      title: "Oil replacement",
+      unit: "MONTHS" as const,
+      interval: 1,
+      dueDate: "2026-01-31",
+    };
+    expect(
+      await createMaintenanceRule(client, driver, first.equipmentId, rule),
+    ).toEqual({ outcome: "denied" });
+    expect(
+      await createMaintenanceRule(client, ownerUserId, first.equipmentId, rule),
+    ).toMatchObject({ outcome: "saved", revision: 0 });
+    const work = await client.equipmentMaintenance.create({
+      data: {
+        ...first,
+        kind: "SERVICE",
+        status: "COMPLETED",
+        title: "Oil change",
+        timeZone: "UTC",
+        actualStartAt: new Date("2026-01-31T08:00:00Z"),
+        actualEndAt: new Date("2026-01-31T12:00:00Z"),
+      },
+    });
+    const action = {
+      action: "advance" as const,
+      revision: 0,
+      maintenanceId: work.id,
+    };
+    const results = await Promise.all([
+      changeMaintenanceRule(client, ownerUserId, first.equipmentId, id, action),
+      changeMaintenanceRule(
+        competitor,
+        ownerUserId,
+        first.equipmentId,
+        id,
+        action,
+      ),
+    ]);
+    expect(results.map((result) => result.outcome).sort()).toEqual([
+      "conflict",
+      "saved",
+    ]);
+    expect(
+      await listOwnedMaintenanceRules(client, ownerUserId, first.equipmentId),
+    ).toMatchObject({
+      outcome: "found",
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          id,
+          dueDate: "2026-02-28",
+          cycle: 1,
+          revision: 1,
+          lastMaintenanceId: work.id,
+        }),
+      ]),
+    });
+    expect(
+      await changeMaintenanceRule(client, ownerUserId, first.equipmentId, id, {
+        ...action,
+        revision: 1,
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await client.outboxEvent.count({
+        where: { aggregateId: id, eventType: "maintenance.rule.advanced.v1" },
+      }),
+    ).toBe(1);
+    expect(
+      await changeMaintenanceRule(client, ownerUserId, first.equipmentId, id, {
+        action: "archive",
+        revision: 1,
+      }),
+    ).toMatchObject({ outcome: "saved", revision: 2 });
   });
 
   it("enforces driver conflicts globally and retains released history", async () => {
