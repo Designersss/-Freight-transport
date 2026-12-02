@@ -108,6 +108,30 @@ export async function checkFleet(owner: Page, driver: Page) {
     status: "ARCHIVED",
   });
 
+  await owner.goto(`/equipment/${equipmentId}`);
+  await main.getByRole("link", { name: "ТО и ремонт" }).click();
+  await expect(owner).toHaveURL(`/equipment/${equipmentId}/maintenance`);
+  await expect(main.getByText("Работ пока нет.")).toBeVisible();
+  await fleet(owner, {
+    action: "maintenance-create",
+    equipmentId,
+    input: {
+      id: "71e20ac0-0732-4c80-8c00-000000000099",
+      kind: "SERVICE",
+      mode: "historical",
+      title: "Тестовое обслуживание",
+      startAt: "2020-01-01T08:00:00.000Z",
+      endAt: "2020-01-01T10:00:00.000Z",
+      timeZone: "UTC",
+      costRub: "1500.00",
+    },
+  });
+  await owner.reload();
+  await expect(main.getByText("Тестовое обслуживание")).toBeVisible();
+  await expect(main.getByText("Завершено", { exact: true })).toBeVisible();
+  await main.getByRole("link", { name: "Назад" }).click();
+  await expect(owner).toHaveURL(`/equipment/${equipmentId}`);
+
   await driver.goto("/companies");
   await expect(
     driverMain.getByText("Вы пока не состоите ни в одной компании."),

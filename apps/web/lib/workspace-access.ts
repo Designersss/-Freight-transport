@@ -9,6 +9,7 @@ import {
   fleetEquipmentListOutput,
   fleetEquipmentReadOutput,
   fleetInvitationListOutput,
+  fleetMaintenanceListOutput,
   fleetMyCompaniesOutput,
   ownedCompany,
 } from "@freight/auth/contracts";
@@ -127,6 +128,14 @@ export function readWorkspaceEquipment(equipmentId: string, offset = 0) {
   return readFleetResource(
     { action: "equipment-read", equipmentId, offset },
     fleetEquipmentReadOutput,
+    "COMPANY_OWNER",
+  );
+}
+
+export function readWorkspaceMaintenance(equipmentId: string, offset: number) {
+  return readFleetResource(
+    { action: "maintenance-list", equipmentId, offset },
+    fleetMaintenanceListOutput,
     "COMPANY_OWNER",
   );
 }
