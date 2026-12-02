@@ -11,9 +11,11 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  WorkspaceIcon,
 } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
+import { DetailRelation, DetailStatus } from "./detail-page";
 
 export function EquipmentList({
   locale,
@@ -69,6 +71,8 @@ export function EquipmentList({
           {archived ? t.equipmentArchiveEmpty : t.equipmentEmpty}
         </p>
       ) : (
+        <>
+          <div className="orvano-desktop-list">
         <Table className="movaro-workspace-flat-table">
           <TableHeader>
             <TableRow>
@@ -104,6 +108,13 @@ export function EquipmentList({
             ))}
           </TableBody>
         </Table>
+          </div>
+          <ul className="orvano-detail-relations orvano-mobile-list divide-y divide-border rounded-xl bg-card p-2">
+          {page.items.map((item) => (
+            <DetailRelation key={item.id} title={`${item.brand} ${item.model}`} emblem={<WorkspaceIcon name="equipment" />} href={`/equipment/${item.id}`} detail={<>{item.registrationNumber} · {locale === "ru" ? item.category.nameRu : item.category.nameEn}</>} status={<DetailStatus label={status[item.status]} active={item.status === "ACTIVE"} />} />
+          ))}
+        </ul>
+        </>
       )}
       {(offset > 0 || page.hasMore) && (
         <div className="flex flex-wrap items-center justify-between gap-2">

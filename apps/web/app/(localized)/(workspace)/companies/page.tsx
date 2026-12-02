@@ -10,10 +10,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  WorkspaceIcon,
 } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
+import { DetailRelation } from "../../../../components/cabinet/detail-page";
 import {
   readFleetPageOffset,
   readWorkspaceDriverCompanies,
@@ -46,6 +48,8 @@ export default async function Page({
               <p className="text-muted-foreground">{t.myCompaniesJoinHint}</p>
             </div>
           ) : (
+            <>
+              <div className="orvano-desktop-list">
             <Table className="movaro-workspace-flat-table">
               <TableHeader>
                 <TableRow>
@@ -73,6 +77,13 @@ export default async function Page({
                 ))}
               </TableBody>
             </Table>
+              </div>
+              <ul className="orvano-detail-relations orvano-mobile-list divide-y divide-border rounded-xl bg-card p-2">
+              {access.data.items.map(({ company, joinedAt }) => (
+                <DetailRelation key={company.id} title={company.name} emblem={<WorkspaceIcon name="company" />} href={`/companies/${company.id}`} detail={`${t.driverJoined}: ${formatter.format(new Date(joinedAt))}`} />
+              ))}
+            </ul>
+            </>
           )}
           {(offset > 0 || access.data.hasMore) && (
             <div className="flex flex-wrap items-center justify-between gap-2">
