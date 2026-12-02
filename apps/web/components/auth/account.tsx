@@ -209,9 +209,7 @@ export function Account({
                     currentEmail={session.user.email}
                   />
                 )}
-                {!telegramOnly && (
-                  <PasswordSettings locale={locale} />
-                )}
+                {!telegramOnly && <PasswordSettings locale={locale} />}
                 <DeactivationSettings
                   locale={locale}
                   onEnded={(success) => {

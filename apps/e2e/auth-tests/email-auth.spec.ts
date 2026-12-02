@@ -516,7 +516,9 @@ test("real signup, email ownership, login and session revocation", async ({
     ),
     page.getByRole("link", { name: "Активные сеансы", exact: true }).click(),
   ]);
-  expect(sessionList.status(), "Session list after password rotation").toBe(200);
+  expect(sessionList.status(), "Session list after password rotation").toBe(
+    200,
+  );
   await expect(page).toHaveURL("/account/sessions");
   await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
   await expect(sessions.getByRole("listitem")).toHaveCount(1);
