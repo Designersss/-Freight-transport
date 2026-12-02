@@ -92,7 +92,7 @@ export function DriverDetails({
             {mode === "owner" && !driver.endedAt && (
               <Button asChild variant="outline" className="sm:ml-auto">
                 <Link
-                  href={`/calendar?view=drivers&resource=${encodeURIComponent(driver.driverUserId)}`}
+                  href="/calendar"
                   prefetch={false}
                 >
                   {t.calendarOpen}

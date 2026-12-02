@@ -261,13 +261,11 @@ export function DriverPicker({
   assignedIds,
   selected,
   onSelect,
-  calendar = false,
 }: {
   locale: Locale;
   assignedIds: string[];
   selected: string;
   onSelect: (id: string) => void;
-  calendar?: boolean;
 }) {
   const t = messages[locale].workspace;
   const [offset, setOffset] = useState(0);
@@ -300,7 +298,7 @@ export function DriverPicker({
     result?.offset === offset && result.attempt === attempt ? result : null;
   const items = current?.page?.items.filter(
     (item) =>
-      (calendar || item.driver.status === "ACTIVE") &&
+      item.driver.status === "ACTIVE" &&
       !assignedIds.includes(item.driverUserId),
   );
   return (
@@ -321,7 +319,7 @@ export function DriverPicker({
           <div className="max-h-56 overflow-y-auto">
             {items?.length === 0 && (
               <p className="text-muted-foreground">
-                {calendar ? t.calendarResourcesEmpty : t.equipmentDriverEmpty}
+                {t.equipmentDriverEmpty}
               </p>
             )}
             {items?.map((item) => (

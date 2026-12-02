@@ -105,13 +105,17 @@ async function readFleetResource<T extends z.ZodType>(
   }
 }
 
-export function readWorkspaceCalendar(
+export async function readWorkspaceCalendar(
   command: Extract<FleetCalendarCommand, { action: "calendar-list" }>,
 ) {
+  const access = await readWorkspaceAccess();
+  if (access.kind !== "allowed") return { kind: access.kind } as const;
+  const role = access.profile.role;
+  if (role === "DISPATCHER") return { kind: "denied" } as const;
   return readFleetResource(
     command,
     fleetCalendarListOutput,
-    command.scope.view === "mine" ? "DRIVER" : "COMPANY_OWNER",
+    role,
   );
 }
 

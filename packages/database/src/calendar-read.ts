@@ -8,19 +8,20 @@ export type CalendarReadInput = {
 } & (
   | { view: "equipment"; equipmentId?: string | undefined }
   | { view: "drivers"; driverUserId?: string | undefined }
-  | { view: "mine" }
+  | { view: "mine" | "overview" }
 );
 
 const pageSize = 50;
+const overviewLimit = 10000;
 const rangeLimit = 62 * 86_400_000;
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function calendarPage<T>(items: T[]) {
+function calendarPage<T>(items: T[], limit = pageSize) {
   return {
     outcome: "found" as const,
-    items: items.slice(0, pageSize),
-    hasMore: items.length > pageSize,
+    items: items.slice(0, limit),
+    hasMore: items.length > limit,
   };
 }
 
@@ -39,6 +40,7 @@ export async function listCalendarEvents(
     !Number.isInteger(input.offset) ||
     input.offset < 0 ||
     input.offset > 10000 ||
+    (input.view === "overview" && input.offset !== 0) ||
     (input.view === "equipment" &&
       input.equipmentId !== undefined &&
       !uuidPattern.test(input.equipmentId)) ||
@@ -50,6 +52,7 @@ export async function listCalendarEvents(
   ) {
     return { outcome: "invalid" as const };
   }
+  const limit = input.view === "overview" ? overviewLimit : pageSize;
   const overlap = {
     releasedAt: null,
     startAt: { lt: end },
@@ -62,7 +65,10 @@ export async function listCalendarEvents(
         select: { role: true },
       });
       if (!profile) return { outcome: "denied" as const };
-      if (input.view === "mine") {
+      if (
+        input.view === "mine" ||
+        (input.view === "overview" && profile.role === "DRIVER")
+      ) {
         if (profile.role !== "DRIVER") return { outcome: "denied" as const };
         const items = await tx.driverBooking.findMany({
           where: { ...overlap, driverUserId: userId },
@@ -75,7 +81,7 @@ export async function listCalendarEvents(
           },
           orderBy: [{ startAt: "asc" }, { id: "asc" }],
           skip: input.offset,
-          take: pageSize + 1,
+          take: limit + 1,
         });
         return calendarPage(
           items.map(({ membership, ...item }) => ({
@@ -83,6 +89,7 @@ export async function listCalendarEvents(
             kind: "MY_BOOKING" as const,
             companyName: membership.company.name,
           })),
+          limit,
         );
       }
       if (profile.role !== "COMPANY_OWNER") {
@@ -93,21 +100,25 @@ export async function listCalendarEvents(
         select: { id: true, status: true },
       });
       if (!company) return { outcome: "denied" as const };
+      const equipmentId =
+        input.view === "equipment" ? input.equipmentId : undefined;
       if (input.view === "equipment") {
         if (
-          input.equipmentId &&
+          equipmentId &&
           !(await tx.companyEquipment.findFirst({
-            where: { id: input.equipmentId, companyId: company.id },
+            where: { id: equipmentId, companyId: company.id },
             select: { id: true },
           }))
         ) {
           return { outcome: "not-found" as const };
         }
-        const items = await tx.equipmentOccupancy.findMany({
+      }
+      const readEquipmentEvents = () =>
+        tx.equipmentOccupancy.findMany({
           where: {
             ...overlap,
             companyId: company.id,
-            ...(input.equipmentId ? { equipmentId: input.equipmentId } : {}),
+            ...(equipmentId ? { equipmentId } : {}),
           },
           select: {
             id: true,
@@ -127,15 +138,18 @@ export async function listCalendarEvents(
           },
           orderBy: [{ startAt: "asc" }, { id: "asc" }],
           skip: input.offset,
-          take: pageSize + 1,
+          take: limit + 1,
         });
-        return calendarPage(items);
+      if (input.view === "equipment") {
+        return calendarPage(await readEquipmentEvents());
       }
       const member = { companyId: company.id, endedAt: null };
+      const driverUserId =
+        input.view === "drivers" ? input.driverUserId : undefined;
       if (
-        input.driverUserId &&
+        driverUserId &&
         !(await tx.companyDriver.findFirst({
-          where: { ...member, driverUserId: input.driverUserId },
+          where: { ...member, driverUserId },
           select: { driverUserId: true },
         }))
       ) {
@@ -144,7 +158,7 @@ export async function listCalendarEvents(
       const items = await tx.driverBooking.findMany({
         where: {
           ...overlap,
-          ...(input.driverUserId ? { driverUserId: input.driverUserId } : {}),
+          ...(driverUserId ? { driverUserId } : {}),
           ...(company.status === "BLOCKED" ? { companyId: company.id } : {}),
           membership: {
             driver: { driverMemberships: { some: member } },
@@ -163,19 +177,27 @@ export async function listCalendarEvents(
         },
         orderBy: [{ startAt: "asc" }, { id: "asc" }],
         skip: input.offset,
-        take: pageSize + 1,
+        take: limit + 1,
       });
       // Do not leak foreign booking IDs, company identity, or object timezone.
-      return calendarPage(
-        items.map(({ companyId, membership, ...item }) => ({
-          ...item,
-          kind:
-            companyId === company.id
-              ? ("DRIVER_BOOKING" as const)
-              : ("DRIVER_BUSY" as const),
-          driver: membership.driver,
-        })),
-      );
+      const driverEvents = items.map(({ companyId, membership, ...item }) => ({
+        ...item,
+        kind:
+          companyId === company.id
+            ? ("DRIVER_BOOKING" as const)
+            : ("DRIVER_BUSY" as const),
+        driver: membership.driver,
+      }));
+      if (input.view === "overview") {
+        const equipmentEvents = await readEquipmentEvents();
+        return calendarPage(
+          [...equipmentEvents, ...driverEvents].sort(
+            (left, right) => +left.startAt - +right.startAt,
+          ),
+          limit,
+        );
+      }
+      return calendarPage(driverEvents);
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
   );

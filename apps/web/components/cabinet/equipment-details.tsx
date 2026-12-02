@@ -62,7 +62,7 @@ export function EquipmentDetails({
             <Badge variant="outline">{status[equipment.status]}</Badge>
             <Button asChild variant="outline" className="sm:ml-auto">
               <Link
-                href={`/calendar?view=equipment&resource=${encodeURIComponent(equipment.id)}`}
+                href="/calendar"
                 prefetch={false}
               >
                 {t.calendarOpen}

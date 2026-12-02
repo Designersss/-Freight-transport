@@ -1,17 +1,11 @@
-import type {
-  FleetCalendarCommand,
-  fleetCalendarListOutput,
-} from "@freight/auth/contracts";
+import type { fleetCalendarListOutput } from "@freight/auth/contracts";
 import { isLocale, type Locale, messages } from "@freight/i18n";
-import { Alert, AlertDescription, Button, PageLayout } from "@freight/ui";
-import { Link } from "@freight/ui/navigation";
+import { Alert, AlertDescription, PageLayout } from "@freight/ui";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import type { z } from "zod";
-import { CalendarFilters } from "../../../../components/cabinet/calendar-filters";
 import { CalendarGrid } from "../../../../components/cabinet/calendar-grid";
 import { CalendarMiniMonth } from "../../../../components/cabinet/calendar-mini-month";
-import { CalendarResourceFilter } from "../../../../components/cabinet/calendar-resource-filter";
 import { CalendarSidebar } from "../../../../components/cabinet/calendar-sidebar";
 import { CalendarToolbar } from "../../../../components/cabinet/calendar-toolbar";
 import {
@@ -20,12 +14,9 @@ import {
 } from "../../../../components/cabinet/calendar-unavailability";
 import { readCalendarRange } from "../../../../lib/calendar-range";
 import {
-  readFleetPageOffset,
   readWorkspaceAccess,
   readWorkspaceCalendar,
   readWorkspaceCompany,
-  readWorkspaceDriver,
-  readWorkspaceEquipment,
 } from "../../../../lib/workspace-access";
 
 type CalendarEvent = z.infer<typeof fleetCalendarListOutput>["items"][number];
@@ -121,11 +112,6 @@ export default async function Page({
   searchParams: Promise<{
     date?: string | string[];
     period?: string | string[];
-    view?: string | string[];
-    offset?: string | string[];
-    resource?: string | string[];
-    kind?: string | string[];
-    q?: string | string[];
   }>;
 }) {
   const locale = await getLocale();
@@ -148,135 +134,40 @@ export default async function Page({
   }
   const query = await searchParams;
   const isOwner = session.profile.role === "COMPANY_OWNER";
-  const view = isOwner
-    ? query.view === "drivers"
-      ? "drivers"
-      : "equipment"
-    : "mine";
-  const kinds: CalendarEvent["kind"][] =
-    view === "equipment"
-      ? ["BOOKING", "UNAVAILABILITY"]
-      : view === "drivers"
-        ? ["DRIVER_BOOKING", "DRIVER_BUSY"]
-        : ["MY_BOOKING"];
-  const kind = kinds.find((item) => item === query.kind) ?? "";
-  const search =
-    typeof query.q === "string" ? query.q.trim().slice(0, 100) : "";
+  const kinds: CalendarEvent["kind"][] = isOwner
+    ? ["BOOKING", "DRIVER_BOOKING", "UNAVAILABILITY", "DRIVER_BUSY"]
+    : ["MY_BOOKING"];
   const timeZone = session.profile.timeZone;
   const range = readCalendarRange(query.date, query.period, timeZone);
-  const offset = readFleetPageOffset(query.offset);
-  const resource =
-    isOwner && typeof query.resource === "string" ? query.resource : "";
-  const scope: Extract<
-    FleetCalendarCommand,
-    { action: "calendar-list" }
-  >["scope"] =
-    view === "equipment"
-      ? { view, ...(resource ? { equipmentId: resource } : {}) }
-      : view === "drivers"
-        ? { view, ...(resource ? { driverUserId: resource } : {}) }
-        : { view };
-  const [access, company, equipment, driver] = await Promise.all([
+  const [access, company] = await Promise.all([
     readWorkspaceCalendar({
       action: "calendar-list",
       startAt: range.startAt,
       endAt: range.endAt,
-      offset,
-      scope,
+      offset: 0,
+      scope: { view: "overview" },
     }),
-    view === "equipment" ? readWorkspaceCompany() : null,
-    view === "equipment" && resource ? readWorkspaceEquipment(resource) : null,
-    view === "drivers" && resource ? readWorkspaceDriver(resource) : null,
+    isOwner ? readWorkspaceCompany() : null,
   ]);
-  const machine =
-    equipment?.kind === "allowed" ? equipment.data.equipment : null;
-  const member = driver?.kind === "allowed" ? driver.driver.driver : null;
-  const resourceName = machine
-    ? `${machine.brand} ${machine.model} · ${machine.registrationNumber}`
-    : member
-      ? `${member.firstName} ${member.lastName}`
-      : resource
-        ? t.calendarResourceMissing
-        : "";
+  if (access.kind === "anonymous") redirect("/login");
   const canManage =
     access.kind === "allowed" &&
     company?.kind === "allowed" &&
     company.company.status === "ACTIVE";
-  if (access.kind === "anonymous") redirect("/login");
-  const href = (
-    date = range.date,
-    period = range.period,
-    nextView = view,
-    page = 0,
-    nextResource = nextView === view ? resource : "",
-    nextKind = nextView === view ? kind : "",
-    nextSearch = nextView === view ? search : "",
-  ) => {
-    const params = new URLSearchParams({
-      date,
-      period,
-      view: nextView,
-      offset: String(page),
-    });
-    if (nextKind) params.set("kind", nextKind);
-    if (nextSearch) params.set("q", nextSearch);
-    if (nextResource) params.set("resource", nextResource);
-    return `/calendar?${params}`;
-  };
+  const href = (date = range.date, period = range.period) =>
+    `/calendar?${new URLSearchParams({ date, period })}`;
   const events = access.kind === "allowed" ? access.data.items : [];
-  const visibleEvents = events.filter(
-    (event) =>
-      (!kind || event.kind === kind) &&
-      eventName(event)
-        .toLocaleLowerCase(locale)
-        .includes(search.toLocaleLowerCase(locale)),
-  );
-  const partial =
-    access.kind === "allowed" && (offset > 0 || access.data.hasMore);
-  const eventFilterHref = (nextKind: typeof kind, nextSearch = search) =>
-    href(
-      range.date,
-      range.period,
-      view,
-      offset,
-      resource,
-      nextKind,
-      nextSearch,
-    );
   return (
     <PageLayout title={t.calendar}>
       <div className="orvano-calendar flex min-w-0 flex-col gap-4">
-        <p className="-mt-2 text-muted-foreground">
-          {isOwner ? t.calendarDescription : t.calendarMyDescription}
-        </p>
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-          {isOwner && (
-            <div className="flex flex-wrap gap-2">
-              {(["equipment", "drivers"] as const).map((item) => (
-                <Button
-                  asChild
-                  key={item}
-                  variant={view === item ? "default" : "outline"}
-                >
-                  <Link
-                    href={href(range.date, range.period, item)}
-                    prefetch={false}
-                    aria-current={view === item ? "page" : undefined}
-                  >
-                    {item === "equipment"
-                      ? t.calendarEquipment
-                      : t.calendarDrivers}
-                  </Link>
-                </Button>
-              ))}
-            </div>
-          )}
-          {canManage && machine && machine.status !== "ARCHIVED" && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-muted-foreground">
+            {isOwner ? t.calendarDescription : t.calendarMyDescription}
+          </p>
+          {canManage && (
             <CreateUnavailability
-              key={`${machine.id}:${range.date}:${timeZone}`}
+              key={`${range.date}:${timeZone}`}
               locale={locale}
-              equipmentId={machine.id}
-              resourceName={resourceName}
               date={range.date}
               timeZone={timeZone}
             />
@@ -289,10 +180,7 @@ export default async function Page({
           timeZone={timeZone}
         />
         <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[248px_minmax(0,1fr)]">
-          <CalendarSidebar
-            locale={locale}
-            active={Boolean(resource || kind || search)}
-          >
+          <CalendarSidebar locale={locale}>
             <section
               aria-label={t.calendarDateNavigation}
               className="min-w-0 rounded-xl border border-transparent bg-card p-3"
@@ -305,57 +193,23 @@ export default async function Page({
                 href={href()}
               />
             </section>
-            {view !== "mine" && (
-              <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-transparent bg-card p-3">
-                <h2 className="font-semibold">{t.calendarResource}</h2>
-                <CalendarResourceFilter
-                  key={view}
-                  locale={locale}
-                  view={view}
-                  selected={resource}
-                  label={resourceName}
-                  href={href(range.date, range.period, view, 0, "")}
-                />
-                {resource && (
-                  <Button asChild variant="outline">
-                    <Link
-                      href={href(range.date, range.period, view, 0, "")}
-                      prefetch={false}
-                    >
-                      {t.calendarClearFilter}
-                    </Link>
-                  </Button>
-                )}
-              </div>
-            )}
-            {access.kind === "allowed" && (
-              <CalendarFilters
-                locale={locale}
-                search={search}
-                href={href(range.date, range.period, view, offset)}
-                resetHref={eventFilterHref("", "")}
-                total={events.length}
-                shown={visibleEvents.length}
-                partial={partial}
-                options={[
-                  {
-                    label: t.calendarAllEvents,
-                    count: events.length,
-                    selected: !kind,
-                    href: eventFilterHref(""),
-                  },
-                  ...kinds.map((item) => ({
-                    label: eventLabel(item, locale),
-                    kind: item,
-                    count: events.filter((event) => event.kind === item).length,
-                    selected: kind === item,
-                    href: eventFilterHref(item),
-                  })),
-                ]}
-              />
-            )}
           </CalendarSidebar>
           <div className="flex min-w-0 flex-col gap-4">
+            <ul
+              aria-label={t.calendarLegend}
+              className="flex flex-wrap gap-x-4 gap-y-2 text-sm"
+            >
+              {kinds.map((kind) => (
+                <li key={kind} className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="orvano-calendar-kind size-3 shrink-0 rounded-sm"
+                    data-event-kind={kind}
+                  />
+                  {eventLabel(kind, locale)}
+                </li>
+              ))}
+            </ul>
             {access.kind !== "allowed" ? (
               <Alert variant="destructive">
                 <AlertDescription>
@@ -363,42 +217,36 @@ export default async function Page({
                     ? messages[locale].auth.limited
                     : access.kind === "denied"
                       ? t.calendarDenied
-                      : access.kind === "missing"
-                        ? t.calendarResourceMissing
-                        : t.calendarFailed}
+                      : t.calendarFailed}
                 </AlertDescription>
+              </Alert>
+            ) : access.data.hasMore ? (
+              <Alert>
+                <AlertDescription>{t.calendarGridTooMany}</AlertDescription>
               </Alert>
             ) : (
               <>
-                {offset === 0 && !access.data.hasMore ? (
-                  <CalendarGrid
-                    date={range.date}
-                    period={range.period}
-                    locale={locale}
-                    label={t.calendarGrid}
-                    timeZone={timeZone}
-                    events={visibleEvents.map((event) => ({
-                      id: eventKey(event),
-                      title: `${eventLabel(event.kind, locale)} · ${eventName(event)}`,
-                      start: event.startAt,
-                      end: event.endAt,
-                      kind: event.kind,
-                    }))}
-                  />
-                ) : (
-                  <p className="hidden text-muted-foreground lg:block">
-                    {t.calendarGridTooMany}
-                  </p>
-                )}
-                {visibleEvents.length === 0 ? (
+                <CalendarGrid
+                  date={range.date}
+                  period={range.period}
+                  locale={locale}
+                  label={t.calendarGrid}
+                  timeZone={timeZone}
+                  events={events.map((event) => ({
+                    id: eventKey(event),
+                    title: `${eventLabel(event.kind, locale)} · ${eventName(event)}`,
+                    start: event.startAt,
+                    end: event.endAt,
+                    kind: event.kind,
+                  }))}
+                />
+                {events.length === 0 ? (
                   <div className="movaro-workspace-empty">
-                    <p className="font-semibold">
-                      {kind || search ? t.calendarNoMatches : t.calendarEmpty}
-                    </p>
+                    <p className="font-semibold">{t.calendarEmpty}</p>
                   </div>
                 ) : (
                   <ul className="flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere]">
-                    {visibleEvents.map((event) => (
+                    {events.map((event) => (
                       <EventRow
                         key={eventKey(event)}
                         locale={locale}
@@ -408,45 +256,6 @@ export default async function Page({
                       />
                     ))}
                   </ul>
-                )}
-                {(offset > 0 || access.data.hasMore) && (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-muted-foreground text-xs">
-                      {t.driverPage} {offset / 50 + 1}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {offset > 0 && (
-                        <Button asChild variant="outline">
-                          <Link
-                            href={href(
-                              range.date,
-                              range.period,
-                              view,
-                              offset - 50,
-                            )}
-                            prefetch={false}
-                          >
-                            {t.driverPrevious}
-                          </Link>
-                        </Button>
-                      )}
-                      {access.data.hasMore && offset < 10000 && (
-                        <Button asChild variant="outline">
-                          <Link
-                            href={href(
-                              range.date,
-                              range.period,
-                              view,
-                              offset + 50,
-                            )}
-                            prefetch={false}
-                          >
-                            {t.driverNext}
-                          </Link>
-                        </Button>
-                      )}
-                    </div>
-                  </div>
                 )}
               </>
             )}

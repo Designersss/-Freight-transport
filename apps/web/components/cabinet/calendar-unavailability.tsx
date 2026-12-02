@@ -28,6 +28,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { calendarLocalInstant } from "../../lib/calendar-local-time";
 import { requestFleet } from "../../lib/fleet-request";
+import { EquipmentPicker } from "./driver-fleet-actions";
 
 type Mutation = Extract<
   FleetCalendarCommand,
@@ -94,14 +95,10 @@ type Values = {
 
 export function CreateUnavailability({
   locale,
-  equipmentId,
-  resourceName,
   date,
   timeZone,
 }: {
   locale: Locale;
-  equipmentId: string;
-  resourceName: string;
   date: string;
   timeZone: string;
 }) {
@@ -109,6 +106,7 @@ export function CreateUnavailability({
   const auth = messages[locale].auth;
   const id = useId();
   const [open, setOpen] = useState(false);
+  const [equipmentId, setEquipmentId] = useState("");
   const mutation = useCalendarMutation(locale);
   const {
     register,
@@ -125,7 +123,7 @@ export function CreateUnavailability({
     },
   });
   async function submit(values: Values) {
-    if (mutation.busy.current) return;
+    if (mutation.busy.current || !equipmentId) return;
     clearErrors();
     mutation.setError("");
     const startAt = calendarLocalInstant(values.start, timeZone);
@@ -156,6 +154,7 @@ export function CreateUnavailability({
     }
     if (await mutation.save(parsed.data)) {
       setOpen(false);
+      setEquipmentId("");
       reset();
     }
   }
@@ -165,7 +164,10 @@ export function CreateUnavailability({
       onOpenChange={(value) => {
         if (mutation.busy.current) return;
         mutation.setError("");
-        if (!value) reset();
+        if (!value) {
+          reset();
+          setEquipmentId("");
+        }
         setOpen(value);
       }}
     >
@@ -186,15 +188,26 @@ export function CreateUnavailability({
       >
         <DialogHeader>
           <DialogTitle>{t.calendarCreate}</DialogTitle>
-          <DialogDescription>{resourceName}</DialogDescription>
+          <DialogDescription>{t.calendarChooseEquipment}</DialogDescription>
         </DialogHeader>
+        {open && (
+          <fieldset disabled={mutation.pending}>
+            <EquipmentPicker
+              locale={locale}
+              assignedIds={[]}
+              selected={equipmentId}
+              onSelect={setEquipmentId}
+              calendar
+            />
+          </fieldset>
+        )}
         <form
           noValidate
           onSubmit={handleSubmit(submit)}
           className="flex flex-col gap-4"
         >
           <fieldset
-            disabled={mutation.pending}
+            disabled={mutation.pending || !equipmentId}
             className="flex min-w-0 flex-col gap-4"
           >
             <Field>
@@ -253,13 +266,14 @@ export function CreateUnavailability({
               disabled={mutation.pending}
               onClick={() => {
                 reset();
+                setEquipmentId("");
                 mutation.setError("");
                 setOpen(false);
               }}
             >
               {auth.cancelAction}
             </Button>
-            <Button type="submit" disabled={mutation.pending}>
+            <Button type="submit" disabled={mutation.pending || !equipmentId}>
               {mutation.pending ? auth.submitting : t.calendarCreate}
             </Button>
           </DialogFooter>

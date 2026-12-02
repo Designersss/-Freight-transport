@@ -115,6 +115,19 @@ describe("Fleet contract", () => {
     expect(fleetCommandAllowed(owner, command)).toBe(false);
     expect(fleetCommandAllowed(dispatcher, command)).toBe(false);
     expect(fleetCommandWrites(command)).toBe(false);
+    const overview = fleetCommandInput.parse({
+      ...list,
+      scope: { view: "overview" },
+    });
+    expect(fleetCommandAllowed(owner, overview)).toBe(true);
+    expect(fleetCommandAllowed(driver, overview)).toBe(true);
+    expect(fleetCommandAllowed(dispatcher, overview)).toBe(false);
+    expect(
+      fleetCommandInput.safeParse({
+        ...list,
+        scope: { view: "overview", companyId: id },
+      }).success,
+    ).toBe(false);
     expect(
       fleetCommandInput.safeParse({
         ...list,

@@ -30,7 +30,7 @@ export async function checkCalendar(page: Page) {
   if (!viewport) throw new Error("Expected viewport");
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  const base = "/calendar?date=2030-01-15&period=month&view=equipment";
+  const base = "/calendar?date=2030-01-15&period=month";
   await page.goto(base);
   await expect(page.getByRole("banner")).toHaveCount(1);
   const grid = main.getByRole("region", { name: "Календарная сетка" });
@@ -73,23 +73,10 @@ export async function checkCalendar(page: Page) {
   await expect(timedEvent).toHaveClass(/orvano-calendar-event/);
   await expect(timedEvent).toContainText("08:00");
   await expect(timedEvent).toContainText("16:00");
-  const filters = main.getByRole("region", { name: "Фильтры" });
-  await filters.getByRole("link", { name: /Резерв техники/ }).click();
-  await expect(grid.getByText(/Недоступность · JCB 3CX/)).toHaveCount(0);
-  await expect(
-    main.getByText("Нет событий по выбранным фильтрам."),
-  ).toBeVisible();
-  await filters.getByRole("link", { name: /Все события/ }).click();
-  await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
-  await filters
-    .getByRole("searchbox", { name: "Поиск по ресурсу" })
-    .fill("CAT");
-  await filters.getByRole("button", { name: "Найти" }).click();
-  await expect(
-    main.getByText("Нет событий по выбранным фильтрам."),
-  ).toBeVisible();
-  await filters.getByRole("link", { name: "Сбросить фильтры событий" }).click();
-  await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
+  await expect(main.getByRole("region", { name: "Фильтры" })).toHaveCount(0);
+  await expect(main.getByRole("searchbox")).toHaveCount(0);
+  const legend = main.getByRole("list", { name: "Типы событий" });
+  await expect(legend.getByRole("listitem")).toHaveCount(4);
   const mini = main.getByRole("region", { name: "Выбор даты календаря" });
   await mini.getByRole("button", { name: /16 января 2030/ }).click();
   await expect(page).toHaveURL(/date=2030-01-16&period=day/);
@@ -101,12 +88,11 @@ export async function checkCalendar(page: Page) {
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(page.getByRole("banner")).toHaveCount(1);
     await expect(grid).toBeHidden();
-    const panel = main.getByRole("button", { name: "Дата и фильтры" });
+    const panel = main.getByRole("button", { name: "Выбор даты" });
     await expect(panel).toHaveAttribute("aria-expanded", "false");
     await expect(mini).toBeHidden();
     await panel.click();
     await expect(mini).toBeVisible();
-    await expect(filters).toBeVisible();
     await page.setViewportSize({ width: 320, height: 640 });
     await expect(mini).toBeVisible();
     await expect
@@ -133,12 +119,6 @@ export async function checkCalendar(page: Page) {
   } finally {
     await page.setViewportSize({ width: 1280, height: 800 });
   }
-  await main.getByRole("button", { name: "Выбрать технику" }).click();
-  const picker = page.getByRole("dialog", { name: "Выбрать технику" });
-  await expect(picker.getByRole("button", { name: /JCB 3CX/ })).toBeVisible();
-  await picker.getByRole("button", { name: /JCB 3CX/ }).click();
-  await expect(page).toHaveURL(new RegExp(`resource=${equipmentId}$`));
-  await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
   await grid.getByText(/Недоступность · JCB 3CX/).click();
   const existing = main
     .getByRole("listitem")
@@ -154,6 +134,7 @@ export async function checkCalendar(page: Page) {
   const form = page.getByRole("dialog", {
     name: "Запланировать недоступность",
   });
+  await form.getByRole("button", { name: /JCB 3CX/ }).click();
   await expect(form.getByLabel("Часовой пояс объекта")).toHaveCount(0);
   await expect(
     form.getByText("Часовой пояс аккаунта: Europe/Moscow"),
@@ -210,10 +191,7 @@ export async function checkCalendar(page: Page) {
   await expect(existing).toBeVisible();
   await page.goto(`/equipment/${equipmentId}`);
   await main.getByRole("link", { name: "Открыть календарь" }).click();
-  await expect(page).toHaveURL(
-    `/calendar?view=equipment&resource=${equipmentId}`,
-  );
-  await expect(main.getByRole("button", { name: /JCB 3CX/ })).toBeVisible();
+  await expect(page).toHaveURL("/calendar");
   await page.goto(base);
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
   await expect(page.getByRole("banner")).toHaveCount(1);

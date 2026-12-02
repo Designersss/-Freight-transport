@@ -25,7 +25,6 @@ export function CalendarMiniMonth({
         if (next === date) return;
         const params = new URLSearchParams(href.split("?")[1]);
         params.set("date", next);
-        params.set("offset", "0");
         router.push(`/calendar?${params}`, { scroll: false });
       }}
     />

@@ -6,11 +6,9 @@ import { type ReactNode, useId, useState } from "react";
 
 export function CalendarSidebar({
   locale,
-  active,
   children,
 }: {
   locale: Locale;
-  active: boolean;
   children: ReactNode;
 }) {
   const t = messages[locale].workspace;
@@ -29,7 +27,6 @@ export function CalendarSidebar({
           <WorkspaceIcon name="calendar" />
           {t.calendarPanel}
         </span>
-        {active && <span className="text-xs">{t.calendarFiltersActive}</span>}
         <span
           className={
             open

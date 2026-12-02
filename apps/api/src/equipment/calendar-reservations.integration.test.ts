@@ -833,6 +833,16 @@ describe("Calendar reservation database constraints", () => {
     expect(
       await listCalendarEvents(client, ownerUserId, {
         ...query,
+        view: "overview",
+      }),
+    ).toMatchObject({
+      outcome: "found",
+      hasMore: false,
+      items: ids.map((id) => ({ id })),
+    });
+    expect(
+      await listCalendarEvents(client, ownerUserId, {
+        ...query,
         equipmentId: second.equipmentId,
       }),
     ).toEqual({ outcome: "not-found" });
@@ -885,8 +895,23 @@ describe("Calendar reservation database constraints", () => {
       hasMore: false,
       items: [busy],
     });
+    await insertEquipment(client, first, period);
+    expect(
+      await listCalendarEvents(client, ownerUserId, {
+        ...range,
+        view: "overview",
+      }),
+    ).toMatchObject({
+      outcome: "found",
+      hasMore: false,
+      items: expect.arrayContaining([
+        busy,
+        expect.objectContaining({ kind: "BOOKING", equipmentId: first.equipmentId }),
+        expect.objectContaining({ kind: "DRIVER_BOOKING", driverUserId: otherDriver }),
+      ]),
+    });
     const personal = () =>
-      listCalendarEvents(client, sharedDriver, { ...range, view: "mine" });
+      listCalendarEvents(client, sharedDriver, { ...range, view: "overview" });
     expect(await personal()).toMatchObject({
       outcome: "found",
       hasMore: false,

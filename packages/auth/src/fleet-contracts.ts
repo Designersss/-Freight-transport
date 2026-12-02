@@ -99,6 +99,7 @@ const calendarListInput = z.strictObject({
       driverUserId: userId.optional(),
     }),
     z.strictObject({ view: z.literal("mine") }),
+    z.strictObject({ view: z.literal("overview") }),
   ]),
 });
 const equipmentAvailabilityInput = z.strictObject({
@@ -177,6 +178,8 @@ export type FleetActor = {
 export function fleetCommandAllowed(actor: FleetActor, command: FleetCommand) {
   switch (command.action) {
     case "calendar-list":
+      if (command.scope.view === "overview")
+        return actor.role === "COMPANY_OWNER" || actor.role === "DRIVER";
       return command.scope.view === "mine"
         ? actor.role === "DRIVER"
         : actor.role === "COMPANY_OWNER";
@@ -315,9 +318,13 @@ const calendarMyEvent = z.strictObject({
   companyName: z.string(),
 });
 
-export const fleetCalendarListOutput = page(
-  z.union([calendarEquipmentEvent, calendarDriverEvent, calendarMyEvent]),
-).extend({ outcome: z.literal("found") });
+export const fleetCalendarListOutput = z.strictObject({
+  outcome: z.literal("found"),
+  items: z
+    .array(z.union([calendarEquipmentEvent, calendarDriverEvent, calendarMyEvent]))
+    .max(10000),
+  hasMore: z.boolean(),
+});
 export const fleetAvailabilityOutput = z.strictObject({
   outcome: z.literal("found"),
   available: z.boolean(),
