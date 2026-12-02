@@ -269,6 +269,7 @@ export function WorkspaceShell({
                 aria-label={t.overview}
                 className="movaro-workspace-nav-item"
                 href={overviewHref}
+                prefetch={false}
               >
                 <House aria-hidden="true" size={16} />
                 <span className="movaro-workspace-nav-label">{t.overview}</span>
@@ -323,6 +324,7 @@ export function WorkspaceShell({
           <Link
             aria-current={onOverview ? "page" : undefined}
             href={overviewHref}
+            prefetch={false}
           >
             <House aria-hidden="true" size={20} />
             {t.overview}
@@ -397,6 +399,7 @@ export function WorkspaceShell({
           <Link
             aria-current={onOverview ? "page" : undefined}
             href={overviewHref}
+            prefetch={false}
           >
             <House aria-hidden="true" size={18} />
             {t.overview}

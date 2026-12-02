@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import { saveProfileLocale } from "../web-header";
-import { CabinetAvatar } from "./cabinet-avatar";
+import { useCabinetAvatar } from "./cabinet-avatar";
 import { CabinetLogout } from "./cabinet-logout";
 
 interface CabinetActions {
@@ -59,6 +59,11 @@ export function CabinetShell({
   const refreshPhoto = useCallback(() => {
     setPhotoRevision((value) => value + 1);
   }, []);
+  const avatar = useCabinetAvatar(
+    initials,
+    photoRevision,
+    !sessionEnded && !redirecting,
+  );
   if (redirecting) return null;
   return (
     <CabinetContext.Provider value={{ endSession, refreshPhoto }}>
@@ -69,7 +74,7 @@ export function CabinetShell({
         userName={userName}
         initials={initials}
         roleLabel={roleLabel}
-        avatar={<CabinetAvatar key={photoRevision} initials={initials} />}
+        avatar={avatar}
         accountAction={
           <CabinetLogout locale={locale} onEnded={() => setRedirecting(true)} />
         }

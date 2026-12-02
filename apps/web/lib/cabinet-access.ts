@@ -3,7 +3,6 @@ import "server-only";
 import {
   type FleetCommand,
   fleetCommandWrites,
-  publicCabinet,
   publicProfile,
 } from "@freight/auth/contracts";
 import { forwardTrustedProxyIp } from "@freight/auth/proxy-ip";
@@ -11,7 +10,6 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { forwardAuth } from "./auth-proxy";
-import { cabinetApiPaths } from "./cabinet-paths";
 import { hasPublicSessionCookie } from "./session-cookie";
 
 type Profile = z.infer<typeof publicProfile>;
@@ -69,14 +67,8 @@ export async function readCabinetAccess(): Promise<CabinetAccess> {
     if (!result.ok) return failure(result.status);
     const raw: unknown = await result.json();
     if (raw === null) return { kind: "denied" };
-    const profile = publicProfile.parse(raw);
-    const roleResponse = await readCabinetResource(
-      cabinetApiPaths[profile.role].slice(1),
-    );
-    if (!roleResponse.ok) return failure(roleResponse.status);
-    const access = publicCabinet.parse(await roleResponse.json());
-    if (access.role !== profile.role) return { kind: "denied" };
-    return { kind: "allowed", profile };
+    // The profile endpoint already verifies the active principal and role.
+    return { kind: "allowed", profile: publicProfile.parse(raw) };
   } catch {
     return { kind: "unavailable" };
   }

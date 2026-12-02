@@ -86,7 +86,7 @@ async function verificationLink(
   return found.url;
 }
 
-test("real signup, email ownership, login and session revocation", async ({
+test("real signup, email ownership, login and profile settings", async ({
   browser,
   page,
   playwright,
@@ -460,136 +460,201 @@ test("real signup, email ownership, login and session revocation", async ({
   expect(await replay.json()).toMatchObject({
     user: { email, emailVerified: true },
   });
+});
 
-  const secondary = await request.post("/api/auth/sign-in/email", {
-    headers: { origin: new URL(page.url()).origin },
-    data: { email, password },
-  });
-  expect(secondary.status()).toBe(200);
-  await page
-    .getByRole("link", { name: "Активные сеансы", exact: true })
-    .click();
-  await expect(page).toHaveURL("/account/sessions");
-  const sessions = page.getByRole("region", { name: "Активные сеансы" });
-  await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
-  await sessions.getByRole("button", { name: "Обновить список" }).click();
-  await expect(sessions.getByRole("listitem")).toHaveCount(2);
-  await sessions
-    .getByRole("button", { name: "Завершить другие сеансы" })
-    .click();
-  await sessions.getByRole("button", { name: "Подтвердить" }).click();
-  await expect(sessions.getByRole("listitem")).toHaveCount(1);
-  const secondaryRevoked = await request.get("/api/auth/get-session");
-  expect(secondaryRevoked.status()).toBe(200);
-  expect(await secondaryRevoked.json()).toBeNull();
+test.describe("Independent session lifecycle", () => {
+  // Use a fresh registered account and client, not the profile test's session.
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.15") });
 
-  await page.getByRole("link", { name: "Безопасность", exact: true }).click();
-  const newPassword = randomBytes(24).toString("hex");
-  await page.getByLabel("Текущий пароль", { exact: true }).fill(password);
-  await page.getByLabel("Новый пароль", { exact: true }).fill(newPassword);
-  await page.getByLabel("Повторите новый пароль").fill(newPassword);
-  await page.getByRole("button", { name: "Изменить пароль" }).click();
-  await expect(
-    page.getByText("Пароль изменён. Другие сеансы завершены."),
-  ).toBeVisible();
-  await expect(page.getByLabel("Текущий пароль")).toHaveValue("");
-  await expect(page.getByLabel("Новый пароль", { exact: true })).toHaveValue(
-    "",
-  );
-  const previous = await request.get("/api/auth/get-session", {
-    headers: { cookie },
-  });
-  expect(previous.status()).toBe(200);
-  expect(await previous.json()).toBeNull();
-  const rotated = (await page.context().cookies()).find(({ name }) =>
-    name.endsWith("session_token"),
-  );
-  if (!rotated) throw new Error("Expected rotated session cookie");
-  expect(rotated.httpOnly).toBe(true);
-  expect(rotated.value).not.toBe(sessionCookie.value);
-  // Observe the actual response after rotation, without logging credentials.
-  const [sessionList] = await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/auth/sessions" &&
-        response.request().method() === "GET",
-    ),
-    page.getByRole("link", { name: "Активные сеансы", exact: true }).click(),
-  ]);
-  expect(sessionList.status(), "Session list after password rotation").toBe(
-    200,
-  );
-  await expect(page).toHaveURL("/account/sessions");
-  await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
-  await expect(sessions.getByRole("listitem")).toHaveCount(1);
-  const rotatedCookie = `${rotated.name}=${rotated.value}`;
-  await page.getByRole("button", { name: "Выйти", exact: true }).click();
-  await expect(page).toHaveURL("/login");
-  const revoked = await request.get("/api/auth/get-session", {
-    headers: { cookie: rotatedCookie },
-  });
-  expect(revoked.status()).toBe(200);
-  expect((await revoked.json()) === null).toBe(true);
-  const remainingCookies = await page.context().cookies();
-  expect(
-    remainingCookies.filter(({ name }) => name.endsWith("session_token")),
-  ).toHaveLength(0);
-  for (const path of [
-    "/account",
-    "/account/security",
-    "/account/sessions",
-    "/account/telegram",
-    "/account/preferences",
-    "/account/company",
-    "/dashboard",
-  ]) {
-    await page.goto(path);
-    await expect(page).toHaveURL("/login");
-  }
+  test("real session revocation, password rotation, logout and recovery", async ({
+    page,
+    playwright,
+    request,
+  }) => {
+    const { email, password } = await registerDriver(page, playwright.request);
+    await page.getByRole("link", { name: "Настройки", exact: true }).click();
+    await expect(page).toHaveURL("/account");
+    const sessionCookie = (await page.context().cookies()).find(({ name }) =>
+      name.endsWith("session_token"),
+    );
+    if (!sessionCookie) throw new Error("Expected session cookie");
+    expect(sessionCookie.httpOnly).toBe(true);
+    const cookie = `${sessionCookie.name}=${sessionCookie.value}`;
 
-  // Follow the real SMTP reset link through Web, not the private API.
-  const resetRequest = await page.request.post(
-    "/api/auth/request-password-reset",
-    {
+    const secondary = await request.post("/api/auth/sign-in/email", {
       headers: { origin: new URL(page.url()).origin },
-      data: { email },
-    },
-  );
-  expect(resetRequest.status()).toBe(200);
-  const resetMail = await playwright.request.newContext({
-    extraHTTPHeaders: {},
+      data: { email, password },
+    });
+    expect(secondary.status()).toBe(200);
+    await page
+      .getByRole("link", { name: "Активные сеансы", exact: true })
+      .click();
+    await expect(page).toHaveURL("/account/sessions");
+    const sessions = page.getByRole("region", { name: "Активные сеансы" });
+    await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
+    await sessions.getByRole("button", { name: "Обновить список" }).click();
+    await expect(sessions.getByRole("listitem")).toHaveCount(2);
+    await sessions
+      .getByRole("button", { name: "Завершить другие сеансы" })
+      .click();
+    await sessions.getByRole("button", { name: "Подтвердить" }).click();
+    await expect(sessions.getByRole("listitem")).toHaveCount(1);
+    const secondaryRevoked = await request.get("/api/auth/get-session");
+    expect(secondaryRevoked.status()).toBe(200);
+    expect(await secondaryRevoked.json()).toBeNull();
+
+    await page.getByRole("link", { name: "Безопасность", exact: true }).click();
+    const newPassword = randomBytes(24).toString("hex");
+    await page.getByLabel("Текущий пароль", { exact: true }).fill(password);
+    await page.getByLabel("Новый пароль", { exact: true }).fill(newPassword);
+    await page.getByLabel("Повторите новый пароль").fill(newPassword);
+    const [passwordChanged] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/auth/change-password" &&
+          response.request().method() === "POST",
+      ),
+      page.getByRole("button", { name: "Изменить пароль" }).click(),
+    ]);
+    expect(passwordChanged.status(), "Password change HTTP status").toBe(
+      200,
+    );
+    await expect(
+      page.getByText("Пароль изменён. Другие сеансы завершены."),
+    ).toBeVisible();
+    await expect(page.getByLabel("Текущий пароль")).toHaveValue("");
+    await expect(page.getByLabel("Новый пароль", { exact: true })).toHaveValue(
+      "",
+    );
+    const previous = await request.get("/api/auth/get-session", {
+      headers: { cookie },
+    });
+    expect(previous.status()).toBe(200);
+    expect(await previous.json()).toBeNull();
+    const rotated = (await page.context().cookies()).find(({ name }) =>
+      name.endsWith("session_token"),
+    );
+    if (!rotated) throw new Error("Expected rotated session cookie");
+    expect(rotated.httpOnly).toBe(true);
+    expect(rotated.value).not.toBe(sessionCookie.value);
+    // Observe the actual response after rotation, without logging credentials.
+    const [sessionList] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/auth/sessions" &&
+          response.request().method() === "GET",
+      ),
+      page.getByRole("link", { name: "Активные сеансы", exact: true }).click(),
+    ]);
+    expect(sessionList.status(), "Session list after password rotation").toBe(
+      200,
+    );
+    await expect(page).toHaveURL("/account/sessions");
+    await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
+    await expect(sessions.getByRole("listitem")).toHaveCount(1);
+    const rotatedCookie = `${rotated.name}=${rotated.value}`;
+    await page.getByRole("button", { name: "Выйти", exact: true }).click();
+    await expect(page).toHaveURL("/login");
+    const revoked = await request.get("/api/auth/get-session", {
+      headers: { cookie: rotatedCookie },
+    });
+    expect(revoked.status()).toBe(200);
+    expect((await revoked.json()) === null).toBe(true);
+    const remainingCookies = await page.context().cookies();
+    expect(
+      remainingCookies.filter(({ name }) => name.endsWith("session_token")),
+    ).toHaveLength(0);
+    for (const path of [
+      "/account",
+      "/account/security",
+      "/account/sessions",
+      "/account/telegram",
+      "/account/preferences",
+      "/account/company",
+      "/dashboard",
+    ]) {
+      await page.goto(path);
+      await expect(page).toHaveURL("/login");
+    }
+
+    // Follow the real SMTP reset link through Web, not the private API.
+    const resetRequest = await page.request.post(
+      "/api/auth/request-password-reset",
+      {
+        headers: { origin: new URL(page.url()).origin },
+        data: { email },
+      },
+    );
+    expect(resetRequest.status()).toBe(200);
+    const resetMail = await playwright.request.newContext({
+      extraHTTPHeaders: {},
+    });
+    const resetLink = await (async () => {
+      try {
+        return await verificationLink(resetMail, email, "reset");
+      } finally {
+        await resetMail.dispose();
+      }
+    })();
+    const tampered = new URL(resetLink);
+    tampered.searchParams.set("callbackURL", "https://example.test");
+    expect(
+      (await page.request.get(tampered.href, { maxRedirects: 0 })).status(),
+    ).toBe(400);
+    await page.goto(resetLink.href);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Новый пароль",
+    );
+    const resetPassword = randomBytes(24).toString("hex");
+    await page.getByLabel("Новый пароль", { exact: true }).fill(resetPassword);
+    await page.getByRole("button", { name: "Сохранить пароль" }).click();
+    await expect(page).toHaveURL("/login?reset=done");
+    await expect(page.getByRole("status")).toContainText(
+      "Пароль изменён. Войдите с новым паролем.",
+    );
+    expect(
+      await (await page.request.get("/api/auth/get-session")).json(),
+    ).toBeNull();
+    await page.goto(resetLink.href);
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(
+      "Ссылка недействительна или устарела.",
+    );
   });
-  const resetLink = await (async () => {
+
+});
+
+async function registerDriver(page: Page, request: APIRequest) {
+  const email = `${randomBytes(12).toString("hex")}@example.test`;
+  const password = randomBytes(24).toString("hex");
+  await page.goto("/signup");
+  await page.getByLabel("Электронная почта").fill(email);
+  await page.getByLabel("Пароль", { exact: true }).fill(password);
+  const next = page.getByRole("button", { name: "Продолжить", exact: true });
+  await next.click();
+  await expect(page).toHaveURL("/signup/wait");
+  const mail = await request.newContext({ extraHTTPHeaders: {} });
+  const link = await (async () => {
     try {
-      return await verificationLink(resetMail, email, "reset");
+      return await verificationLink(mail, email);
     } finally {
-      await resetMail.dispose();
+      await mail.dispose();
     }
   })();
-  const tampered = new URL(resetLink);
-  tampered.searchParams.set("callbackURL", "https://example.test");
-  expect(
-    (await page.request.get(tampered.href, { maxRedirects: 0 })).status(),
-  ).toBe(400);
-  await page.goto(resetLink.href);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Новый пароль",
-  );
-  const resetPassword = randomBytes(24).toString("hex");
-  await page.getByLabel("Новый пароль", { exact: true }).fill(resetPassword);
-  await page.getByRole("button", { name: "Сохранить пароль" }).click();
-  await expect(page).toHaveURL("/login?reset=done");
-  await expect(page.getByRole("status")).toContainText(
-    "Пароль изменён. Войдите с новым паролем.",
-  );
-  expect(
-    await (await page.request.get("/api/auth/get-session")).json(),
-  ).toBeNull();
-  await page.goto(resetLink.href);
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "Ссылка недействительна или устарела.",
-  );
-});
+  await page.goto(link.href);
+  await expect(page).toHaveURL("/signup/role");
+  await page.getByRole("button", { name: /^Водитель / }).click();
+  await page.getByLabel("Имя", { exact: true }).fill("Иван");
+  await page.getByLabel("Фамилия", { exact: true }).fill("Петров");
+  await page.getByLabel("Дата рождения").fill("15.05.1998");
+  await next.click();
+  await expect(page).toHaveURL("/signup/username");
+  await page
+    .getByLabel("Username", { exact: true })
+    .fill(`driver_${randomBytes(8).toString("hex")}`);
+  await page.getByRole("button", { name: "Создать аккаунт" }).click();
+  await expect(page).toHaveURL("/dashboard");
+  return { email, password };
+}
 
 async function registerCompanyOwner(
   page: Page,
@@ -842,41 +907,7 @@ test.describe("Independent fleet scenarios", () => {
     });
     try {
       const driver = await driverContext.newPage();
-      const driverEmail = `${randomBytes(12).toString("hex")}@example.test`;
-      await driver.goto("/signup");
-      await driver.getByLabel("Электронная почта").fill(driverEmail);
-      await driver
-        .getByLabel("Пароль", { exact: true })
-        .fill(randomBytes(24).toString("hex"));
-      const driverNext = driver.getByRole("button", {
-        name: "Продолжить",
-        exact: true,
-      });
-      await driverNext.click();
-      await expect(driver).toHaveURL("/signup/wait");
-      const driverMail = await playwright.request.newContext({
-        extraHTTPHeaders: {},
-      });
-      const driverLink = await (async () => {
-        try {
-          return await verificationLink(driverMail, driverEmail);
-        } finally {
-          await driverMail.dispose();
-        }
-      })();
-      await driver.goto(driverLink.href);
-      await expect(driver).toHaveURL("/signup/role");
-      await driver.getByRole("button", { name: /^Водитель / }).click();
-      await driver.getByLabel("Имя", { exact: true }).fill("Иван");
-      await driver.getByLabel("Фамилия", { exact: true }).fill("Петров");
-      await driver.getByLabel("Дата рождения").fill("15.05.1998");
-      await driverNext.click();
-      await expect(driver).toHaveURL("/signup/username");
-      await driver
-        .getByLabel("Username", { exact: true })
-        .fill(`fleet_${randomBytes(8).toString("hex")}`);
-      await driver.getByRole("button", { name: "Создать аккаунт" }).click();
-      await expect(driver).toHaveURL("/dashboard");
+      await registerDriver(driver, playwright.request);
       await checkFleet(page, driver);
     } finally {
       await driverContext.close();
