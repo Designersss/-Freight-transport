@@ -58,11 +58,12 @@ async function verificationMessage(
           throw new Error("Invalid Mailpit message body");
         const link = body.Text.match(/https?:\/\/[^\s]+/)?.[0];
         if (kind === "registration") {
-          const code = body.Text
-            .split(/\r?\n/)
-            .find((line) => /^[A-Za-z0-9_-]{43}$/.test(line));
+          const code = body.Text.split(/\r?\n/).find((line) =>
+            /^[A-Za-z0-9_-]{43}$/.test(line),
+          );
           if (!code) continue;
-          if (link) throw new Error("Registration email must not contain a link");
+          if (link)
+            throw new Error("Registration email must not contain a link");
           found.value = code;
           return true;
         }
@@ -70,9 +71,8 @@ async function verificationMessage(
         const url = new URL(link);
         if (!url.pathname.includes("/reset-password/")) continue;
         const expectedLink =
-          /^\/api\/auth\/reset-password\/[A-Za-z0-9]{24}$/.test(
-            url.pathname,
-          ) && !url.hash;
+          /^\/api\/auth\/reset-password\/[A-Za-z0-9]{24}$/.test(url.pathname) &&
+          !url.hash;
         if (
           url.origin !== "http://127.0.0.1:3110" ||
           url.username ||
@@ -160,6 +160,8 @@ test("real signup, email ownership, login and profile settings", async ({
   } finally {
     await stranger.close();
   }
+  await expect(page).toHaveURL("/signup/wait");
+  await page.reload();
   await expect(page).toHaveURL("/signup/wait");
   await page
     .getByLabel("Код подтверждения", { exact: true })

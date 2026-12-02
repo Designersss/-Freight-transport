@@ -333,13 +333,20 @@ test("a new registration code cannot reuse an earlier proof", async ({
   await page.getByLabel("Confirmation code").fill(first);
   await page.getByRole("button", { name: "Confirm code" }).click();
   await expect(page).toHaveURL(/\/signup\/role$/);
-  await gotoLocalized(page, "/signup/wait", "en");
+  await page.evaluate(() => {
+    window.history.pushState(null, "", "/signup/wait");
+  });
   await page.getByLabel("Confirmation code").fill(second);
   await page.getByRole("button", { name: "Confirm code" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
   await expect(page).toHaveURL(/\/signup\/wait$/);
   await expect(page.getByRole("button", { name: /^Driver / })).toHaveCount(0);
   expect(reads).toEqual([first, second]);
+  await page.evaluate(() => {
+    window.history.pushState(null, "", "/signup/role");
+  });
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page.getByRole("button", { name: /^Driver / })).toHaveCount(0);
 });
 
 test("retired email registration link cannot submit a code automatically", async ({
@@ -350,9 +357,7 @@ test("retired email registration link cannot submit a code automatically", async
     reads++;
     return route.fulfill({ json: { email: "user@example.test" } });
   });
-  const response = await page.goto(
-    `/signup/confirm#token=${"a".repeat(43)}`,
-  );
+  const response = await page.goto(`/signup/confirm#token=${"a".repeat(43)}`);
   expect(response?.status()).toBe(404);
   expect(reads).toBe(0);
 });

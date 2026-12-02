@@ -57,11 +57,7 @@ import { UsernameInput } from "./username-input";
 
 type Credentials = { email: string; password: string };
 type UsernameValues = { username: string };
-const registrationOrder: EmailStep[] = [
-  "email",
-  "waiting",
-  ...profileSteps,
-];
+const registrationOrder: EmailStep[] = ["email", "waiting", ...profileSteps];
 const suggestionResponse = z.object({ username: usernameInput });
 const successResponse = z.object({ success: z.literal(true) });
 const errorResponse = z.object({ code: z.string() });
@@ -263,6 +259,9 @@ export function SignupWizard({
 
   async function submitCode(code: string) {
     if (inFlight.current) return;
+    proof.current = "";
+    confirmed.current = false;
+    profileValidated.current = false;
     const parsed = registrationEmailRead.safeParse({ token: code });
     if (!parsed.success) {
       setFailure("invalidCode");
