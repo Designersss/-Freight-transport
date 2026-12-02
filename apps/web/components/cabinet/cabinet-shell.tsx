@@ -73,6 +73,7 @@ export function CabinetShell({
         accountAction={
           <CabinetLogout locale={locale} onEnded={() => setRedirecting(true)} />
         }
+        mobileApp
         sections={sections}
         saveLocale={saveProfileLocale}
         sessionEnded={sessionEnded}

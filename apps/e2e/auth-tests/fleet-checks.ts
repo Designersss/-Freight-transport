@@ -246,11 +246,9 @@ export async function checkFleet(owner: Page, driver: Page) {
     .getByRole("dialog", { name: "Действия" })
     .getByRole("button", { name: "Архивировать", exact: true })
     .click();
-  const archive = owner
-    .getByRole("dialog")
-    .filter({
-      has: owner.getByRole("button", { name: "Архивировать", exact: true }),
-    });
+  const archive = owner.getByRole("dialog").filter({
+    has: owner.getByRole("button", { name: "Архивировать", exact: true }),
+  });
   await expect(archive).toBeVisible();
   await owner.keyboard.press("Escape");
   await expect(archive).toHaveCount(0);

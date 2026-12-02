@@ -12,13 +12,17 @@ export async function checkWorkspaceMobile(
       page.getByRole("navigation", { name: "Мобильная навигация" }),
     ).toBeVisible();
     await expect(page.locator("#workspace-sidebar")).toBeHidden();
-    const account = page
-      .getByRole("navigation", { name: "Мобильная навигация" })
-      .getByRole("button", { name: "Меню аккаунта" });
+    const dock = page.getByRole("navigation", { name: "Мобильная навигация" });
+    await expect(dock).toHaveCSS("position", "fixed");
+    await expect(dock).toHaveCSS("border-top-left-radius", "999px");
+    const dockBounds = await dock.boundingBox();
+    if (!dockBounds) throw new Error("Expected dock bounds");
+    expect(dockBounds.x).toBeGreaterThan(0);
+    expect(dockBounds.x + dockBounds.width).toBeLessThan(320);
+    expect(dockBounds.y + dockBounds.height).toBeLessThan(740);
+    const account = page.getByRole("banner").getByRole("button", { name: "Меню аккаунта" });
     await expect(account).toBeVisible();
-    await expect(
-      page.getByRole("banner").getByRole("button", { name: "Меню аккаунта" }),
-    ).toHaveCount(0);
+    await expect(dock.getByRole("button", { name: "Меню аккаунта" })).toHaveCount(0);
     await account.click();
     await expect(
       page.getByRole("dialog", { name: "Меню аккаунта" }),
@@ -40,7 +44,10 @@ export async function checkWorkspaceMobile(
     expect(Math.abs(bounds.x + bounds.width / 2 - 160)).toBeLessThan(2);
     const more = page.getByRole("button", { name: "Ещё", exact: true });
     await more.click();
-    await expect(page.getByRole("dialog", { name: dialogName })).toBeVisible();
+    const sheet = page.getByRole("dialog", { name: dialogName });
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveCSS("bottom", "0px");
+    await expect(sheet.getByRole("link", { name: "Настройки", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: dialogName })).toHaveCount(0);
     await expect(more).toBeFocused();
