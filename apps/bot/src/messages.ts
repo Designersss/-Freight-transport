@@ -126,7 +126,7 @@ const ru = {
   contact: "Поделиться номером",
   invalidContact: "Нужен ваш собственный контакт, отправленный по кнопке.",
   unavailable: "Запрос недействителен или истёк. Начните заново.",
-  approve: "Подтвердить и вернуться на сайт",
+  approve: "Подтвердить",
   reject: "Отклонить",
   chat: "Продолжить регистрацию в чате",
   webResume:
@@ -315,7 +315,7 @@ const en: typeof ru = {
   contact: "Share phone number",
   invalidContact: "Use the button to share your own contact.",
   unavailable: "This request is invalid or has expired. Start again.",
-  approve: "Confirm and return to website",
+  approve: "Confirm",
   reject: "Reject",
   chat: "Continue registration in chat",
   webResume:

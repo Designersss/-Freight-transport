@@ -34,7 +34,6 @@ import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { rememberTelegramDraftId } from "../../lib/telegram-browser";
 import { AuthPanel } from "./auth-panel";
-import { ProofCodeForm } from "./proof-code-form";
 import {
   emptyProfile,
   ProfileFields,
@@ -42,6 +41,7 @@ import {
   roles,
   validateProfile,
 } from "./profile-fields";
+import { ProofCodeForm } from "./proof-code-form";
 
 import {
   type EmailStep,

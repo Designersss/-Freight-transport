@@ -35,7 +35,7 @@ const ru = {
       "Откройте бота Orvano и проверьте код. Не подтверждайте чужие запросы.",
     telegramBotOpen: "Открыть Telegram",
     telegramPasteHint:
-      "Если Telegram открыл другой браузер, вернитесь сюда и вставьте код подтверждения из бота.",
+      "В приложении Orvano скопируйте код подтверждения в боте и вставьте сюда.",
     proofCode: "Код подтверждения",
     proofSubmit: "Подтвердить код",
     emailPasteHint:
@@ -43,7 +43,7 @@ const ru = {
     telegramBotWaiting: "Ожидаем подтверждения…",
     telegramBotReturn: "Проверяем подтверждение Telegram…",
     telegramBotReturnError:
-      "Не удалось подтвердить запрос. Откройте ссылку в исходном браузере или начните заново.",
+      "Не удалось подтвердить запрос. Вернитесь в исходное приложение Orvano и вставьте код из бота или откройте ссылку в исходном браузере.",
     telegramBotExpired: "Запрос отменён, отклонён или истёк.",
     telegramBotConsumed:
       "Запрос завершён. Если вы выбрали чат, продолжите регистрацию в Telegram.",
@@ -625,7 +625,7 @@ const en: typeof ru = {
       "Open the Orvano bot and compare the code. Never approve someone else's request.",
     telegramBotOpen: "Open Telegram",
     telegramPasteHint:
-      "If Telegram opened another browser, return here and paste the confirmation code from the bot.",
+      "In the Orvano app, copy the confirmation code from the bot and paste it here.",
     proofCode: "Confirmation code",
     proofSubmit: "Confirm code",
     emailPasteHint:
@@ -633,7 +633,7 @@ const en: typeof ru = {
     telegramBotWaiting: "Waiting for confirmation…",
     telegramBotReturn: "Checking your Telegram confirmation…",
     telegramBotReturnError:
-      "Unable to confirm this request. Open the link in the original browser or start again.",
+      "Unable to confirm this request. Return to the original Orvano app and paste the code from the bot, or open the link in the original browser.",
     telegramBotExpired: "The request was cancelled, declined or expired.",
     telegramBotConsumed:
       "The request has ended. If you chose chat, continue registration in Telegram.",

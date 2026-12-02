@@ -33,11 +33,13 @@ export function PwaRuntime({
 
   useEffect(() => {
     const display = window.matchMedia("(display-mode: standalone)");
-    const syncDisplay = () =>
-      setInstalled(
+    const syncDisplay = () => {
+      const standalone =
         display.matches ||
-          ("standalone" in navigator && navigator.standalone === true),
-      );
+        ("standalone" in navigator && navigator.standalone === true);
+      setInstalled(standalone);
+      document.documentElement.dataset.pwaStandalone = String(standalone);
+    };
     const syncNetwork = () => setOffline(!navigator.onLine);
     const capturePrompt = (event: Event) => {
       if ("prompt" in event && typeof event.prompt === "function") {

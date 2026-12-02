@@ -119,7 +119,7 @@ export function AuthForm({
     });
 
   async function submit(values: Values) {
-    if (inFlight.current || telegramPending) return;
+    if (inFlight.current || telegramPending || entering) return;
     setFailure("");
     setNotice("");
     const payload = {
@@ -253,7 +253,7 @@ export function AuthForm({
                     aria-describedby={
                       errors[field.name] ? `${field.name}-error` : undefined
                     }
-                    disabled={isSubmitting || telegramPending}
+                    disabled={isSubmitting || telegramPending || entering}
                     showLabel={t.showPassword}
                     hideLabel={t.hidePassword}
                     {...register(field.name)}
@@ -275,7 +275,7 @@ export function AuthForm({
                     aria-describedby={
                       errors[field.name] ? `${field.name}-error` : undefined
                     }
-                    disabled={isSubmitting || telegramPending}
+                    disabled={isSubmitting || telegramPending || entering}
                     {...register(field.name)}
                   />
                 )}
@@ -307,7 +307,7 @@ export function AuthForm({
             type="submit"
             size="lg"
             className="w-full"
-            disabled={isSubmitting || telegramPending}
+            disabled={isSubmitting || telegramPending || entering}
           >
             {isSubmitting ? t.submitting : action}
           </Button>
@@ -317,7 +317,7 @@ export function AuthForm({
         <TelegramButton
           locale={locale}
           intent="login"
-          disabled={isSubmitting}
+          disabled={isSubmitting || entering}
           onPendingChange={setTelegramPending}
         />
       )}

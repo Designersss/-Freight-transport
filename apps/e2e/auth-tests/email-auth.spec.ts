@@ -151,9 +151,9 @@ test("real signup, email ownership, login and profile settings", async ({
     await stranger.close();
   }
   await expect(page).toHaveURL("/signup/wait");
-  await page.getByLabel("Код подтверждения", { exact: true }).fill(
-    new URLSearchParams(link.hash.slice(1)).get("token") ?? "",
-  );
+  await page
+    .getByLabel("Код подтверждения", { exact: true })
+    .fill(new URLSearchParams(link.hash.slice(1)).get("token") ?? "");
   await page.getByRole("button", { name: "Подтвердить код" }).click();
   await expect(page).toHaveURL("/signup/role");
   await page.getByRole("button", { name: "EN", exact: true }).click();

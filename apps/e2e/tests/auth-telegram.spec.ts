@@ -131,7 +131,7 @@ test("Telegram settings allow one permanent connection", async ({ page }) => {
   await expectAccessible(page);
 });
 
-test("Telegram bot signup waits, returns with a fragment and resumes the shared draft", async ({
+test("Telegram bot signup accepts a copied proof and resumes the shared draft", async ({
   page,
 }) => {
   const requestId = "1b7a89d1-1b4a-4a76-8a5a-548744bcac44";
@@ -267,11 +267,10 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
   await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
   await expectNoHorizontalOverflow(page);
-  await gotoLocalized(
-    page,
-    `/telegram/return#requestId=${requestId}&proof=${proof}`,
-    "en",
-  );
+  const code = page.getByLabel("Confirmation code", { exact: true });
+  await expect(page.getByRole("button", { name: "Confirm code" })).toBeDisabled();
+  await code.fill(proof);
+  await page.getByRole("button", { name: "Confirm code" }).click();
   await expect(page).toHaveURL(/\/signup\/role$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Choose your role",
