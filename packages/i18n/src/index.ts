@@ -156,6 +156,7 @@ const ru = {
     send: "Отправить ссылку",
     resetTitle: "Новый пароль",
     resetDescription: "Придумайте новый пароль для аккаунта.",
+    resetEnterCode: "Ввести код из письма",
     resetAction: "Сохранить пароль",
     backLogin: "Вернуться ко входу",
     noAccount: "Нет аккаунта?",
@@ -166,7 +167,7 @@ const ru = {
     resend: "Отправить письмо повторно",
     sent: "Если адрес подходит для этой операции, письмо будет отправлено. Проверьте входящие и спам.",
     resetSent:
-      "Если аккаунт существует, вы получите письмо со ссылкой для восстановления.",
+      "Если аккаунт существует, вы получите письмо со ссылкой и кодом для восстановления.",
     resetDone: "Пароль изменён. Войдите с новым паролем.",
     invalidLink: "Ссылка недействительна или устарела. Запросите новую.",
     invalidEmail: "Введите корректный email.",
@@ -746,6 +747,7 @@ const en: typeof ru = {
     send: "Send link",
     resetTitle: "New password",
     resetDescription: "Choose a new password for your account.",
+    resetEnterCode: "Enter the code from your email",
     resetAction: "Save password",
     backLogin: "Back to sign in",
     noAccount: "No account?",
@@ -756,7 +758,7 @@ const en: typeof ru = {
     resend: "Resend email",
     sent: "If the address is eligible, an email will be sent. Check your inbox and spam folder.",
     resetSent:
-      "If the account exists, you will receive a password reset email.",
+      "If the account exists, you will receive an email with a password reset link and code.",
     resetDone: "Password changed. Sign in with your new password.",
     invalidLink: "The link is invalid or expired. Request a new one.",
     invalidEmail: "Enter a valid email address.",

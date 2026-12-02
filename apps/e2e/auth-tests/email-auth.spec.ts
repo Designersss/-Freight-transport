@@ -76,6 +76,11 @@ async function verificationLink(
           !expectedLink
         )
           throw new Error("Unexpected verification link");
+        if (kind === "reset") {
+          const token = url.pathname.split("/").at(-1);
+          if (!token || !body.Text.includes(`\n${token}\n`))
+            throw new Error("Reset email is missing the copyable code");
+        }
         found.url = url;
         return true;
       }
@@ -603,6 +608,10 @@ test.describe("Independent session lifecycle", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Новый пароль",
     );
+    await page.goto("/reset-password");
+    const code = resetLink.pathname.split("/").at(-1);
+    if (!code) throw new Error("Reset code missing");
+    await page.getByLabel("Код подтверждения").fill(code);
     const resetPassword = randomBytes(24).toString("hex");
     await page.getByLabel("Новый пароль", { exact: true }).fill(resetPassword);
     await page.getByRole("button", { name: "Сохранить пароль" }).click();

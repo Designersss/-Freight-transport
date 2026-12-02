@@ -61,6 +61,7 @@ export function AuthForm({
   const t = messages[locale].auth;
   const router = useRouter();
   const [notice, setNotice] = useState<AuthFeedback>("");
+  const [resetCode, setResetCode] = useState("");
   const [telegramPending, setTelegramPending] = useState(false);
   const [entering, setEntering] = useState(false);
   const inFlight = useRef(false);
@@ -89,7 +90,8 @@ export function AuthForm({
     forgot: t.send,
     reset: t.resetAction,
   }[mode];
-  const unavailable = mode === "reset" && (!token || invalid);
+  const unavailable = mode === "reset" && invalid;
+  const manualReset = mode === "reset" && !token && !invalid;
   const fields: Array<{
     name: keyof Values;
     label: string;
@@ -122,10 +124,17 @@ export function AuthForm({
     if (inFlight.current || telegramPending || entering) return;
     setFailure("");
     setNotice("");
+    if (manualReset && !/^[A-Za-z0-9]{24}$/.test(resetCode.trim())) {
+      setFailure("invalidLink");
+      return;
+    }
     const payload = {
       login: { email: values.email, password: values.password },
       forgot: { email: values.email, locale },
-      reset: { token, newPassword: values.newPassword },
+      reset: {
+        token: manualReset ? resetCode.trim() : token,
+        newPassword: values.newPassword,
+      },
     }[mode];
     const parsed = authBodies[endpoints[mode]].safeParse(payload);
     if (!parsed.success) {
@@ -227,6 +236,25 @@ export function AuthForm({
           className="flex flex-col gap-5"
         >
           <FieldGroup className="gap-4">
+            {manualReset && (
+              <Field>
+                <FieldLabel htmlFor="reset-code">{t.proofCode}</FieldLabel>
+                <Input
+                  id="reset-code"
+                  type="password"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={24}
+                  value={resetCode}
+                  disabled={isSubmitting}
+                  onChange={(event) => setResetCode(event.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t.emailPasteHint}
+                </p>
+              </Field>
+            )}
             {fields.map((field) => (
               <Field
                 key={field.name}
@@ -303,6 +331,14 @@ export function AuthForm({
               {t[notice]}
             </p>
           )}
+          {mode === "forgot" && notice === "resetSent" && (
+            <Link
+              className="text-center font-semibold text-primary hover:underline"
+              href="/reset-password"
+            >
+              {t.resetEnterCode}
+            </Link>
+          )}
           <Button
             type="submit"
             size="lg"
@@ -340,7 +376,7 @@ export function AuthForm({
             {t.backLogin}
           </Link>
         )}
-        {unavailable && (
+        {(unavailable || manualReset) && (
           <Link
             className="text-primary hover:underline"
             href="/forgot-password"

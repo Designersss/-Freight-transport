@@ -83,7 +83,9 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
           : "Установите новый пароль / Reset your password (15 min):";
       const handoff = registration
         ? `\n\nЕсли вы начали регистрацию в приложении Orvano, скопируйте код и вставьте его в исходном приложении. / If you started registration in the Orvano app, copy this code and paste it in the original app:\n${link.hash.slice(7)}`
-        : "";
+        : resetLink
+          ? `\n\nЕсли вы восстанавливаете пароль в приложении Orvano, скопируйте код из этого письма. / If you are resetting your password in the Orvano app, copy this code:\n${link.pathname.split("/").at(-1)}`
+          : "";
       try {
         const result = await transport.sendMail({
           from: config.SMTP_FROM,

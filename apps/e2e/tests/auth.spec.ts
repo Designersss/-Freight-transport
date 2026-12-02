@@ -67,7 +67,7 @@ test("registration, recovery and invalid reset link are navigable", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Reset your password",
   );
-  await gotoLocalized(page, "/reset-password", "en");
+  await gotoLocalized(page, "/reset-password?error=INVALID_TOKEN", "en");
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "The link is invalid or expired. Request a new one.",
   );
@@ -265,4 +265,35 @@ test("initial auth forms fit the viewport", async ({ page }) => {
     );
     expect(fits).toBe(true);
   }
+});
+
+test("password recovery code stays in the original browser", async ({
+  page,
+}) => {
+  const token = "AbCdEfGhIjKlMnOpQrStUvWx";
+  await page.route("**/api/auth/request-password-reset", async (route) => {
+    await route.fulfill({ json: { success: true } });
+  });
+  await page.route("**/api/auth/reset-password", async (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      token,
+      newPassword: "test-password",
+    });
+    await route.fulfill({ json: { success: true } });
+  });
+  await gotoLocalized(page, "/forgot-password", "en");
+  await page.getByLabel("Email address").fill("user@example.test");
+  await page.getByRole("button", { name: "Send link" }).click();
+  await page.getByRole("link", { name: "Enter the code from your email" }).click();
+  await expect(page).toHaveURL("/reset-password");
+  const code = page.getByLabel("Confirmation code");
+  const submit = page.getByRole("button", { name: "Save password" });
+  await code.fill("short");
+  await page.getByLabel("New password", { exact: true }).fill("test-password");
+  await submit.click();
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  await expect(page).toHaveURL("/reset-password");
+  await code.fill(token);
+  await submit.click();
+  await expect(page).toHaveURL("/login?reset=done");
 });
