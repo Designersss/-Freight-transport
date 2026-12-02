@@ -8,6 +8,7 @@ import { Link } from "@freight/ui/navigation";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import type { z } from "zod";
+import { CalendarFilters } from "../../../../components/cabinet/calendar-filters";
 import { CalendarGrid } from "../../../../components/cabinet/calendar-grid";
 import { CalendarMiniMonth } from "../../../../components/cabinet/calendar-mini-month";
 import { CalendarResourceFilter } from "../../../../components/cabinet/calendar-resource-filter";
@@ -28,7 +29,7 @@ import {
 
 type CalendarEvent = z.infer<typeof fleetCalendarListOutput>["items"][number];
 
-function eventLabel(event: CalendarEvent, locale: Locale) {
+function eventLabel(kind: CalendarEvent["kind"], locale: Locale) {
   const t = messages[locale].workspace;
   const labels = {
     BOOKING: t.calendarBooking,
@@ -37,7 +38,7 @@ function eventLabel(event: CalendarEvent, locale: Locale) {
     DRIVER_BUSY: t.calendarDriverBusy,
     MY_BOOKING: t.calendarMyBooking,
   };
-  return labels[event.kind];
+  return labels[kind];
 }
 
 function eventName(event: CalendarEvent) {
@@ -77,7 +78,7 @@ function EventRow({
     >
       <div className="min-w-0 space-y-1">
         <p className="break-words font-semibold">{eventName(event)}</p>
-        <p className="text-muted-foreground">{eventLabel(event, locale)}</p>
+        <p className="text-muted-foreground">{eventLabel(event.kind, locale)}</p>
         {"reason" in event && event.reason && (
           <p className="break-words text-muted-foreground">{event.reason}</p>
         )}
@@ -117,6 +118,8 @@ export default async function Page({
     view?: string | string[];
     offset?: string | string[];
     resource?: string | string[];
+    kind?: string | string[];
+    q?: string | string[];
   }>;
 }) {
   const locale = await getLocale();
@@ -144,6 +147,15 @@ export default async function Page({
       ? "drivers"
       : "equipment"
     : "mine";
+  const kinds: CalendarEvent["kind"][] =
+    view === "equipment"
+      ? ["BOOKING", "UNAVAILABILITY"]
+      : view === "drivers"
+        ? ["DRIVER_BOOKING", "DRIVER_BUSY"]
+        : ["MY_BOOKING"];
+  const kind = kinds.find((item) => item === query.kind) ?? "";
+  const search =
+    typeof query.q === "string" ? query.q.trim().slice(0, 100) : "";
   const timeZone = session.profile.timeZone;
   const range = readCalendarRange(query.date, query.period, timeZone);
   const offset = readFleetPageOffset(query.offset);
@@ -191,8 +203,29 @@ export default async function Page({
     nextView = view,
     page = 0,
     nextResource = nextView === view ? resource : "",
-  ) =>
-    `/calendar?date=${date}&period=${period}&view=${nextView}&offset=${page}${nextResource ? `&resource=${encodeURIComponent(nextResource)}` : ""}`;
+    nextKind = nextView === view ? kind : "",
+    nextSearch = nextView === view ? search : "",
+  ) => {
+    const params = new URLSearchParams({
+      date,
+      period,
+      view: nextView,
+      offset: String(page),
+    });
+    if (nextKind) params.set("kind", nextKind);
+    if (nextSearch) params.set("q", nextSearch);
+    if (nextResource) params.set("resource", nextResource);
+    return `/calendar?${params}`;
+  };
+  const events = access.kind === "allowed" ? access.data.items : [];
+  const visibleEvents = events.filter(
+    (event) =>
+      (!kind || event.kind === kind) &&
+      eventName(event).toLocaleLowerCase(locale).includes(
+        search.toLocaleLowerCase(locale),
+      ),
+  );
+  const partial = access.kind === "allowed" && (offset > 0 || access.data.hasMore);
   return (
     <PageLayout title={t.calendar}>
       <div className="flex min-w-0 flex-col gap-4">
@@ -221,37 +254,15 @@ export default async function Page({
               ))}
             </div>
           )}
-          {view !== "mine" && (
-            <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
-              <CalendarResourceFilter
-                key={view}
-                locale={locale}
-                view={view}
-                selected={resource}
-                label={resourceName}
-                href={href(range.date, range.period, view, 0, "")}
-              />
-              {resource && (
-                <Button asChild variant="outline">
-                  <Link
-                    href={href(range.date, range.period, view, 0, "")}
-                    prefetch={false}
-                  >
-                    {t.calendarClearFilter}
-                  </Link>
-                </Button>
-              )}
-              {canManage && machine && machine.status !== "ARCHIVED" && (
-                <CreateUnavailability
-                  key={`${machine.id}:${range.date}:${timeZone}`}
-                  locale={locale}
-                  equipmentId={machine.id}
-                  resourceName={resourceName}
-                  date={range.date}
-                  timeZone={timeZone}
-                />
-              )}
-            </div>
+          {canManage && machine && machine.status !== "ARCHIVED" && (
+            <CreateUnavailability
+              key={`${machine.id}:${range.date}:${timeZone}`}
+              locale={locale}
+              equipmentId={machine.id}
+              resourceName={resourceName}
+              date={range.date}
+              timeZone={timeZone}
+            />
           )}
         </div>
         <CalendarToolbar
@@ -261,18 +272,68 @@ export default async function Page({
           timeZone={timeZone}
         />
         <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[224px_minmax(0,1fr)]">
-          <section
-            aria-label={t.calendarDateNavigation}
-            className="min-w-0 rounded-xl border bg-card p-3"
-          >
-            <CalendarMiniMonth
-              key={range.date}
-              locale={locale}
-              date={range.date}
-              today={range.today}
-              href={href()}
-            />
-          </section>
+          <aside className="flex min-w-0 flex-col gap-3">
+            <section
+              aria-label={t.calendarDateNavigation}
+              className="min-w-0 rounded-xl border bg-card p-3"
+            >
+              <CalendarMiniMonth
+                key={range.date}
+                locale={locale}
+                date={range.date}
+                today={range.today}
+                href={href()}
+              />
+            </section>
+            {view !== "mine" && (
+              <div className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3">
+                  <h2 className="font-semibold">{t.calendarResource}</h2>
+                <CalendarResourceFilter
+                  key={view}
+                  locale={locale}
+                  view={view}
+                  selected={resource}
+                  label={resourceName}
+                  href={href(range.date, range.period, view, 0, "")}
+                />
+                {resource && (
+                  <Button asChild variant="outline">
+                    <Link
+                      href={href(range.date, range.period, view, 0, "")}
+                      prefetch={false}
+                    >
+                      {t.calendarClearFilter}
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            )}
+            {access.kind === "allowed" && (
+              <CalendarFilters
+                locale={locale}
+                search={search}
+                href={href(range.date, range.period, view, offset)}
+                resetHref={href(range.date, range.period, view, offset, resource, "", "")}
+                total={events.length}
+                shown={visibleEvents.length}
+                partial={partial}
+                options={[
+                  {
+                    label: t.calendarAllEvents,
+                    count: events.length,
+                    selected: !kind,
+                    href: href(range.date, range.period, view, offset, resource, ""),
+                  },
+                  ...kinds.map((item) => ({
+                    label: eventLabel(item, locale),
+                    count: events.filter((event) => event.kind === item).length,
+                    selected: kind === item,
+                    href: href(range.date, range.period, view, offset, resource, item),
+                  })),
+                ]}
+              />
+            )}
+          </aside>
           <div className="flex min-w-0 flex-col gap-4">
             {access.kind !== "allowed" ? (
               <Alert variant="destructive">
@@ -295,9 +356,9 @@ export default async function Page({
                     locale={locale}
                     label={t.calendarGrid}
                     timeZone={timeZone}
-                    events={access.data.items.map((event) => ({
+                    events={visibleEvents.map((event) => ({
                       id: eventKey(event),
-                      title: `${eventLabel(event, locale)} · ${eventName(event)}`,
+                      title: `${eventLabel(event.kind, locale)} · ${eventName(event)}`,
                       start: event.startAt,
                       end: event.endAt,
                       kind: event.kind,
@@ -308,13 +369,15 @@ export default async function Page({
                     {t.calendarGridTooMany}
                   </p>
                 )}
-                {access.data.items.length === 0 ? (
+                {visibleEvents.length === 0 ? (
                   <div className="movaro-workspace-empty">
-                    <p className="font-semibold">{t.calendarEmpty}</p>
+                    <p className="font-semibold">
+                      {kind || search ? t.calendarNoMatches : t.calendarEmpty}
+                    </p>
                   </div>
                 ) : (
                   <ul className="min-w-0 [overflow-wrap:anywhere]">
-                    {access.data.items.map((event) => (
+                    {visibleEvents.map((event) => (
                       <EventRow
                         key={eventKey(event)}
                         locale={locale}

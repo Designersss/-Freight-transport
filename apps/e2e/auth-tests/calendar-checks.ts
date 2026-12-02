@@ -72,6 +72,17 @@ export async function checkCalendar(page: Page) {
   await expect(timedEvent).toHaveClass(/orvano-calendar-event/);
   await expect(timedEvent).toContainText("08:00");
   await expect(timedEvent).toContainText("16:00");
+  const filters = main.getByRole("region", { name: "Фильтры" });
+  await filters.getByRole("link", { name: /Резерв техники/ }).click();
+  await expect(grid.getByText(/Недоступность · JCB 3CX/)).toHaveCount(0);
+  await expect(main.getByText("Нет событий по выбранным фильтрам.")).toBeVisible();
+  await filters.getByRole("link", { name: /Все события/ }).click();
+  await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
+  await filters.getByRole("searchbox", { name: "Поиск по ресурсу" }).fill("CAT");
+  await filters.getByRole("button", { name: "Найти" }).click();
+  await expect(main.getByText("Нет событий по выбранным фильтрам.")).toBeVisible();
+  await filters.getByRole("link", { name: "Сбросить фильтры событий" }).click();
+  await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
   const mini = main.getByRole("region", { name: "Выбор даты календаря" });
   await mini.getByRole("button", { name: /16 января 2030/ }).click();
   await expect(page).toHaveURL(/date=2030-01-16&period=day/);
