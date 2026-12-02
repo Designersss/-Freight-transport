@@ -33,7 +33,7 @@ function dateOnly(value: string) {
     : null;
 }
 
-function localDate(instant: Date, timeZone: string) {
+export function maintenanceLocalDate(instant: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     calendar: "iso8601",
@@ -247,7 +247,7 @@ export async function changeMaintenanceRule(
           return { outcome: "conflict" as const };
         }
         if (rule.unit === "DAYS" || rule.unit === "MONTHS") {
-          const day = localDate(work.actualEndAt, rule.timeZone);
+          const day = maintenanceLocalDate(work.actualEndAt, rule.timeZone);
           const due = day
             ? nextMaintenanceDate(
                 day.toISOString().slice(0, 10),

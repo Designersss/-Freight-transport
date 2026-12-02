@@ -18,6 +18,7 @@ import {
   readOwnedEquipmentMeters,
   recordEquipmentMeter,
   releaseEquipmentUnavailability,
+  scanMaintenanceReminders,
   setCompanyEquipmentStatus,
   setDriverCategoryRate,
   unassignCompanyDriver,
@@ -724,6 +725,65 @@ describe("Calendar reservation database constraints", () => {
         revision: 1,
       }),
     ).toMatchObject({ outcome: "saved", revision: 2 });
+  });
+
+  it("emits at most one reminder of each type per maintenance cycle", async () => {
+    const { ownerUserId } = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const id = randomUUID();
+    expect(
+      await createMaintenanceRule(client, ownerUserId, first.equipmentId, {
+        id,
+        title: "Engine service",
+        unit: "ENGINE_HOURS",
+        interval: "250",
+        dueValue: "2500",
+        warningValue: "50",
+      }),
+    ).toMatchObject({ outcome: "saved" });
+    const tick = async () => {
+      await client.equipmentMaintenanceRule.update({
+        where: { id },
+        data: { nextCheckAt: new Date(0) },
+      });
+      await Promise.all([
+        scanMaintenanceReminders(client),
+        scanMaintenanceReminders(competitor),
+      ]);
+    };
+    const count = (type: string) =>
+      client.outboxEvent.count({ where: { aggregateId: id, eventType: type } });
+    const reading = (value: string, measuredAt: Date) =>
+      recordEquipmentMeter(client, ownerUserId, first.equipmentId, {
+        id: randomUUID(),
+        measuredAt: measuredAt.toISOString(),
+        engineHours: value,
+      });
+    const base = Date.now() - 60_000;
+    expect(await reading("2470", new Date(base))).toMatchObject({
+      outcome: "saved",
+    });
+    await tick();
+    await tick();
+    expect(await count("maintenance.reminder.upcoming.v1")).toBe(1);
+    expect(await count("maintenance.reminder.due.v1")).toBe(0);
+    expect(await reading("2500", new Date(base + 1000))).toMatchObject({
+      outcome: "saved",
+    });
+    await tick();
+    await tick();
+    expect(await count("maintenance.reminder.upcoming.v1")).toBe(1);
+    expect(await count("maintenance.reminder.due.v1")).toBe(1);
+    expect(
+      await changeMaintenanceRule(client, ownerUserId, first.equipmentId, id, {
+        action: "archive",
+        revision: 0,
+      }),
+    ).toMatchObject({ outcome: "saved" });
+    await tick();
+    expect(await count("maintenance.reminder.due.v1")).toBe(1);
   });
 
   it("enforces driver conflicts globally and retains released history", async () => {

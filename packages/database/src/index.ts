@@ -75,6 +75,7 @@ export {
   evaluateMaintenanceReminder,
   type MaintenanceReminderInput,
 } from "./maintenance-reminder.js";
+export { scanMaintenanceReminders } from "./maintenance-reminder-scan.js";
 export {
   changeMaintenanceRule,
   createMaintenanceRule,
