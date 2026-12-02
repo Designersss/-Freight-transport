@@ -516,9 +516,7 @@ test.describe("Independent session lifecycle", () => {
       ),
       page.getByRole("button", { name: "Изменить пароль" }).click(),
     ]);
-    expect(passwordChanged.status(), "Password change HTTP status").toBe(
-      200,
-    );
+    expect(passwordChanged.status(), "Password change HTTP status").toBe(200);
     await expect(
       page.getByText("Пароль изменён. Другие сеансы завершены."),
     ).toBeVisible();
@@ -620,7 +618,6 @@ test.describe("Independent session lifecycle", () => {
       "Ссылка недействительна или устарела.",
     );
   });
-
 });
 
 async function registerDriver(page: Page, request: APIRequest) {
