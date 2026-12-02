@@ -27,11 +27,7 @@ export default async function Page({
     redirect("/login");
   const backHref = `/equipment/${encodeURIComponent(equipmentId)}/maintenance`;
   return (
-    <DetailPage
-      locale={locale}
-      backHref={backHref}
-      title={t.maintenanceCreate}
-    >
+    <DetailPage locale={locale} backHref={backHref} title={t.maintenanceCreate}>
       {access.kind === "allowed" &&
       session.kind === "allowed" &&
       access.data.equipment.companyStatus === "ACTIVE" &&

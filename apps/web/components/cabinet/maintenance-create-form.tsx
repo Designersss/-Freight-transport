@@ -116,11 +116,7 @@ export function MaintenanceCreateForm({
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         const name = issue.path[1];
-        if (
-          name === "title" ||
-          name === "description" ||
-          name === "costRub"
-        ) {
+        if (name === "title" || name === "description" || name === "costRub") {
           setFieldError(name, { message: t.maintenanceInvalid });
         }
       }
@@ -178,7 +174,9 @@ export function MaintenanceCreateForm({
                 onClick={() => setKind(value)}
                 className="h-auto min-h-9 whitespace-normal"
               >
-                {value === "SERVICE" ? t.maintenanceService : t.maintenanceRepair}
+                {value === "SERVICE"
+                  ? t.maintenanceService
+                  : t.maintenanceRepair}
               </Button>
             ))}
           </div>
@@ -219,7 +217,9 @@ export function MaintenanceCreateForm({
             aria-describedby={errors.title ? `${id}-title-error` : undefined}
             {...register("title", { required: t.maintenanceInvalid })}
           />
-          <FieldError id={`${id}-title-error`}>{errors.title?.message}</FieldError>
+          <FieldError id={`${id}-title-error`}>
+            {errors.title?.message}
+          </FieldError>
         </Field>
         <Field data-invalid={Boolean(errors.description)}>
           <FieldLabel htmlFor={`${id}-description`}>
@@ -263,14 +263,18 @@ export function MaintenanceCreateForm({
               aria-describedby={errors.end ? `${id}-end-error` : undefined}
               {...register("end", { required: t.calendarInvalidLocalTime })}
             />
-            <FieldError id={`${id}-end-error`}>{errors.end?.message}</FieldError>
+            <FieldError id={`${id}-end-error`}>
+              {errors.end?.message}
+            </FieldError>
           </Field>
         </div>
         <p className="text-muted-foreground text-xs">
           {t.calendarPeriodZone} {timeZone}
         </p>
         <Field data-invalid={Boolean(errors.costRub)}>
-          <FieldLabel htmlFor={`${id}-cost`}>{t.maintenanceCostInput}</FieldLabel>
+          <FieldLabel htmlFor={`${id}-cost`}>
+            {t.maintenanceCostInput}
+          </FieldLabel>
           <Input
             id={`${id}-cost`}
             inputMode="decimal"
@@ -279,7 +283,9 @@ export function MaintenanceCreateForm({
             aria-describedby={errors.costRub ? `${id}-cost-error` : undefined}
             {...register("costRub")}
           />
-          <FieldError id={`${id}-cost-error`}>{errors.costRub?.message}</FieldError>
+          <FieldError id={`${id}-cost-error`}>
+            {errors.costRub?.message}
+          </FieldError>
         </Field>
       </fieldset>
       {error && (
