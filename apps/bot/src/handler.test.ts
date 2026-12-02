@@ -1015,7 +1015,7 @@ describe("Telegram private chat handler", () => {
     expect(sent.at(-1)?.id).toBeGreaterThan(prompt.id);
   });
 
-  it("binds approval to the live actor and message, and returns a fragment", async () => {
+  it("binds approval to the live actor and message and returns only a code", async () => {
     const { handle, commands, sent } = fixture();
     await handle({
       update_id: 1,
@@ -1054,17 +1054,14 @@ describe("Telegram private chat handler", () => {
     const returned = sent[1]?.markup;
     if (!returned || !("inline_keyboard" in returned))
       throw new Error("Expected return button");
-    const link = returned.inline_keyboard[0]?.[0];
-    if (!link || !("url" in link)) throw new Error("Expected return URL");
-    const url = new URL(link.url);
-    expect(url.origin).toBe(config.AUTH_WEB_ORIGIN);
-    expect(url.pathname).toBe("/telegram/return");
-    expect(url.search).toBe("");
-    expect(new URLSearchParams(url.hash.slice(1)).get("proof")).toBe(proof);
-    expect(returned.inline_keyboard[1]?.[0]).toEqual({
-      text: expect.any(String),
-      copy_text: { text: proof },
-    });
+    expect(returned.inline_keyboard).toEqual([
+      [{ text: expect.any(String), copy_text: { text: proof } }],
+    ]);
+    expect(telegram.sendMessage).toHaveBeenLastCalledWith(
+      actor.chatId,
+      expect.stringContaining(proof),
+      returned,
+    );
   });
 
   it("ignores groups, forwarded updates, stale messages and foreign senders", async () => {

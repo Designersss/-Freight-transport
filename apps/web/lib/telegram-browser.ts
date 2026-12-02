@@ -135,27 +135,6 @@ export function rememberTelegramDraftId(id: string | null): void {
   }
 }
 
-export function parseTelegramReturn(hash: string) {
-  if (!hash.startsWith("#") || hash.length > 200) return null;
-  const params = new URLSearchParams(hash.slice(1));
-  if (
-    [...params.keys()].length !== 2 ||
-    params.getAll("requestId").length !== 1 ||
-    params.getAll("proof").length !== 1
-  )
-    return null;
-  const parsed = z
-    .strictObject({
-      requestId: z.uuid(),
-      proof: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-    })
-    .safeParse({
-      requestId: params.get("requestId"),
-      proof: params.get("proof"),
-    });
-  return parsed.success ? parsed.data : null;
-}
-
 export type TelegramIntent = "login" | "register" | "link";
 
 export type TelegramStartResult =

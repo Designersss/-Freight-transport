@@ -32,10 +32,11 @@ const ru = {
     registrationTelegramMethod: "Регистрация через аккаунт Telegram",
     telegramBotTitle: "Подтвердите действие в Telegram",
     telegramBotWait:
-      "Откройте бота Orvano и проверьте код. Не подтверждайте чужие запросы.",
+      "Откройте бота Orvano и сверьте номер запроса. Не подтверждайте чужие запросы.",
+    telegramRequestNumber: "Номер запроса",
     telegramBotOpen: "Открыть Telegram",
     telegramPasteHint:
-      "В приложении Orvano скопируйте код подтверждения в боте и вставьте сюда.",
+      "Скопируйте код подтверждения в боте и вставьте сюда.",
     proofCode: "Код подтверждения",
     proofSubmit: "Подтвердить код",
     emailPasteHint:
@@ -43,7 +44,7 @@ const ru = {
     telegramBotWaiting: "Ожидаем подтверждения…",
     telegramBotReturn: "Проверяем подтверждение Telegram…",
     telegramBotReturnError:
-      "Не удалось подтвердить запрос. Вернитесь в исходное приложение Orvano и вставьте код из бота или откройте ссылку в исходном браузере.",
+      "Не удалось подтвердить запрос. Проверьте код из бота и повторите попытку.",
     telegramBotExpired: "Запрос отменён, отклонён или истёк.",
     telegramBotConsumed:
       "Запрос завершён. Если вы выбрали чат, продолжите регистрацию в Telegram.",
@@ -623,10 +624,11 @@ const en: typeof ru = {
     registrationTelegramMethod: "Register using your Telegram account",
     telegramBotTitle: "Confirm the action in Telegram",
     telegramBotWait:
-      "Open the Orvano bot and compare the code. Never approve someone else's request.",
+      "Open the Orvano bot and compare the request number. Never approve someone else's request.",
+    telegramRequestNumber: "Request number",
     telegramBotOpen: "Open Telegram",
     telegramPasteHint:
-      "In the Orvano app, copy the confirmation code from the bot and paste it here.",
+      "Copy the confirmation code from the bot and paste it here.",
     proofCode: "Confirmation code",
     proofSubmit: "Confirm code",
     emailPasteHint:
@@ -634,7 +636,7 @@ const en: typeof ru = {
     telegramBotWaiting: "Waiting for confirmation…",
     telegramBotReturn: "Checking your Telegram confirmation…",
     telegramBotReturnError:
-      "Unable to confirm this request. Return to the original Orvano app and paste the code from the bot, or open the link in the original browser.",
+      "Unable to confirm this request. Check the code from the bot and try again.",
     telegramBotExpired: "The request was cancelled, declined or expired.",
     telegramBotConsumed:
       "The request has ended. If you chose chat, continue registration in Telegram.",

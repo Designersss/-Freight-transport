@@ -3,14 +3,13 @@
 import { readAccountLocale } from "@freight/auth/browser-locale";
 import { type Locale, messages } from "@freight/i18n";
 import { writeLocaleCookie } from "@freight/i18n/routing";
-import { Alert, AlertDescription, Button, Spinner } from "@freight/ui";
+import { Alert, AlertDescription, Button } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
   forgetTelegramWait,
-  parseTelegramReturn,
   readTelegramWait,
   rememberTelegramDraftId,
   type TelegramWait,
@@ -20,7 +19,6 @@ import {
 } from "../../lib/telegram-browser";
 import { AuthPanel } from "./auth-panel";
 import { ProofCodeForm } from "./proof-code-form";
-import { useProofFragment } from "./use-proof-fragment";
 
 type Destination = "/dashboard" | "/account/telegram" | "/signup/telegram";
 const success = z.strictObject({ success: z.literal(true) });
@@ -65,75 +63,6 @@ async function recover(requestId: string): Promise<Destination | null> {
   const preferred = await readAccountLocale();
   if (preferred) writeLocaleCookie(preferred);
   return "/dashboard";
-}
-
-export function TelegramReturn({ locale }: { locale: Locale }) {
-  const t = messages[locale].auth;
-  const router = useRouter();
-  const captureFragment = useProofFragment();
-  const work = useRef<Promise<Destination | null> | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    if (!work.current) {
-      const proof = parseTelegramReturn(captureFragment() ?? "");
-      work.current = (async () => {
-        if (!proof) return null;
-        try {
-          await telegramBrowserRequest(
-            { action: "confirm", ...proof },
-            success,
-          );
-        } catch (error) {
-          const { status } = await telegramBrowserRequest(
-            { action: "status", requestId: proof.requestId },
-            telegramStatusResponse,
-          );
-          if (status !== "approved" && status !== "consumed") throw error;
-        }
-        try {
-          return await finish(proof.requestId);
-        } catch {
-          return recover(proof.requestId);
-        }
-      })().catch(() => null);
-    }
-    void work.current.then((destination) => {
-      if (!active) return;
-      if (destination) {
-        forgetTelegramWait();
-        if (destination === "/dashboard") window.location.replace(destination);
-        else router.replace(destination);
-      } else setFailed(true);
-    });
-    return () => {
-      active = false;
-    };
-  }, [captureFragment, router]);
-
-  return (
-    <AuthPanel
-      title={failed ? t.telegramBotTitle : t.telegramBotReturn}
-      compactHeading
-    >
-      {failed ? (
-        <div className="flex flex-col gap-3">
-          <Alert variant="destructive">
-            <AlertDescription>{t.telegramBotReturnError}</AlertDescription>
-          </Alert>
-          <Button asChild size="lg">
-            <Link href="/login">{t.telegramBotRestart}</Link>
-          </Button>
-        </div>
-      ) : (
-        <div className="flex justify-center" role="status">
-          <Spinner className="size-7 text-primary" />
-          <span className="sr-only">{t.telegramBotReturn}</span>
-        </div>
-      )}
-    </AuthPanel>
-  );
 }
 
 export function TelegramWaitScreen({ locale }: { locale: Locale }) {
@@ -264,9 +193,14 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
       <div className="flex flex-col gap-4">
         {state === "waiting" && wait ? (
           <>
-            <p className="text-center text-2xl font-semibold tabular-nums tracking-widest">
-              {wait.displayCode}
-            </p>
+            <div className="text-center">
+              <p className="text-muted-foreground text-sm">
+                {t.telegramRequestNumber}
+              </p>
+              <p className="text-2xl font-semibold tabular-nums tracking-widest">
+                {wait.displayCode}
+              </p>
+            </div>
             <Button asChild size="lg">
               <a href={wait.url} target="_blank" rel="noopener noreferrer">
                 {t.telegramBotOpen}

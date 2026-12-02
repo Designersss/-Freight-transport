@@ -136,11 +136,11 @@ const ru = {
   registrationTitle: "Orvano · Регистрация",
   registrationProgress:
     "Данные сохраняются автоматически. ✓ — заполнено, ○ — требуется ввод. Выберите поле или продолжите регистрацию.",
-  securityCode: "Код подтверждения",
+  securityCode: "Номер запроса",
   link: "Привязка Telegram",
-  verify: "Проверьте код на сайте. Не подтверждайте чужой запрос.",
+  verify: "Сверьте номер запроса в Orvano. Не подтверждайте чужие запросы.",
   return:
-    "Если вы вошли через приложение Orvano, скопируйте код, вернитесь в приложение и вставьте его. На компьютере откройте ссылку в исходном браузере. Никому не передавайте код или ссылку.",
+    "Скопируйте код подтверждения и вставьте его в Orvano, где вы начали действие. Никому не передавайте код.",
   copyConfirmation: "Скопировать код подтверждения",
   rejected: "Запрос отклонён.",
   contactClosed: "Запрос контакта завершён.",
@@ -325,12 +325,12 @@ const en: typeof ru = {
   registrationTitle: "Orvano · Registration",
   registrationProgress:
     "Your details are saved automatically. ✓ — complete, ○ — incomplete. Select a field or continue registration.",
-  securityCode: "Confirmation code",
+  securityCode: "Request number",
   link: "Link Telegram",
   verify:
-    "Check the code on the website. Never approve someone else's request.",
+    "Compare the request number in Orvano. Never approve someone else's request.",
   return:
-    "If you started in the Orvano app, copy the code, return to the app and paste it. On a computer, open the link in the original browser. Never share the code or link.",
+    "Copy the confirmation code and paste it into Orvano where you started the action. Never share the code.",
   copyConfirmation: "Copy confirmation code",
   rejected: "Request rejected.",
   contactClosed: "Contact request closed.",
