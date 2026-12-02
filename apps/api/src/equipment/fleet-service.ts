@@ -8,15 +8,20 @@ import {
   assignCompanyDriver,
   createCompanyEquipment,
   createDriverInvitation,
+  createEquipmentUnavailability,
   type DatabaseClient,
   endCompanyDriverMembership,
+  listCalendarEvents,
   listDriverCompanies,
   listOwnedDriverInvitations,
   listOwnedDrivers,
   listOwnedEquipment,
   readDriverCompany,
   readOwnedDriver,
+  readOwnedDriverAvailability,
   readOwnedEquipment,
+  readOwnedEquipmentAvailability,
+  releaseEquipmentUnavailability,
   revokeDriverInvitation,
   setCompanyEquipmentStatus,
   setDriverCategoryRate,
@@ -32,6 +37,46 @@ export async function executeFleetCommand(
   if (!fleetCommandAllowed(actor, command)) return { outcome: "denied" };
   const user = actor.userId;
   switch (command.action) {
+    case "calendar-list":
+      return listCalendarEvents(database, user, {
+        ...command.scope,
+        startAt: command.startAt,
+        endAt: command.endAt,
+        offset: command.offset,
+      });
+    case "equipment-availability":
+      return readOwnedEquipmentAvailability(
+        database,
+        user,
+        command.equipmentId,
+        command,
+      );
+    case "driver-availability":
+      return readOwnedDriverAvailability(
+        database,
+        user,
+        command.driverUserId,
+        command,
+      );
+    case "unavailability-create":
+      return createEquipmentUnavailability(
+        database,
+        user,
+        command.equipmentId,
+        {
+          startAt: command.startAt,
+          endAt: command.endAt,
+          timeZone: command.timeZone,
+          ...(command.reason !== undefined ? { reason: command.reason } : {}),
+        },
+      );
+    case "unavailability-release":
+      return releaseEquipmentUnavailability(
+        database,
+        user,
+        command.equipmentId,
+        command.id,
+      );
     case "equipment-list":
       return listOwnedEquipment(
         database,

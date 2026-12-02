@@ -13,8 +13,12 @@ import {
 import type { EquipmentDirectory } from "./equipment-directory.js";
 import {
   type FleetActor,
+  type FleetCalendarCommand,
   type FleetDirectory,
   type FleetOwnerMutation,
+  fleetCalendarCommandInput,
+  fleetCalendarCommandOutput,
+  fleetCalendarListOutput,
   fleetCommandAllowed,
   fleetCommandWrites,
   fleetDriverListOutput,
@@ -149,6 +153,11 @@ export const telegramInvitationOutput = z.strictObject({
 
 export const telegramBotCommandInput = z.discriminatedUnion("action", [
   z.strictObject({
+    action: z.literal("fleet-calendar"),
+    actor,
+    input: fleetCalendarCommandInput,
+  }),
+  z.strictObject({
     action: z.literal("fleet-categories"),
     actor,
     input: equipmentCategorySearchInput,
@@ -190,7 +199,8 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
         (input) =>
           input.firstName !== undefined ||
           input.lastName !== undefined ||
-          input.birthDate !== undefined,
+          input.birthDate !== undefined ||
+          input.timeZone !== undefined,
       ),
   }),
   z.strictObject({
@@ -280,7 +290,8 @@ async function executeBotFleet(
     | TelegramFleetList
     | TelegramFleetCard
     | TelegramFleetInvitation
-    | TelegramFleetMutation,
+    | TelegramFleetMutation
+    | FleetCalendarCommand,
   secret: string,
   directory?: FleetDirectory,
   botUsername?: string,
@@ -306,6 +317,17 @@ async function executeBotFleet(
     JSON.stringify(await directory.executeFleet(principal, command)),
   );
   switch (input.action) {
+    case "calendar-list": {
+      const parsed = fleetCalendarListOutput.safeParse(raw);
+      return parsed.success ? limitBotPage(parsed.data) : null;
+    }
+    case "equipment-availability":
+    case "driver-availability":
+    case "unavailability-create":
+    case "unavailability-release": {
+      const parsed = fleetCalendarCommandOutput.safeParse(raw);
+      return parsed.success ? parsed.data : null;
+    }
     case "equipment-create":
     case "equipment-update":
     case "invitation-revoke":
@@ -421,6 +443,7 @@ async function execute(
         hasMore: page.hasMore || page.items.length > 10,
       };
     }
+    case "fleet-calendar":
     case "fleet-list":
     case "fleet-card":
     case "fleet-invitation":

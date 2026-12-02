@@ -42,6 +42,8 @@ export function WebHeader({
     hideOnWorkspace &&
     (pathname === "/dashboard" ||
       pathname === "/account" ||
+      pathname.startsWith("/account/") ||
+      pathname === "/calendar" ||
       pathname === "/company" ||
       pathname === "/companies" ||
       pathname.startsWith("/companies/") ||

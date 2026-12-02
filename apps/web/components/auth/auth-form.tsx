@@ -27,6 +27,7 @@ import {
 import { Link, useRouter } from "@freight/ui/navigation";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import { PwaLaunch } from "../pwa-launch";
 import { AuthPanel } from "./auth-panel";
 import { TelegramButton } from "./telegram-button";
 
@@ -45,22 +46,20 @@ const endpoints = {
 export function AuthForm({
   mode,
   locale,
-  token = "",
-  invalid = false,
   completed = false,
   telegramError = false,
 }: {
   mode: AuthMode;
   locale: Locale;
-  token?: string;
-  invalid?: boolean;
   completed?: false | "registration" | "reset";
   telegramError?: boolean;
 }) {
   const t = messages[locale].auth;
   const router = useRouter();
   const [notice, setNotice] = useState<AuthFeedback>("");
+  const [resetCode, setResetCode] = useState("");
   const [telegramPending, setTelegramPending] = useState(false);
+  const [entering, setEntering] = useState(false);
   const inFlight = useRef(false);
   const [failure, setFailure] = useState<AuthFeedback>("");
   const {
@@ -87,7 +86,7 @@ export function AuthForm({
     forgot: t.send,
     reset: t.resetAction,
   }[mode];
-  const unavailable = mode === "reset" && (!token || invalid);
+  const manualReset = mode === "reset";
   const fields: Array<{
     name: keyof Values;
     label: string;
@@ -117,13 +116,20 @@ export function AuthForm({
     });
 
   async function submit(values: Values) {
-    if (inFlight.current || telegramPending) return;
+    if (inFlight.current || telegramPending || entering) return;
     setFailure("");
     setNotice("");
+    if (manualReset && !/^[A-Za-z0-9]{24}$/.test(resetCode.trim())) {
+      setFailure("invalidCode");
+      return;
+    }
     const payload = {
       login: { email: values.email, password: values.password },
       forgot: { email: values.email, locale },
-      reset: { token, newPassword: values.newPassword },
+      reset: {
+        token: resetCode.trim(),
+        newPassword: values.newPassword,
+      },
     }[mode];
     const parsed = authBodies[endpoints[mode]].safeParse(payload);
     if (!parsed.success) {
@@ -137,7 +143,7 @@ export function AuthForm({
             },
             { shouldFocus: true },
           );
-        } else setFailure("invalidLink");
+        } else setFailure("invalidCode");
       }
       return;
     }
@@ -161,9 +167,11 @@ export function AuthForm({
             ? "limited"
             : code === "INVALID_CREDENTIALS"
               ? "invalidCredentials"
-              : result.status >= 500
-                ? "unavailable"
-                : "error",
+              : mode === "reset" && result.status === 400
+                ? "invalidCode"
+                : result.status >= 500
+                  ? "unavailable"
+                  : "error",
         );
         return;
       }
@@ -177,6 +185,7 @@ export function AuthForm({
         return;
       }
       if (mode === "login") {
+        setEntering(true);
         const preferred = await readAccountLocale();
         if (preferred) writeLocaleCookie(preferred);
         window.location.replace("/dashboard");
@@ -191,6 +200,7 @@ export function AuthForm({
       }
       setNotice("resetSent");
     } catch {
+      setEntering(false);
       setFailure("unavailable");
     } finally {
       if (mode === "login") resetField("password");
@@ -201,6 +211,7 @@ export function AuthForm({
 
   return (
     <AuthPanel title={title} description={description}>
+      {entering && <PwaLaunch locale={locale} />}
       {telegramError && mode === "login" && (
         <Alert variant="destructive" className="mb-4">
           <AlertDescription>{t.telegramError}</AlertDescription>
@@ -211,108 +222,124 @@ export function AuthForm({
           {completed === "reset" ? t.resetDone : t.verifiedDone}
         </p>
       )}
-      {unavailable ? (
-        <p role="alert" className="text-destructive">
-          {t.invalidLink}
-        </p>
-      ) : (
-        <form
-          noValidate
-          onSubmit={handleSubmit(submit)}
-          className="flex flex-col gap-5"
-        >
-          <FieldGroup className="gap-4">
-            {fields.map((field) => (
-              <Field
-                key={field.name}
-                data-invalid={Boolean(errors[field.name])}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <FieldLabel htmlFor={field.name}>{field.label}</FieldLabel>
-                  {mode === "login" && field.name === "password" && (
-                    <Link
-                      className="text-sm text-primary hover:underline"
-                      href="/forgot-password"
-                    >
-                      {t.forgot}
-                    </Link>
-                  )}
-                </div>
-                {field.type === "password" ? (
-                  <PasswordInput
-                    id={field.name}
-                    autoComplete={field.autoComplete}
-                    maxLength={PASSWORD_MAX_LENGTH}
-                    minLength={PASSWORD_MIN_LENGTH}
-                    aria-invalid={Boolean(errors[field.name])}
-                    aria-describedby={
-                      errors[field.name] ? `${field.name}-error` : undefined
-                    }
-                    disabled={isSubmitting || telegramPending}
-                    showLabel={t.showPassword}
-                    hideLabel={t.hidePassword}
-                    {...register(field.name)}
-                  />
-                ) : (
-                  <Input
-                    id={field.name}
-                    type={field.type}
-                    autoComplete={field.autoComplete}
-                    maxLength={
-                      field.type === "password" ? PASSWORD_MAX_LENGTH : 254
-                    }
-                    minLength={
-                      field.type === "password"
-                        ? PASSWORD_MIN_LENGTH
-                        : undefined
-                    }
-                    aria-invalid={Boolean(errors[field.name])}
-                    aria-describedby={
-                      errors[field.name] ? `${field.name}-error` : undefined
-                    }
-                    disabled={isSubmitting || telegramPending}
-                    {...register(field.name)}
-                  />
-                )}
-                <FieldError id={`${field.name}-error`}>
-                  {getAuthMessage(locale, errors[field.name]?.message)}
-                </FieldError>
-                {mode === "reset" && field.type === "password" && (
-                  <p className="text-xs text-muted-foreground">
-                    {t.passwordHint}
-                  </p>
-                )}
-              </Field>
-            ))}
-          </FieldGroup>
-          {failure && (
-            <Alert variant="destructive">
-              <AlertDescription>{t[failure]}</AlertDescription>
-            </Alert>
+      <form
+        noValidate
+        onSubmit={handleSubmit(submit)}
+        className="flex flex-col gap-5"
+      >
+        <FieldGroup className="gap-4">
+          {manualReset && (
+            <Field>
+              <FieldLabel htmlFor="reset-code">{t.proofCode}</FieldLabel>
+              <Input
+                id="reset-code"
+                type="password"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={24}
+                value={resetCode}
+                disabled={isSubmitting}
+                onChange={(event) => setResetCode(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t.emailPasteHint}
+              </p>
+            </Field>
           )}
-          {notice && (
-            <p
-              role="status"
-              className="rounded-lg border border-border bg-muted p-3"
-            >
-              {t[notice]}
-            </p>
-          )}
-          <Button
-            type="submit"
-            size="lg"
-            className="w-full"
-            disabled={isSubmitting || telegramPending}
+          {fields.map((field) => (
+            <Field key={field.name} data-invalid={Boolean(errors[field.name])}>
+              <div className="flex items-center justify-between gap-2">
+                <FieldLabel htmlFor={field.name}>{field.label}</FieldLabel>
+                {mode === "login" && field.name === "password" && (
+                  <Link
+                    className="text-sm text-primary hover:underline"
+                    href="/forgot-password"
+                  >
+                    {t.forgot}
+                  </Link>
+                )}
+              </div>
+              {field.type === "password" ? (
+                <PasswordInput
+                  id={field.name}
+                  autoComplete={field.autoComplete}
+                  maxLength={PASSWORD_MAX_LENGTH}
+                  minLength={PASSWORD_MIN_LENGTH}
+                  aria-invalid={Boolean(errors[field.name])}
+                  aria-describedby={
+                    errors[field.name] ? `${field.name}-error` : undefined
+                  }
+                  disabled={isSubmitting || telegramPending || entering}
+                  showLabel={t.showPassword}
+                  hideLabel={t.hidePassword}
+                  {...register(field.name)}
+                />
+              ) : (
+                <Input
+                  id={field.name}
+                  type={field.type}
+                  autoComplete={field.autoComplete}
+                  maxLength={
+                    field.type === "password" ? PASSWORD_MAX_LENGTH : 254
+                  }
+                  minLength={
+                    field.type === "password" ? PASSWORD_MIN_LENGTH : undefined
+                  }
+                  aria-invalid={Boolean(errors[field.name])}
+                  aria-describedby={
+                    errors[field.name] ? `${field.name}-error` : undefined
+                  }
+                  disabled={isSubmitting || telegramPending || entering}
+                  {...register(field.name)}
+                />
+              )}
+              <FieldError id={`${field.name}-error`}>
+                {getAuthMessage(locale, errors[field.name]?.message)}
+              </FieldError>
+              {mode === "reset" && field.type === "password" && (
+                <p className="text-xs text-muted-foreground">
+                  {t.passwordHint}
+                </p>
+              )}
+            </Field>
+          ))}
+        </FieldGroup>
+        {failure && (
+          <Alert variant="destructive">
+            <AlertDescription>{t[failure]}</AlertDescription>
+          </Alert>
+        )}
+        {notice && (
+          <p
+            role="status"
+            className="rounded-lg border border-border bg-muted p-3"
           >
-            {isSubmitting ? t.submitting : action}
-          </Button>
-        </form>
-      )}
+            {t[notice]}
+          </p>
+        )}
+        {mode === "forgot" && notice === "resetSent" && (
+          <Link
+            className="text-center font-semibold text-primary hover:underline"
+            href="/reset-password"
+          >
+            {t.resetEnterCode}
+          </Link>
+        )}
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={isSubmitting || telegramPending || entering}
+        >
+          {isSubmitting ? t.submitting : action}
+        </Button>
+      </form>
       {mode === "login" && (
         <TelegramButton
           locale={locale}
           intent="login"
-          disabled={isSubmitting}
+          disabled={isSubmitting || entering}
           onPendingChange={setTelegramPending}
         />
       )}
@@ -335,7 +362,7 @@ export function AuthForm({
             {t.backLogin}
           </Link>
         )}
-        {unavailable && (
+        {manualReset && (
           <Link
             className="text-primary hover:underline"
             href="/forgot-password"

@@ -1,7 +1,6 @@
 export const signupPaths = {
   email: "/signup",
   waiting: "/signup/wait",
-  confirmation: "/signup/confirm",
   role: "/signup/role",
   profile: "/signup/profile",
   username: "/signup/username",
@@ -21,8 +20,6 @@ export function signupStep(pathname: string): SignupStep {
   switch (pathname) {
     case signupPaths.waiting:
       return "waiting";
-    case signupPaths.confirmation:
-      return "confirmation";
     case signupPaths.role:
       return "role";
     case signupPaths.profile:
@@ -39,7 +36,6 @@ export function signupStep(pathname: string): SignupStep {
 export const signupTitles = {
   email: "signupTitle",
   waiting: "verificationTitle",
-  confirmation: "registrationChecking",
   role: "roleTitle",
   profile: "signupProfileTitle",
   username: "usernameTitle",

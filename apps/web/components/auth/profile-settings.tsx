@@ -6,12 +6,13 @@ import { Alert, AlertDescription, Button, Separator } from "@freight/ui";
 import { dateDraftIso } from "@freight/ui/lib/date-input";
 import { useRouter } from "@freight/ui/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import {
   PersonalFields,
   type Profile,
   type ProfileValues,
 } from "./profile-fields";
+import { TimeZonePicker } from "./time-zone-picker";
 
 function formValues(profile: Profile): ProfileValues {
   return {
@@ -26,10 +27,12 @@ export function ProfileSettings({
   locale,
   profile,
   onSaved,
+  mode = "personal",
 }: {
   locale: Locale;
   profile: Profile;
   onSaved: (profile: Profile) => void;
+  mode?: "personal" | "preferences";
 }) {
   const t = messages[locale].auth;
   const router = useRouter();
@@ -58,6 +61,9 @@ export function ProfileSettings({
       firstName: values.firstName,
       lastName: values.lastName,
       birthDate: dateDraftIso(values.birthDate),
+      ...(values.timeZone !== profile.timeZone
+        ? { timeZone: values.timeZone }
+        : {}),
     });
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
@@ -66,6 +72,8 @@ export function ProfileSettings({
           setError(key, { message: "invalidName" }, { shouldFocus: true });
         else if (key === "birthDate")
           setError(key, { message: "invalidBirthDate" }, { shouldFocus: true });
+        else if (key === "timeZone")
+          setError(key, { message: "invalidTimeZone" }, { shouldFocus: true });
       }
       return;
     }
@@ -116,14 +124,35 @@ export function ProfileSettings({
     >
       <Separator />
       <h2 id="personal-settings-title" className="font-semibold">
-        {t.personalTitle}
+        {mode === "preferences" ? t.timeZone : t.personalTitle}
       </h2>
       <form
         noValidate
         onSubmit={handleSubmit(submit)}
         className="flex flex-col gap-3"
       >
-        <PersonalFields form={form} locale={locale} disabled={isSubmitting} />
+        {mode === "personal" ? (
+          <PersonalFields form={form} locale={locale} disabled={isSubmitting} />
+        ) : (
+          <Controller
+            control={form.control}
+            name="timeZone"
+            render={({ field }) => (
+              <TimeZonePicker
+                locale={locale}
+                value={field.value ?? profile.timeZone}
+                onChange={(value) => {
+                  field.onChange(value);
+                  clearErrors("timeZone");
+                }}
+                onBlur={field.onBlur}
+                inputRef={field.ref}
+                disabled={isSubmitting}
+                error={form.formState.errors.timeZone?.message}
+              />
+            )}
+          />
+        )}
         {failure && (
           <Alert variant="destructive">
             <AlertDescription>{t[failure]}</AlertDescription>

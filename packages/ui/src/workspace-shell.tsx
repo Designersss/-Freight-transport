@@ -12,6 +12,12 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "./components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "./components/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/popover";
 import {
   WorkspaceIcon,
@@ -42,6 +48,7 @@ interface WorkspaceShellProps {
   accountAction?: ReactNode;
   saveLocale?: (locale: Locale) => Promise<boolean>;
   sessionEnded?: boolean;
+  mobileApp?: boolean;
 }
 
 export function WorkspaceShell({
@@ -58,6 +65,7 @@ export function WorkspaceShell({
   accountAction,
   saveLocale,
   sessionEnded = false,
+  mobileApp = false,
 }: WorkspaceShellProps) {
   const t = messages[locale].workspace;
   const auth = messages[locale].auth;
@@ -69,7 +77,22 @@ export function WorkspaceShell({
   const pathname = usePathname();
   const { overviewHref, settingsHref } = navigation;
   const onOverview = pathname === overviewHref;
-  const onAccount = pathname === settingsHref;
+  const onAccount = Boolean(
+    settingsHref &&
+      (pathname === settingsHref || pathname.startsWith(`${settingsHref}/`)),
+  );
+
+  const mobileSections = sections.filter((section) => section.href).slice(0, 3);
+  const mobileIndex = onOverview
+    ? 0
+    : mobileSections.findIndex(
+        (section) =>
+          section.href &&
+          (pathname === section.href ||
+            pathname.startsWith(`${section.href}/`)),
+      ) + 1;
+  const tabCount = mobileSections.length + 2;
+  const activeTab = mobileIndex > 0 || onOverview ? mobileIndex : tabCount - 1;
 
   useEffect(() => {
     if (!collapsed) return;
@@ -97,7 +120,7 @@ export function WorkspaceShell({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           {mobile ? (
-            <Button aria-label={t.accountMenu} variant="ghost">
+            <Button aria-label={t.accountMenu} variant="ghost" size="default">
               <UserRound aria-hidden="true" size={18} />
               {t.profile}
             </Button>
@@ -152,8 +175,8 @@ export function WorkspaceShell({
     );
   }
 
-  function sectionLinks() {
-    return sections.map((section) =>
+  function sectionLinks(items = sections) {
+    return items.map((section) =>
       section.href ? (
         <Link
           key={section.label}
@@ -197,15 +220,18 @@ export function WorkspaceShell({
     <div
       className={sessionEnded ? undefined : "movaro-workspace-shell"}
       data-collapsed={collapsed}
+      data-mobile-app={mobileApp}
     >
       {!sessionEnded && (
         <>
-          <Header
-            locale={locale}
-            initialTheme={initialTheme}
-            centeredBrand
-            {...(saveLocale ? { saveLocale } : {})}
-          />
+          {!mobileApp && (
+            <Header
+              locale={locale}
+              initialTheme={initialTheme}
+              centeredBrand
+              {...(saveLocale ? { saveLocale } : {})}
+            />
+          )}
           <aside
             className="movaro-workspace-sidebar"
             data-hints-dismissed={hintsDismissed}
@@ -232,6 +258,7 @@ export function WorkspaceShell({
                 aria-label={t.overview}
                 className="movaro-workspace-nav-item"
                 href={overviewHref}
+                prefetch={false}
               >
                 <House aria-hidden="true" size={16} />
                 <span className="movaro-workspace-nav-label">{t.overview}</span>
@@ -268,7 +295,110 @@ export function WorkspaceShell({
         </>
       )}
       <div className="movaro-workspace-content">{children}</div>
-      {!sessionEnded && (
+      {!sessionEnded && mobileApp && (
+        <div className="orvano-mobile-dock-guard">
+          <nav
+            className="movaro-workspace-mobile orvano-mobile-dock"
+            aria-label={t.mobileNavigation}
+            style={{
+              gridTemplateColumns: `repeat(${tabCount}, minmax(0, 1fr))`,
+            }}
+          >
+            <span aria-hidden="true" className="orvano-mobile-track">
+              <span
+                className="orvano-mobile-indicator"
+                style={{
+                  width: `${100 / tabCount}%`,
+                  left: `${(activeTab * 100) / tabCount}%`,
+                }}
+              />
+            </span>
+            <Link
+              aria-current={onOverview ? "page" : undefined}
+              href={overviewHref}
+              prefetch={false}
+            >
+              <House aria-hidden="true" size={20} />
+              {t.overview}
+            </Link>
+            {mobileSections.map(
+              (section) =>
+                section.href && (
+                  <Link
+                    key={section.href}
+                    href={section.href}
+                    aria-label={section.label}
+                    aria-current={
+                      pathname === section.href
+                        ? "page"
+                        : pathname.startsWith(`${section.href}/`)
+                          ? "location"
+                          : undefined
+                    }
+                    prefetch={false}
+                  >
+                    <WorkspaceIcon name={section.icon} />
+                    {section.icon === "equipment"
+                      ? t.mobileEquipment
+                      : section.icon === "company"
+                        ? t.mobileCompanies
+                        : section.label}
+                  </Link>
+                ),
+            )}
+            <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
+              <DialogTrigger asChild>
+                <Button
+                  variant="ghost"
+                  data-active={activeTab === tabCount - 1}
+                >
+                  <WorkspaceIcon name="more" />
+                  {t.more}
+                </Button>
+              </DialogTrigger>
+              <DialogContent
+                closeLabel={messages[locale].common.close}
+                className="orvano-mobile-sheet"
+                aria-describedby={undefined}
+              >
+                <DialogTitle className="mb-3">
+                  {sections.some((section) => section.href)
+                    ? t.sections
+                    : t.upcoming}
+                </DialogTitle>
+                <div className="mb-2 flex min-w-0 items-center gap-3 border-border border-b pb-3">
+                  <span className="movaro-workspace-avatar">
+                    {avatar ?? initials}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="break-words font-semibold">{userName}</p>
+                    <p className="text-muted-foreground text-xs">{roleLabel}</p>
+                  </div>
+                </div>
+                {settingsHref && (
+                  <Link
+                    href={settingsHref}
+                    prefetch={false}
+                    aria-current={onAccount ? "page" : undefined}
+                    className="movaro-workspace-nav-item"
+                    onClick={() => setMoreOpen(false)}
+                  >
+                    <Settings aria-hidden="true" size={18} />
+                    {t.settings}
+                  </Link>
+                )}
+                {sectionLinks(
+                  sections.filter(
+                    (section) => !mobileSections.includes(section),
+                  ),
+                )}
+                {accountAction}
+              </DialogContent>
+            </Dialog>
+          </nav>
+        </div>
+      )}
+      {!sessionEnded && !mobileApp && (
         <nav
           className="movaro-workspace-mobile"
           data-settings={Boolean(settingsHref)}
@@ -277,6 +407,7 @@ export function WorkspaceShell({
           <Link
             aria-current={onOverview ? "page" : undefined}
             href={overviewHref}
+            prefetch={false}
           >
             <House aria-hidden="true" size={18} />
             {t.overview}

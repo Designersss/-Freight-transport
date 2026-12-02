@@ -15,6 +15,7 @@ import {
 } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
+import { DetailRelation, DetailStatus } from "./detail-page";
 
 export function DriversList({
   locale,
@@ -81,75 +82,117 @@ export function DriversList({
             </p>
           </div>
         ) : (
-          <Table className="movaro-workspace-flat-table">
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t.driverName}</TableHead>
-                <TableHead>{t.driverUsername}</TableHead>
-                <TableHead>{t.driverStatus}</TableHead>
-                <TableHead>{t.driverJoined}</TableHead>
-                {ended && <TableHead>{t.driverEnded}</TableHead>}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {page.items.map((item) => {
-                const { driver } = item;
-                const initials = (
-                  (Array.from(driver.firstName)[0] ?? "") +
-                  (Array.from(driver.lastName)[0] ?? "")
-                ).toUpperCase();
-                return (
-                  <TableRow key={item.driverUserId}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <span
-                          className="movaro-workspace-avatar"
-                          aria-hidden="true"
-                        >
-                          {initials}
-                        </span>
-                        <Link
-                          className="font-semibold hover:underline"
-                          href={`/drivers/${encodeURIComponent(item.driverUserId)}`}
-                          prefetch={false}
-                        >
-                          {driver.firstName} {driver.lastName}
-                        </Link>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
+          <>
+            <div className="orvano-desktop-list">
+              <Table className="movaro-workspace-flat-table">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t.driverName}</TableHead>
+                    <TableHead>{t.driverUsername}</TableHead>
+                    <TableHead>{t.driverStatus}</TableHead>
+                    <TableHead>{t.driverJoined}</TableHead>
+                    {ended && <TableHead>{t.driverEnded}</TableHead>}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {page.items.map((item) => {
+                    const { driver } = item;
+                    const initials = (
+                      (Array.from(driver.firstName)[0] ?? "") +
+                      (Array.from(driver.lastName)[0] ?? "")
+                    ).toUpperCase();
+                    return (
+                      <TableRow key={item.driverUserId} data-row-link="">
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <span
+                              className="movaro-workspace-avatar"
+                              aria-hidden="true"
+                            >
+                              {initials}
+                            </span>
+                            <Link
+                              data-row-link-target=""
+                              className="font-semibold"
+                              href={`/drivers/${encodeURIComponent(item.driverUserId)}`}
+                              prefetch={false}
+                            >
+                              {driver.firstName} {driver.lastName}
+                            </Link>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {driver.user.username
+                            ? `@${driver.user.username}`
+                            : "—"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              item.endedAt || driver.status !== "ACTIVE"
+                                ? "outline"
+                                : "secondary"
+                            }
+                          >
+                            {item.endedAt
+                              ? t.driverFormer
+                              : driver.status === "ACTIVE"
+                                ? t.driverActive
+                                : t.driverInactive}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {formatter.format(new Date(item.joinedAt))}
+                        </TableCell>
+                        {ended && (
+                          <TableCell>
+                            {item.endedAt
+                              ? formatter.format(new Date(item.endedAt))
+                              : "—"}
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+            <ul className="orvano-detail-relations orvano-mobile-list divide-y divide-border rounded-xl bg-card p-2">
+              {page.items.map(({ driver, driverUserId, joinedAt, endedAt }) => (
+                <DetailRelation
+                  key={driverUserId}
+                  title={`${driver.firstName} ${driver.lastName}`}
+                  emblem={`${Array.from(driver.firstName)[0] ?? ""}${Array.from(driver.lastName)[0] ?? ""}`.toUpperCase()}
+                  href={`/drivers/${encodeURIComponent(driverUserId)}`}
+                  detail={
+                    <>
                       {driver.user.username ? `@${driver.user.username}` : "—"}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          item.endedAt || driver.status !== "ACTIVE"
-                            ? "outline"
-                            : "secondary"
-                        }
-                      >
-                        {item.endedAt
+                      <span className="block">
+                        {t.driverJoined}: {formatter.format(new Date(joinedAt))}
+                      </span>
+                      {endedAt && (
+                        <span className="block">
+                          {t.driverEnded}: {formatter.format(new Date(endedAt))}
+                        </span>
+                      )}
+                    </>
+                  }
+                  status={
+                    <DetailStatus
+                      label={
+                        endedAt
                           ? t.driverFormer
                           : driver.status === "ACTIVE"
                             ? t.driverActive
-                            : t.driverInactive}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {formatter.format(new Date(item.joinedAt))}
-                    </TableCell>
-                    {ended && (
-                      <TableCell>
-                        {item.endedAt
-                          ? formatter.format(new Date(item.endedAt))
-                          : "—"}
-                      </TableCell>
-                    )}
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                            : t.driverInactive
+                      }
+                      active={!endedAt && driver.status === "ACTIVE"}
+                    />
+                  }
+                />
+              ))}
+            </ul>
+          </>
         )}
         {(offset > 0 || page.hasMore) && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-border border-t pt-3">

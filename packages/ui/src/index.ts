@@ -1,6 +1,7 @@
 export { AppShell } from "./app-shell";
 export { Alert, AlertDescription, AlertTitle } from "./components/alert";
 export { Badge, badgeVariants } from "./components/badge";
+export { BrandLogo } from "./components/brand-logo";
 export { Button, buttonVariants } from "./components/button";
 export { Calendar } from "./components/calendar";
 export {
@@ -78,7 +79,7 @@ export {
   WorkspaceIcon,
   type WorkspaceIconName,
 } from "./components/workspace-icon";
-export { Header } from "./header";
+export { AppearanceSettings, Header } from "./header";
 export { formatDateInput, parseDateInput } from "./lib/date-input";
 export { cn } from "./lib/utils";
 export { PageLayout } from "./page-layout";

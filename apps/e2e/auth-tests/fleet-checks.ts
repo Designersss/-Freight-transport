@@ -1,5 +1,4 @@
-import { expect, type Page, type TestInfo } from "@playwright/test";
-import { captureWorkspace } from "./workspace-preview";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 // The real auth browser suite owns a disposable PostgreSQL database.
 // Create synthetic records through the authenticated Web API, never mocks.
@@ -26,6 +25,17 @@ function field(value: unknown, key: string) {
   if (typeof result !== "string" || !result)
     throw new Error("Invalid fleet fixture field");
   return result;
+}
+
+// Click a non-link cell by coordinates: the stretched native link receives the hit.
+async function clickRowCell(page: Page, cell: Locator) {
+  await cell.scrollIntoViewIfNeeded();
+  const bounds = await cell.boundingBox();
+  if (!bounds) throw new Error("Expected visible row cell");
+  await page.mouse.click(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
 }
 
 async function verifyAcceptedInvitation(owner: Page) {
@@ -59,11 +69,7 @@ async function verifyAcceptedInvitation(owner: Page) {
   }
 }
 
-export async function captureFleetPreviews(
-  owner: Page,
-  driver: Page,
-  info: TestInfo,
-) {
+export async function checkFleet(owner: Page, driver: Page) {
   const categoryId = "71e20ac0-0732-4c80-8c00-000000000002";
   const main = owner.getByRole("main");
   const driverMain = driver.getByRole("main");
@@ -93,7 +99,6 @@ export async function captureFleetPreviews(
   await main.getByLabel("Марка").fill("JCB");
   await main.getByLabel("Модель").fill("3CX");
   await main.getByLabel("Госномер").fill("А 123 ВС 77");
-  await captureWorkspace(owner, info, "rd06-equipment-new");
   const equipmentId = await make("JCB", "3CX", "А 123 ВС 77");
   const spareId = await make("CAT", "432", "В 456 АВ 77");
   const archiveId = await make("CASE", "580", "С 789 АВ 77");
@@ -107,18 +112,15 @@ export async function captureFleetPreviews(
   await expect(
     driverMain.getByText("Вы пока не состоите ни в одной компании."),
   ).toBeVisible();
-  await captureWorkspace(driver, info, "rd06-companies-empty");
   const invitation = await fleet(owner, { action: "invitation-create" });
   const token = field(invitation, "token");
   const invitationId = field(record(invitation).invitation, "id");
   if (!/^[A-Za-z0-9_-]{43}$/.test(token))
     throw new Error("Invalid synthetic invitation");
-  // Do not capture the token-bearing URL or the one-time link dialog.
   await driver.goto(`/join-company#${token}`);
   await driverMain.getByRole("button", { name: "Принять приглашение" }).click();
   await expect(driverMain.getByText("Вы вступили в компанию.")).toBeVisible();
   await expect(driver).toHaveURL("/join-company");
-  await captureWorkspace(driver, info, "rd06-join-success");
   const invitations = record(
     await fleet(owner, { action: "invitation-list", offset: 0 }),
   ).items;
@@ -132,7 +134,6 @@ export async function captureFleetPreviews(
     ]),
   );
   await verifyAcceptedInvitation(owner);
-  await captureWorkspace(owner, info, "rd06-invitations");
 
   const listed = record(
     await fleet(owner, { action: "driver-list", offset: 0, ended: false }),
@@ -153,25 +154,68 @@ export async function captureFleetPreviews(
   });
   await owner.goto("/drivers");
   await expect(main.getByRole("link", { name: "Иван Петров" })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-drivers");
-  await main.getByRole("link", { name: "Иван Петров" }).click();
+  const driverRow = main.getByRole("row").filter({ hasText: "Иван Петров" });
+  await clickRowCell(owner, driverRow.getByRole("cell").nth(2));
+  await expect(owner).toHaveURL(`/drivers/${encodeURIComponent(driverUserId)}`);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+    "Иван Петров",
+  );
   await expect(main.getByText("JCB 3CX", { exact: true })).toBeVisible();
   await expect(main.getByText("850,50 ₽/ч", { exact: true })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-driver-card-dark");
-  const theme = owner.getByRole("button", { name: "Светлая тема" });
-  await theme.click();
+  await owner.goto("/account/preferences");
+  const appearance = owner.getByRole("region", { name: "Оформление" });
+  await appearance
+    .getByRole("button", { name: "Светлая", exact: true })
+    .click();
   await expect(owner.locator("html")).toHaveAttribute("data-theme", "light");
-  await captureWorkspace(owner, info, "rd06-driver-card-light");
-  await theme.click();
+  await appearance.getByRole("button", { name: "Тёмная", exact: true }).click();
   await expect(owner.locator("html")).toHaveAttribute("data-theme", "dark");
+  await owner.goto(`/drivers/${encodeURIComponent(driverUserId)}`);
   const desktop = owner.viewportSize();
   if (!desktop) throw new Error("Expected viewport");
   try {
-    await owner.setViewportSize({ width: 375, height: 812 });
-    await expect(
-      owner.getByRole("navigation", { name: "Мобильная навигация" }),
-    ).toBeVisible();
-    await captureWorkspace(owner, info, "rd06-driver-card-mobile");
+    for (const width of [375, 320]) {
+      await owner.setViewportSize({ width, height: 812 });
+      await expect(
+        owner.getByRole("navigation", { name: "Мобильная навигация" }),
+      ).toBeVisible();
+      await expect
+        .poll(() =>
+          owner.evaluate(
+            () =>
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth,
+          ),
+        )
+        .toBe(true);
+      await expect(
+        main.getByRole("link", { name: "JCB 3CX", exact: true }),
+      ).toBeVisible();
+    }
+    const dock = owner.getByRole("navigation", {
+      name: "Мобильная навигация",
+    });
+    await dock.getByRole("link", { name: "Спецтехника", exact: true }).click();
+    await expect(owner).toHaveURL("/equipment");
+    await expect(main.getByRole("table")).toHaveCount(0);
+    const mobileEquipment = main
+      .getByRole("listitem")
+      .filter({ hasText: "JCB 3CX" });
+    await clickRowCell(owner, mobileEquipment.getByText(/А 123 ВС 77/));
+    await expect(owner).toHaveURL(`/equipment/${equipmentId}`);
+    const statusMenu = main.getByRole("button", { name: "Действия" }).first();
+    await statusMenu.click();
+    const sheet = owner.getByRole("dialog", { name: "Действия" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveCSS("bottom", "0px");
+    await owner.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await dock.getByRole("link", { name: "Водители", exact: true }).click();
+    await expect(main.getByRole("table")).toHaveCount(0);
+    await main.getByRole("link", { name: "Иван Петров" }).click();
+    await expect(owner).toHaveURL(
+      `/drivers/${encodeURIComponent(driverUserId)}`,
+    );
   } finally {
     await owner.setViewportSize(desktop);
   }
@@ -181,26 +225,64 @@ export async function captureFleetPreviews(
   await expect(
     assignment.getByRole("button", { name: /CAT 432/ }),
   ).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-assignment");
   await owner.keyboard.press("Escape");
   await expect(assignment).toHaveCount(0);
   await main.getByRole("button", { name: "Установить ставку" }).click();
   const rate = owner.getByRole("dialog", { name: "Установить ставку" });
   await expect(rate).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-rate");
   await owner.keyboard.press("Escape");
   await expect(rate).toHaveCount(0);
 
   await owner.goto("/equipment");
   await expect(main.getByRole("link", { name: "JCB 3CX" })).toBeVisible();
   await expect(main.getByRole("link", { name: "CAT 432" })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-equipment");
-  await main.getByRole("link", { name: "JCB 3CX" }).click();
+  const equipmentRow = main.getByRole("row").filter({ hasText: "JCB 3CX" });
+  await clickRowCell(owner, equipmentRow.getByRole("cell").nth(2));
+  await expect(owner).toHaveURL(`/equipment/${equipmentId}`);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("JCB 3CX");
   await expect(main.getByRole("link", { name: "Иван Петров" })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-equipment-card");
+  const relation = main
+    .getByRole("listitem")
+    .filter({ hasText: "Иван Петров" });
+  const actions = relation.getByRole("button", { name: "Действия" });
+  await actions.click();
+  await owner
+    .getByRole("dialog", { name: "Действия" })
+    .getByRole("button", { name: "Открепить", exact: true })
+    .click();
+  const unassign = owner.getByRole("dialog", { name: "Открепить" });
+  await expect(unassign).toBeVisible();
+  await owner.keyboard.press("Escape");
+  await expect(unassign).toHaveCount(0);
+  await expect(actions).toBeFocused();
+  await expect(owner).toHaveURL(`/equipment/${equipmentId}`);
+  await main.getByRole("link", { name: "Иван Петров" }).press("Enter");
+  await expect(owner).toHaveURL(`/drivers/${encodeURIComponent(driverUserId)}`);
+  const relatedEquipment = main
+    .getByRole("listitem")
+    .filter({ hasText: "JCB 3CX" });
+  await clickRowCell(
+    owner,
+    relatedEquipment.getByText("А 123 ВС 77", { exact: true }),
+  );
+  await expect(owner).toHaveURL(`/equipment/${equipmentId}`);
+  const equipmentActions = main
+    .getByRole("button", { name: "Действия", exact: true })
+    .first();
+  await equipmentActions.click();
+  const menu = owner.getByRole("dialog", { name: "Действия", exact: true });
+  await menu.getByRole("button", { name: "Архивировать", exact: true }).click();
+  const archive = owner.getByRole("dialog", {
+    name: "Архивировать технику?",
+    exact: true,
+  });
+  await expect(archive).toBeVisible();
+  await expect(menu).toHaveCount(0);
+  await owner.keyboard.press("Escape");
+  await expect(archive).toHaveCount(0);
+  await expect(equipmentActions).toBeFocused();
   await main.getByRole("link", { name: "Редактировать технику" }).click();
   await expect(main.getByLabel("Госномер")).toHaveValue("А 123 ВС 77");
-  await captureWorkspace(owner, info, "rd06-equipment-edit");
   await owner.goto(`/equipment/${spareId}`);
   const [driverResponse] = await Promise.all([
     owner.waitForResponse(
@@ -219,11 +301,9 @@ export async function captureFleetPreviews(
   await expect(
     equipmentAssignment.getByRole("button", { name: /Иван Петров/ }),
   ).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-equipment-assignment");
   await owner.keyboard.press("Escape");
   await owner.goto("/equipment?archived=1");
   await expect(main.getByRole("link", { name: "CASE 580" })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-equipment-archive");
 
   await verifyAcceptedInvitation(owner);
   await driver.goto("/companies");
@@ -231,15 +311,24 @@ export async function captureFleetPreviews(
     name: "Updated synthetic company",
   });
   await expect(company).toBeVisible();
-  await captureWorkspace(driver, info, "rd06-companies");
-  await company.click();
+  const companyRow = driverMain
+    .getByRole("row")
+    .filter({ hasText: "Updated synthetic company" });
+  const companyHref = await company.getAttribute("href");
+  if (!companyHref) throw new Error("Expected company detail link");
+  await clickRowCell(driver, companyRow.getByRole("cell").nth(1));
+  await expect(driver).toHaveURL(companyHref);
+  await expect(driverMain.getByRole("heading", { level: 1 })).toHaveText(
+    "Updated synthetic company",
+  );
+  await expect(
+    driverMain.getByRole("button", { name: "Действия" }),
+  ).toHaveCount(0);
   await expect(driverMain.getByText("JCB 3CX", { exact: true })).toBeVisible();
   await expect(
     driverMain.getByText("850,50 ₽/ч", { exact: true }),
   ).toBeVisible();
-  await captureWorkspace(driver, info, "rd06-company-card");
   await fleet(owner, { action: "driver-end", driverUserId });
   await owner.goto("/drivers?ended=1");
   await expect(main.getByRole("link", { name: "Иван Петров" })).toBeVisible();
-  await captureWorkspace(owner, info, "rd06-drivers-archive");
 }

@@ -6,10 +6,10 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { captureFleetPreviews } from "./fleet-preview";
+import { checkCalendar } from "./calendar-checks";
+import { checkFleet } from "./fleet-checks";
 import { ingressHeaders } from "./ingress-headers";
 import { checkWorkspaceMobile } from "./workspace-mobile";
-import { captureWorkspace } from "./workspace-preview";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.10") });
 
@@ -17,7 +17,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-async function verificationLink(
+async function verificationMessage(
   request: APIRequestContext,
   email: string,
   kind: "registration" | "reset" = "registration",
@@ -26,7 +26,7 @@ async function verificationLink(
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error("Invalid isolated Mailpit port");
   const origin = `http://127.0.0.1:${port}`;
-  const found: { url?: URL } = {};
+  const found: { value?: string } = {};
   await expect
     .poll(async () => {
       const response = await request.get(`${origin}/api/v1/messages`);
@@ -56,37 +56,25 @@ async function verificationLink(
         const body: unknown = await detail.json();
         if (!isRecord(body) || typeof body.Text !== "string")
           throw new Error("Invalid Mailpit message body");
-        const link = body.Text.match(/https?:\/\/[^\s]+/)?.[0];
-        if (!link) continue;
-        const url = new URL(link);
-        if (kind === "reset" && !url.pathname.includes("/reset-password/"))
-          continue;
-        const expectedLink =
-          kind === "registration"
-            ? url.pathname === "/signup/confirm" &&
-              /^#token=[A-Za-z0-9_-]{43}$/.test(url.hash)
-            : /^\/api\/auth\/reset-password\/[A-Za-z0-9]{24}$/.test(
-                url.pathname,
-              ) && !url.hash;
-        if (
-          url.origin !== "http://127.0.0.1:3110" ||
-          url.username ||
-          url.password ||
-          url.search ||
-          !expectedLink
-        )
-          throw new Error("Unexpected verification link");
-        found.url = url;
+        const pattern =
+          kind === "registration" ? /^[A-Za-z0-9_-]{43}$/ : /^[A-Za-z0-9]{24}$/;
+        const code = body.Text.split(/\r?\n/).find((line) =>
+          pattern.test(line),
+        );
+        if (!code) continue;
+        if (/https?:\/\/[^\s]+/.test(body.Text))
+          throw new Error("Auth email must not contain a link");
+        found.value = code;
         return true;
       }
       return false;
     })
     .toBe(true);
-  if (!found.url) throw new Error("Verification message not received");
-  return found.url;
+  if (!found.value) throw new Error("Verification message not received");
+  return found.value;
 }
 
-test("real signup, email ownership, login and session revocation", async ({
+test("real signup, email ownership, login and profile settings", async ({
   browser,
   page,
   playwright,
@@ -124,9 +112,9 @@ test("real signup, email ownership, login and session revocation", async ({
     await (await page.request.get("/api/auth/get-session")).json(),
   ).toBeNull();
   const mail = await playwright.request.newContext({ extraHTTPHeaders: {} });
-  const link = await (async () => {
+  const registrationCode = await (async () => {
     try {
-      return await verificationLink(mail, email);
+      return await verificationMessage(mail, email);
     } finally {
       await mail.dispose();
     }
@@ -136,13 +124,15 @@ test("real signup, email ownership, login and session revocation", async ({
   });
   try {
     const other = await stranger.newPage();
+    await other.goto("/signup/wait");
+    await other.getByLabel("Код подтверждения").fill(registrationCode);
     const [rejected] = await Promise.all([
       other.waitForResponse(
         (response) =>
           new URL(response.url()).pathname ===
           "/api/auth/registration/email/read",
       ),
-      other.goto(link.href),
+      other.getByRole("button", { name: "Подтвердить код" }).click(),
     ]);
     expect(rejected.status()).toBe(400);
     await expect(other.getByRole("main").getByRole("alert")).toBeVisible();
@@ -150,12 +140,13 @@ test("real signup, email ownership, login and session revocation", async ({
   } finally {
     await stranger.close();
   }
-  await page.goto("/login");
-  try {
-    await page.goto(link.href);
-  } catch {
-    throw new Error("Verification navigation failed");
-  }
+  await expect(page).toHaveURL("/signup/wait");
+  await page.reload();
+  await expect(page).toHaveURL("/signup/wait");
+  await page
+    .getByLabel("Код подтверждения", { exact: true })
+    .fill(registrationCode);
+  await page.getByRole("button", { name: "Подтвердить код" }).click();
   await expect(page).toHaveURL("/signup/role");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -231,15 +222,15 @@ test("real signup, email ownership, login and session revocation", async ({
   await page.getByRole("button", { name: "Развернуть меню" }).click();
   await checkWorkspaceMobile(page, "Разделы");
   expect((await page.request.get("/api/auth/company")).status()).toBe(403);
-  await page.goto("/company");
+  await page.goto("/account/company");
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Раздел доступен только владельцу компании.",
   );
-  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByRole("banner")).toHaveCount(0);
   await expect(page.getByLabel("Название компании")).toHaveCount(0);
-  await page.goto("/dashboard");
-  await page.getByRole("button", { name: "EN", exact: true }).click();
-  await expect(page).toHaveURL("/dashboard");
+  await page.goto("/account/preferences");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(page).toHaveURL("/account/preferences");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   expect(
     await (await page.request.get("/api/auth/profile/locale")).json(),
@@ -258,7 +249,8 @@ test("real signup, email ownership, login and session revocation", async ({
   expect(
     await (await page.request.get("/api/auth/profile/locale")).json(),
   ).toEqual({ locale: "en" });
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.goto("/account/preferences");
+  await page.getByRole("button", { name: "English", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   const secondDevice = await browser.newContext({
     extraHTTPHeaders: ingressHeaders("198.51.100.40"),
@@ -277,7 +269,6 @@ test("real signup, email ownership, login and session revocation", async ({
       "login",
       "signup",
       "signup/wait",
-      "signup/confirm",
       "signup/role",
       "signup/profile",
       "signup/username",
@@ -317,9 +308,9 @@ test("real signup, email ownership, login and session revocation", async ({
   } finally {
     await secondDevice.close();
   }
-  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await page.getByRole("button", { name: "Русский", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/account/preferences");
   await page.goto("/dashboard");
   await expect(page).toHaveURL("/dashboard");
   await page.getByRole("button", { name: "Свернуть меню" }).click();
@@ -332,9 +323,7 @@ test("real signup, email ownership, login and session revocation", async ({
     page.getByRole("link", { name: "Настройки", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   await page.getByRole("button", { name: "Развернуть меню" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Ваш аккаунт",
-  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Настройки");
   const obsoleteProfile = await page.request.post("/api/auth/profile", {
     headers: { origin: "http://127.0.0.1:3110" },
     data: {},
@@ -347,10 +336,10 @@ test("real signup, email ownership, login and session revocation", async ({
     lastName: "Driver",
     role: "DRIVER",
     birthDate: "1998-05-15",
+    timeZone: "Europe/Moscow",
   });
   const personal = page.getByRole("region", { name: "Персональные данные" });
   await expect(personal.getByLabel("Имя")).toHaveValue("Test");
-  await captureWorkspace(page, test.info(), "account");
   await personal.getByLabel("Имя").fill("Updated");
   await personal.getByLabel("Дата рождения").fill("29.02.1996");
   await personal.getByRole("button", { name: "Сохранить данные" }).click();
@@ -462,106 +451,209 @@ test("real signup, email ownership, login and session revocation", async ({
   expect(await replay.json()).toMatchObject({
     user: { email, emailVerified: true },
   });
+});
 
-  const secondary = await request.post("/api/auth/sign-in/email", {
-    headers: { origin: new URL(page.url()).origin },
-    data: { email, password },
-  });
-  expect(secondary.status()).toBe(200);
-  const sessions = page.getByRole("region", { name: "Активные сеансы" });
-  await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
-  await sessions.getByRole("button", { name: "Обновить список" }).click();
-  await expect(sessions.getByRole("listitem")).toHaveCount(2);
-  await sessions
-    .getByRole("button", { name: "Завершить другие сеансы" })
-    .click();
-  await sessions.getByRole("button", { name: "Подтвердить" }).click();
-  await expect(sessions.getByRole("listitem")).toHaveCount(1);
-  const secondaryRevoked = await request.get("/api/auth/get-session");
-  expect(secondaryRevoked.status()).toBe(200);
-  expect(await secondaryRevoked.json()).toBeNull();
+test.describe("Independent session lifecycle", () => {
+  // Use a fresh registered account and client, not the profile test's session.
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.15") });
 
-  const newPassword = randomBytes(24).toString("hex");
-  await page.getByLabel("Текущий пароль", { exact: true }).fill(password);
-  await page.getByLabel("Новый пароль", { exact: true }).fill(newPassword);
-  await page.getByLabel("Повторите новый пароль").fill(newPassword);
-  await page.getByRole("button", { name: "Изменить пароль" }).click();
-  await expect(
-    page.getByText("Пароль изменён. Другие сеансы завершены."),
-  ).toBeVisible();
-  await expect(page.getByLabel("Текущий пароль")).toHaveValue("");
-  await expect(page.getByLabel("Новый пароль", { exact: true })).toHaveValue(
-    "",
-  );
-  const previous = await request.get("/api/auth/get-session", {
-    headers: { cookie },
-  });
-  expect(previous.status()).toBe(200);
-  expect(await previous.json()).toBeNull();
-  const rotated = (await page.context().cookies()).find(({ name }) =>
-    name.endsWith("session_token"),
-  );
-  if (!rotated) throw new Error("Expected rotated session cookie");
-  expect(rotated.httpOnly).toBe(true);
-  expect(rotated.value).not.toBe(sessionCookie.value);
-  await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
-  await expect(sessions.getByRole("listitem")).toHaveCount(1);
-  const rotatedCookie = `${rotated.name}=${rotated.value}`;
-  await page.getByRole("button", { name: "Выйти", exact: true }).click();
-  await expect(page).toHaveURL("/login");
-  const revoked = await request.get("/api/auth/get-session", {
-    headers: { cookie: rotatedCookie },
-  });
-  expect(revoked.status()).toBe(200);
-  expect((await revoked.json()) === null).toBe(true);
-  await page.goto("/account");
-  await expect(page).toHaveURL("/login");
-  await page.goto("/dashboard");
-  await expect(page).toHaveURL("/login");
+  test("real session revocation, password rotation, logout and recovery", async ({
+    page,
+    playwright,
+    request,
+  }) => {
+    const { email, password } = await registerDriver(page, playwright.request);
+    await page.getByRole("link", { name: "Настройки", exact: true }).click();
+    await expect(page).toHaveURL("/account");
+    const sessionCookie = (await page.context().cookies()).find(({ name }) =>
+      name.endsWith("session_token"),
+    );
+    if (!sessionCookie) throw new Error("Expected session cookie");
+    expect(sessionCookie.httpOnly).toBe(true);
+    const cookie = `${sessionCookie.name}=${sessionCookie.value}`;
 
-  // Follow the real SMTP reset link through Web, not the private API.
-  const resetRequest = await page.request.post(
-    "/api/auth/request-password-reset",
-    {
+    const secondary = await request.post("/api/auth/sign-in/email", {
       headers: { origin: new URL(page.url()).origin },
-      data: { email },
-    },
-  );
-  expect(resetRequest.status()).toBe(200);
-  const resetMail = await playwright.request.newContext({
-    extraHTTPHeaders: {},
+      data: { email, password },
+    });
+    expect(secondary.status()).toBe(200);
+    await page
+      .getByRole("link", { name: "Активные сеансы", exact: true })
+      .click();
+    await expect(page).toHaveURL("/account/sessions");
+    const sessions = page.getByRole("region", { name: "Активные сеансы" });
+    await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
+    await sessions.getByRole("button", { name: "Обновить список" }).click();
+    await expect(sessions.getByRole("listitem")).toHaveCount(2);
+    await sessions
+      .getByRole("button", { name: "Завершить другие сеансы" })
+      .click();
+    await sessions.getByRole("button", { name: "Подтвердить" }).click();
+    await expect(sessions.getByRole("listitem")).toHaveCount(1);
+    const secondaryRevoked = await request.get("/api/auth/get-session");
+    expect(secondaryRevoked.status()).toBe(200);
+    expect(await secondaryRevoked.json()).toBeNull();
+
+    await page.getByRole("link", { name: "Безопасность", exact: true }).click();
+    const newPassword = randomBytes(24).toString("hex");
+    await page.getByLabel("Текущий пароль", { exact: true }).fill(password);
+    await page.getByLabel("Новый пароль", { exact: true }).fill(newPassword);
+    await page.getByLabel("Повторите новый пароль").fill(newPassword);
+    const [passwordChanged] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/auth/change-password" &&
+          response.request().method() === "POST",
+      ),
+      page.getByRole("button", { name: "Изменить пароль" }).click(),
+    ]);
+    expect(passwordChanged.status(), "Password change HTTP status").toBe(200);
+    await expect(
+      page.getByText("Пароль изменён. Другие сеансы завершены."),
+    ).toBeVisible();
+    await expect(page.getByLabel("Текущий пароль")).toHaveValue("");
+    await expect(page.getByLabel("Новый пароль", { exact: true })).toHaveValue(
+      "",
+    );
+    const previous = await request.get("/api/auth/get-session", {
+      headers: { cookie },
+    });
+    expect(previous.status()).toBe(200);
+    expect(await previous.json()).toBeNull();
+    const rotated = (await page.context().cookies()).find(({ name }) =>
+      name.endsWith("session_token"),
+    );
+    if (!rotated) throw new Error("Expected rotated session cookie");
+    expect(rotated.httpOnly).toBe(true);
+    expect(rotated.value).not.toBe(sessionCookie.value);
+    // Observe the actual response after rotation, without logging credentials.
+    const [sessionList] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/auth/sessions" &&
+          response.request().method() === "GET",
+      ),
+      page.getByRole("link", { name: "Активные сеансы", exact: true }).click(),
+    ]);
+    expect(sessionList.status(), "Session list after password rotation").toBe(
+      200,
+    );
+    await expect(page).toHaveURL("/account/sessions");
+    await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
+    await expect(sessions.getByRole("listitem")).toHaveCount(1);
+    const rotatedCookie = `${rotated.name}=${rotated.value}`;
+    await page.getByRole("button", { name: "Выйти", exact: true }).click();
+    await expect(page).toHaveURL("/login");
+    const revoked = await request.get("/api/auth/get-session", {
+      headers: { cookie: rotatedCookie },
+    });
+    expect(revoked.status()).toBe(200);
+    expect((await revoked.json()) === null).toBe(true);
+    const remainingCookies = await page.context().cookies();
+    expect(
+      remainingCookies.filter(({ name }) => name.endsWith("session_token")),
+    ).toHaveLength(0);
+    for (const path of [
+      "/account",
+      "/account/security",
+      "/account/sessions",
+      "/account/telegram",
+      "/account/preferences",
+      "/account/company",
+      "/dashboard",
+    ]) {
+      await page.goto(path);
+      await expect(page).toHaveURL("/login");
+    }
+
+    // Enter the real SMTP reset code through Web.
+    const resetRequest = await page.request.post(
+      "/api/auth/request-password-reset",
+      {
+        headers: { origin: new URL(page.url()).origin },
+        data: { email },
+      },
+    );
+    expect(resetRequest.status()).toBe(200);
+    const resetMail = await playwright.request.newContext({
+      extraHTTPHeaders: {},
+    });
+    const code = await (async () => {
+      try {
+        return await verificationMessage(resetMail, email, "reset");
+      } finally {
+        await resetMail.dispose();
+      }
+    })();
+    const retired = `/api/auth/reset-password/${code}`;
+    expect(
+      (await page.request.get(retired, { maxRedirects: 0 })).status(),
+    ).toBe(404);
+    expect(
+      (
+        await page.request.get(`${retired}?callbackURL=https://example.test`, {
+          maxRedirects: 0,
+        })
+      ).status(),
+    ).toBe(404);
+    await page.goto("/reset-password");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Новый пароль",
+    );
+    await page.getByLabel("Код подтверждения").fill(code);
+    const resetPassword = randomBytes(24).toString("hex");
+    await page.getByLabel("Новый пароль", { exact: true }).fill(resetPassword);
+    await page.getByRole("button", { name: "Сохранить пароль" }).click();
+    await expect(page).toHaveURL("/login?reset=done");
+    await expect(page.getByRole("status")).toContainText(
+      "Пароль изменён. Войдите с новым паролем.",
+    );
+    expect(
+      await (await page.request.get("/api/auth/get-session")).json(),
+    ).toBeNull();
+    await page.goto("/reset-password");
+    await page.getByLabel("Код подтверждения").fill(code);
+    await page.getByLabel("Новый пароль", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Сохранить пароль" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(
+      "Код недействителен или устарел.",
+    );
   });
-  const resetLink = await (async () => {
+});
+
+async function registerDriver(page: Page, request: APIRequest) {
+  const email = `${randomBytes(12).toString("hex")}@example.test`;
+  const password = randomBytes(24).toString("hex");
+  await page.goto("/signup");
+  await page.getByLabel("Электронная почта").fill(email);
+  await page.getByLabel("Пароль", { exact: true }).fill(password);
+  const next = page.getByRole("button", { name: "Продолжить", exact: true });
+  await next.click();
+  await expect(page).toHaveURL("/signup/wait");
+  const mail = await request.newContext({ extraHTTPHeaders: {} });
+  const registrationCode = await (async () => {
     try {
-      return await verificationLink(resetMail, email, "reset");
+      return await verificationMessage(mail, email);
     } finally {
-      await resetMail.dispose();
+      await mail.dispose();
     }
   })();
-  const tampered = new URL(resetLink);
-  tampered.searchParams.set("callbackURL", "https://example.test");
-  expect(
-    (await page.request.get(tampered.href, { maxRedirects: 0 })).status(),
-  ).toBe(400);
-  await page.goto(resetLink.href);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Новый пароль",
-  );
-  const resetPassword = randomBytes(24).toString("hex");
-  await page.getByLabel("Новый пароль", { exact: true }).fill(resetPassword);
-  await page.getByRole("button", { name: "Сохранить пароль" }).click();
-  await expect(page).toHaveURL("/login?reset=done");
-  await expect(page.getByRole("status")).toContainText(
-    "Пароль изменён. Войдите с новым паролем.",
-  );
-  expect(
-    await (await page.request.get("/api/auth/get-session")).json(),
-  ).toBeNull();
-  await page.goto(resetLink.href);
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "Ссылка недействительна или устарела.",
-  );
-});
+  await page.getByLabel("Код подтверждения").fill(registrationCode);
+  await page.getByRole("button", { name: "Подтвердить код" }).click();
+  await expect(page).toHaveURL("/signup/role");
+  await page.getByRole("button", { name: /^Водитель / }).click();
+  await page.getByLabel("Имя", { exact: true }).fill("Иван");
+  await page.getByLabel("Фамилия", { exact: true }).fill("Петров");
+  await page.getByLabel("Дата рождения").fill("15.05.1998");
+  await next.click();
+  await expect(page).toHaveURL("/signup/username");
+  await page
+    .getByLabel("Username", { exact: true })
+    .fill(`driver_${randomBytes(8).toString("hex")}`);
+  await page.getByRole("button", { name: "Создать аккаунт" }).click();
+  await expect(page).toHaveURL("/dashboard");
+  return { email, password };
+}
 
 async function registerCompanyOwner(
   page: Page,
@@ -577,14 +669,15 @@ async function registerCompanyOwner(
   await next.click();
   await expect(page).toHaveURL("/signup/wait");
   const mail = await request.newContext({ extraHTTPHeaders: {} });
-  const link = await (async () => {
+  const registrationCode = await (async () => {
     try {
-      return await verificationLink(mail, email);
+      return await verificationMessage(mail, email);
     } finally {
       await mail.dispose();
     }
   })();
-  await page.goto(link.href);
+  await page.getByLabel("Код подтверждения").fill(registrationCode);
+  await page.getByRole("button", { name: "Подтвердить код" }).click();
   await expect(page).toHaveURL("/signup/role");
   await page.getByRole("button", { name: /^Владелец компании / }).click();
   await page.getByLabel("Имя", { exact: true }).fill("Test");
@@ -618,7 +711,7 @@ test.describe("Independent company owner", () => {
     page,
     playwright,
   }) => {
-    await page.goto("/company");
+    await page.goto("/account/company");
     await expect(page).toHaveURL("/login");
     await registerCompanyOwner(page, playwright.request, "Synthetic company");
     const picker = page.getByRole("button", {
@@ -627,13 +720,17 @@ test.describe("Independent company owner", () => {
     const search = page.getByRole("textbox", { name: "Поиск региона" });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Обзор");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await captureWorkspace(page, test.info(), "owner-dark");
-    const theme = page.getByRole("button", { name: "Светлая тема" });
-    await theme.click();
+    await page.goto("/account/preferences");
+    const appearance = page.getByRole("region", { name: "Оформление" });
+    await appearance
+      .getByRole("button", { name: "Светлая", exact: true })
+      .click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await captureWorkspace(page, test.info(), "owner-light");
-    await theme.click();
+    await appearance
+      .getByRole("button", { name: "Тёмная", exact: true })
+      .click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.goto("/dashboard");
     const viewport = page.viewportSize();
     if (!viewport) throw new Error("Expected viewport");
     try {
@@ -641,15 +738,21 @@ test.describe("Independent company owner", () => {
       await expect(
         page.getByRole("navigation", { name: "Мобильная навигация" }),
       ).toBeVisible();
-      await captureWorkspace(page, test.info(), "owner-mobile");
     } finally {
       await page.setViewportSize(viewport);
     }
-    await page.getByRole("link", { name: "Моя компания" }).click();
-    await expect(page).toHaveURL("/company");
-    await expect(page.getByRole("banner")).toHaveCount(1);
+    await expect(page.getByRole("link", { name: "Моя компания" })).toHaveCount(
+      0,
+    );
+    await page.getByRole("link", { name: "Настройки", exact: true }).click();
+    await page.getByRole("link", { name: "Моя компания", exact: true }).click();
+    await expect(page).toHaveURL("/account/company");
+    await expect(page.getByRole("banner")).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: "Моя компания", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Моя компания",
+      "Настройки",
     );
     const name = page.getByLabel("Название компании");
     try {
@@ -672,7 +775,6 @@ test.describe("Independent company owner", () => {
       });
       throw error;
     }
-    await captureWorkspace(page, test.info(), "company");
     const initial = await page.request.get("/api/auth/company");
     expect(initial.status()).toBe(200);
     expect(await initial.json()).toMatchObject({
@@ -702,7 +804,7 @@ test.describe("Independent company owner", () => {
         .getByRole("button", { name: "Меню аккаунта" }),
     ).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("banner")).toHaveCount(1);
+    await expect(page.getByRole("banner")).toHaveCount(0);
     await expect(name).toHaveValue("Updated synthetic company");
     await expect(picker).toContainText("Выбрано регионов: 2");
     await name.fill("Cancelled");
@@ -778,11 +880,13 @@ test.describe("Independent company owner", () => {
     } finally {
       await page.setViewportSize(viewport);
     }
-    await page.goto("/company");
-    await page.getByRole("button", { name: "EN", exact: true }).click();
-    await expect(page).toHaveURL("/company");
+    await page.goto("/account/preferences");
+    await page.getByRole("button", { name: "English", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page).toHaveURL("/account/preferences");
+    await page.goto("/account/company");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "My company",
+      "Settings",
     );
     await expect(page.getByLabel("Company name")).toHaveValue(
       "Updated synthetic company",
@@ -790,7 +894,7 @@ test.describe("Independent company owner", () => {
   });
 });
 
-test.describe("Independent fleet previews", () => {
+test.describe("Independent fleet scenarios", () => {
   // A separate synthetic owner keeps company settings and fleet navigation independent.
   test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.13") });
 
@@ -804,51 +908,26 @@ test.describe("Independent fleet previews", () => {
       playwright.request,
       "Updated synthetic company",
     );
-    const previewDriver = await browser.newContext({
+    const driverContext = await browser.newContext({
       baseURL: "http://127.0.0.1:3110",
       extraHTTPHeaders: ingressHeaders("198.51.100.12"),
       viewport: { width: 1280, height: 800 },
     });
     try {
-      const driver = await previewDriver.newPage();
-      const driverEmail = `${randomBytes(12).toString("hex")}@example.test`;
-      await driver.goto("/signup");
-      await driver.getByLabel("Электронная почта").fill(driverEmail);
-      await driver
-        .getByLabel("Пароль", { exact: true })
-        .fill(randomBytes(24).toString("hex"));
-      const driverNext = driver.getByRole("button", {
-        name: "Продолжить",
-        exact: true,
-      });
-      await driverNext.click();
-      await expect(driver).toHaveURL("/signup/wait");
-      const driverMail = await playwright.request.newContext({
-        extraHTTPHeaders: {},
-      });
-      const driverLink = await (async () => {
-        try {
-          return await verificationLink(driverMail, driverEmail);
-        } finally {
-          await driverMail.dispose();
-        }
-      })();
-      await driver.goto(driverLink.href);
-      await expect(driver).toHaveURL("/signup/role");
-      await driver.getByRole("button", { name: /^Водитель / }).click();
-      await driver.getByLabel("Имя", { exact: true }).fill("Иван");
-      await driver.getByLabel("Фамилия", { exact: true }).fill("Петров");
-      await driver.getByLabel("Дата рождения").fill("15.05.1998");
-      await driverNext.click();
-      await expect(driver).toHaveURL("/signup/username");
-      await driver
-        .getByLabel("Username", { exact: true })
-        .fill(`preview_${randomBytes(8).toString("hex")}`);
-      await driver.getByRole("button", { name: "Создать аккаунт" }).click();
-      await expect(driver).toHaveURL("/dashboard");
-      await captureFleetPreviews(page, driver, test.info());
+      const driver = await driverContext.newPage();
+      await registerDriver(driver, playwright.request);
+      await checkFleet(page, driver);
     } finally {
-      await previewDriver.close();
+      await driverContext.close();
     }
+  });
+});
+
+test.describe("Independent calendar scenarios", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.14") });
+
+  test("owner views real calendar events", async ({ page, playwright }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic calendar");
+    await checkCalendar(page);
   });
 });

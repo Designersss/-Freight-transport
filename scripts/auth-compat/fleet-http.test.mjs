@@ -8,6 +8,15 @@ import {
   createAuthHttpRuntime,
   parseAuthConfig,
 } from "../../packages/auth/dist/runtime.js";
+import { handleTelegramBotCommand } from "../../packages/auth/dist/telegram-bot-internal.js";
+import { finishTelegramBotLink } from "../../packages/auth/dist/telegram-bot-link.js";
+import {
+  claimTelegramBotRequest,
+  confirmTelegramBotApproval,
+  createTelegramBrowserCapability,
+  prepareTelegramBotApproval,
+  startTelegramBotRequest,
+} from "../../packages/auth/dist/telegram-bot-requests.js";
 
 const origin = "http://127.0.0.1:4000";
 const webOrigin = "http://127.0.0.1:3000";
@@ -19,11 +28,12 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
   const target = new URL(databaseUrl);
   assert.equal(target.hostname, "127.0.0.1");
   assert.equal(target.pathname, "/freight_auth_compat");
+  const secret = randomBytes(32).toString("hex");
   const config = parseAuthConfig({
     NODE_ENV: "test",
     AUTH_BASE_URL: origin,
     AUTH_WEB_ORIGIN: webOrigin,
-    AUTH_SECRET: randomBytes(32).toString("hex"),
+    AUTH_SECRET: secret,
     SMTP_HOST: "127.0.0.1",
     SMTP_PORT: process.env.AUTH_COMPAT_SMTP_PORT,
     SMTP_SECURITY: "local",
@@ -270,6 +280,188 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.deepEqual(
       secondCard.eligibleCategories.map((item) => item.id),
       [categoryId],
+    );
+    // Bind the existing real sessions using the same single-use grant flow.
+    async function linkedActor(id) {
+      const userId = String(randomBytes(6).readUIntBE(0, 6) + 1);
+      const actor = { chatType: "private", chatId: userId, userId };
+      const sessions = await pool.query(
+        'SELECT id FROM "session" WHERE "userId" = $1',
+        [id],
+      );
+      assert.equal(sessions.rows.length, 1);
+      const identity = { userId: id, sessionId: sessions.rows[0].id };
+      const browser = createTelegramBrowserCapability();
+      const request = await startTelegramBotRequest(pool, browser, {
+        intent: "link",
+        locale: "ru",
+        link: { ...identity, revision: 0 },
+      });
+      assert.ok(
+        await claimTelegramBotRequest(pool, request.deepLink, actor, {}),
+      );
+      const proof = await prepareTelegramBotApproval(pool, request.id, actor);
+      assert.ok(proof);
+      assert.equal(
+        await confirmTelegramBotApproval(pool, browser, request.id, proof),
+        true,
+      );
+      assert.equal(
+        await finishTelegramBotLink(pool, browser, request.id, identity),
+        "linked",
+      );
+      return actor;
+    }
+    const ownerIdentity = await pool.query(
+      "SELECT owner_user_id FROM companies WHERE id = $1",
+      [membership.companyId],
+    );
+    assert.equal(ownerIdentity.rows.length, 1);
+    const ownerActor = await linkedActor(ownerIdentity.rows[0].owner_user_id);
+    const driverActor = await linkedActor(driverUserId);
+    async function botCalendar(actor, input) {
+      const result = await handleTelegramBotCommand(
+        pool,
+        { action: "fleet-calendar", actor, input },
+        secret,
+        undefined,
+        database,
+      );
+      assert.equal(result.status, 200);
+      assert.equal(result.headers.get("cache-control"), "no-store");
+      return (await result.json()).result;
+    }
+    const range = {
+      startAt: "2030-01-15T00:00:00.000Z",
+      endAt: "2030-01-16T00:00:00.000Z",
+    };
+    const equipmentCalendar = {
+      action: "calendar-list",
+      ...range,
+      scope: { view: "equipment", equipmentId: firstEquipmentId },
+      offset: 0,
+    };
+    assert.equal((await fleet(equipmentCalendar)).status, 401);
+    assert.equal((await fleet(equipmentCalendar, foreign)).status, 404);
+    assert.equal((await fleet(equipmentCalendar, driver)).status, 403);
+    assert.equal((await fleet(equipmentCalendar, dispatcher)).status, 403);
+    const downtime = {
+      action: "unavailability-create",
+      equipmentId: firstEquipmentId,
+      startAt: "2030-01-15T11:00:00.000+03:00",
+      endAt: "2030-01-15T19:00:00.000+03:00",
+      timeZone: "Europe/Moscow",
+      reason: "Synthetic repair",
+    };
+    assert.equal((await fleet(downtime, foreign)).status, 404);
+    assert.equal((await fleet(downtime, driver)).status, 403);
+    const staleZone = {
+      ...downtime,
+      startAt: "2030-01-15T08:00:00.000Z",
+      endAt: "2030-01-15T16:00:00.000Z",
+      timeZone: "UTC",
+    };
+    assert.equal((await fleet(staleZone, owner)).status, 400);
+    assert.equal(await botCalendar(ownerActor, staleZone), null);
+    const createdDowntime = await fleet(downtime, owner);
+    assert.equal(createdDowntime.status, 200);
+    const { id: downtimeId } = await createdDowntime.json();
+    assert.equal((await fleet(downtime, owner)).status, 409);
+    const calendar = await fleet(equipmentCalendar, owner);
+    assert.equal(calendar.status, 200);
+    const events = await calendar.json();
+    assert.equal(events.items.length, 1);
+    assert.equal(events.items[0].id, downtimeId);
+    assert.equal(events.items[0].kind, "UNAVAILABILITY");
+    assert.equal(events.items[0].reason, downtime.reason);
+    assert.equal(events.items[0].startAt, "2030-01-15T08:00:00.000Z");
+    assert.equal(events.items[0].endAt, "2030-01-15T16:00:00.000Z");
+    assert.equal(events.items[0].timeZone, "Europe/Moscow");
+    assert.deepEqual(await botCalendar(ownerActor, equipmentCalendar), events);
+    assert.equal(await botCalendar(driverActor, equipmentCalendar), null);
+    const release = {
+      action: "unavailability-release",
+      equipmentId: firstEquipmentId,
+      id: downtimeId,
+    };
+    assert.equal((await fleet(release, foreign)).status, 404);
+    assert.equal(await botCalendar(driverActor, release), null);
+    assert.deepEqual(await botCalendar(ownerActor, release), {
+      outcome: "saved",
+    });
+    assert.equal((await fleet(release, owner)).status, 200);
+    const cleared = await fleet(equipmentCalendar, owner);
+    assert.equal(cleared.status, 200);
+    assert.deepEqual((await cleared.json()).items, []);
+    const botCreated = await botCalendar(ownerActor, downtime);
+    assert.equal(botCreated?.outcome, "saved");
+    assert.notEqual(botCreated.id, downtimeId);
+    const fromBot = await fleet(equipmentCalendar, owner);
+    assert.equal(fromBot.status, 200);
+    assert.deepEqual(
+      (await fromBot.json()).items.map((item) => item.id),
+      [botCreated.id],
+    );
+    assert.equal(
+      (await fleet({ ...release, id: botCreated.id }, owner)).status,
+      200,
+    );
+
+    const foreignBooking = await pool.query(
+      `INSERT INTO driver_bookings
+        (id, company_id, driver_user_id, start_at, end_at, time_zone)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, 'UTC')
+       RETURNING id`,
+      [
+        secondMembership.companyId,
+        driverUserId,
+        downtime.startAt,
+        downtime.endAt,
+      ],
+    );
+    const driverCalendar = {
+      action: "calendar-list",
+      ...range,
+      scope: { view: "drivers", driverUserId },
+      offset: 0,
+    };
+    const busy = await fleet(driverCalendar, owner);
+    assert.equal(busy.status, 200);
+    const busyBody = await busy.json();
+    assert.equal(busyBody.items.length, 1);
+    assert.deepEqual(busyBody.items[0], {
+      kind: "DRIVER_BUSY",
+      startAt: "2030-01-15T08:00:00.000Z",
+      endAt: "2030-01-15T16:00:00.000Z",
+      driverUserId,
+      driver: { firstName: "Fleet", lastName: "Test" },
+    });
+    assert.ok(!JSON.stringify(busyBody).includes(foreignBooking.rows[0].id));
+    const myCalendar = {
+      ...driverCalendar,
+      scope: { view: "mine" },
+    };
+    assert.equal((await fleet(myCalendar, owner)).status, 403);
+    const personal = await fleet(myCalendar, driver);
+    assert.equal(personal.status, 200);
+    const personalEvents = await personal.json();
+    assert.equal(personalEvents.items.length, 1);
+    assert.equal(personalEvents.items[0].kind, "MY_BOOKING");
+    assert.equal(personalEvents.items[0].id, foreignBooking.rows[0].id);
+    assert.deepEqual(
+      await botCalendar(driverActor, myCalendar),
+      personalEvents,
+    );
+    assert.deepEqual(await botCalendar(ownerActor, driverCalendar), busyBody);
+    assert.equal(await botCalendar(ownerActor, myCalendar), null);
+    assert.equal(
+      (
+        await fleet(
+          { ...equipmentCalendar, endAt: "2031-01-01T00:00:00.000Z" },
+          owner,
+        )
+      ).status,
+      400,
     );
     const end = await fleet({ action: "driver-end", driverUserId }, owner);
     assert.equal(end.status, 200);

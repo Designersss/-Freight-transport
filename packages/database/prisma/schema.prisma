@@ -211,6 +211,7 @@ model UserProfile {
   role        UserRole
   status      UserStatus @default(ACTIVE)
   locale      String     @default("ru")
+  timeZone    String     @default("Europe/Moscow") @map("time_zone") @db.VarChar(100)
   birthDate   DateTime   @map("birth_date") @db.Date
   telegramPhoneNumber String? @map("telegram_phone_number")
   photoKey    String?    @unique(map: "user_profiles_photo_key_uidx") @map("photo_key")
@@ -411,6 +412,7 @@ model CompanyDriver {
   assignments  EquipmentDriver[]
   rates        DriverCategoryRate[]
   invitations  DriverInvitation[]
+  bookings     DriverBooking[]
 
   @@id([companyId, driverUserId], map: "company_drivers_pkey")
   @@index([driverUserId, companyId], map: "company_drivers_driver_idx")
@@ -439,6 +441,7 @@ model CompanyEquipment {
   company            Company         @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "company_equipment_company_fkey")
   category           EquipmentCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "company_equipment_category_fkey")
   assignments        EquipmentDriver[]
+  occupancies        EquipmentOccupancy[]
 
   @@unique([companyId, id], map: "company_equipment_company_id_uidx")
   @@index([companyId, status, categoryId], map: "company_equipment_status_category_idx")
@@ -490,4 +493,47 @@ model DriverCategoryRate {
   @@id([companyId, driverUserId, categoryId], map: "driver_category_rates_pkey")
   @@index([categoryId], map: "driver_category_rates_category_idx")
   @@map("driver_category_rates")
+}
+
+// Booking and unavailability share one resource exclusion constraint.
+enum EquipmentOccupancyKind {
+  BOOKING
+  UNAVAILABILITY
+
+  @@map("equipment_occupancy_kind")
+}
+
+// PostgreSQL migration owns the partial GiST exclusion and interval checks.
+model EquipmentOccupancy {
+  id          String                 @id @default(uuid()) @db.Uuid
+  companyId   String                 @map("company_id") @db.Uuid
+  equipmentId String                 @map("equipment_id") @db.Uuid
+  kind        EquipmentOccupancyKind
+  startAt     DateTime               @map("start_at") @db.Timestamptz(6)
+  endAt       DateTime               @map("end_at") @db.Timestamptz(6)
+  timeZone    String                 @map("time_zone") @db.VarChar(100)
+  reason      String?                @db.VarChar(200)
+  createdAt   DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  releasedAt  DateTime?              @map("released_at") @db.Timestamptz(6)
+  equipment   CompanyEquipment       @relation(fields: [companyId, equipmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict, map: "equipment_occupancies_equipment_fkey")
+
+  @@index([companyId, equipmentId, startAt], map: "equipment_occupancies_company_resource_start_idx")
+  @@map("equipment_occupancies")
+}
+
+// The exclusion key is global driverUserId, not the membership composite key.
+model DriverBooking {
+  id           String        @id @default(uuid()) @db.Uuid
+  companyId    String        @map("company_id") @db.Uuid
+  driverUserId String        @map("driver_user_id")
+  startAt      DateTime      @map("start_at") @db.Timestamptz(6)
+  endAt        DateTime      @map("end_at") @db.Timestamptz(6)
+  timeZone     String        @map("time_zone") @db.VarChar(100)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  releasedAt   DateTime?     @map("released_at") @db.Timestamptz(6)
+  membership   CompanyDriver @relation(fields: [companyId, driverUserId], references: [companyId, driverUserId], onDelete: Restrict, onUpdate: Restrict, map: "driver_bookings_membership_fkey")
+
+  @@index([companyId, driverUserId, startAt], map: "driver_bookings_company_resource_start_idx")
+  @@index([driverUserId, startAt], map: "driver_bookings_resource_start_idx")
+  @@map("driver_bookings")
 }

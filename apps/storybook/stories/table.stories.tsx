@@ -10,7 +10,7 @@ import {
 } from "@freight/ui/components/table";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-const meta = { title: "MOVARO/Data/Table", component: Table } satisfies Meta<
+const meta = { title: "Orvano/Data/Table", component: Table } satisfies Meta<
   typeof Table
 >;
 export default meta;

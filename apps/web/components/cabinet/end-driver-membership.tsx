@@ -12,12 +12,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@freight/ui";
 import { useRouter } from "@freight/ui/navigation";
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { requestFleet } from "../../lib/fleet-request";
+import { DetailActionMenu } from "./detail-action-menu";
 
 const savedOutput = z.strictObject({ outcome: z.literal("saved") });
 
@@ -32,6 +32,7 @@ export function EndDriverMembership({
   const auth = messages[locale].auth;
   const router = useRouter();
   const busy = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -81,13 +82,29 @@ export function EndDriverMembership({
       {saved ? (
         <p role="status">{t.driverRemoveDone}</p>
       ) : (
-        <DialogTrigger asChild>
-          <Button variant="outline">{t.driverRemove}</Button>
-        </DialogTrigger>
+        <DetailActionMenu
+          locale={locale}
+          triggerRef={trigger}
+          items={[
+            {
+              label: t.driverRemove,
+              onSelect: () => {
+                setError("");
+                setOpen(true);
+              },
+            },
+          ]}
+        />
       )}
       <DialogContent
         closeLabel={messages[locale].common.close}
         closeDisabled={pending}
+        onCloseAutoFocus={(event) => {
+          if (trigger.current?.isConnected) {
+            event.preventDefault();
+            trigger.current.focus();
+          }
+        }}
         onEscapeKeyDown={(event) => {
           if (busy.current) event.preventDefault();
         }}

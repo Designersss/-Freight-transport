@@ -11,9 +11,11 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  WorkspaceIcon,
 } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
+import { DetailRelation, DetailStatus } from "./detail-page";
 
 export function EquipmentList({
   locale,
@@ -69,40 +71,69 @@ export function EquipmentList({
           {archived ? t.equipmentArchiveEmpty : t.equipmentEmpty}
         </p>
       ) : (
-        <Table className="movaro-workspace-flat-table">
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t.equipmentName}</TableHead>
-              <TableHead>{t.equipmentCategory}</TableHead>
-              <TableHead>{t.equipmentNumber}</TableHead>
-              <TableHead>{t.equipmentStatus}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+        <>
+          <div className="orvano-desktop-list">
+            <Table className="movaro-workspace-flat-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t.equipmentName}</TableHead>
+                  <TableHead>{t.equipmentCategory}</TableHead>
+                  <TableHead>{t.equipmentNumber}</TableHead>
+                  <TableHead>{t.equipmentStatus}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.items.map((item) => (
+                  <TableRow key={item.id} data-row-link="">
+                    <TableCell>
+                      <Link
+                        href={`/equipment/${item.id}`}
+                        prefetch={false}
+                        data-row-link-target=""
+                        className="font-semibold"
+                      >
+                        {item.brand} {item.model}
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      {locale === "ru"
+                        ? item.category.nameRu
+                        : item.category.nameEn}
+                    </TableCell>
+                    <TableCell>{item.registrationNumber}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{status[item.status]}</Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <ul className="orvano-detail-relations orvano-mobile-list divide-y divide-border rounded-xl bg-card p-2">
             {page.items.map((item) => (
-              <TableRow key={item.id}>
-                <TableCell>
-                  <Link
-                    href={`/equipment/${item.id}`}
-                    prefetch={false}
-                    className="font-semibold hover:underline"
-                  >
-                    {item.brand} {item.model}
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  {locale === "ru"
-                    ? item.category.nameRu
-                    : item.category.nameEn}
-                </TableCell>
-                <TableCell>{item.registrationNumber}</TableCell>
-                <TableCell>
-                  <Badge variant="outline">{status[item.status]}</Badge>
-                </TableCell>
-              </TableRow>
+              <DetailRelation
+                key={item.id}
+                title={`${item.brand} ${item.model}`}
+                emblem={<WorkspaceIcon name="equipment" />}
+                href={`/equipment/${item.id}`}
+                detail={
+                  <>
+                    {item.registrationNumber} {"·"}
+                    {locale === "ru"
+                      ? item.category.nameRu
+                      : item.category.nameEn}
+                  </>
+                }
+                status={
+                  <DetailStatus
+                    label={status[item.status]}
+                    active={item.status === "ACTIVE"}
+                  />
+                }
+              />
             ))}
-          </TableBody>
-        </Table>
+          </ul>
+        </>
       )}
       {(offset > 0 || page.hasMore) && (
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -41,6 +41,7 @@ import {
   roles,
   validateProfile,
 } from "./profile-fields";
+import { ProofCodeForm } from "./proof-code-form";
 
 import {
   type EmailStep,
@@ -50,19 +51,13 @@ import {
 } from "./signup-routes";
 import { SignupPending, SignupScreenProvider } from "./signup-screen";
 import { TelegramButton } from "./telegram-button";
-import { useProofFragment } from "./use-proof-fragment";
 import { useUsernameAvailability } from "./use-username-availability";
 import { UsernameAvailability } from "./username-availability";
 import { UsernameInput } from "./username-input";
 
 type Credentials = { email: string; password: string };
 type UsernameValues = { username: string };
-const registrationOrder: EmailStep[] = [
-  "email",
-  "waiting",
-  "confirmation",
-  ...profileSteps,
-];
+const registrationOrder: EmailStep[] = ["email", "waiting", ...profileSteps];
 const suggestionResponse = z.object({ username: usernameInput });
 const successResponse = z.object({ success: z.literal(true) });
 const errorResponse = z.object({ code: z.string() });
@@ -83,7 +78,7 @@ type EmailVerification =
   | { email: string }
   | {
       failure:
-        | "invalidLink"
+        | "invalidCode"
         | "registrationExisting"
         | "limited"
         | "unavailable";
@@ -92,7 +87,7 @@ type EmailVerification =
 async function verifyEmailProof(token: string): Promise<EmailVerification> {
   try {
     const response = await post("registration/email/read", { token });
-    if (response.status === 400) return { failure: "invalidLink" };
+    if (response.status === 400) return { failure: "invalidCode" };
     if (response.status === 409) return { failure: "registrationExisting" };
     if (!response.ok)
       return { failure: response.status === 429 ? "limited" : "unavailable" };
@@ -113,17 +108,9 @@ export function SignupWizard({
 }) {
   const t = messages[locale].auth;
   const router = useRouter();
-  const confirmEntry = step === "confirmation";
-  const captureFragment = useProofFragment(confirmEntry);
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
   const [telegramPending, setTelegramPending] = useState(false);
-  const [verificationFinished, setVerificationFinished] = useState(false);
-  const confirmationBusy = confirmEntry && !verificationFinished;
-  const [verificationAttempt, setVerificationAttempt] = useState(0);
-  const verificationWork = useRef<{
-    attempt: number;
-    result: Promise<EmailVerification>;
-  } | null>(null);
+  const [manualChecking, setManualChecking] = useState(false);
   const proof = useRef("");
   const confirmed = useRef(false);
   const profileValidated = useRef(false);
@@ -154,7 +141,7 @@ export function SignupWizard({
     profile.formState.isSubmitting ||
     names.formState.isSubmitting ||
     telegramPending ||
-    confirmationBusy;
+    manualChecking;
   const { status, setAvailability } = useUsernameAvailability(
     username,
     step === "username" && !busy && !usernameError,
@@ -163,9 +150,6 @@ export function SignupWizard({
   const title = {
     email: t.signupTitle,
     waiting: t.verificationTitle,
-    confirmation: confirmationBusy
-      ? t.registrationChecking
-      : t.verificationTitle,
     role: t.roleTitle,
     profile: t.signupProfileTitle,
     username: t.usernameTitle,
@@ -173,87 +157,10 @@ export function SignupWizard({
   const description = {
     email: t.signupDescription,
     waiting: t.registrationEmailSent,
-    confirmation: undefined,
     role: t.roleDescription,
     profile: t.signupProfileDescription,
     username: t.usernameDescription,
   }[step];
-
-  useEffect(() => {
-    if (!confirmEntry) {
-      verificationWork.current = null;
-      setVerificationFinished(false);
-      return;
-    }
-    if (!confirmationBusy) return;
-    let active = true;
-    if (verificationWork.current?.attempt !== verificationAttempt) {
-      const hash = captureFragment();
-      if (hash !== null) {
-        const parsed = registrationEmailRead.safeParse({
-          token: /^#token=[A-Za-z0-9_-]{43}$/.test(hash) ? hash.slice(7) : null,
-        });
-        // Each entry verifies its own link, never the previous account proof.
-        proof.current = parsed.success ? parsed.data.token : "";
-        confirmed.current = false;
-        profileValidated.current = false;
-        profile.reset(emptyProfile);
-        names.reset({ username: "" });
-        manuallyEdited.current = false;
-        setAvailability(null);
-        credentials.resetField("password");
-        setFailure("");
-      }
-      verificationWork.current = {
-        attempt: verificationAttempt,
-        result: proof.current
-          ? verifyEmailProof(proof.current)
-          : Promise.resolve({ failure: "invalidLink" }),
-      };
-    }
-    void verificationWork.current.result.then((result) => {
-      if (!active) return;
-      setVerificationFinished(true);
-      if ("email" in result) {
-        credentials.setValue("email", result.email);
-        confirmed.current = true;
-        rememberTelegramDraftId(null);
-        setDirection("forward");
-        router.replace(signupPaths.role, { locale });
-      } else {
-        if (
-          result.failure === "invalidLink" ||
-          result.failure === "registrationExisting"
-        )
-          proof.current = "";
-        setFailure(result.failure);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [
-    captureFragment,
-    confirmationBusy,
-    confirmEntry,
-    credentials,
-    locale,
-    names,
-    profile,
-    router,
-    setAvailability,
-    verificationAttempt,
-  ]);
-
-  useEffect(() => {
-    if (!confirmEntry) return;
-    // A second mail link in the same tab must start an independent flow.
-    function reopenProof() {
-      if (window.location.hash.startsWith("#token=")) window.location.reload();
-    }
-    window.addEventListener("hashchange", reopenProof);
-    return () => window.removeEventListener("hashchange", reopenProof);
-  }, [confirmEntry]);
 
   useEffect(() => {
     const element = heading.current;
@@ -261,16 +168,14 @@ export function SignupWizard({
   }, [title]);
 
   const missingStep: EmailStep | null =
-    step === "waiting" && !credentials.getValues("email")
+    isProfileStep(step) && !confirmed.current
       ? "email"
-      : isProfileStep(step) && !confirmed.current
-        ? "email"
-        : (step === "profile" || step === "username") &&
-            !profile.getValues("role")
-          ? "role"
-          : step === "username" && !profileValidated.current
-            ? "profile"
-            : null;
+      : (step === "profile" || step === "username") &&
+          !profile.getValues("role")
+        ? "role"
+        : step === "username" && !profileValidated.current
+          ? "profile"
+          : null;
   useEffect(() => {
     if (missingStep) router.replace(signupPaths[missingStep], { locale });
   }, [missingStep, locale, router]);
@@ -326,7 +231,7 @@ export function SignupWizard({
       if (!response.ok || !successResponse.safeParse(data).success) {
         if (response.status === 400 && step === "waiting") {
           restartEmail();
-          setFailure("invalidLink");
+          setFailure("invalidCode");
           return;
         }
         setFailure(response.status === 429 ? "limited" : "unavailable");
@@ -335,8 +240,6 @@ export function SignupWizard({
       proof.current = "";
       confirmed.current = false;
       profileValidated.current = false;
-      verificationWork.current = null;
-      setVerificationFinished(false);
       credentials.setValue("email", parsed.data.email);
       if (step === "email") {
         profile.reset(emptyProfile);
@@ -354,19 +257,47 @@ export function SignupWizard({
     }
   }
 
-  function retryVerification() {
-    if (!proof.current || confirmationBusy) return;
+  async function submitCode(code: string) {
+    if (inFlight.current) return;
+    proof.current = "";
+    confirmed.current = false;
+    profileValidated.current = false;
+    const parsed = registrationEmailRead.safeParse({ token: code });
+    if (!parsed.success) {
+      setFailure("invalidCode");
+      return;
+    }
+    inFlight.current = true;
+    setManualChecking(true);
     setFailure("");
-    setVerificationFinished(false);
-    setVerificationAttempt((attempt) => attempt + 1);
+    try {
+      const result = await verifyEmailProof(parsed.data.token);
+      if ("failure" in result) {
+        setFailure(result.failure);
+        return;
+      }
+      proof.current = parsed.data.token;
+      confirmed.current = true;
+      profileValidated.current = false;
+      profile.reset(emptyProfile);
+      names.reset({ username: "" });
+      manuallyEdited.current = false;
+      setAvailability(null);
+      credentials.setValue("email", result.email);
+      credentials.resetField("password");
+      rememberTelegramDraftId(null);
+      setDirection("forward");
+      router.replace(signupPaths.role, { locale });
+    } finally {
+      inFlight.current = false;
+      setManualChecking(false);
+    }
   }
 
   function restartEmail() {
     proof.current = "";
     confirmed.current = false;
     profileValidated.current = false;
-    verificationWork.current = null;
-    setVerificationFinished(false);
     credentials.reset({ email: credentials.getValues("email"), password: "" });
     profile.reset(emptyProfile);
     names.reset({ username: "" });
@@ -469,7 +400,7 @@ export function SignupWizard({
         if (response.status === 400 || response.status === 409) {
           restartEmail();
           setFailure(
-            response.status === 409 ? "registrationExisting" : "invalidLink",
+            response.status === 409 ? "registrationExisting" : "invalidCode",
           );
           return;
         }
@@ -594,34 +525,28 @@ export function SignupWizard({
             onPendingChange={setTelegramPending}
           />
         )}
-        {(step === "confirmation" || step === "waiting") && (
+        {step === "waiting" && (
           <div className="flex flex-col gap-4">
-            {confirmEntry ? (
-              confirmationBusy ? (
-                <p role="status" className="sr-only">
-                  {t.registrationChecking}
-                </p>
-              ) : (
-                proof.current && (
-                  <Button size="lg" onClick={retryVerification}>
-                    {t.registrationRetry}
-                  </Button>
-                )
-              )
-            ) : (
-              <>
-                <p role="status" className="break-all text-sm">
-                  {credentials.getValues("email")}
-                </p>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void credentials.handleSubmit(advanceEmail)()}
-                >
-                  {busy ? t.submitting : t.resend}
-                </Button>
-              </>
+            {credentials.getValues("email") && (
+              <p role="status" className="break-all text-sm">
+                {credentials.getValues("email")}
+              </p>
+            )}
+            <ProofCodeForm
+              locale={locale}
+              hint={t.emailPasteHint}
+              disabled={busy}
+              onSubmit={submitCode}
+            />
+            {credentials.getValues("email") && (
+              <Button
+                size="lg"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void credentials.handleSubmit(advanceEmail)()}
+              >
+                {busy ? t.submitting : t.resend}
+              </Button>
             )}
           </div>
         )}
@@ -708,7 +633,7 @@ export function SignupWizard({
           <AlertDescription>{t[failure]}</AlertDescription>
         </Alert>
       )}
-      {step !== "email" && !confirmationBusy && (
+      {step !== "email" && (
         <Button
           className="mt-3 w-full"
           variant="ghost"

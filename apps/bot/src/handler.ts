@@ -4,15 +4,18 @@ import {
   companyNameInput,
   type equipmentCategoryOutput,
   equipmentCategoryPage,
+  fleetCalendarListOutput,
   fleetCommandInput,
   fleetDriverListOutput,
   fleetEquipmentListOutput,
   fleetInvitationJoinedOutput,
   fleetInvitationListOutput,
   fleetMyCompaniesOutput,
+  fleetUnavailabilityCreatedOutput,
   geographySearchOutput,
   profileSettingsInput,
   publicProfile,
+  timeZoneInput,
   usernameInput,
 } from "@freight/auth/contracts";
 import {
@@ -25,6 +28,13 @@ import {
   telegramInvitationOutput,
 } from "@freight/auth/telegram-bot-internal";
 import { z } from "zod";
+import {
+  type CalendarEvent,
+  type CalendarPeriod,
+  type CalendarScope,
+  calendarRange,
+  parseDowntimeMessage,
+} from "./calendar.js";
 import type { BotConfig } from "./config.js";
 import type { BotInternalApi } from "./internal-api.js";
 import { messages, roleLabel } from "./messages.js";
@@ -709,7 +719,7 @@ export function createBotHandler(
   async function editAccount(
     actor: Actor,
     locale: Locale,
-    field: "firstName" | "lastName" | "birthDate" | "username",
+    field: "firstName" | "lastName" | "birthDate" | "username" | "timeZone",
   ): Promise<void> {
     const m = messages[locale];
     if (!(await readCabinet(actor)))
@@ -722,7 +732,9 @@ export function createBotHandler(
         const schema =
           field === "username"
             ? usernameInput
-            : profileSettingsInput.shape[field];
+            : field === "timeZone"
+              ? timeZoneInput
+              : profileSettingsInput.shape[field];
         const parsed = schema.safeParse(value.trim());
         if (!parsed.success) {
           await say(actor, m.invalid);
@@ -786,6 +798,327 @@ export function createBotHandler(
     ]
       .filter(Boolean)
       .join(" · ");
+
+  function calendarEventText(
+    event: CalendarEvent,
+    locale: Locale,
+    timeZone: string,
+  ) {
+    const m = messages[locale];
+    const labels = {
+      BOOKING: m.calendarBooking,
+      UNAVAILABILITY: m.calendarDowntime,
+      DRIVER_BOOKING: m.calendarAssigned,
+      DRIVER_BUSY: m.calendarBusy,
+      MY_BOOKING: m.calendarWork,
+    };
+    const name =
+      "equipment" in event
+        ? equipmentName(event.equipment)
+        : "driver" in event
+          ? `${event.driver.firstName} ${event.driver.lastName}`
+          : event.companyName;
+    const format = new Intl.DateTimeFormat(
+      locale === "ru" ? "ru-RU" : "en-GB",
+      {
+        dateStyle: "short",
+        timeStyle: "short",
+        timeZone,
+      },
+    );
+    return [
+      labels[event.kind],
+      compact(name),
+      `${format.format(new Date(event.startAt))} — ${format.format(new Date(event.endAt))}`,
+      timeZone,
+      ...("reason" in event && event.reason
+        ? [compact(event.reason, 200)]
+        : []),
+    ].join("\n");
+  }
+
+  async function calendarEventDetails(
+    actor: Actor,
+    locale: Locale,
+    event: CalendarEvent,
+    timeZone: string,
+    back: () => Promise<void>,
+  ) {
+    const m = messages[locale];
+    const actions: Choice[] = [];
+    if (
+      event.kind === "UNAVAILABILITY" &&
+      Date.parse(event.endAt) > Date.now()
+    ) {
+      const current = await api.send(
+        {
+          action: "fleet-card",
+          actor,
+          input: {
+            action: "equipment-read",
+            equipmentId: event.equipmentId,
+            offset: 0,
+          },
+        },
+        telegramEquipmentCardOutput.nullable(),
+      );
+      if (current?.equipment.companyStatus === "ACTIVE") {
+        actions.push({
+          label: m.calendarRelease,
+          run: () =>
+            buttons(
+              actor,
+              `${m.calendarReleaseConfirm}\n\n${calendarEventText(event, locale, timeZone)}`,
+              [
+                {
+                  label: m.fleetConfirm,
+                  run: async () => {
+                    const result = await api.send(
+                      {
+                        action: "fleet-calendar",
+                        actor,
+                        input: {
+                          action: "unavailability-release",
+                          equipmentId: event.equipmentId,
+                          id: event.id,
+                        },
+                      },
+                      z
+                        .strictObject({ outcome: z.literal("saved") })
+                        .nullable(),
+                    );
+                    await say(actor, result ? m.fleetSaved : m.calendarFailed);
+                    await back();
+                  },
+                },
+                { label: m.back, run: back },
+              ],
+            ).then(() => undefined),
+        });
+      }
+    }
+    await buttons(actor, calendarEventText(event, locale, timeZone), [
+      ...actions,
+      { label: m.back, run: back },
+    ]);
+  }
+
+  async function calendarScreen(
+    actor: Actor,
+    locale: Locale,
+    scope: CalendarScope,
+    back: () => Promise<void>,
+    period: CalendarPeriod = "week",
+    date: string | undefined = undefined,
+    offset = 0,
+  ): Promise<void> {
+    const m = messages[locale];
+    const account = await readCabinet(actor);
+    if (!account) return accountNotice(actor, locale, "unavailable");
+    const { timeZone } = account;
+    const range = calendarRange(period, timeZone, date);
+    const page = await api.send(
+      {
+        action: "fleet-calendar",
+        actor,
+        input: {
+          action: "calendar-list",
+          scope,
+          startAt: range.startAt,
+          endAt: range.endAt,
+          offset,
+        },
+      },
+      fleetCalendarListOutput.nullable(),
+    );
+    const refresh = () =>
+      calendarScreen(actor, locale, scope, back, period, range.date, offset);
+    const title =
+      scope.view === "equipment"
+        ? m.equipmentMenu
+        : scope.view === "drivers"
+          ? m.driversMenu
+          : m.calendarMenu;
+    const format = new Intl.DateTimeFormat(
+      locale === "ru" ? "ru-RU" : "en-GB",
+      { dateStyle: "medium", timeZone },
+    );
+    const text = [
+      `Orvano · ${m.calendarMenu} · ${title}`,
+      `${format.format(new Date(range.startAt))} — ${format.format(new Date(Date.parse(range.endAt) - 1))}`,
+      `${m.calendarZone} ${timeZone}`,
+      "",
+      !page
+        ? m.calendarFailed
+        : page.items.length
+          ? m.fleetChoose
+          : m.fleetEmpty,
+    ].join("\n");
+    const choices: Choice[] = (page?.items ?? []).map((event) => ({
+      label: compact(calendarEventText(event, locale, timeZone), 90),
+      run: async () => {
+        const currentAccount = await readCabinet(actor);
+        if (currentAccount?.timeZone !== timeZone) {
+          await refresh();
+          return;
+        }
+        const latest = await api.send(
+          {
+            action: "fleet-calendar",
+            actor,
+            input: {
+              action: "calendar-list",
+              scope,
+              startAt: range.startAt,
+              endAt: range.endAt,
+              offset,
+            },
+          },
+          fleetCalendarListOutput.nullable(),
+        );
+        const current = latest?.items.find(
+          (item) => JSON.stringify(item) === JSON.stringify(event),
+        );
+        if (!current) {
+          await say(actor, m.calendarFailed);
+          await refresh();
+          return;
+        }
+        await calendarEventDetails(actor, locale, current, timeZone, refresh);
+      },
+    }));
+    if (page && offset > 0)
+      choices.push({
+        label: m.previousRegions,
+        run: () =>
+          calendarScreen(
+            actor,
+            locale,
+            scope,
+            back,
+            period,
+            range.date,
+            offset - 10,
+          ),
+      });
+    if (page?.hasMore && offset < 10000)
+      choices.push({
+        label: m.nextRegions,
+        run: () =>
+          calendarScreen(
+            actor,
+            locale,
+            scope,
+            back,
+            period,
+            range.date,
+            offset + 10,
+          ),
+      });
+    const periods = [
+      ["day", m.calendarDay],
+      ["week", m.calendarWeek],
+      ["month", m.calendarMonth],
+    ] as const;
+    for (const [value, label] of periods) {
+      choices.push({
+        label: period === value ? `✓ ${label}` : label,
+        run: () =>
+          calendarScreen(actor, locale, scope, back, value, range.date),
+      });
+    }
+    choices.push(
+      {
+        label: m.calendarPrevious,
+        run: () =>
+          calendarScreen(actor, locale, scope, back, period, range.previous),
+      },
+      {
+        label: m.calendarToday,
+        run: () => calendarScreen(actor, locale, scope, back, period),
+      },
+      {
+        label: m.calendarNext,
+        run: () =>
+          calendarScreen(actor, locale, scope, back, period, range.next),
+      },
+      { label: m.back, run: back },
+    );
+    const url = new URL("/calendar", config.AUTH_WEB_ORIGIN);
+    url.searchParams.set("date", range.date);
+    url.searchParams.set("period", period);
+    await buttons(actor, text, choices, [[{ text: m.website, url: url.href }]]);
+  }
+
+  async function calendarMenu(actor: Actor, locale: Locale) {
+    const m = messages[locale];
+    const back = () => cabinet(actor, locale);
+    const menu = () => calendarMenu(actor, locale);
+    await buttons(actor, `Orvano · ${m.calendarMenu}`, [
+      {
+        label: m.equipmentMenu,
+        run: () => calendarScreen(actor, locale, { view: "equipment" }, menu),
+      },
+      {
+        label: m.driversMenu,
+        run: () => calendarScreen(actor, locale, { view: "drivers" }, menu),
+      },
+      { label: m.back, run: back },
+    ]);
+  }
+
+  async function createCalendarDowntime(
+    actor: Actor,
+    locale: Locale,
+    equipmentId: string,
+    name: string,
+    back: () => Promise<void>,
+  ) {
+    const m = messages[locale];
+    const account = await readCabinet(actor);
+    if (!account) return accountNotice(actor, locale, "unavailable");
+    const { timeZone } = account;
+    await askText(
+      actor,
+      `${m.calendarZone} ${timeZone}\n\n${m.calendarInput}`,
+      back,
+      async (value) => {
+        const input = parseDowntimeMessage(equipmentId, value, timeZone);
+        if (!input) {
+          await say(actor, m.invalid);
+          await createCalendarDowntime(actor, locale, equipmentId, name, back);
+          return;
+        }
+        await buttons(
+          actor,
+          [
+            m.calendarCreateConfirm,
+            compact(name),
+            input.startAt.slice(0, 16).replace("T", " "),
+            input.endAt.slice(0, 16).replace("T", " "),
+            input.timeZone,
+            ...(input.reason ? [compact(input.reason, 200)] : []),
+          ].join("\n"),
+          [
+            {
+              label: m.fleetConfirm,
+              run: async () => {
+                const result = await api.send(
+                  { action: "fleet-calendar", actor, input },
+                  fleetUnavailabilityCreatedOutput.nullable(),
+                );
+                await say(actor, result ? m.fleetSaved : m.calendarFailed);
+                await back();
+              },
+            },
+            { label: m.back, run: back },
+          ],
+        );
+      },
+      locale,
+      m.calendarCreate,
+    );
+  }
 
   async function confirmFleetMutation(
     actor: Actor,
@@ -1258,8 +1591,29 @@ export function createBotHandler(
         );
         if (!item.drivers.items.length) lines.push(m.fleetEmpty);
         hasMore = item.drivers.hasMore;
+        actions.push({
+          label: m.calendarMenu,
+          run: () =>
+            calendarScreen(
+              actor,
+              locale,
+              { view: "equipment", equipmentId: item.id },
+              refresh,
+            ),
+        });
         if (item.companyStatus === "BLOCKED") lines.push(m.companyUnavailable);
         if (item.companyStatus === "ACTIVE" && item.status !== "ARCHIVED") {
+          actions.push({
+            label: m.calendarCreate,
+            run: () =>
+              createCalendarDowntime(
+                actor,
+                locale,
+                item.id,
+                equipmentName(item),
+                refresh,
+              ),
+          });
           actions.push({
             label: m.fleetEditEquipment,
             run: () =>
@@ -1385,6 +1739,18 @@ export function createBotHandler(
         );
         if (!card.eligibleCategories.length) lines.push(m.fleetEmpty);
         hasMore = result.truncated;
+        if (input.action === "driver-read" && !card.endedAt) {
+          actions.push({
+            label: m.calendarMenu,
+            run: () =>
+              calendarScreen(
+                actor,
+                locale,
+                { view: "drivers", driverUserId: card.driverUserId },
+                refresh,
+              ),
+          });
+        }
         if (card.company.status === "BLOCKED") lines.push(m.companyUnavailable);
         if (
           input.action === "driver-read" &&
@@ -1787,7 +2153,7 @@ export function createBotHandler(
     await buttons(
       actor,
       [
-        `MOVARO · ${section.title}`,
+        `Orvano · ${section.title}`,
         "",
         !available
           ? m.companyUnavailable
@@ -1825,10 +2191,16 @@ export function createBotHandler(
         ["lastName", m.editLastName],
         ["birthDate", m.editBirthDate],
         ["username", m.editUsername],
+        ["timeZone", m.editTimeZone],
       ] as const;
       await buttons(
         actor,
-        [m.settingsTitle, "", notice ?? m.settingsHint].join("\n"),
+        [
+          m.settingsTitle,
+          `${m.calendarZone} ${account.timeZone}`,
+          "",
+          notice ?? m.settingsHint,
+        ].join("\n"),
         [
           ...fields.map(([field, label]) => ({
             label,
@@ -1900,6 +2272,17 @@ export function createBotHandler(
       ].join("\n"),
       [
         { label: m.profileMenu, run: () => cabinet(actor, locale, "profile") },
+        ...(account.role === "COMPANY_OWNER"
+          ? [{ label: m.calendarMenu, run: () => calendarMenu(actor, locale) }]
+          : account.role === "DRIVER"
+            ? [
+                {
+                  label: m.calendarMenu,
+                  run: () =>
+                    calendarScreen(actor, locale, { view: "mine" }, back.run),
+                },
+              ]
+            : []),
         ...(account.role === "COMPANY_OWNER"
           ? [
               {
@@ -2025,12 +2408,11 @@ export function createBotHandler(
       await say(actor, m.unavailable);
       return;
     }
-    // Fragment keeps the independent return capability out of HTTP requests.
-    // The Web return handler must POST it with the original host-only cookie.
-    const url = new URL("/telegram/return", config.AUTH_WEB_ORIGIN);
-    url.hash = new URLSearchParams({ requestId: claim.id, proof }).toString();
-    await telegram.sendMessage(actor.chatId, m.return, {
-      inline_keyboard: [[{ text: m.website, url: url.href }]],
+    // The proof is submitted only from the original application with its cookie.
+    await telegram.sendMessage(actor.chatId, `${m.return}\n\n${proof}`, {
+      inline_keyboard: [
+        [{ text: m.copyConfirmation, copy_text: { text: proof } }],
+      ],
     });
   }
 
@@ -2069,7 +2451,7 @@ export function createBotHandler(
     }
     await buttons(
       actor,
-      `MOVARO · ${intent}\n\n${m.securityCode}: ${claim.displayCode}\n\n${m.verify}`,
+      `Orvano · ${intent}\n\n${m.securityCode}: ${claim.displayCode}\n\n${m.verify}`,
       actions,
     );
   }

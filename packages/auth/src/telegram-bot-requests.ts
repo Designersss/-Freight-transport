@@ -177,6 +177,7 @@ interface BotCabinet {
   lastName: string;
   username: string;
   companyName: string | null;
+  timeZone: string;
 }
 
 // Minimal read-only projection of the authenticated Telegram identity.
@@ -187,7 +188,7 @@ export async function readTelegramBotCabinet(
   if (!privateTelegramActor(actor)) return null;
   const result = await pool.query<BotCabinet>(
     `SELECT p.role, p.first_name AS "firstName", p.last_name AS "lastName",
-       u.username, c.name AS "companyName"
+       u.username, c.name AS "companyName", p.time_zone AS "timeZone"
      FROM "account" a JOIN "user" u ON u.id = a."userId"
      JOIN user_profiles p ON p.user_id = u.id
      LEFT JOIN companies c ON c.owner_user_id = p.user_id

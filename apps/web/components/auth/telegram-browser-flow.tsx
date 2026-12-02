@@ -3,14 +3,13 @@
 import { readAccountLocale } from "@freight/auth/browser-locale";
 import { type Locale, messages } from "@freight/i18n";
 import { writeLocaleCookie } from "@freight/i18n/routing";
-import { Alert, AlertDescription, Button, Spinner } from "@freight/ui";
+import { Alert, AlertDescription, Button } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
   forgetTelegramWait,
-  parseTelegramReturn,
   readTelegramWait,
   rememberTelegramDraftId,
   type TelegramWait,
@@ -19,9 +18,9 @@ import {
   telegramStatusResponse,
 } from "../../lib/telegram-browser";
 import { AuthPanel } from "./auth-panel";
-import { useProofFragment } from "./use-proof-fragment";
+import { ProofCodeForm } from "./proof-code-form";
 
-type Destination = "/dashboard" | "/account" | "/signup/telegram";
+type Destination = "/dashboard" | "/account/telegram" | "/signup/telegram";
 const success = z.strictObject({ success: z.literal(true) });
 
 async function finish(requestId: string): Promise<Destination> {
@@ -33,7 +32,7 @@ async function finish(requestId: string): Promise<Destination> {
     rememberTelegramDraftId(result.draftId);
     return "/signup/telegram";
   }
-  if (result.outcome === "linked") return "/account";
+  if (result.outcome === "linked") return "/account/telegram";
   const preferred = await readAccountLocale();
   if (preferred) writeLocaleCookie(preferred);
   return "/dashboard";
@@ -66,75 +65,6 @@ async function recover(requestId: string): Promise<Destination | null> {
   return "/dashboard";
 }
 
-export function TelegramReturn({ locale }: { locale: Locale }) {
-  const t = messages[locale].auth;
-  const router = useRouter();
-  const captureFragment = useProofFragment();
-  const work = useRef<Promise<Destination | null> | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    if (!work.current) {
-      const proof = parseTelegramReturn(captureFragment() ?? "");
-      work.current = (async () => {
-        if (!proof) return null;
-        try {
-          await telegramBrowserRequest(
-            { action: "confirm", ...proof },
-            success,
-          );
-        } catch (error) {
-          const { status } = await telegramBrowserRequest(
-            { action: "status", requestId: proof.requestId },
-            telegramStatusResponse,
-          );
-          if (status !== "approved" && status !== "consumed") throw error;
-        }
-        try {
-          return await finish(proof.requestId);
-        } catch {
-          return recover(proof.requestId);
-        }
-      })().catch(() => null);
-    }
-    void work.current.then((destination) => {
-      if (!active) return;
-      if (destination) {
-        forgetTelegramWait();
-        if (destination === "/dashboard") window.location.replace(destination);
-        else router.replace(destination);
-      } else setFailed(true);
-    });
-    return () => {
-      active = false;
-    };
-  }, [captureFragment, router]);
-
-  return (
-    <AuthPanel
-      title={failed ? t.telegramBotTitle : t.telegramBotReturn}
-      compactHeading
-    >
-      {failed ? (
-        <div className="flex flex-col gap-3">
-          <Alert variant="destructive">
-            <AlertDescription>{t.telegramBotReturnError}</AlertDescription>
-          </Alert>
-          <Button asChild size="lg">
-            <Link href="/login">{t.telegramBotRestart}</Link>
-          </Button>
-        </div>
-      ) : (
-        <div className="flex justify-center" role="status">
-          <Spinner className="size-7 text-primary" />
-          <span className="sr-only">{t.telegramBotReturn}</span>
-        </div>
-      )}
-    </AuthPanel>
-  );
-}
-
 export function TelegramWaitScreen({ locale }: { locale: Locale }) {
   const t = messages[locale].auth;
   const router = useRouter();
@@ -143,6 +73,9 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
     "loading" | "waiting" | "expired" | "consumed" | "error"
   >("loading");
   const [cancelling, setCancelling] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [codeFailed, setCodeFailed] = useState(false);
+  const confirmingRef = useRef(false);
   const polling = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -209,8 +142,30 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
     };
   }, [wait, state, cancelling, router]);
 
+  async function confirmCode(proof: string) {
+    if (!wait || confirmingRef.current || cancelling) return;
+    confirmingRef.current = true;
+    setConfirming(true);
+    setCodeFailed(false);
+    try {
+      if (!/^[A-Za-z0-9_-]{43}$/.test(proof)) {
+        setCodeFailed(true);
+        return;
+      }
+      await telegramBrowserRequest(
+        { action: "confirm", requestId: wait.requestId, proof },
+        success,
+      );
+    } catch {
+      setCodeFailed(true);
+    } finally {
+      confirmingRef.current = false;
+      setConfirming(false);
+    }
+  }
+
   async function cancel() {
-    if (!wait || cancelling) return;
+    if (!wait || cancelling || confirmingRef.current) return;
     polling.current?.abort();
     setCancelling(true);
     try {
@@ -238,17 +193,33 @@ export function TelegramWaitScreen({ locale }: { locale: Locale }) {
       <div className="flex flex-col gap-4">
         {state === "waiting" && wait ? (
           <>
-            <p className="text-center text-2xl font-semibold tabular-nums tracking-widest">
-              {wait.displayCode}
-            </p>
+            <div className="text-center">
+              <p className="text-muted-foreground text-sm">
+                {t.telegramRequestNumber}
+              </p>
+              <p className="text-2xl font-semibold tabular-nums tracking-widest">
+                {wait.displayCode}
+              </p>
+            </div>
             <Button asChild size="lg">
               <a href={wait.url} target="_blank" rel="noopener noreferrer">
                 {t.telegramBotOpen}
               </a>
             </Button>
+            <ProofCodeForm
+              locale={locale}
+              hint={t.telegramPasteHint}
+              disabled={cancelling || confirming}
+              onSubmit={confirmCode}
+            />
+            {codeFailed && (
+              <Alert variant="destructive">
+                <AlertDescription>{t.telegramBotReturnError}</AlertDescription>
+              </Alert>
+            )}
             <Button
               variant="outline"
-              disabled={cancelling}
+              disabled={cancelling || confirming}
               onClick={() => void cancel()}
             >
               {cancelling ? t.submitting : t.telegramBotCancel}

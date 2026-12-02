@@ -6,6 +6,7 @@ import { Moon, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState, useTransition } from "react";
+import { BrandLogo } from "./components/brand-logo";
 import { Button } from "./components/button";
 import { cn } from "./lib/utils";
 import { Link } from "./navigation";
@@ -21,16 +22,11 @@ interface HeaderProps {
   saveLocale?: (locale: Locale) => Promise<boolean>;
 }
 
-export function Header({
-  locale,
-  initialTheme,
-  showBrand = true,
-  centeredBrand = false,
-  leading,
-  trailing,
-  saveLocale,
-}: HeaderProps) {
-  const t = useTranslations("common");
+function useAppearance(
+  locale: Locale,
+  initialTheme: Theme,
+  saveLocale?: (locale: Locale) => Promise<boolean>,
+) {
   const router = useRouter();
   const [refreshingLocale, startTransition] = useTransition();
   const [theme, setTheme] = useState(initialTheme);
@@ -38,7 +34,15 @@ export function Header({
   const [localeError, setLocaleError] = useState(false);
 
   useEffect(() => {
-    setTheme(parseTheme(document.documentElement.dataset.theme));
+    const root = document.documentElement;
+    const sync = () => setTheme(parseTheme(root.dataset.theme));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => observer.disconnect();
   }, []);
 
   async function changeLocale(language: Locale) {
@@ -59,14 +63,112 @@ export function Header({
     }
   }
 
-  function changeTheme() {
-    const next = toggleTheme(theme);
+  function changeTheme(next = toggleTheme(theme)) {
     document.documentElement.dataset.theme = next;
     const secure = window.location.protocol === "https:" ? "; Secure" : "";
     // biome-ignore lint/suspicious/noDocumentCookie: one non-sensitive preference, compatible with browsers without Cookie Store API.
     document.cookie = `${themeCookie}=${next}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
     setTheme(next);
   }
+
+  return {
+    theme,
+    changeTheme,
+    changeLocale,
+    localeError,
+    savingLocale,
+    refreshingLocale,
+  };
+}
+
+export function AppearanceSettings({
+  locale,
+  saveLocale,
+}: {
+  locale: Locale;
+  saveLocale: (locale: Locale) => Promise<boolean>;
+}) {
+  const t = useTranslations("common");
+  const {
+    theme,
+    changeTheme,
+    changeLocale,
+    localeError,
+    savingLocale,
+    refreshingLocale,
+  } = useAppearance(locale, "dark", saveLocale);
+  return (
+    <section
+      aria-labelledby="appearance-settings-title"
+      className="flex flex-col gap-4"
+    >
+      <h2 id="appearance-settings-title" className="font-semibold">
+        {t("appearance")}
+      </h2>
+      <fieldset
+        className="flex flex-wrap gap-2"
+        aria-busy={savingLocale || refreshingLocale}
+      >
+        <legend className="mb-2 font-medium">{t("language")}</legend>
+        {locales.map((language) => (
+          <Button
+            key={language}
+            lang={language}
+            aria-pressed={language === locale}
+            disabled={savingLocale || refreshingLocale}
+            variant={language === locale ? "secondary" : "outline"}
+            onClick={() => void changeLocale(language)}
+          >
+            {language === "ru" ? "Русский" : "English"}
+          </Button>
+        ))}
+      </fieldset>
+      {localeError && (
+        <p role="alert" className="text-destructive">
+          {t("languageSaveFailed")}
+        </p>
+      )}
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="mb-2 font-medium">{t("appearance")}</legend>
+        <Button
+          aria-pressed={theme === "dark"}
+          variant={theme === "dark" ? "secondary" : "outline"}
+          onClick={() => changeTheme("dark")}
+        >
+          <Moon aria-hidden="true" size={16} />
+          {t("darkAppearance")}
+        </Button>
+        <Button
+          aria-pressed={theme === "light"}
+          variant={theme === "light" ? "secondary" : "outline"}
+          onClick={() => changeTheme("light")}
+        >
+          <Sun aria-hidden="true" size={16} />
+          {t("lightAppearance")}
+        </Button>
+      </fieldset>
+    </section>
+  );
+}
+
+export function Header({
+  locale,
+  initialTheme,
+  showBrand = true,
+  centeredBrand = false,
+  leading,
+  trailing,
+  saveLocale,
+}: HeaderProps) {
+  const t = useTranslations("common");
+  const {
+    theme,
+    changeTheme,
+    changeLocale,
+    localeError,
+    savingLocale,
+    refreshingLocale,
+  } = useAppearance(locale, initialTheme, saveLocale);
 
   return (
     <header
@@ -76,8 +178,8 @@ export function Header({
       )}
     >
       {showBrand ? (
-        <Link className="movaro-wordmark" href="/">
-          MOVARO
+        <Link aria-label="Orvano" className="movaro-wordmark" href="/">
+          <BrandLogo />
         </Link>
       ) : (
         <span aria-hidden="true" />
@@ -120,7 +222,7 @@ export function Header({
             aria-pressed={theme === "light"}
             variant="outline"
             size="icon"
-            onClick={changeTheme}
+            onClick={() => changeTheme()}
             type="button"
           >
             {theme === "dark" ? (

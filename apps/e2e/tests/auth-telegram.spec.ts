@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { gotoLocalized } from "../locale";
-import { registerAuthFixtures } from "./auth-fixtures";
+import {
+  addSyntheticSessionCookie,
+  registerAuthFixtures,
+} from "./auth-fixtures";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
 registerAuthFixtures();
@@ -46,6 +49,7 @@ test("Telegram controls use server capability and reject untrusted redirects", a
 test("Telegram settings allow one permanent connection", async ({ page }) => {
   let linked = false;
   let fresh = false;
+  await addSyntheticSessionCookie(page);
   await page.route("**/api/auth/get-session", (route) =>
     route.fulfill({
       json: {
@@ -66,6 +70,7 @@ test("Telegram settings allow one permanent connection", async ({ page }) => {
         lastName: "Driver",
         role: "DRIVER",
         birthDate: "1998-05-15",
+        timeZone: "Europe/Moscow",
       },
     }),
   );
@@ -99,7 +104,7 @@ test("Telegram settings allow one permanent connection", async ({ page }) => {
     });
     return route.fulfill({ json: { url: "https://untrusted.invalid/auth" } });
   });
-  await gotoLocalized(page, "/account?telegram=link-error", "en");
+  await gotoLocalized(page, "/account/telegram?telegram=link-error", "en");
   await page.getByRole("button", { name: "Light theme" }).click();
   const settings = page.getByRole("region", { name: "Telegram", exact: true });
   const connect = settings.getByRole("button", { name: "Connect Telegram" });
@@ -126,7 +131,7 @@ test("Telegram settings allow one permanent connection", async ({ page }) => {
   await expectAccessible(page);
 });
 
-test("Telegram bot signup waits, returns with a fragment and resumes the shared draft", async ({
+test("Telegram bot signup accepts a copied proof and resumes the shared draft", async ({
   page,
 }) => {
   const requestId = "1b7a89d1-1b4a-4a76-8a5a-548744bcac44";
@@ -188,6 +193,11 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
         json: { status: confirmed ? "approved" : "pending" },
       });
     if (command.action === "confirm") {
+      if (command.proof !== proof)
+        return route.fulfill({
+          status: 403,
+          json: { code: "AUTH_REQUEST_FAILED" },
+        });
       expect(command).toEqual({ action: "confirm", requestId, proof });
       expect(route.request().url()).not.toContain(proof);
       confirmed = true;
@@ -259,14 +269,20 @@ test("Telegram bot signup waits, returns with a fragment and resumes the shared 
     "href",
     `https://t.me/synthetic_movaro_bot?start=${deepLink}`,
   );
-  await expect(page).toHaveTitle("MOVARO");
+  await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
   await expectNoHorizontalOverflow(page);
-  await gotoLocalized(
-    page,
-    `/telegram/return#requestId=${requestId}&proof=${proof}`,
-    "en",
-  );
+  const code = page.getByLabel("Confirmation code", { exact: true });
+  await expect(
+    page.getByRole("button", { name: "Confirm code" }),
+  ).toBeDisabled();
+  await code.fill("c".repeat(43));
+  await page.getByRole("button", { name: "Confirm code" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  await expect(page).toHaveURL(/\/telegram\/wait$/);
+  expect(confirmed).toBe(false);
+  await code.fill(proof);
+  await page.getByRole("button", { name: "Confirm code" }).click();
   await expect(page).toHaveURL(/\/signup\/role$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Choose your role",
@@ -385,12 +401,26 @@ test("Telegram registration reports completion only after a verified receipt", a
   ).toBeVisible();
 });
 
-test("Telegram return recovers a consumed request for an existing draft", async ({
+test("Telegram wait recovers a consumed request for an existing draft", async ({
   page,
 }) => {
   const requestId = "1b7a89d1-1b4a-4a76-8a5a-548744bcac44";
   const draftId = "0e8a79b2-0f4e-4e8e-9f7b-456c4b8c2ee3";
-  const proof = "b".repeat(43);
+  await page.addInitScript(
+    ({ requestId, expiresAt }) => {
+      if (location.pathname === "/telegram/wait")
+        sessionStorage.setItem(
+          "movaro.telegram.wait",
+          JSON.stringify({
+            requestId,
+            url: `https://t.me/synthetic_movaro_bot?start=${"a".repeat(43)}`,
+            displayCode: "123456",
+            expiresAt,
+          }),
+        );
+    },
+    { requestId, expiresAt: new Date(Date.now() + 300000).toISOString() },
+  );
   const draft = {
     id: draftId,
     channel: "web",
@@ -407,13 +437,7 @@ test("Telegram return recovers a consumed request for an existing draft", async 
   };
   await page.route("**/api/auth/telegram-bot/browser", (route) => {
     const command = route.request().postDataJSON();
-    if (command.action === "confirm") {
-      expect(command.requestId).toBe(requestId);
-      return route.fulfill({
-        status: 403,
-        json: { code: "AUTH_REQUEST_FAILED" },
-      });
-    }
+    expect(command.action).not.toBe("confirm");
     if (command.action === "status") {
       expect(command.requestId).toBe(requestId);
       return route.fulfill({ json: { status: "consumed" } });
@@ -430,11 +454,7 @@ test("Telegram return recovers a consumed request for an existing draft", async 
     }
     return route.fulfill({ status: 400, json: { code: "INVALID_REQUEST" } });
   });
-  await gotoLocalized(
-    page,
-    `/telegram/return#requestId=${requestId}&proof=${proof}`,
-    "en",
-  );
+  await gotoLocalized(page, "/telegram/wait", "en");
   await expect(page).toHaveURL(/\/signup\/role$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Choose your role",
@@ -467,51 +487,20 @@ test("Telegram capability loading does not add a visible caption", async ({
   await expect(button).toHaveAttribute("aria-busy", "false");
 });
 
-test("Telegram return shows one confirmation status while proof is checked", async ({
+test("retired Telegram return URL does not confirm a request", async ({
   page,
 }) => {
-  const requestId = "1b7a89d1-1b4a-4a76-8a5a-548744bcac44";
-  const proof = "a".repeat(43);
-  let release: () => void = () => undefined;
-  const response = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/api/auth/telegram-bot/browser", async (route) => {
-    if (route.request().postDataJSON().action === "confirm") await response;
+  let confirmations = 0;
+  await page.route("**/api/auth/telegram-bot/browser", (route) => {
+    if (route.request().postDataJSON().action === "confirm") confirmations++;
     return route.fulfill({
       status: 403,
       json: { code: "AUTH_REQUEST_FAILED" },
     });
   });
-  try {
-    await gotoLocalized(
-      page,
-      `/telegram/return#requestId=${requestId}&proof=${proof}`,
-      "ru",
-    );
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Проверяем подтверждение Telegram…",
-    );
-    const heading = page.getByRole("heading", { level: 1 });
-    const dimensions = await heading.evaluate((element) => {
-      const container = element.closest(".movaro-auth-content");
-      return {
-        heading: element.getBoundingClientRect().width,
-        container: container?.getBoundingClientRect().width ?? 0,
-      };
-    });
-    expect(dimensions.heading).toBeGreaterThan(0);
-    expect(dimensions.heading).toBeCloseTo(dimensions.container, 0);
-    await expect(
-      page.getByText("Подтвердите действие в Telegram", { exact: true }),
-    ).toHaveCount(0);
-    await expect(page.getByText("Выполняется…", { exact: true })).toHaveCount(
-      0,
-    );
-    await expectAccessible(page);
-    await expectNoHorizontalOverflow(page);
-  } finally {
-    release();
-  }
-  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  const response = await page.goto(
+    `/telegram/return#requestId=1b7a89d1-1b4a-4a76-8a5a-548744bcac44&proof=${"a".repeat(43)}`,
+  );
+  expect(response?.status()).toBe(404);
+  expect(confirmations).toBe(0);
 });

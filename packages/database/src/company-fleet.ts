@@ -1,5 +1,5 @@
 import { lockActiveCategory, lockOwnedCompany } from "./company-access.js";
-import type { DatabaseClient } from "./index.js";
+import type { DatabaseClient, DatabaseTransaction } from "./index.js";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -106,6 +106,19 @@ export async function setCompanyEquipmentStatus(
     ) {
       return { outcome: "invalid-category" as const };
     }
+    if (status !== "ACTIVE" && status !== equipment.status) {
+      const occupied = await tx.equipmentOccupancy.findFirst({
+        where: {
+          companyId: company.id,
+          equipmentId,
+          releasedAt: null,
+          endAt: { gt: new Date() },
+          ...(status === "MAINTENANCE" ? { kind: "BOOKING" as const } : {}),
+        },
+        select: { id: true },
+      });
+      if (occupied) return { outcome: "conflict" as const };
+    }
     await tx.companyEquipment.update({
       where: { id: equipment.id },
       data: { status },
@@ -164,6 +177,23 @@ export async function assignCompanyDriver(
   });
 }
 
+async function hasUpcomingDriverBooking(
+  tx: DatabaseTransaction,
+  companyId: string,
+  driverUserId: string,
+) {
+  const booking = await tx.driverBooking.findFirst({
+    where: {
+      companyId,
+      driverUserId,
+      releasedAt: null,
+      endAt: { gt: new Date() },
+    },
+    select: { id: true },
+  });
+  return booking !== null;
+}
+
 export async function unassignCompanyDriver(
   database: DatabaseClient,
   ownerUserId: string,
@@ -174,6 +204,21 @@ export async function unassignCompanyDriver(
   return database.$transaction(async (tx) => {
     const company = await lockOwnedCompany(tx, ownerUserId);
     if (!company) return { outcome: "denied" as const };
+    const assignment = await tx.equipmentDriver.findFirst({
+      where: {
+        companyId: company.id,
+        driverUserId,
+        equipmentId,
+        endedAt: null,
+      },
+      select: { equipmentId: true },
+    });
+    if (!assignment) return { outcome: "not-found" as const };
+    // Until RD-10 links a booking to a specific assignment, do not remove
+    // an active link if the driver has upcoming bookings in this company.
+    if (await hasUpcomingDriverBooking(tx, company.id, driverUserId)) {
+      return { outcome: "conflict" as const };
+    }
     const result = await tx.equipmentDriver.updateMany({
       where: {
         companyId: company.id,
@@ -197,6 +242,14 @@ export async function endCompanyDriverMembership(
   return database.$transaction(async (tx) => {
     const company = await lockOwnedCompany(tx, ownerUserId);
     if (!company) return { outcome: "denied" as const };
+    const membership = await tx.companyDriver.findFirst({
+      where: { companyId: company.id, driverUserId, endedAt: null },
+      select: { driverUserId: true },
+    });
+    if (!membership) return { outcome: "not-found" as const };
+    if (await hasUpcomingDriverBooking(tx, company.id, driverUserId)) {
+      return { outcome: "conflict" as const };
+    }
     const endedAt = new Date();
     const result = await tx.companyDriver.updateMany({
       where: { companyId: company.id, driverUserId, endedAt: null },

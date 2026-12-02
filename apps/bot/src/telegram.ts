@@ -186,7 +186,7 @@ export function createTelegramTransport(token: string): TelegramTransport {
             (requestSignal) =>
               api.sendPhoto(
                 chatId,
-                new InputFile(welcomeBanner, "movaro.png"),
+                new InputFile(welcomeBanner, "orvano-avatar.png"),
                 {
                   caption: text,
                   caption_entities: headingEntities(text),

@@ -17,7 +17,6 @@ export default async function Page({
     <AuthForm
       mode="login"
       locale={locale}
-      invalid={Boolean(query.error)}
       completed={
         query.reset === "done"
           ? "reset"

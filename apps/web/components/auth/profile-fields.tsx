@@ -27,6 +27,7 @@ export type ProfileValues = {
   lastName: string;
   role: Profile["role"] | "";
   birthDate: DateDraft;
+  timeZone?: string;
   companyName: string;
   regionIds: string[];
 };

@@ -32,7 +32,7 @@ test("login form validates locally and supports both languages and themes", asyn
   await expect(page.getByText("Проверьте длину пароля.")).toBeVisible();
   expect(requests).toBe(0);
   await expectNoHorizontalOverflow(page);
-  await expect(page).toHaveTitle("MOVARO");
+  await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
   await page.getByRole("button", { name: "Светлая тема" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -49,11 +49,11 @@ test("login form validates locally and supports both languages and themes", asyn
   );
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page).toHaveTitle("MOVARO");
+  await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
 });
 
-test("registration, recovery and invalid reset link are navigable", async ({
+test("registration, recovery and reset code form are navigable", async ({
   page,
 }) => {
   await gotoLocalized(page, "/signup", "en");
@@ -68,9 +68,8 @@ test("registration, recovery and invalid reset link are navigable", async ({
     "Reset your password",
   );
   await gotoLocalized(page, "/reset-password", "en");
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
-    "The link is invalid or expired. Request a new one.",
-  );
+  await expect(page.getByLabel("Confirmation code")).toBeVisible();
+  await expect(page.getByLabel("New password", { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectAccessible(page);
 });
@@ -82,7 +81,8 @@ for (const language of [
     submit: "Сохранить пароль",
     done: "Пароль изменён. Войдите с новым паролем.",
     registered: "Аккаунт создан. Теперь вы можете войти.",
-    error: "Не удалось выполнить запрос. Проверьте данные и повторите попытку.",
+    error: "Код недействителен или устарел. Запросите новый.",
+    code: "Код подтверждения",
     light: "Светлая тема",
   },
   {
@@ -91,7 +91,8 @@ for (const language of [
     submit: "Save password",
     done: "Password changed. Sign in with your new password.",
     registered: "Your account is ready. You can now sign in.",
-    error: "Request failed. Check your details and try again.",
+    error: "The code is invalid or expired. Request a new one.",
+    code: "Confirmation code",
     light: "Light theme",
   },
 ]) {
@@ -102,7 +103,7 @@ for (const language of [
       let attempts = 0;
       await page.route("**/api/auth/reset-password", (route) => {
         expect(route.request().postDataJSON()).toEqual({
-          token: "test-reset-token",
+          token: "a".repeat(24),
           newPassword: "test-password",
         });
         attempts++;
@@ -113,7 +114,7 @@ for (const language of [
         );
       });
       const login = "/login";
-      const reset = "/reset-password?token=test-reset-token";
+      const reset = "/reset-password";
       await gotoLocalized(page, login, language.locale);
       await expect(page.getByText(language.done, { exact: true })).toHaveCount(
         0,
@@ -123,6 +124,7 @@ for (const language of [
       }
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await page.goto(reset);
+      await page.getByLabel(language.code).fill("a".repeat(24));
       const password = page.getByLabel(language.password, { exact: true });
       const submit = page.getByRole("button", { name: language.submit });
       await password.fill("test-password");
@@ -187,7 +189,7 @@ test("login preserves email and clears password after invalid credentials", asyn
   );
   await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page).toHaveTitle("MOVARO");
+  await expect(page).toHaveTitle("Orvano");
   await expectNoHorizontalOverflow(page);
   await expectAccessible(page);
 });
@@ -265,4 +267,44 @@ test("initial auth forms fit the viewport", async ({ page }) => {
     );
     expect(fits).toBe(true);
   }
+});
+
+test("password recovery code stays in the original browser", async ({
+  page,
+}) => {
+  const token = "AbCdEfGhIjKlMnOpQrStUvWx";
+  await page.route("**/api/auth/request-password-reset", async (route) => {
+    await route.fulfill({ json: { success: true } });
+  });
+  await page.route("**/api/auth/reset-password", async (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      token,
+      newPassword: "test-password",
+    });
+    await route.fulfill({ json: { success: true } });
+  });
+  await gotoLocalized(page, "/forgot-password", "en");
+  await page.getByLabel("Email address").fill("user@example.test");
+  await page.getByRole("button", { name: "Send code" }).click();
+  await page
+    .getByRole("link", { name: "Enter the code from your email" })
+    .click();
+  await expect(page).toHaveURL("/reset-password");
+  const code = page.getByLabel("Confirmation code");
+  const submit = page.getByRole("button", { name: "Save password" });
+  await code.fill("short");
+  await page.getByLabel("New password", { exact: true }).fill("test-password");
+  await submit.click();
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  await expect(page).toHaveURL("/reset-password");
+  await code.fill(token);
+  await submit.click();
+  await expect(page).toHaveURL("/login?reset=done");
+});
+
+test("a retired reset link does not populate the code field", async ({
+  page,
+}) => {
+  await gotoLocalized(page, `/reset-password?token=${"a".repeat(24)}`, "en");
+  await expect(page.getByLabel("Confirmation code")).toHaveValue("");
 });

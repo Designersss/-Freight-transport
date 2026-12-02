@@ -110,8 +110,8 @@ test("registration wizard preserves profile after conflict and network failure",
   await expect(heading).toHaveCSS("outline-style", "none");
   await expect(page).toHaveURL(/\/signup\/wait$/);
   await expect(page.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
-  await gotoLocalized(page, "/login", "en");
-  await gotoLocalized(page, `/signup/confirm#token=${token}`, "en");
+  await page.getByLabel("Confirmation code", { exact: true }).fill(token);
+  await page.getByRole("button", { name: "Confirm code" }).click();
   await expect(heading).toHaveText("Choose your role");
   await expect(heading).toHaveCSS("outline-style", "none");
   await expect(page.getByRole("button", { name: "Confirm email" })).toHaveCount(
@@ -235,7 +235,7 @@ test("registration wizard preserves profile after conflict and network failure",
   await expect(username).toHaveValue("test_user2");
   expect(attempts).toBe(2);
   await expect(page).toHaveURL(/\/signup\/username$/);
-  await expect(page).toHaveTitle("MOVARO");
+  await expect(page).toHaveTitle("Orvano");
 });
 
 test("direct registration respects reduced motion and keyboard", async ({
@@ -282,10 +282,15 @@ test("email confirmation shows the correct screen without a preliminary spinner"
     await route.fulfill({ json: { email: "user@example.test" } });
   });
   try {
-    await gotoLocalized(page, `/signup/confirm#token=${"a".repeat(43)}`, "en");
+    await gotoLocalized(page, "/signup/wait", "en");
+    await page.getByLabel("Confirmation code").fill("a".repeat(43));
+    await page.getByRole("button", { name: "Confirm code" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Verifying your email…",
+      "Confirm your email",
     );
+    await expect(
+      page.getByRole("button", { name: "Confirm code" }),
+    ).toBeDisabled();
     await expect(
       page.locator(".movaro-auth .motion-safe\\:animate-spin"),
     ).toHaveCount(0);
@@ -311,7 +316,7 @@ test("a direct registration step without proof cannot display an unlocked form",
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
 });
 
-test("a new email link cannot reuse an earlier proof in the shared layout", async ({
+test("a new registration code cannot reuse an earlier proof", async ({
   page,
 }) => {
   const first = "a".repeat(43);
@@ -324,13 +329,35 @@ test("a new email link cannot reuse an earlier proof in the shared layout", asyn
       ? route.fulfill({ json: { email: "user@example.test" } })
       : route.fulfill({ status: 400, json: { code: "INVALID_REQUEST" } });
   });
-  await gotoLocalized(page, `/signup/confirm#token=${first}`, "en");
+  await gotoLocalized(page, "/signup/wait", "en");
+  await page.getByLabel("Confirmation code").fill(first);
+  await page.getByRole("button", { name: "Confirm code" }).click();
   await expect(page).toHaveURL(/\/signup\/role$/);
-  await page.evaluate((token) => {
-    window.history.pushState(null, "", `/signup/confirm#token=${token}`);
-  }, second);
+  await page.evaluate(() => {
+    window.history.pushState(null, "", "/signup/wait");
+  });
+  await page.getByLabel("Confirmation code").fill(second);
+  await page.getByRole("button", { name: "Confirm code" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
-  await expect(page).toHaveURL(/\/signup\/confirm$/);
+  await expect(page).toHaveURL(/\/signup\/wait$/);
   await expect(page.getByRole("button", { name: /^Driver / })).toHaveCount(0);
   expect(reads).toEqual([first, second]);
+  await page.evaluate(() => {
+    window.history.pushState(null, "", "/signup/role");
+  });
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page.getByRole("button", { name: /^Driver / })).toHaveCount(0);
+});
+
+test("retired email registration link cannot submit a code automatically", async ({
+  page,
+}) => {
+  let reads = 0;
+  await page.route("**/api/auth/registration/email/read", (route) => {
+    reads++;
+    return route.fulfill({ json: { email: "user@example.test" } });
+  });
+  const response = await page.goto(`/signup/confirm#token=${"a".repeat(43)}`);
+  expect(response?.status()).toBe(404);
+  expect(reads).toBe(0);
 });

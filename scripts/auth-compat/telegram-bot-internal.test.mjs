@@ -646,12 +646,52 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       lastName: "Driver",
       username,
       companyName: null,
+      timeZone: "Europe/Moscow",
     });
     assert.deepEqual((await send(companies)).result, {
       outcome: "found",
       items: [],
       hasMore: false,
     });
+
+    const calendar = {
+      action: "fleet-calendar",
+      actor,
+      input: {
+        action: "calendar-list",
+        startAt: "2030-01-01T00:00:00.000Z",
+        endAt: "2030-01-02T00:00:00.000Z",
+        offset: 0,
+        scope: { view: "mine" },
+      },
+    };
+    assert.deepEqual((await send(calendar)).result, {
+      outcome: "found",
+      items: [],
+      hasMore: false,
+    });
+    assert.equal(
+      (
+        await send({
+          ...calendar,
+          input: { ...calendar.input, scope: { view: "equipment" } },
+        })
+      ).result,
+      null,
+    );
+    assert.deepEqual(
+      await send(
+        {
+          ...calendar,
+          input: {
+            ...calendar.input,
+            scope: { view: "mine", driverUserId: "another-driver" },
+          },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
 
     // Exercise the transport boundary with a full synthetic upstream page.
     // The actor is still resolved against the real linked account above.
@@ -833,7 +873,17 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       lastName: "Driver",
       role: "DRIVER",
       birthDate: "1990-01-01",
+      timeZone: "Europe/Moscow",
     });
+    const zoneChange = { ...change, input: { timeZone: "Asia/Yekaterinburg" } };
+    assert.equal(
+      (await send(zoneChange)).result.timeZone,
+      "Asia/Yekaterinburg",
+    );
+    assert.deepEqual(
+      await send({ ...change, input: { timeZone: "Invalid/Zone" } }, 400),
+      { code: "INVALID_REQUEST" },
+    );
     const display = await pool.query(
       'SELECT name FROM "user" WHERE username = $1',
       [username],
@@ -861,6 +911,7 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
     );
     assert.equal((await send(cabinet)).result, null);
     assert.equal((await send(companies)).result, null);
+    assert.equal((await send(calendar)).result, null);
     assert.equal((await send(change)).result, null);
     assert.equal((await send(rename)).result.code, "AUTH_REQUEST_FAILED");
   } finally {

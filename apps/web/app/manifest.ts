@@ -3,13 +3,13 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "MOVARO",
-    short_name: "MOVARO",
-    start_url: "/",
+    name: "Orvano",
+    short_name: "Orvano",
+    start_url: "/dashboard",
     scope: "/",
     display: "standalone",
-    background_color: "#11141b",
-    theme_color: "#11141b",
+    background_color: "#141414",
+    theme_color: "#141414",
     icons: [
       {
         src: "/pwa/icon-192.png",
@@ -24,7 +24,7 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
-        src: "/pwa/icon-512.png",
+        src: "/pwa/icon-maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

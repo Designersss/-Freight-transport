@@ -4,10 +4,17 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { profilePhotoEndpoint, readPhotoBlob } from "../../lib/profile-photo";
 
-export function CabinetAvatar({ initials }: { initials: string }) {
-  const [photo, setPhoto] = useState<string | null>(null);
+export function useCabinetAvatar(
+  initials: string,
+  revision: number,
+  enabled: boolean,
+) {
+  const [photo, setPhoto] = useState<{ revision: number; url: string } | null>(
+    null,
+  );
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     let preview: string | null = null;
     async function load() {
@@ -20,7 +27,7 @@ export function CabinetAvatar({ initials }: { initials: string }) {
         const blob = await readPhotoBlob(response);
         if (controller.signal.aborted) return;
         preview = URL.createObjectURL(blob);
-        setPhoto(preview);
+        setPhoto({ revision, url: preview });
       } catch {
         // The avatar is optional; retain initials if the photo is unavailable.
       }
@@ -30,12 +37,12 @@ export function CabinetAvatar({ initials }: { initials: string }) {
       controller.abort();
       if (preview) URL.revokeObjectURL(preview);
     };
-  }, []);
+  }, [enabled, revision]);
 
-  return photo ? (
+  return enabled && photo?.revision === revision ? (
     <Image
       unoptimized
-      src={photo}
+      src={photo.url}
       alt=""
       width={30}
       height={30}

@@ -1,23 +1,17 @@
 import type { fleetEquipmentReadOutput } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
-import {
-  Alert,
-  AlertDescription,
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  WorkspaceIcon,
-} from "@freight/ui";
+import { Alert, AlertDescription, Button, WorkspaceIcon } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
+import { readCalendarRange } from "../../lib/calendar-range";
+import { CreateUnavailability } from "./calendar-unavailability";
+import {
+  DetailField,
+  DetailPage,
+  DetailRelation,
+  DetailSection,
+  DetailStatus,
+} from "./detail-page";
 import {
   DriverAssignmentAction,
   EquipmentAssignmentAction,
@@ -28,10 +22,12 @@ export function EquipmentDetails({
   locale,
   equipment,
   offset,
+  timeZone,
 }: {
   locale: Locale;
   equipment: z.infer<typeof fleetEquipmentReadOutput>["equipment"];
   offset: number;
+  timeZone: string;
 }) {
   const t = messages[locale].workspace;
   const blocked = equipment.companyStatus === "BLOCKED";
@@ -44,55 +40,46 @@ export function EquipmentDetails({
   const category =
     locale === "ru" ? equipment.category.nameRu : equipment.category.nameEn;
   return (
-    <>
-      {blocked && (
-        <Alert variant="destructive">
-          <AlertDescription>{t.companyBlockedHint}</AlertDescription>
-        </Alert>
-      )}
-      <Card className="min-w-0 border-0">
-        <CardHeader>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="movaro-workspace-avatar movaro-workspace-profile-avatar">
-              <WorkspaceIcon name="equipment" />
-            </span>
-            <h2 className="min-w-0 font-semibold text-lg [overflow-wrap:anywhere]">
-              {equipment.brand} {equipment.model}
-            </h2>
-            <Badge variant="outline">{status[equipment.status]}</Badge>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <dt className="text-muted-foreground text-xs">
-                {t.equipmentCategory}
-              </dt>
-              <dd className="break-words [overflow-wrap:anywhere]">
-                {category}
-              </dd>
-              {!equipment.category.active && (
-                <dd className="text-muted-foreground text-xs">
-                  {t.driverCategoryInactive}
-                </dd>
-              )}
-            </div>
-            <div>
-              <dt className="text-muted-foreground text-xs">
-                {t.equipmentNumber}
-              </dt>
-              <dd className="break-words [overflow-wrap:anywhere]">
-                {equipment.registrationNumber}
-              </dd>
-            </div>
-          </dl>
+    <DetailPage
+      locale={locale}
+      backHref="/equipment"
+      title={`${equipment.brand} ${equipment.model}`}
+      subtitle={category}
+      emblem={<WorkspaceIcon name="equipment" />}
+      status={
+        <DetailStatus
+          label={status[equipment.status]}
+          active={equipment.status === "ACTIVE"}
+        />
+      }
+      actions={
+        <>
           {!blocked && equipment.status !== "ARCHIVED" && (
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
-              <Button asChild variant="outline">
-                <Link href={`/equipment/${equipment.id}/edit`} prefetch={false}>
-                  {t.equipmentEdit}
-                </Link>
-              </Button>
+            <Button asChild>
+              <Link href={`/equipment/${equipment.id}/edit`} prefetch={false}>
+                <WorkspaceIcon name="edit" />
+                {t.equipmentEdit}
+              </Link>
+            </Button>
+          )}
+          {canUnassign && (
+            <CreateUnavailability
+              key={`${equipment.id}:${timeZone}`}
+              locale={locale}
+              date={readCalendarRange(undefined, "day", timeZone).next}
+              timeZone={timeZone}
+              equipmentId={equipment.id}
+              resourceName={`${equipment.brand} ${equipment.model} · ${equipment.registrationNumber}`}
+            />
+          )}
+          <Button asChild variant="secondary">
+            <Link href="/calendar" prefetch={false}>
+              <WorkspaceIcon name="calendar" />
+              {t.calendarOpen}
+            </Link>
+          </Button>
+          {!blocked && equipment.status !== "ARCHIVED" && (
+            <div className="ml-auto">
               <EquipmentStatusActions
                 key={equipment.status}
                 locale={locale}
@@ -102,69 +89,81 @@ export function EquipmentDetails({
               />
             </div>
           )}
-        </CardContent>
-      </Card>
-      <section className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold text-base">{t.equipmentDrivers}</h2>
-          {!blocked &&
-            equipment.status === "ACTIVE" &&
-            equipment.category.active && (
-              <EquipmentAssignmentAction
-                locale={locale}
-                equipmentId={equipment.id}
-                assignedIds={equipment.drivers.items.map(
-                  (item) => item.driverUserId,
-                )}
-              />
+        </>
+      }
+    >
+      {blocked && (
+        <Alert variant="destructive">
+          <AlertDescription>{t.companyBlockedHint}</AlertDescription>
+        </Alert>
+      )}
+      <DetailSection title={t.detailInformation}>
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <DetailField label={t.equipmentBrand}>{equipment.brand}</DetailField>
+          <DetailField label={t.equipmentModel}>{equipment.model}</DetailField>
+          <DetailField label={t.equipmentNumber}>
+            {equipment.registrationNumber}
+          </DetailField>
+          <DetailField label={t.equipmentCategory}>
+            {category}
+            {!equipment.category.active && (
+              <span className="block text-muted-foreground text-xs">
+                {t.driverCategoryInactive}
+              </span>
             )}
-        </div>
+          </DetailField>
+        </dl>
+      </DetailSection>
+      <DetailSection
+        title={t.equipmentDrivers}
+        action={
+          !blocked &&
+          equipment.status === "ACTIVE" &&
+          equipment.category.active ? (
+            <EquipmentAssignmentAction
+              locale={locale}
+              equipmentId={equipment.id}
+              assignedIds={equipment.drivers.items.map(
+                (item) => item.driverUserId,
+              )}
+            />
+          ) : null
+        }
+      >
         {equipment.drivers.items.length === 0 ? (
           <p className="text-muted-foreground">{t.equipmentDriversEmpty}</p>
         ) : (
-          <Table className="movaro-workspace-flat-table">
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t.driverName}</TableHead>
-                <TableHead>{t.driverUsername}</TableHead>
-                <TableHead>{t.driverStatus}</TableHead>
-                {canUnassign && <TableHead />}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {equipment.drivers.items.map(({ driver, driverUserId }) => (
-                <TableRow key={driverUserId}>
-                  <TableCell>
-                    <Link
-                      href={`/drivers/${encodeURIComponent(driverUserId)}`}
-                      prefetch={false}
-                      className="font-semibold hover:underline"
-                    >
-                      {driver.firstName} {driver.lastName}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    {driver.user.username ? `@${driver.user.username}` : "—"}
-                  </TableCell>
-                  <TableCell>
-                    {driver.status === "ACTIVE"
-                      ? t.driverActive
-                      : t.driverInactive}
-                  </TableCell>
-                  {canUnassign && (
-                    <TableCell className="text-right">
-                      <DriverAssignmentAction
-                        locale={locale}
-                        driverUserId={driverUserId}
-                        equipmentId={equipment.id}
-                        assignedIds={[]}
-                      />
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <ul className="orvano-detail-relations divide-y divide-border">
+            {equipment.drivers.items.map(({ driver, driverUserId }) => (
+              <DetailRelation
+                key={driverUserId}
+                title={`${driver.firstName} ${driver.lastName}`}
+                detail={driver.user.username ? `@${driver.user.username}` : "—"}
+                emblem={`${Array.from(driver.firstName)[0] ?? ""}${Array.from(driver.lastName)[0] ?? ""}`.toUpperCase()}
+                href={`/drivers/${encodeURIComponent(driverUserId)}`}
+                status={
+                  <DetailStatus
+                    label={
+                      driver.status === "ACTIVE"
+                        ? t.driverActive
+                        : t.driverInactive
+                    }
+                    active={driver.status === "ACTIVE"}
+                  />
+                }
+                action={
+                  canUnassign ? (
+                    <DriverAssignmentAction
+                      locale={locale}
+                      driverUserId={driverUserId}
+                      equipmentId={equipment.id}
+                      assignedIds={[]}
+                    />
+                  ) : null
+                }
+              />
+            ))}
+          </ul>
         )}
         {(offset > 0 || equipment.drivers.hasMore) && (
           <div className="flex flex-wrap gap-2">
@@ -190,7 +189,7 @@ export function EquipmentDetails({
             )}
           </div>
         )}
-      </section>
-    </>
+      </DetailSection>
+    </DetailPage>
   );
 }

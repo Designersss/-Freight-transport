@@ -12,7 +12,7 @@ import {
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 const meta = {
-  title: "MOVARO/Overlays/Dialog",
+  title: "Orvano/Overlays/Dialog",
   component: Dialog,
 } satisfies Meta<typeof Dialog>;
 

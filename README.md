@@ -1,10 +1,10 @@
-# MOVARO — платформа управления спецтехникой
+# Orvano — платформа управления спецтехникой
 
-Многопользовательская биржа заявок, CRM компаний, кабинеты водителей и диспетчеров, административная панель и Telegram-бот. Название MOVARO утверждено; технический namespace @freight сохраняется.
+Многопользовательская биржа заявок, CRM компаний, кабинеты водителей и диспетчеров, административная панель и Telegram-бот. Название Orvano утверждено 01.12.2026; технический namespace @freight сохраняется.
 
 ## Состояние
 
-Текущий этап — RD-04 (регистрация, авторизация и роли), итоговое ревью в Draft PR #24. Фундамент RD-02 и UI RD-03 используются в текущей реализации. NestJS/Fastify, PostgreSQL/Prisma, pg-boss, SeaweedFS, OpenAPI/Orval, Better Auth и внутренняя основа SSE. Auth доступен только в dev/test и закрытом HTTPS staging; production activation закрыта. Полный CI на актуальном head после последних исправлений, итоговое ревью и ручная приёмка ещё открыты. Бизнес-модули аренды и компаний — последующие этапы.
+RD-04–RD-06 приняты; RD-07 (календарь и резервирование) находится в рабочем Draft PR #32. В этой ветке также выполняются ребрендинг Orvano и перенос палитры Graphite. NestJS/Fastify, PostgreSQL/Prisma, pg-boss, SeaweedFS, OpenAPI/Orval, Better Auth и SSE. Auth доступен только в dev/test и закрытом HTTPS staging; production activation закрыта. Полный CI, визуальная проверка и ручная приёмка актуального head ещё открыты.
 [Основная задача #1](https://github.com/Designersss/-Freight-transport/issues/1) · [RD-01 #2](https://github.com/Designersss/-Freight-transport/issues/2) · [RD-02 #3](https://github.com/Designersss/-Freight-transport/issues/3) · [RD-03 #4](https://github.com/Designersss/-Freight-transport/issues/4) · [RD-04 #5](https://github.com/Designersss/-Freight-transport/issues/5) · [Roadmap](docs/roadmap.md) · [Архитектура](docs/architecture.md) · [Правила разработки](CONTRIBUTING.md)
 
 ## Локальная настройка

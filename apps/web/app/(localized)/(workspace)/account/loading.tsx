@@ -9,8 +9,8 @@ export default async function Loading() {
   return (
     <PageLayout title={messages[locale].auth.accountTitle}>
       <div role="status" className="flex max-w-3xl flex-col gap-4">
-        <Skeleton className="h-20 w-full" />
-        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-48 w-full" />
         <span className="sr-only">{messages[locale].auth.submitting}</span>
       </div>
     </PageLayout>

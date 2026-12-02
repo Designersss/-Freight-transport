@@ -27,7 +27,7 @@ for (const variant of [
     page,
   }) => {
     await page.goto(
-      `${storybook}/iframe.html?id=movaro-forms-validation--interactive&viewMode=story&globals=locale:${variant.locale};theme:${variant.theme};${manualA11y}`,
+      `${storybook}/iframe.html?id=orvano-forms-validation--interactive&viewMode=story&globals=locale:${variant.locale};theme:${variant.theme};${manualA11y}`,
     );
     await expect(page.locator("html")).toHaveAttribute(
       "data-theme",
@@ -55,7 +55,7 @@ for (const variant of [
 
 test("Storybook table renders semantic header and rows", async ({ page }) => {
   await page.goto(
-    `${storybook}/iframe.html?id=movaro-data-table--basic&viewMode=story&globals=${manualA11y}`,
+    `${storybook}/iframe.html?id=orvano-data-table--basic&viewMode=story&globals=${manualA11y}`,
   );
   const table = page.getByRole("table", { name: "Тестовые данные Storybook" });
   await expect(table).toBeVisible();
@@ -69,9 +69,12 @@ for (const locale of ["ru", "en"] as const) {
   for (const theme of ["dark", "light"] as const) {
     test(`Workspace metrics: ${locale}/${theme}`, async ({ page }) => {
       await page.goto(
-        `${storybook}/iframe.html?id=movaro-workspace-overview--metrics&viewMode=story&globals=locale:${locale};theme:${theme};${manualA11y}`,
+        `${storybook}/iframe.html?id=orvano-workspace-overview--metrics&viewMode=story&globals=locale:${locale};theme:${theme};${manualA11y}`,
       );
       await expect(page.getByRole("heading", { level: 2 })).toHaveCount(4);
+      for (const card of await page.locator('[data-slot="card"]').all()) {
+        await expect(card).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+      }
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
     });

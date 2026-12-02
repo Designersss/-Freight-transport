@@ -4,7 +4,6 @@ import { type Locale, messages } from "@freight/i18n";
 import { enUS, ru } from "date-fns/locale";
 import { CalendarDays } from "lucide-react";
 import { type ComponentProps, useState } from "react";
-import { TZDate } from "react-day-picker";
 import {
   formatDateInput,
   formatDateTyping,
@@ -12,7 +11,7 @@ import {
 } from "../lib/date-input";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
-import { Calendar } from "./calendar";
+import { Calendar, calendarDate } from "./calendar";
 import { Input } from "./input";
 import {
   Popover,
@@ -32,10 +31,6 @@ type DatePickerProps = Omit<
   min: string;
   max: string;
 };
-
-function calendarDate(iso: string): Date {
-  return new TZDate(new Date(`${iso}T00:00:00.000Z`), "UTC");
-}
 
 function DatePicker({
   locale,

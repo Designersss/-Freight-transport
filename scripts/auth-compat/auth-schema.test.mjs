@@ -92,6 +92,28 @@ test("Prisma auth migration enforces identity and profile integrity", async () =
     });
     assert.equal(driver.birthDate.toISOString(), "1998-05-15T00:00:00.000Z");
     assert.equal(driver.status, "ACTIVE");
+    assert.equal(driver.timeZone, "Europe/Moscow");
+    const updatedZone = await database.userProfile.update({
+      where: { userId },
+      data: { timeZone: "Europe/Stockholm" },
+    });
+    assert.equal(updatedZone.timeZone, "Europe/Stockholm");
+    for (const invalid of ["", " ", "+03:00", "Europe Moscow"]) {
+      await assert.rejects(
+        pool.query(
+          "UPDATE user_profiles SET time_zone = $2 WHERE user_id = $1",
+          [userId, invalid],
+        ),
+        dbCode("23514"),
+      );
+    }
+    await assert.rejects(
+      pool.query(
+        "UPDATE user_profiles SET time_zone = NULL WHERE user_id = $1",
+        [userId],
+      ),
+      dbCode("23502"),
+    );
 
     // A profile created earlier can receive a new valid date. Use two
     // session time zones and the database's own UTC date to avoid midnight

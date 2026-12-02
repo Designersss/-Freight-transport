@@ -30,7 +30,7 @@ function PreviewEnvironment({
 const preview: Preview = {
   globalTypes: {
     theme: {
-      description: "MOVARO color theme",
+      description: "Orvano color theme",
       toolbar: {
         title: "Theme",
         icon: "circlehollow",
@@ -39,7 +39,7 @@ const preview: Preview = {
       },
     },
     locale: {
-      description: "MOVARO language",
+      description: "Orvano language",
       toolbar: {
         title: "Language",
         icon: "globe",

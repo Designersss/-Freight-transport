@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { ingressHeaders } from "./ingress-headers";
 import { checkWorkspaceMobile } from "./workspace-mobile";
-import { captureWorkspace } from "./workspace-preview";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.20") });
 
@@ -47,7 +46,6 @@ test("administrator uses the isolated admin application and can sign out", async
   await expect(
     page.getByRole("main").getByText("Глобальный администратор"),
   ).toBeVisible();
-  await captureWorkspace(page, test.info(), "admin");
   await expect(page.getByRole("link", { name: "Обзор" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -59,7 +57,7 @@ test("administrator uses the isolated admin application and can sign out", async
     page.getByRole("button", { name: "Развернуть меню" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Развернуть меню" }).click();
-  await checkWorkspaceMobile(page, "Разделы");
+  await checkWorkspaceMobile(page, "Разделы", "admin");
   expect(await (await page.request.get(localePath)).json()).toEqual({
     locale: "ru",
   });
@@ -121,14 +119,13 @@ test("administrator uses the isolated admin application and can sign out", async
   await expect(
     page.getByRole("switch", { name: "Статус: Экскаватор", exact: true }),
   ).toHaveAttribute("aria-checked", "true");
-  await checkWorkspaceMobile(page, "Разделы");
+  await checkWorkspaceMobile(page, "Разделы", "admin");
   const suffix = randomBytes(5).toString("hex");
   const name = `Тест ${suffix}`;
   const addCategory = page.getByRole("button", { name: "Добавить категорию" });
   const createDialog = page.getByRole("dialog", { name: "Добавить категорию" });
   await addCategory.click();
   await expect(createDialog).toBeVisible();
-  await captureWorkspace(page, test.info(), "dialog");
   await page.keyboard.press("Escape");
   await expect(createDialog).toHaveCount(0);
   await expect(addCategory).toBeFocused();

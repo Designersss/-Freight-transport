@@ -10,10 +10,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  WorkspaceIcon,
 } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
+import { DetailRelation } from "../../../../components/cabinet/detail-page";
 import {
   readFleetPageOffset,
   readWorkspaceDriverCompanies,
@@ -46,32 +48,48 @@ export default async function Page({
               <p className="text-muted-foreground">{t.myCompaniesJoinHint}</p>
             </div>
           ) : (
-            <Table className="movaro-workspace-flat-table">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t.company}</TableHead>
-                  <TableHead>{t.driverJoined}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="orvano-desktop-list">
+                <Table className="movaro-workspace-flat-table">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t.company}</TableHead>
+                      <TableHead>{t.driverJoined}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {access.data.items.map(({ company, joinedAt }) => (
+                      <TableRow key={company.id} data-row-link="">
+                        <TableCell>
+                          <Link
+                            href={`/companies/${company.id}`}
+                            prefetch={false}
+                            data-row-link-target=""
+                            className="font-semibold"
+                          >
+                            {company.name}
+                          </Link>
+                        </TableCell>
+                        <TableCell>
+                          {formatter.format(new Date(joinedAt))}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <ul className="orvano-detail-relations orvano-mobile-list divide-y divide-border rounded-xl bg-card p-2">
                 {access.data.items.map(({ company, joinedAt }) => (
-                  <TableRow key={company.id}>
-                    <TableCell>
-                      <Link
-                        href={`/companies/${company.id}`}
-                        prefetch={false}
-                        className="font-semibold hover:underline"
-                      >
-                        {company.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      {formatter.format(new Date(joinedAt))}
-                    </TableCell>
-                  </TableRow>
+                  <DetailRelation
+                    key={company.id}
+                    title={company.name}
+                    emblem={<WorkspaceIcon name="company" />}
+                    href={`/companies/${company.id}`}
+                    detail={`${t.driverJoined}: ${formatter.format(new Date(joinedAt))}`}
+                  />
                 ))}
-              </TableBody>
-            </Table>
+              </ul>
+            </>
           )}
           {(offset > 0 || access.data.hasMore) && (
             <div className="flex flex-wrap items-center justify-between gap-2">

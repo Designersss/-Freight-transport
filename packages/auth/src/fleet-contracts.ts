@@ -78,7 +78,63 @@ export const fleetOwnerMutationInput = z.discriminatedUnion("action", [
 ]);
 export type FleetOwnerMutation = z.infer<typeof fleetOwnerMutationInput>;
 
+const calendarPeriod = {
+  startAt: z.iso.datetime({ offset: true, precision: 3 }),
+  endAt: z.iso.datetime({ offset: true, precision: 3 }),
+  timeZone: z.string().min(1).max(100),
+};
+
+const calendarListInput = z.strictObject({
+  action: z.literal("calendar-list"),
+  startAt: z.iso.datetime({ precision: 3 }),
+  endAt: z.iso.datetime({ precision: 3 }),
+  offset,
+  scope: z.discriminatedUnion("view", [
+    z.strictObject({
+      view: z.literal("equipment"),
+      equipmentId: id.optional(),
+    }),
+    z.strictObject({
+      view: z.literal("drivers"),
+      driverUserId: userId.optional(),
+    }),
+    z.strictObject({ view: z.literal("mine") }),
+    z.strictObject({ view: z.literal("overview") }),
+  ]),
+});
+const equipmentAvailabilityInput = z.strictObject({
+  action: z.literal("equipment-availability"),
+  equipmentId: id,
+  ...calendarPeriod,
+});
+const driverAvailabilityInput = z.strictObject({
+  action: z.literal("driver-availability"),
+  driverUserId: userId,
+  ...calendarPeriod,
+});
+const unavailabilityCreateInput = z.strictObject({
+  action: z.literal("unavailability-create"),
+  equipmentId: id,
+  ...calendarPeriod,
+  reason: field(200).optional(),
+});
+const unavailabilityReleaseInput = z.strictObject({
+  action: z.literal("unavailability-release"),
+  equipmentId: id,
+  id,
+});
+
+export const fleetCalendarCommandInput = z.discriminatedUnion("action", [
+  calendarListInput,
+  equipmentAvailabilityInput,
+  driverAvailabilityInput,
+  unavailabilityCreateInput,
+  unavailabilityReleaseInput,
+]);
+export type FleetCalendarCommand = z.infer<typeof fleetCalendarCommandInput>;
+
 export const fleetCommandInput = z.discriminatedUnion("action", [
+  fleetCalendarCommandInput,
   z.strictObject({
     action: z.literal("equipment-list"),
     offset,
@@ -121,6 +177,12 @@ export type FleetActor = {
 
 export function fleetCommandAllowed(actor: FleetActor, command: FleetCommand) {
   switch (command.action) {
+    case "calendar-list":
+      if (command.scope.view === "overview")
+        return actor.role === "COMPANY_OWNER" || actor.role === "DRIVER";
+      return command.scope.view === "mine"
+        ? actor.role === "DRIVER"
+        : actor.role === "COMPANY_OWNER";
     case "invitation-accept":
     case "my-companies":
     case "my-company":
@@ -132,6 +194,9 @@ export function fleetCommandAllowed(actor: FleetActor, command: FleetCommand) {
 
 export function fleetCommandWrites(command: FleetCommand) {
   switch (command.action) {
+    case "calendar-list":
+    case "equipment-availability":
+    case "driver-availability":
     case "equipment-list":
     case "equipment-read":
     case "driver-list":
@@ -225,7 +290,61 @@ export const fleetMyCompaniesOutput = page(
   z.strictObject({ company, joinedAt: date }),
 ).extend({ outcome: z.literal("found") });
 
+const calendarEventPeriod = { startAt: date, endAt: date };
+const calendarEquipmentEvent = z.strictObject({
+  id,
+  kind: z.enum(["BOOKING", "UNAVAILABILITY"]),
+  ...calendarEventPeriod,
+  timeZone: z.string(),
+  reason: z.string().max(200).nullable(),
+  equipmentId: id,
+  equipment: z.strictObject({
+    brand: z.string(),
+    model: z.string(),
+    registrationNumber: field(40),
+  }),
+});
+const calendarDriverEvent = z.strictObject({
+  kind: z.enum(["DRIVER_BOOKING", "DRIVER_BUSY"]),
+  ...calendarEventPeriod,
+  driverUserId: userId,
+  driver: z.strictObject({ firstName: z.string(), lastName: z.string() }),
+});
+const calendarMyEvent = z.strictObject({
+  kind: z.literal("MY_BOOKING"),
+  id,
+  ...calendarEventPeriod,
+  timeZone: z.string(),
+  companyName: z.string(),
+});
+
+export const fleetCalendarListOutput = z.strictObject({
+  outcome: z.literal("found"),
+  items: z
+    .array(
+      z.union([calendarEquipmentEvent, calendarDriverEvent, calendarMyEvent]),
+    )
+    .max(10000),
+  hasMore: z.boolean(),
+});
+export const fleetAvailabilityOutput = z.strictObject({
+  outcome: z.literal("found"),
+  available: z.boolean(),
+  reason: z.enum(["inactive", "occupied"]).nullable(),
+});
+export const fleetUnavailabilityCreatedOutput = z.strictObject({
+  outcome: z.literal("saved"),
+  id,
+});
+export const fleetCalendarCommandOutput = z.union([
+  fleetCalendarListOutput,
+  fleetAvailabilityOutput,
+  fleetUnavailabilityCreatedOutput,
+  z.strictObject({ outcome: z.literal("saved") }),
+]);
+
 export const fleetCommandOutput = z.union([
+  fleetCalendarCommandOutput,
   fleetEquipmentListOutput,
   fleetDriverListOutput,
   fleetInvitationListOutput,
@@ -245,7 +364,8 @@ export type FleetFailure =
   | "denied"
   | "not-found"
   | "archived"
-  | "membership-exists";
+  | "membership-exists"
+  | "conflict";
 
 export interface FleetDirectory {
   executeFleet(actor: FleetActor, command: FleetCommand): Promise<unknown>;

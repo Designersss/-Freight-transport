@@ -5,7 +5,7 @@ import {
 } from "@freight/ui/components/workspace-cards";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-const meta = { title: "MOVARO/Workspace/Overview" } satisfies Meta;
+const meta = { title: "Orvano/Workspace/Overview" } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

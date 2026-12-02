@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { gotoLocalized } from "../locale";
-import { registerAuthFixtures } from "./auth-fixtures";
+import {
+  addSyntheticSessionCookie,
+  registerAuthFixtures,
+} from "./auth-fixtures";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
 registerAuthFixtures();
 
-test("email change requires an explicit confirmation for each link", async ({
-  page,
-}) => {
+test("email change requires a code from each inbox", async ({ page }) => {
   const token = "a".repeat(43);
   const secondToken = "b".repeat(43);
   let confirmations = 0;
@@ -21,50 +22,37 @@ test("email change requires an explicit confirmation for each link", async ({
       json: { stage: confirmations === 1 ? "new-sent" : "completed" },
     });
   });
-  await gotoLocalized(page, `/email-change-confirmation#token=${token}`, "ru");
-  const confirm = page.getByRole("button", {
-    name: "Подтвердить смену почты",
-  });
-  await expect(confirm).toBeVisible();
-  await expect(page).toHaveURL(/\/email-change-confirmation$/);
+  await gotoLocalized(page, "/email-change-confirmation", "ru");
+  const confirm = page.getByRole("button", { name: "Подтвердить код" });
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel("Код подтверждения").fill(token);
   expect(confirmations).toBe(0);
   await page.getByRole("button", { name: "EN", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Confirm email change" }),
-  ).toBeVisible();
-  await expect(page).toHaveURL(/\/email-change-confirmation$/);
+  await expect(page.getByLabel("Confirmation code")).toHaveValue(token);
   await page.getByRole("button", { name: "RU", exact: true }).click();
-  await expect(confirm).toBeVisible();
+  await expect(page.getByLabel("Код подтверждения")).toHaveValue(token);
   await expect(page).toHaveURL(/\/email-change-confirmation$/);
   expect(confirmations).toBe(0);
-  // App Router may commit streamed metadata after the localized controls.
-  await expect(page).toHaveTitle("MOVARO");
+  await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
   await confirm.click();
   await expect(page.getByRole("status")).toContainText("Проверьте новую почту");
   expect(confirmations).toBe(1);
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  // Exercise an actual fragment-only navigation in the existing tab.
-  await page.evaluate((token) => {
-    window.location.hash = `token=${token}`;
-  }, secondToken);
-  await expect(page).toHaveURL(/\/email-change-confirmation$/);
-  await expect(
-    page.getByRole("button", { name: "Confirm email change" }),
-  ).toBeVisible();
-  expect(confirmations).toBe(1);
-  await page.getByRole("button", { name: "Confirm email change" }).click();
+  const code = page.getByLabel("Confirmation code");
+  await expect(code).toHaveValue("");
+  await code.fill(secondToken);
+  await page.getByRole("button", { name: "Confirm code" }).click();
   await expect(page.getByRole("status")).toContainText("Email changed.");
   await expectNoHorizontalOverflow(page);
-  await expect(page).toHaveTitle("MOVARO");
   await expectAccessible(page);
   await page.getByRole("link", { name: "Back to sign in" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await gotoLocalized(page, "/email-change-confirmation", "en");
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "invalid or expired",
-  );
+  await expect(
+    page.getByRole("button", { name: "Confirm code" }),
+  ).toBeDisabled();
   expect(confirmations).toBe(2);
 });
 
@@ -72,6 +60,7 @@ test("email settings validate the address and retain current email until confirm
   page,
 }) => {
   let starts = 0;
+  await addSyntheticSessionCookie(page);
   await page.route("**/api/auth/get-session", (route) =>
     route.fulfill({
       json: {
@@ -92,6 +81,7 @@ test("email settings validate the address and retain current email until confirm
         lastName: "Driver",
         role: "DRIVER",
         birthDate: "1998-05-15",
+        timeZone: "Europe/Moscow",
       },
     }),
   );
@@ -117,7 +107,7 @@ test("email settings validate the address and retain current email until confirm
         })
       : route.fulfill({ json: { stage: "old-sent" } });
   });
-  await gotoLocalized(page, "/account", "en");
+  await gotoLocalized(page, "/account/security", "en");
   const settings = page.getByRole("region", { name: "Change email address" });
   const input = settings.getByLabel("New email address");
   const action = settings.getByRole("button", { name: "Change email" });
@@ -142,6 +132,9 @@ test("email settings validate the address and retain current email until confirm
     "your current email",
   );
   await expect(
+    settings.getByRole("link", { name: "Confirm email change" }),
+  ).toHaveAttribute("href", "/email-change-confirmation");
+  await expect(
     page.getByText("driver@example.test", { exact: true }),
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);
@@ -153,6 +146,7 @@ test("account deactivation requires confirmation and handles stale sessions", as
 }) => {
   let active = true;
   let attempts = 0;
+  await addSyntheticSessionCookie(page);
   await page.route("**/api/auth/get-session", (route) =>
     route.fulfill({
       json: active
@@ -175,6 +169,7 @@ test("account deactivation requires confirmation and handles stale sessions", as
         lastName: "Driver",
         role: "DRIVER",
         birthDate: "1998-05-15",
+        timeZone: "Europe/Moscow",
       },
     }),
   );
@@ -205,7 +200,7 @@ test("account deactivation requires confirmation and handles stale sessions", as
     return route.fulfill({ json: { success: true } });
   });
 
-  await gotoLocalized(page, "/account", "en");
+  await gotoLocalized(page, "/account/security", "en");
   const section = page.getByRole("region", { name: "Account deactivation" });
   const action = section.getByRole("button", { name: "Deactivate account" });
   const confirm = section.getByRole("button", {
@@ -226,7 +221,7 @@ test("account deactivation requires confirmation and handles stale sessions", as
   await expect(section.getByRole("alert")).toContainText(
     "Sign out and sign in again",
   );
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/account\/security$/);
   await expectNoHorizontalOverflow(page);
   await expectAccessible(page);
   await confirm.click();
@@ -237,6 +232,18 @@ test("account deactivation requires confirmation and handles stale sessions", as
   expect(attempts).toBe(2);
   await page.getByRole("link", { name: "Back to sign in" }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await gotoLocalized(page, "/account", "en");
+  await gotoLocalized(page, "/account/security", "en");
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("signed-out settings redirect even when the session API is rate-limited", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/get-session", (route) =>
+    route.fulfill({ status: 429, json: { code: "RATE_LIMITED" } }),
+  );
+  for (const path of ["/account", "/account/security", "/dashboard"]) {
+    await gotoLocalized(page, path, "en");
+    await expect(page).toHaveURL("/login");
+  }
 });

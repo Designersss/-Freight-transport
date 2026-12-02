@@ -12,7 +12,7 @@ import {
 import { Skeleton } from "@freight/ui/components/skeleton";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-const meta = { title: "MOVARO/Feedback/States" } satisfies Meta;
+const meta = { title: "Orvano/Feedback/States" } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

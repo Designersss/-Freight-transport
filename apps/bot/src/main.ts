@@ -13,12 +13,12 @@ async function main(): Promise<void> {
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   try {
-    console.info("MOVARO Telegram bot polling started");
+    console.info("Orvano Telegram bot polling started");
     await pollTelegram(
       telegram,
       createBotHandler(config, api, telegram),
       shutdown.signal,
-      (event) => console.error(`MOVARO bot: ${event}`),
+      (event) => console.error(`Orvano bot: ${event}`),
     );
   } finally {
     process.off("SIGINT", stop);
@@ -27,6 +27,6 @@ async function main(): Promise<void> {
 }
 
 main().catch(() => {
-  console.error("MOVARO bot startup failed; check configuration");
+  console.error("Orvano bot startup failed; check configuration");
   process.exitCode = 1;
 });

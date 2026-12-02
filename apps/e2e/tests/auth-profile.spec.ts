@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { gotoLocalized } from "../locale";
-import { registerAuthFixtures } from "./auth-fixtures";
+import {
+  addSyntheticSessionCookie,
+  registerAuthFixtures,
+} from "./auth-fixtures";
 import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
 registerAuthFixtures();
@@ -21,6 +24,8 @@ for (const variant of [
     year: "Год",
     invalidBirthDate: "Введите корректную дату рождения.",
     submit: "Сохранить данные",
+    timeZone: "Часовой пояс",
+    zoneSearch: "Поиск часового пояса",
   },
   {
     locale: "en",
@@ -37,11 +42,14 @@ for (const variant of [
     year: "Year",
     invalidBirthDate: "Enter a valid date of birth.",
     submit: "Save details",
+    timeZone: "Time zone",
+    zoneSearch: "Search time zones",
   },
 ]) {
   test(`profile settings validate and preserve input: ${variant.locale}/${variant.theme}`, async ({
     page,
   }) => {
+    await addSyntheticSessionCookie(page);
     await page.route("**/api/auth/get-session", (route) =>
       route.fulfill({
         json: {
@@ -64,6 +72,7 @@ for (const variant of [
           lastName: "Driver",
           role: "DRIVER",
           birthDate: "1998-05-15",
+          timeZone: "Europe/Moscow",
         },
       });
     });
@@ -93,15 +102,6 @@ for (const variant of [
     });
     const alternate = variant.locale === "ru" ? "en" : "ru";
     const savedLocales: string[] = [];
-    await page.context().addCookies([
-      {
-        name: "better-auth.session_token",
-        value: "synthetic-session",
-        domain: "127.0.0.1",
-        path: "/",
-        httpOnly: true,
-      },
-    ]);
     await page.route("**/api/auth/profile/locale", (route) => {
       const { locale } = route.request().postDataJSON();
       savedLocales.push(locale);
@@ -182,7 +182,88 @@ for (const variant of [
     await expect(first).toHaveValue("Updated");
     await expect(last).toHaveValue("Driver");
     await expect(birthDate).toHaveValue(variant.pickedDate);
-    await expect(page).toHaveTitle("MOVARO");
+    await expect(page).toHaveTitle("Orvano");
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.unroute("**/api/auth/profile/settings");
+    await page.route("**/api/auth/profile/settings", (route) => {
+      expect(route.request().postDataJSON()).toEqual({
+        firstName: "Test",
+        lastName: "Driver",
+        birthDate: "1998-05-15",
+        timeZone: "Europe/Stockholm",
+      });
+      return route.fulfill({
+        status: 503,
+        json: { code: "AUTH_REQUEST_FAILED" },
+      });
+    });
+    await page
+      .getByRole("link", {
+        name: variant.locale === "ru" ? "Предпочтения" : "Preferences",
+        exact: true,
+      })
+      .click();
+    await expect(page).toHaveURL(/\/account\/preferences$/);
+    await expect(page.getByRole("banner")).toHaveCount(1);
+    const appearance = page.getByRole("region", {
+      name: variant.locale === "ru" ? "Оформление" : "Appearance",
+      exact: true,
+    });
+    const dark = appearance.getByRole("button", {
+      name: variant.locale === "ru" ? "Тёмная" : "Dark",
+      exact: true,
+    });
+    const light = appearance.getByRole("button", {
+      name: variant.locale === "ru" ? "Светлая" : "Light",
+      exact: true,
+    });
+    await light.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(light).toHaveAttribute("aria-pressed", "true");
+    await dark.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(dark).toHaveAttribute("aria-pressed", "true");
+    if (variant.theme === "light") await light.click();
+    await expect(
+      page.getByLabel(variant.firstName, { exact: true }),
+    ).toHaveCount(0);
+    const zoneSettings = page.getByRole("region", {
+      name: variant.timeZone,
+      exact: true,
+    });
+    const zone = zoneSettings.getByRole("button", { name: variant.timeZone });
+    await expect(zone).toContainText("Europe/Moscow");
+    await expect(zone).toHaveAccessibleName(
+      new RegExp(`${variant.timeZone}.*Europe/Moscow`),
+    );
+    await zone.click();
+    const search = page.getByRole("textbox", { name: variant.zoneSearch });
+    await search.fill("Europe/Stockholm");
+    await page.getByRole("button", { name: /Europe\/Stockholm/ }).click();
+    await expect(search).toHaveCount(0);
+    await expect(zone).toContainText("Europe/Stockholm");
+    await expect(zone).toHaveAccessibleName(
+      new RegExp(`${variant.timeZone}.*Europe/Stockholm`),
+    );
+    await appearance
+      .getByRole("button", { name: alternate === "ru" ? "Русский" : "English" })
+      .click();
+    await expect(page.locator("html")).toHaveAttribute("lang", alternate);
+    await expect(page).toHaveURL(/\/account\/preferences$/);
+    await page
+      .getByRole("region", {
+        name: alternate === "ru" ? "Оформление" : "Appearance",
+      })
+      .getByRole("button", {
+        name: variant.locale === "ru" ? "Русский" : "English",
+      })
+      .click();
+    await expect(page.locator("html")).toHaveAttribute("lang", variant.locale);
+    await expect(zone).toContainText("Europe/Stockholm");
+    await zoneSettings.getByRole("button", { name: variant.submit }).click();
+    await expect(zoneSettings.getByRole("alert")).toBeVisible();
+    await expect(zone).toContainText("Europe/Stockholm");
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
   });
@@ -191,6 +272,7 @@ for (const variant of [
 test("missing email profile never opens obsolete onboarding", async ({
   page,
 }) => {
+  await addSyntheticSessionCookie(page);
   await page.route("**/api/auth/get-session", (route) =>
     route.fulfill({
       json: {
@@ -242,6 +324,7 @@ test("missing email profile never opens obsolete onboarding", async ({
 test("username settings handle validation, conflicts and server cooldown", async ({
   page,
 }) => {
+  await addSyntheticSessionCookie(page);
   await page.route("**/api/auth/get-session", (route) =>
     route.fulfill({
       json: {
@@ -262,6 +345,7 @@ test("username settings handle validation, conflicts and server cooldown", async
         lastName: "Driver",
         role: "DRIVER",
         birthDate: "1998-05-15",
+        timeZone: "Europe/Moscow",
       },
     }),
   );
@@ -287,6 +371,7 @@ test("username settings handle validation, conflicts and server cooldown", async
             lastName: "Driver",
             birthDate: "1996-02-29",
             role: "DRIVER",
+            timeZone: "Europe/Moscow",
           },
         });
   });
@@ -394,6 +479,9 @@ test("username settings handle validation, conflicts and server cooldown", async
   await expect(username).toHaveValue("new_driver");
   await expect(username).toHaveAttribute("readonly", "");
   expect(posts).toBe(2);
+  await page
+    .getByRole("link", { name: "Active sessions", exact: true })
+    .click();
   await expect(
     page.getByText("Current session", { exact: true }),
   ).toBeVisible();
@@ -427,6 +515,7 @@ test("username settings handle validation, conflicts and server cooldown", async
         })
       : route.fulfill({ json: { success: true } });
   });
+  await page.getByRole("link", { name: "Security", exact: true }).click();
   const oldPassword = page.getByLabel("Current password", { exact: true });
   const newPassword = page.getByLabel("New password", { exact: true });
   const confirmation = page.getByLabel("Confirm new password");
@@ -489,6 +578,7 @@ for (const variant of [
   test(`profile photo settings: ${variant.locale}/${variant.theme}`, async ({
     page,
   }) => {
+    await addSyntheticSessionCookie(page);
     await page.route("**/api/auth/get-session", (route) =>
       route.fulfill({
         json: {
@@ -509,6 +599,7 @@ for (const variant of [
           lastName: "Driver",
           role: "DRIVER",
           birthDate: "1998-05-15",
+          timeZone: "Europe/Moscow",
         },
       }),
     );

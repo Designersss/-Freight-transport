@@ -1,6 +1,8 @@
 import "server-only";
 
 import {
+  type FleetCalendarCommand,
+  fleetCalendarListOutput,
   fleetCommandInput,
   fleetDriverListOutput,
   fleetDriverReadOutput,
@@ -101,6 +103,16 @@ async function readFleetResource<T extends z.ZodType>(
   } catch {
     return { kind: "unavailable" };
   }
+}
+
+export async function readWorkspaceCalendar(
+  command: Extract<FleetCalendarCommand, { action: "calendar-list" }>,
+) {
+  const access = await readWorkspaceAccess();
+  if (access.kind !== "allowed") return { kind: access.kind } as const;
+  const role = access.profile.role;
+  if (role === "DISPATCHER") return { kind: "denied" } as const;
+  return readFleetResource(command, fleetCalendarListOutput, role);
 }
 
 export function readWorkspaceEquipmentList(offset: number, archived: boolean) {
