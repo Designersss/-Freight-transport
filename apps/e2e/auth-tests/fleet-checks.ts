@@ -170,10 +170,24 @@ export async function checkFleet(owner: Page, driver: Page) {
   const desktop = owner.viewportSize();
   if (!desktop) throw new Error("Expected viewport");
   try {
-    await owner.setViewportSize({ width: 375, height: 812 });
-    await expect(
-      owner.getByRole("navigation", { name: "Мобильная навигация" }),
-    ).toBeVisible();
+    for (const width of [375, 320]) {
+      await owner.setViewportSize({ width, height: 812 });
+      await expect(
+        owner.getByRole("navigation", { name: "Мобильная навигация" }),
+      ).toBeVisible();
+      await expect
+        .poll(() =>
+          owner.evaluate(
+            () =>
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth,
+          ),
+        )
+        .toBe(true);
+      await expect(
+        main.getByRole("link", { name: "JCB 3CX", exact: true }),
+      ).toBeVisible();
+    }
   } finally {
     await owner.setViewportSize(desktop);
   }

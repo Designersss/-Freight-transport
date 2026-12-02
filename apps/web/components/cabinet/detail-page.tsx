@@ -46,7 +46,7 @@ export function DetailPage({
               {emblem}
             </span>
           )}
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-[1_1_10rem]">
             <h1 className="font-semibold text-2xl tracking-tight [overflow-wrap:anywhere]">
               {title}
             </h1>
@@ -79,7 +79,11 @@ export function DetailStatus({
   return (
     <Badge
       variant="secondary"
-      className={active ? "bg-success/10 text-success" : ""}
+      className={
+        active
+          ? "max-w-full whitespace-normal bg-success/10 text-success"
+          : "max-w-full whitespace-normal"
+      }
     >
       {label}
     </Badge>
@@ -96,7 +100,10 @@ export function DetailSection({
   children: ReactNode;
 }) {
   return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4">
+    <section
+      aria-label={title}
+      className="flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4"
+    >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-base">{title}</h2>
         {action}
@@ -139,15 +146,15 @@ export function DetailRelation({
   return (
     <li
       data-row-link={href ? "" : undefined}
-      className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg px-2 py-3"
+      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] sm:gap-y-0"
     >
       <span
         aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-medium text-muted-foreground"
+        className="col-start-1 row-start-1 flex size-9 items-center justify-center rounded-lg bg-muted font-medium text-muted-foreground"
       >
         {emblem}
       </span>
-      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+      <div className="col-start-2 row-start-1 min-w-0 [overflow-wrap:anywhere]">
         {href ? (
           <Link
             href={href}
@@ -162,10 +169,21 @@ export function DetailRelation({
         )}
         <div className="text-muted-foreground text-xs">{detail}</div>
       </div>
-      {status}
-      {action && <div data-row-actions="">{action}</div>}
+      {status && (
+        <div className="col-start-2 row-start-2 min-w-0 sm:col-start-3 sm:row-start-1">
+          {status}
+        </div>
+      )}
+      {action && (
+        <div
+          data-row-actions=""
+          className="col-start-3 row-start-1 sm:col-start-4"
+        >
+          {action}
+        </div>
+      )}
       {href && (
-        <span className="text-muted-foreground">
+        <span className="hidden text-muted-foreground sm:col-start-5 sm:row-start-1 sm:block">
           <WorkspaceIcon name="chevronRight" />
         </span>
       )}
