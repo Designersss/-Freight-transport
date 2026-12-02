@@ -257,8 +257,12 @@ for (const variant of [
     await expect(page.locator("html")).toHaveAttribute("lang", alternate);
     await expect(page).toHaveURL(/\/account\/preferences$/);
     await page
-      .getByRole("region", { name: alternate === "ru" ? "Оформление" : "Appearance" })
-      .getByRole("button", { name: variant.locale === "ru" ? "Русский" : "English" })
+      .getByRole("region", {
+        name: alternate === "ru" ? "Оформление" : "Appearance",
+      })
+      .getByRole("button", {
+        name: variant.locale === "ru" ? "Русский" : "English",
+      })
       .click();
     await expect(page.locator("html")).toHaveAttribute("lang", variant.locale);
     await expect(zone).toContainText("Europe/Stockholm");

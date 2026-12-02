@@ -29,6 +29,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { requestFleet } from "../../lib/fleet-request";
 import { CategoryPicker } from "./category-picker";
+import { DetailActionMenu } from "./detail-action-menu";
 
 const savedOutput = z.strictObject({ outcome: z.literal("saved") });
 const rateOutput = savedOutput.extend({ hourlyRate: z.string() });
@@ -41,6 +42,7 @@ function ActionDialog({
   children,
   open,
   setOpen,
+  compact = false,
 }: {
   locale: Locale;
   label: string;
@@ -49,11 +51,13 @@ function ActionDialog({
   children?: ReactNode;
   open: boolean;
   setOpen: (open: boolean) => void;
+  compact?: boolean;
 }) {
   const t = messages[locale].workspace;
   const auth = messages[locale].auth;
   const router = useRouter();
   const busy = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -97,12 +101,34 @@ function ActionDialog({
         setOpen(value);
       }}
     >
-      <DialogTrigger asChild>
-        <Button variant="outline">{label}</Button>
-      </DialogTrigger>
+      {compact ? (
+        <DetailActionMenu
+          locale={locale}
+          triggerRef={trigger}
+          items={[
+            {
+              label,
+              onSelect: () => {
+                setError("");
+                setOpen(true);
+              },
+            },
+          ]}
+        />
+      ) : (
+        <DialogTrigger asChild>
+          <Button variant="outline">{label}</Button>
+        </DialogTrigger>
+      )}
       <DialogContent
         closeLabel={messages[locale].common.close}
         closeDisabled={pending}
+        onCloseAutoFocus={(event) => {
+          if (compact && trigger.current?.isConnected) {
+            event.preventDefault();
+            trigger.current.focus();
+          }
+        }}
         onEscapeKeyDown={(event) => {
           if (busy.current) event.preventDefault();
         }}
@@ -387,6 +413,7 @@ export function DriverAssignmentAction({
   return (
     <ActionDialog
       locale={locale}
+      compact={Boolean(equipmentId)}
       label={equipmentId ? t.driverUnassign : t.driverAssign}
       description={equipmentId ? t.driverUnassignHint : t.driverAssignHint}
       command={

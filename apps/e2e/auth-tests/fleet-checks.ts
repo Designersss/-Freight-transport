@@ -157,6 +157,7 @@ export async function checkFleet(owner: Page, driver: Page) {
   const driverRow = main.getByRole("row").filter({ hasText: "Иван Петров" });
   await clickRowCell(owner, driverRow.getByRole("cell").nth(2));
   await expect(owner).toHaveURL(`/drivers/${encodeURIComponent(driverUserId)}`);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Иван Петров");
   await expect(main.getByText("JCB 3CX", { exact: true })).toBeVisible();
   await expect(main.getByText("850,50 ₽/ч", { exact: true })).toBeVisible();
   const theme = owner.getByRole("button", { name: "Светлая тема" });
@@ -194,17 +195,29 @@ export async function checkFleet(owner: Page, driver: Page) {
   const equipmentRow = main.getByRole("row").filter({ hasText: "JCB 3CX" });
   await clickRowCell(owner, equipmentRow.getByRole("cell").nth(2));
   await expect(owner).toHaveURL(`/equipment/${equipmentId}`);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("JCB 3CX");
   await expect(main.getByRole("link", { name: "Иван Петров" })).toBeVisible();
-  await main.getByRole("button", { name: "Открепить", exact: true }).click();
+  const relation = main.getByRole("listitem").filter({ hasText: "Иван Петров" });
+  const actions = relation.getByRole("button", { name: "Действия" });
+  await actions.click();
+  await owner.getByRole("dialog", { name: "Действия" }).getByRole("button", { name: "Открепить", exact: true }).click();
   const unassign = owner.getByRole("dialog", { name: "Открепить" });
   await expect(unassign).toBeVisible();
   await owner.keyboard.press("Escape");
   await expect(unassign).toHaveCount(0);
+  await expect(actions).toBeFocused();
   await expect(owner).toHaveURL(`/equipment/${equipmentId}`);
   await main.getByRole("link", { name: "Иван Петров" }).press("Enter");
   await expect(owner).toHaveURL(`/drivers/${encodeURIComponent(driverUserId)}`);
-  await clickRowCell(owner, equipmentRow.getByRole("cell").nth(2));
+  const relatedEquipment = main.getByRole("listitem").filter({ hasText: "JCB 3CX" });
+  await clickRowCell(owner, relatedEquipment.getByText("А 123 ВС 77", { exact: true }));
   await expect(owner).toHaveURL(`/equipment/${equipmentId}`);
+  await main.getByRole("button", { name: "Действия", exact: true }).first().click();
+  await owner.getByRole("dialog", { name: "Действия" }).getByRole("button", { name: "Архивировать", exact: true }).click();
+  const archive = owner.getByRole("dialog").filter({ has: owner.getByRole("button", { name: "Архивировать", exact: true }) });
+  await expect(archive).toBeVisible();
+  await owner.keyboard.press("Escape");
+  await expect(archive).toHaveCount(0);
   await main.getByRole("link", { name: "Редактировать технику" }).click();
   await expect(main.getByLabel("Госномер")).toHaveValue("А 123 ВС 77");
   await owner.goto(`/equipment/${spareId}`);
@@ -242,6 +255,8 @@ export async function checkFleet(owner: Page, driver: Page) {
   if (!companyHref) throw new Error("Expected company detail link");
   await clickRowCell(driver, companyRow.getByRole("cell").nth(1));
   await expect(driver).toHaveURL(companyHref);
+  await expect(driverMain.getByRole("heading", { level: 1 })).toHaveText("Updated synthetic company");
+  await expect(driverMain.getByRole("button", { name: "Действия" })).toHaveCount(0);
   await expect(driverMain.getByText("JCB 3CX", { exact: true })).toBeVisible();
   await expect(
     driverMain.getByText("850,50 ₽/ч", { exact: true }),

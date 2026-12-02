@@ -16,6 +16,7 @@ import { useRouter } from "@freight/ui/navigation";
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { requestFleet } from "../../lib/fleet-request";
+import { DetailActionMenu } from "./detail-action-menu";
 
 type Status = "ACTIVE" | "MAINTENANCE" | "ARCHIVED";
 const savedOutput = z.strictObject({ outcome: z.literal("saved") });
@@ -51,8 +52,7 @@ export function EquipmentStatusActions({
     ARCHIVED: t.equipmentArchiveHint,
   };
 
-  function choose(next: Status, element: HTMLButtonElement) {
-    trigger.current = element;
+  function choose(next: Status) {
     setError("");
     setTarget(next);
   }
@@ -99,22 +99,21 @@ export function EquipmentStatusActions({
       {saved ? (
         <p role="status">{t.equipmentStatusSaved}</p>
       ) : (
-        <>
-          <Button
-            variant="outline"
-            disabled={next === "ACTIVE" && !categoryActive}
-            onClick={(event) => choose(next, event.currentTarget)}
-          >
-            {labels[next]}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={(event) => choose("ARCHIVED", event.currentTarget)}
-          >
-            {t.equipmentStatusArchive}
-          </Button>
-        </>
-      )}
+        <DetailActionMenu
+          locale={locale}
+          triggerRef={trigger}
+          items={[
+            {
+              label: labels[next],
+              disabled: next === "ACTIVE" && !categoryActive,
+              onSelect: () => choose(next),
+            },
+            {
+              label: t.equipmentStatusArchive,
+              onSelect: () => choose("ARCHIVED"),
+            },
+          ]}
+        />      )}
       <Dialog
         open={target !== null}
         onOpenChange={(open) => {
