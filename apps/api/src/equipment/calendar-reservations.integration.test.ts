@@ -12,6 +12,8 @@ import {
   listCalendarEvents,
   readOwnedDriverAvailability,
   readOwnedEquipmentAvailability,
+  readOwnedEquipmentMeters,
+  recordEquipmentMeter,
   releaseEquipmentUnavailability,
   setCompanyEquipmentStatus,
   setDriverCategoryRate,
@@ -406,6 +408,227 @@ describe("Calendar reservation database constraints", () => {
         where: { id: booking },
       }),
     ).toMatchObject({ releasedAt: null });
+  });
+
+  it("retains meter history and isolates independent current readings", async () => {
+    const { ownerUserId } = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const { ownerUserId: foreignOwner } =
+      await client.company.findUniqueOrThrow({
+        where: { id: second.companyId },
+        select: { ownerUserId: true },
+      });
+    const source = await client.companyEquipment.findUniqueOrThrow({
+      where: { id: first.equipmentId },
+      select: { categoryId: true },
+    });
+    const machine = await client.companyEquipment.create({
+      data: {
+        companyId: first.companyId,
+        categoryId: source.categoryId,
+        brand: "Meter",
+        model: "Machine",
+        registrationNumber: "METER",
+      },
+    });
+    const older = new Date(Date.now() - 3_600_000).toISOString();
+    const newer = new Date(Date.now() - 1_800_000).toISOString();
+    const input = {
+      id: randomUUID(),
+      measuredAt: older,
+      odometerKm: "12000.50",
+    };
+    const record = (value: Parameters<typeof recordEquipmentMeter>[3]) =>
+      recordEquipmentMeter(client, ownerUserId, machine.id, value);
+    expect(
+      await recordEquipmentMeter(client, foreignOwner, machine.id, input),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await recordEquipmentMeter(client, driver, machine.id, input),
+    ).toEqual({ outcome: "denied" });
+    expect(await record(input)).toMatchObject({
+      outcome: "saved",
+      reading: { odometerKm: "12000.50", engineHours: null },
+    });
+    expect(await record(input)).toEqual({ outcome: "conflict" });
+    expect(
+      await record({
+        id: randomUUID(),
+        measuredAt: newer,
+        engineHours: "2450.10",
+      }),
+    ).toMatchObject({ outcome: "saved" });
+    expect(
+      await record({
+        id: randomUUID(),
+        measuredAt: older,
+        engineHours: "2000",
+      }),
+    ).toMatchObject({ outcome: "saved" });
+    expect(
+      await record({
+        id: randomUUID(),
+        measuredAt: newer,
+        odometerKm: "1.234",
+      }),
+    ).toEqual({ outcome: "invalid" });
+    expect(
+      await record({
+        id: randomUUID(),
+        measuredAt: new Date(Date.now() + 60_000).toISOString(),
+        engineHours: "0",
+      }),
+    ).toEqual({ outcome: "invalid" });
+    expect(
+      await readOwnedEquipmentMeters(client, foreignOwner, machine.id),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await readOwnedEquipmentMeters(client, driver, machine.id),
+    ).toEqual({ outcome: "denied" });
+    const result = await readOwnedEquipmentMeters(
+      client,
+      ownerUserId,
+      machine.id,
+    );
+    expect(result).toMatchObject({
+      outcome: "found",
+      current: {
+        odometerKm: "12000.50",
+        odometerMeasuredAt: older,
+        engineHours: "2450.10",
+        engineHoursMeasuredAt: newer,
+      },
+      hasMore: false,
+      items: expect.any(Array),
+    });
+    if (result.outcome !== "found") throw new Error("Missing meter history");
+    expect(result.items).toHaveLength(3);
+    expect(result.items[0]?.engineHours).toBe("2450.10");
+    expect(
+      await setCompanyEquipmentStatus(
+        client,
+        ownerUserId,
+        machine.id,
+        "ARCHIVED",
+      ),
+    ).toEqual({ outcome: "saved" });
+    expect(
+      await record({
+        id: randomUUID(),
+        measuredAt: newer,
+        engineHours: "2500",
+      }),
+    ).toEqual({ outcome: "archived" });
+    expect(
+      await readOwnedEquipmentMeters(client, ownerUserId, machine.id),
+    ).toMatchObject({ outcome: "found", items: result.items });
+  });
+
+  it("blocks overdue maintenance until moved or cancelled", async () => {
+    const { ownerUserId } = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const category = await client.equipmentCategory.create({
+      data: {
+        nameRu: `${prefix} ТО`,
+        nameEn: `${prefix} Maintenance`,
+      },
+    });
+    const machine = await client.companyEquipment.create({
+      data: {
+        companyId: first.companyId,
+        categoryId: category.id,
+        brand: "Overdue",
+        model: "Machine",
+        registrationNumber: "OVERDUE",
+      },
+    });
+    const resource = { companyId: first.companyId, equipmentId: machine.id };
+    expect(
+      await setDriverCategoryRate(
+        client,
+        ownerUserId,
+        driver,
+        category.id,
+        "100",
+      ),
+    ).toMatchObject({ outcome: "saved" });
+    expect(
+      await assignCompanyDriver(client, ownerUserId, driver, machine.id),
+    ).toEqual({ outcome: "saved" });
+    const at = (hours: number) =>
+      new Date(Date.now() + hours * 3_600_000).toISOString();
+    const work = await client.equipmentMaintenance.create({
+      data: {
+        ...resource,
+        kind: "REPAIR",
+        title: "Overdue repair",
+        timeZone: "UTC",
+      },
+    });
+    // Seed a past planned reservation without waiting for wall-clock expiry.
+    const reserve = await client.equipmentOccupancy.create({
+      data: {
+        ...resource,
+        kind: "UNAVAILABILITY",
+        maintenanceId: work.id,
+        startAt: new Date(at(-3)),
+        endAt: new Date(at(-2)),
+        timeZone: "UTC",
+      },
+    });
+    const next = { startAt: at(24), endAt: at(25), timeZone: "UTC" };
+    const availability = () =>
+      readOwnedEquipmentAvailability(client, ownerUserId, machine.id, next);
+    const pairs = () =>
+      findOwnedCalendarPairs(client, ownerUserId, [
+        { categoryId: category.id, shifts: [next] },
+      ]);
+    expect(await availability()).toMatchObject({
+      outcome: "found",
+      available: false,
+      reason: "occupied",
+    });
+    expect(await pairs()).toEqual({ outcome: "unavailable" });
+    expect(
+      await setCompanyEquipmentStatus(
+        client,
+        ownerUserId,
+        machine.id,
+        "ARCHIVED",
+      ),
+    ).toEqual({ outcome: "conflict" });
+    const change = (action: Parameters<typeof changeCompanyMaintenance>[4]) =>
+      changeCompanyMaintenance(client, ownerUserId, machine.id, work.id, action);
+    const moved = { startAt: at(48), endAt: at(49), timeZone: "UTC" };
+    expect(
+      await change({ action: "reschedule", revision: 0, period: moved }),
+    ).toMatchObject({ outcome: "saved", revision: 1 });
+    expect(await availability()).toMatchObject({
+      outcome: "found",
+      available: true,
+    });
+    expect(await pairs()).toMatchObject({ outcome: "available" });
+    expect(
+      await change({ action: "cancel", revision: 1, reason: "Postponed" }),
+    ).toMatchObject({ outcome: "saved", revision: 2 });
+    expect(
+      await client.equipmentMaintenance.findUniqueOrThrow({
+        where: { id: work.id },
+      }),
+    ).toMatchObject({ status: "CANCELLED", cancellationReason: "Postponed" });
+    expect(
+      await client.equipmentOccupancy.findUniqueOrThrow({
+        where: { id: reserve.id },
+      }),
+    ).toMatchObject({ releasedAt: expect.any(Date) });
+    await insertEquipment(client, resource, {
+      start: moved.startAt,
+      end: moved.endAt,
+    });
   });
 
   it("enforces driver conflicts globally and retains released history", async () => {

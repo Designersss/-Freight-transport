@@ -65,7 +65,16 @@ export {
   type CreateMaintenanceInput,
   type MaintenanceAction,
 } from "./equipment-maintenance.js";
+export {
+  readOwnedEquipmentMeters,
+  recordEquipmentMeter,
+  type RecordEquipmentMeterInput,
+} from "./equipment-meters.js";
 export { searchActiveLocalities, searchActiveRegions } from "./geography.js";
+export {
+  evaluateMaintenanceReminder,
+  type MaintenanceReminderInput,
+} from "./maintenance-reminder.js";
 export { appendOutboxEvent, relayOutboxBatch } from "./outbox.js";
 export {
   claimProfilePhotoCleanup,
