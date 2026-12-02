@@ -22,13 +22,19 @@ describe("Maintenance Fleet API contract", () => {
         offset: 0,
       });
       expect(
-        fleetCommandAllowed({ userId: "owner", role: "COMPANY_OWNER" }, command),
+        fleetCommandAllowed(
+          { userId: "owner", role: "COMPANY_OWNER" },
+          command,
+        ),
       ).toBe(true);
       expect(
         fleetCommandAllowed({ userId: "driver", role: "DRIVER" }, command),
       ).toBe(false);
       expect(
-        fleetCommandAllowed({ userId: "dispatcher", role: "DISPATCHER" }, command),
+        fleetCommandAllowed(
+          { userId: "dispatcher", role: "DISPATCHER" },
+          command,
+        ),
       ).toBe(false);
       expect(fleetCommandWrites(command)).toBe(false);
     }
@@ -122,7 +128,8 @@ describe("Maintenance Fleet API contract", () => {
     const saved = { outcome: "saved", id, revision: 1, cycle: 1 };
     expect(fleetCommandOutput.parse(saved)).toEqual(saved);
     expect(
-      fleetCommandOutput.safeParse({ ...saved, companyId: equipmentId }).success,
+      fleetCommandOutput.safeParse({ ...saved, companyId: equipmentId })
+        .success,
     ).toBe(false);
   });
 });

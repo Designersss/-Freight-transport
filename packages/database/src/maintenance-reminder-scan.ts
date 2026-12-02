@@ -101,10 +101,9 @@ export async function scanMaintenanceReminders(
           dueValue: rule.dueValue.toFixed(2),
           warningValue: rule.warning.toFixed(2),
           currentValue:
-            (isOdometer
-              ? reading?.odometerKm
-              : reading?.engineHours
-            )?.toFixed(2) ?? null,
+            (isOdometer ? reading?.odometerKm : reading?.engineHours)?.toFixed(
+              2,
+            ) ?? null,
         });
       }
       if (evaluation.outcome === "invalid") {

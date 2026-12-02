@@ -191,7 +191,8 @@ export async function changeCompanyMaintenance(
     input.action === "reschedule"
       ? parseCalendarInterval(input.period, true)
       : null;
-  const reason = input.action === "cancel" ? cleanText(input.reason, 200) : null;
+  const reason =
+    input.action === "cancel" ? cleanText(input.reason, 200) : null;
   const title = input.action === "edit" ? cleanText(input.title, 200) : null;
   const description =
     input.action === "edit" && input.description !== null
@@ -228,7 +229,8 @@ export async function changeCompanyMaintenance(
         return { outcome: "invalid" as const };
       }
       const reserve = work.occupancies[0];
-      if (!reserve || reserve.releasedAt) return { outcome: "conflict" as const };
+      if (!reserve || reserve.releasedAt)
+        return { outcome: "conflict" as const };
       // The database clock is authoritative for state transitions.
       const [clock] = await tx.$queryRaw<{ now: Date }[]>`
         SELECT clock_timestamp() AS now

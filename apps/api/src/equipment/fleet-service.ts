@@ -134,7 +134,8 @@ export async function executeFleetCommand(
         command.offset,
       );
     case "maintenance-meter-record": {
-      const { odometerKm, engineHours, maintenanceId, ...input } = command.input;
+      const { odometerKm, engineHours, maintenanceId, ...input } =
+        command.input;
       return recordEquipmentMeter(database, user, command.equipmentId, {
         ...input,
         ...(odometerKm !== undefined ? { odometerKm } : {}),

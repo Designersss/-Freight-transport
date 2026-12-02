@@ -178,7 +178,9 @@ describe("Calendar reservation database constraints", () => {
       });
       await client.outboxEvent.deleteMany({ where: { aggregateId } });
       await client.equipmentMeterReading.deleteMany({ where: { companyId } });
-      await client.equipmentMaintenanceRule.deleteMany({ where: { companyId } });
+      await client.equipmentMaintenanceRule.deleteMany({
+        where: { companyId },
+      });
       await client.equipmentMaintenance.deleteMany({ where: { companyId } });
       await client.equipmentDriver.deleteMany({ where: { companyId } });
       await client.driverCategoryRate.deleteMany({ where: { companyId } });
@@ -386,7 +388,8 @@ describe("Calendar reservation database constraints", () => {
     const change = (
       action: Parameters<typeof changeCompanyMaintenance>[4],
       db = client,
-    ) => changeCompanyMaintenance(db, ownerUserId, first.equipmentId, id, action);
+    ) =>
+      changeCompanyMaintenance(db, ownerUserId, first.equipmentId, id, action);
     const booking = await insertEquipment(client, first, {
       start: at(3),
       end: at(4),
@@ -599,9 +602,9 @@ describe("Calendar reservation database constraints", () => {
     expect(
       await readOwnedEquipmentMeters(client, foreignOwner, machine.id),
     ).toEqual({ outcome: "not-found" });
-    expect(
-      await readOwnedEquipmentMeters(client, driver, machine.id),
-    ).toEqual({ outcome: "denied" });
+    expect(await readOwnedEquipmentMeters(client, driver, machine.id)).toEqual({
+      outcome: "denied",
+    });
     const result = await readOwnedEquipmentMeters(
       client,
       ownerUserId,
@@ -717,7 +720,13 @@ describe("Calendar reservation database constraints", () => {
       ),
     ).toEqual({ outcome: "conflict" });
     const change = (action: Parameters<typeof changeCompanyMaintenance>[4]) =>
-      changeCompanyMaintenance(client, ownerUserId, machine.id, work.id, action);
+      changeCompanyMaintenance(
+        client,
+        ownerUserId,
+        machine.id,
+        work.id,
+        action,
+      );
     const moved = { startAt: at(48), endAt: at(49), timeZone: "UTC" };
     expect(
       await change({ action: "reschedule", revision: 0, period: moved }),
@@ -839,10 +848,22 @@ describe("Calendar reservation database constraints", () => {
       }),
     ).toEqual({ outcome: "invalid" });
     expect(
-      await changeMaintenanceRule(client, ownerUserId, first.equipmentId, id, edit),
+      await changeMaintenanceRule(
+        client,
+        ownerUserId,
+        first.equipmentId,
+        id,
+        edit,
+      ),
     ).toMatchObject({ outcome: "saved", revision: 2, cycle: 1 });
     expect(
-      await changeMaintenanceRule(client, ownerUserId, first.equipmentId, id, edit),
+      await changeMaintenanceRule(
+        client,
+        ownerUserId,
+        first.equipmentId,
+        id,
+        edit,
+      ),
     ).toEqual({ outcome: "conflict" });
     expect(
       await changeMaintenanceRule(client, ownerUserId, first.equipmentId, id, {
@@ -851,7 +872,9 @@ describe("Calendar reservation database constraints", () => {
       }),
     ).toMatchObject({ outcome: "saved", revision: 2, cycle: 1 });
     expect(
-      await client.equipmentMaintenanceRule.findUniqueOrThrow({ where: { id } }),
+      await client.equipmentMaintenanceRule.findUniqueOrThrow({
+        where: { id },
+      }),
     ).toMatchObject({
       dueDate: new Date("2026-03-31T00:00:00.000Z"),
       lastMaintenanceId: work.id,

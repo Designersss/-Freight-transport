@@ -51,7 +51,8 @@ const meterInput = z
     maintenanceId: id.optional(),
   })
   .refine(
-    (value) => value.odometerKm !== undefined || value.engineHours !== undefined,
+    (value) =>
+      value.odometerKm !== undefined || value.engineHours !== undefined,
   );
 const dayRule = z.strictObject({
   title: field(200),

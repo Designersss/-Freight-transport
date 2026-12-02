@@ -14,7 +14,7 @@ export type MaintenanceReminderInput =
 
 function calendarDay(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const instant = new Date(value + "T00:00:00.000Z");
+  const instant = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(+instant) &&
     instant.toISOString().slice(0, 10) === value
     ? +instant / dayMs
@@ -52,8 +52,7 @@ export function evaluateMaintenanceReminder(input: MaintenanceReminderInput) {
   if (
     !decimalPattern.test(input.dueValue) ||
     !decimalPattern.test(input.warningValue) ||
-    (input.currentValue !== null &&
-      !decimalPattern.test(input.currentValue))
+    (input.currentValue !== null && !decimalPattern.test(input.currentValue))
   ) {
     return { outcome: "invalid" as const };
   }

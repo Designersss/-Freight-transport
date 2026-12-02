@@ -436,7 +436,10 @@ const constraints = [
   ["equipment_maintenance_rules", "equipment_maintenance_rules_equipment_fkey"],
   ["equipment_maintenance_rules", "equipment_maintenance_rules_last_work_fkey"],
   ["equipment_maintenance_rules", "equipment_maintenance_rules_state_check"],
-  ["equipment_maintenance_rules", "equipment_maintenance_rules_threshold_check"],
+  [
+    "equipment_maintenance_rules",
+    "equipment_maintenance_rules_threshold_check",
+  ],
   ["equipment_maintenance", "equipment_maintenance_title_check"],
   ["equipment_maintenance", "equipment_maintenance_timezone_check"],
   ["equipment_maintenance", "equipment_maintenance_amount_check"],
