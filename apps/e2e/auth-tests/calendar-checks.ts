@@ -66,6 +66,12 @@ export async function checkCalendar(page: Page) {
     await expect(page).toHaveURL(new RegExp(`period=${period}(&|$)`));
     await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
   }
+  const timedEvent = grid.getByRole("button", {
+    name: /Недоступность · JCB 3CX/,
+  });
+  await expect(timedEvent).toHaveClass(/orvano-calendar-event/);
+  await expect(timedEvent).toContainText("08:00");
+  await expect(timedEvent).toContainText("16:00");
   const mini = main.getByRole("region", { name: "Выбор даты календаря" });
   await mini.getByRole("button", { name: /16 января 2030/ }).click();
   await expect(page).toHaveURL(/date=2030-01-16&period=day/);

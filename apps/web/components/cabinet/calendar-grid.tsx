@@ -26,6 +26,20 @@ export interface CalendarGridEvent {
     | "MY_BOOKING";
 }
 
+const eventColors = {
+  BOOKING: "var(--orvano-calendar-reservation)",
+  UNAVAILABILITY: "var(--orvano-calendar-unavailable)",
+  DRIVER_BOOKING: "var(--orvano-calendar-assignment)",
+  DRIVER_BUSY: "var(--orvano-calendar-busy)",
+  MY_BOOKING: "var(--orvano-calendar-assignment)",
+} satisfies Record<CalendarGridEvent["kind"], string>;
+
+const timeFormat = {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+} as const;
+
 const plugins = [classicTheme, dayGridPlugin, timeGridPlugin];
 const views = {
   day: "timeGridDay",
@@ -51,7 +65,7 @@ export function CalendarGrid({
   return (
     <section
       aria-label={label}
-      className="movaro-calendar-grid hidden min-w-0 lg:block"
+      className="movaro-calendar-grid hidden min-w-0 rounded-xl border bg-card lg:block"
     >
       <FullCalendar
         key={`${period}:${date}:${locale}:${timeZone}`}
@@ -66,6 +80,17 @@ export function CalendarGrid({
         selectable={false}
         navLinks={false}
         eventInteractive={true}
+        eventClass="orvano-calendar-event"
+        eventTimeClass="orvano-calendar-event-time"
+        eventTitleClass="orvano-calendar-event-title"
+        eventTimeFormat={timeFormat}
+        displayEventEnd={true}
+        nowIndicator={true}
+        slotDuration="00:30:00"
+        slotHeaderInterval="01:00:00"
+        slotHeaderFormat={timeFormat}
+        slotMinHeight={26}
+        slotEventOverlap={false}
         eventClick={({ event }) => {
           const detail = document.getElementById(`calendar-event-${event.id}`);
           detail?.focus();
@@ -80,12 +105,8 @@ export function CalendarGrid({
         events={events.map(({ kind, ...event }) => ({
           ...event,
           allDay: false,
-          ...(kind === "UNAVAILABILITY" || kind === "DRIVER_BUSY"
-            ? {
-                color: "var(--muted)",
-                contrastColor: "var(--foreground)",
-              }
-            : {}),
+          color: eventColors[kind],
+          contrastColor: "var(--foreground)",
         }))}
       />
     </section>

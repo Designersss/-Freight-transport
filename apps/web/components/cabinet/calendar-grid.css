@@ -7,12 +7,45 @@
   --fc-classic-strong-border: var(--border);
   --fc-classic-primary: var(--primary);
   --fc-classic-primary-foreground: var(--primary-foreground);
-  --fc-classic-event: var(--primary);
-  --fc-classic-event-contrast: var(--primary-foreground);
+  --fc-classic-event: var(--orvano-calendar-reservation);
+  --fc-classic-event-contrast: var(--foreground);
   --fc-classic-faint: var(--background);
   --fc-classic-muted: var(--muted);
   --fc-classic-strong: var(--border);
   --fc-classic-today: color-mix(in srgb, var(--primary) 10%, var(--card));
   --fc-classic-highlight: var(--muted);
-  --fc-classic-now: var(--primary);
+  --fc-classic-now: var(--destructive);
+  --orvano-calendar-reservation: color-mix(
+    in srgb,
+    var(--primary) 16%,
+    var(--card)
+  );
+  --orvano-calendar-assignment: color-mix(
+    in srgb,
+    var(--success) 15%,
+    var(--card)
+  );
+  --orvano-calendar-unavailable: color-mix(in srgb, #c58a27 20%, var(--card));
+  --orvano-calendar-busy: var(--muted);
+  padding: 8px;
+}
+
+.movaro-calendar-grid .orvano-calendar-event {
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.movaro-calendar-grid .orvano-calendar-event-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.movaro-calendar-grid .orvano-calendar-event-time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.movaro-calendar-grid .orvano-calendar-event:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
