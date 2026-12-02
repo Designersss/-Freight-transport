@@ -23,7 +23,7 @@ import {
   Input,
 } from "@freight/ui";
 import { useRouter } from "@freight/ui/navigation";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { calendarLocalInstant } from "../../lib/calendar-local-time";
@@ -34,7 +34,15 @@ type Mutation = Extract<
   { action: "unavailability-create" | "unavailability-release" }
 >;
 
+// Keep SSR controls disabled until their client event handlers are ready.
+const subscribeHydration = () => () => undefined;
+
 function useCalendarMutation(locale: Locale) {
+  const ready = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  );
   const t = messages[locale].workspace;
   const router = useRouter();
   const busy = useRef(false);
@@ -83,7 +91,7 @@ function useCalendarMutation(locale: Locale) {
     }
   }
 
-  return { busy, pending, error, setError, save };
+  return { ready, busy, pending, error, setError, save };
 }
 
 type Values = {
@@ -176,6 +184,7 @@ export function CreateUnavailability({
         <DialogTrigger asChild>
           <Button
             variant="secondary"
+            disabled={!mutation.ready}
             className="h-auto min-h-9 whitespace-normal"
           >
             {t.calendarCreate}
@@ -309,6 +318,7 @@ export function ReleaseUnavailability({
       <DialogTrigger asChild>
         <Button
           variant="outline"
+          disabled={!mutation.ready}
           className="h-auto min-h-9 max-w-full whitespace-normal"
         >
           {t.calendarRelease}

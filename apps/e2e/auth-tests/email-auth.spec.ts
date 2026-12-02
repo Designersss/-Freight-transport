@@ -78,7 +78,7 @@ async function verificationLink(
           throw new Error("Unexpected verification link");
         if (kind === "reset") {
           const token = url.pathname.split("/").at(-1);
-          if (!token || !body.Text.includes(`\n${token}\n`))
+          if (!token || !body.Text.split(/\r?\n/).includes(token))
             throw new Error("Reset email is missing the copyable code");
         }
         found.url = url;
