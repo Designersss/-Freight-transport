@@ -289,7 +289,8 @@ const ru = {
     pwaTitle: "Приложение Orvano",
     pwaInstall: "Установить приложение",
     pwaInstalled: "Приложение установлено",
-    pwaInstallHint: "На iPhone откройте меню «Поделиться» и выберите «На экран Домой». На Android используйте установку приложения в меню браузера.",
+    pwaInstallHint:
+      "На iPhone откройте меню «Поделиться» и выберите «На экран Домой». На Android используйте установку приложения в меню браузера.",
     pwaOffline: "Нет подключения к интернету. Проверьте сеть.",
     pwaLoading: "Загрузка Orvano…",
     mobileCompanies: "Компании",
@@ -869,7 +870,8 @@ const en: typeof ru = {
     pwaTitle: "Orvano app",
     pwaInstall: "Install app",
     pwaInstalled: "App installed",
-    pwaInstallHint: "On iPhone, use Share and Add to Home Screen. On Android, install the app from the browser menu.",
+    pwaInstallHint:
+      "On iPhone, use Share and Add to Home Screen. On Android, install the app from the browser menu.",
     pwaOffline: "No internet connection. Check your network.",
     pwaLoading: "Loading Orvano…",
     mobileCompanies: "Companies",

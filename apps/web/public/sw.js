@@ -14,11 +14,23 @@ const offlinePage = `<!doctype html>
 
 globalThis.addEventListener("fetch", (event) => {
   const request = event.request;
-  if (request.method !== "GET" || request.mode !== "navigate" || new URL(request.url).origin !== globalThis.location.origin || new URL(request.url).pathname.startsWith("/api/")) return;
+  if (
+    request.method !== "GET" ||
+    request.mode !== "navigate" ||
+    new URL(request.url).origin !== globalThis.location.origin ||
+    new URL(request.url).pathname.startsWith("/api/")
+  )
+    return;
   event.respondWith(
-    fetch(request, { cache: "no-store" }).catch(() => new Response(offlinePage, {
-      status: 503,
-      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
-    })),
+    fetch(request, { cache: "no-store" }).catch(
+      () =>
+        new Response(offlinePage, {
+          status: 503,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+          },
+        }),
+    ),
   );
 });

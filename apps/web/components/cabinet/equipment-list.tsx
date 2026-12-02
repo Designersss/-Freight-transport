@@ -73,47 +73,66 @@ export function EquipmentList({
       ) : (
         <>
           <div className="orvano-desktop-list">
-        <Table className="movaro-workspace-flat-table">
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t.equipmentName}</TableHead>
-              <TableHead>{t.equipmentCategory}</TableHead>
-              <TableHead>{t.equipmentNumber}</TableHead>
-              <TableHead>{t.equipmentStatus}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {page.items.map((item) => (
-              <TableRow key={item.id} data-row-link="">
-                <TableCell>
-                  <Link
-                    href={`/equipment/${item.id}`}
-                    prefetch={false}
-                    data-row-link-target=""
-                    className="font-semibold"
-                  >
-                    {item.brand} {item.model}
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  {locale === "ru"
-                    ? item.category.nameRu
-                    : item.category.nameEn}
-                </TableCell>
-                <TableCell>{item.registrationNumber}</TableCell>
-                <TableCell>
-                  <Badge variant="outline">{status[item.status]}</Badge>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            <Table className="movaro-workspace-flat-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t.equipmentName}</TableHead>
+                  <TableHead>{t.equipmentCategory}</TableHead>
+                  <TableHead>{t.equipmentNumber}</TableHead>
+                  <TableHead>{t.equipmentStatus}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.items.map((item) => (
+                  <TableRow key={item.id} data-row-link="">
+                    <TableCell>
+                      <Link
+                        href={`/equipment/${item.id}`}
+                        prefetch={false}
+                        data-row-link-target=""
+                        className="font-semibold"
+                      >
+                        {item.brand} {item.model}
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      {locale === "ru"
+                        ? item.category.nameRu
+                        : item.category.nameEn}
+                    </TableCell>
+                    <TableCell>{item.registrationNumber}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{status[item.status]}</Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
           <ul className="orvano-detail-relations orvano-mobile-list divide-y divide-border rounded-xl bg-card p-2">
-          {page.items.map((item) => (
-            <DetailRelation key={item.id} title={`${item.brand} ${item.model}`} emblem={<WorkspaceIcon name="equipment" />} href={`/equipment/${item.id}`} detail={<>{item.registrationNumber} · {locale === "ru" ? item.category.nameRu : item.category.nameEn}</>} status={<DetailStatus label={status[item.status]} active={item.status === "ACTIVE"} />} />
-          ))}
-        </ul>
+            {page.items.map((item) => (
+              <DetailRelation
+                key={item.id}
+                title={`${item.brand} ${item.model}`}
+                emblem={<WorkspaceIcon name="equipment" />}
+                href={`/equipment/${item.id}`}
+                detail={
+                  <>
+                    {item.registrationNumber}  {"·"}
+                    {locale === "ru"
+                      ? item.category.nameRu
+                      : item.category.nameEn}
+                  </>
+                }
+                status={
+                  <DetailStatus
+                    label={status[item.status]}
+                    active={item.status === "ACTIVE"}
+                  />
+                }
+              />
+            ))}
+          </ul>
         </>
       )}
       {(offset > 0 || page.hasMore) && (

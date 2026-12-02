@@ -193,7 +193,10 @@ export function Account({
             )}
             {profileLoaded && profile && section === "preferences" && (
               <>
-                <AppearanceSettings locale={locale} saveLocale={saveProfileLocale} />
+                <AppearanceSettings
+                  locale={locale}
+                  saveLocale={saveProfileLocale}
+                />
                 <PwaInstallSettings locale={locale} />
               </>
             )}
