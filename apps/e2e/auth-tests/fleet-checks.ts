@@ -120,9 +120,9 @@ export async function checkFleet(owner: Page, driver: Page) {
       kind: "SERVICE",
       mode: "historical",
       title: "Тестовое обслуживание",
-      startAt: "2020-01-01T08:00:00.000Z",
-      endAt: "2020-01-01T10:00:00.000Z",
-      timeZone: "UTC",
+      startAt: "2020-01-01T08:00:00.000+03:00",
+      endAt: "2020-01-01T10:00:00.000+03:00",
+      timeZone: "Europe/Moscow",
       costRub: "1500.00",
     },
   });
