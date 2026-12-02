@@ -118,7 +118,7 @@ export function EquipmentList({
                 href={`/equipment/${item.id}`}
                 detail={
                   <>
-                    {item.registrationNumber}  {"·"}
+                    {item.registrationNumber} {"·"}
                     {locale === "ru"
                       ? item.category.nameRu
                       : item.category.nameEn}
