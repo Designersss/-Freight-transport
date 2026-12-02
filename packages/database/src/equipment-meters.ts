@@ -1,6 +1,7 @@
 import { Prisma } from "../generated/client/index.js";
 import { lockOwnedCompany } from "./company-access.js";
 import type { DatabaseClient } from "./index.js";
+import { appendOutboxEvent } from "./outbox.js";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -122,6 +123,16 @@ export async function recordEquipmentMeter(
           createdAt: clock.now,
         },
         select: readingSelect,
+      });
+      await appendOutboxEvent(tx, {
+        eventType: "maintenance.meter.recorded.v1",
+        aggregateId: reading.id,
+        payload: {
+          companyId,
+          equipmentId,
+          actorUserId: ownerUserId,
+          maintenanceId: reading.maintenanceId,
+        },
       });
       return { outcome: "saved" as const, reading: serializeReading(reading) };
     });

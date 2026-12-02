@@ -152,16 +152,28 @@ describe("Calendar reservation database constraints", () => {
       const companyId = { in: companies };
       await client.driverBooking.deleteMany({ where: { companyId } });
       await client.equipmentOccupancy.deleteMany({ where: { companyId } });
-      await client.equipmentMeterReading.deleteMany({ where: { companyId } });
-      const rules = await client.equipmentMaintenanceRule.findMany({
-        where: { companyId },
-        select: { id: true },
-      });
-      const aggregateId = { in: rules.map((rule) => rule.id) };
+      const [rules, work, readings] = await Promise.all([
+        client.equipmentMaintenanceRule.findMany({
+          where: { companyId },
+          select: { id: true },
+        }),
+        client.equipmentMaintenance.findMany({
+          where: { companyId },
+          select: { id: true },
+        }),
+        client.equipmentMeterReading.findMany({
+          where: { companyId },
+          select: { id: true },
+        }),
+      ]);
+      const aggregateId = {
+        in: [...rules, ...work, ...readings].map((row) => row.id),
+      };
       await client.eventPublication.deleteMany({
         where: { event: { aggregateId } },
       });
       await client.outboxEvent.deleteMany({ where: { aggregateId } });
+      await client.equipmentMeterReading.deleteMany({ where: { companyId } });
       await client.equipmentMaintenanceRule.deleteMany({ where: { companyId } });
       await client.equipmentMaintenance.deleteMany({ where: { companyId } });
       await client.equipmentDriver.deleteMany({ where: { companyId } });
@@ -410,6 +422,16 @@ describe("Calendar reservation database constraints", () => {
       occupancies: [{ releasedAt: expect.any(Date) }],
     });
     expect(completed.costRub?.toFixed(2)).toBe("500.25");
+    expect(
+      await client.outboxEvent.count({
+        where: { aggregateId: id, eventType: "maintenance.work.created.v1" },
+      }),
+    ).toBe(1);
+    expect(
+      await client.outboxEvent.count({
+        where: { aggregateId: id, eventType: "maintenance.work.changed.v1" },
+      }),
+    ).toBe(2);
     expect(
       await change({ action: "cancel", revision: 2, reason: "Test" }),
     ).toEqual({ outcome: "invalid" });

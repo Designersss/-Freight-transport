@@ -6,6 +6,7 @@ import {
 } from "./calendar-interval.js";
 import { lockOwnedCompany } from "./company-access.js";
 import type { DatabaseClient, DatabaseTransaction } from "./index.js";
+import { appendOutboxEvent } from "./outbox.js";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -143,6 +144,17 @@ export async function createCompanyMaintenance(
              ${title}, ${id}::uuid)
         `;
       }
+      await appendOutboxEvent(tx, {
+        eventType: "maintenance.work.created.v1",
+        aggregateId: id,
+        payload: {
+          companyId,
+          equipmentId,
+          actorUserId: ownerUserId,
+          revision: work.revision,
+          status: historical ? "COMPLETED" : "PLANNED",
+        },
+      });
       return { outcome: "saved" as const, ...work };
     });
   } catch (error) {
@@ -264,9 +276,26 @@ export async function changeCompanyMaintenance(
       const updated = await tx.equipmentMaintenance.update({
         where: { id, companyId, equipmentId, revision: input.revision },
         data,
-        select: { id: true, revision: true },
+        select: { id: true, revision: true, status: true },
       });
-      return { outcome: "saved" as const, ...updated };
+      await appendOutboxEvent(tx, {
+        eventType: "maintenance.work.changed.v1",
+        aggregateId: id,
+        payload: {
+          companyId,
+          equipmentId,
+          actorUserId: ownerUserId,
+          action: input.action,
+          previousStatus: work.status,
+          status: updated.status,
+          revision: updated.revision,
+        },
+      });
+      return {
+        outcome: "saved" as const,
+        id: updated.id,
+        revision: updated.revision,
+      };
     });
   } catch (error) {
     if (isConflict(error)) return { outcome: "conflict" as const };
