@@ -9,6 +9,7 @@ CREATE TABLE equipment_maintenance (
   equipment_id UUID NOT NULL,
   kind maintenance_kind NOT NULL,
   status maintenance_status NOT NULL DEFAULT 'PLANNED',
+  revision INTEGER NOT NULL DEFAULT 0,
   title VARCHAR(200) NOT NULL,
   description VARCHAR(2000),
   actual_start_at TIMESTAMPTZ(6),
@@ -21,6 +22,7 @@ CREATE TABLE equipment_maintenance (
   updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
   CONSTRAINT equipment_maintenance_equipment_fkey FOREIGN KEY (company_id, equipment_id)
     REFERENCES company_equipment(company_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT equipment_maintenance_revision_check CHECK (revision >= 0),
   CONSTRAINT equipment_maintenance_title_check CHECK (title ~ '[^[:space:]]'),
   CONSTRAINT equipment_maintenance_timezone_check CHECK (time_zone ~ '[^[:space:]]'),
   CONSTRAINT equipment_maintenance_amount_check CHECK (

@@ -5,6 +5,7 @@ import {
   parseCalendarInterval,
 } from "./calendar-interval.js";
 import { lockOwnedCompany } from "./company-access.js";
+import { overdueMaintenanceOccupancy } from "./equipment-maintenance.js";
 import type { DatabaseClient } from "./index.js";
 
 const uuidPattern =
@@ -63,7 +64,11 @@ export async function readOwnedEquipmentAvailability(
         };
       }
       const occupied = await tx.equipmentOccupancy.findFirst({
-        where: { companyId: company.id, equipmentId, ...overlap(period) },
+        where: {
+          companyId: company.id,
+          equipmentId,
+          OR: [overlap(period), overdueMaintenanceOccupancy(new Date())],
+        },
         select: { id: true },
       });
       return {

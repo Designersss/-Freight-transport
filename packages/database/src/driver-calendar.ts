@@ -10,6 +10,7 @@ import {
   type ResourceInterval,
   solveCalendarPairs,
 } from "./calendar-pairs.js";
+import { overdueMaintenanceOccupancy } from "./equipment-maintenance.js";
 import type { DatabaseClient } from "./index.js";
 
 const uuidPattern =
@@ -162,6 +163,7 @@ export async function findOwnedCalendarPairs(
             status: "ACTIVE",
             categoryId: { in: categoryIds },
             category: { active: true },
+            occupancies: { none: overdueMaintenanceOccupancy(new Date()) },
           },
           membership: {
             endedAt: null,

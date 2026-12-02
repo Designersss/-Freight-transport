@@ -59,6 +59,12 @@ export {
   renameEquipmentCategory,
   setEquipmentCategoryActive,
 } from "./equipment-categories.js";
+export {
+  changeCompanyMaintenance,
+  createCompanyMaintenance,
+  type CreateMaintenanceInput,
+  type MaintenanceAction,
+} from "./equipment-maintenance.js";
 export { searchActiveLocalities, searchActiveRegions } from "./geography.js";
 export { appendOutboxEvent, relayOutboxBatch } from "./outbox.js";
 export {

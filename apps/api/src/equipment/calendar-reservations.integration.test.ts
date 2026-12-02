@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
   assignCompanyDriver,
+  changeCompanyMaintenance,
+  createCompanyMaintenance,
   createDatabaseClient,
   createEquipmentUnavailability,
   type DatabaseClient,
@@ -314,6 +316,96 @@ describe("Calendar reservation database constraints", () => {
     });
     expect(reading.engineHours?.toFixed(2)).toBe("2450.50");
     expect(historical.costRub?.toFixed(2)).toBe("12500.50");
+  });
+
+  it("changes maintenance and its reservation atomically", async () => {
+    const { ownerUserId } = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const { ownerUserId: foreignOwner } =
+      await client.company.findUniqueOrThrow({
+        where: { id: second.companyId },
+        select: { ownerUserId: true },
+      });
+    const at = (hours: number) =>
+      new Date(Date.now() + hours * 3_600_000).toISOString();
+    const period = { startAt: at(1), endAt: at(2), timeZone: "UTC" };
+    const id = randomUUID();
+    const input = {
+      ...period,
+      id,
+      kind: "SERVICE" as const,
+      mode: "planned" as const,
+      title: "Synthetic maintenance lifecycle",
+    };
+    const create = (actor: string, db = client) =>
+      createCompanyMaintenance(db, actor, first.equipmentId, input);
+    expect(await create(foreignOwner)).toEqual({ outcome: "not-found" });
+    expect(await create(driver)).toEqual({ outcome: "denied" });
+    const attempts = await Promise.all([
+      create(ownerUserId),
+      create(ownerUserId, competitor),
+    ]);
+    expect(attempts.map((result) => result.outcome).sort()).toEqual([
+      "conflict",
+      "saved",
+    ]);
+    const change = (
+      action: Parameters<typeof changeCompanyMaintenance>[4],
+      db = client,
+    ) => changeCompanyMaintenance(db, ownerUserId, first.equipmentId, id, action);
+    const booking = await insertEquipment(client, first, {
+      start: at(3),
+      end: at(4),
+    });
+    expect(
+      await change({
+        action: "reschedule",
+        revision: 0,
+        period: { startAt: at(2.5), endAt: at(3.5), timeZone: "UTC" },
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await client.equipmentMaintenance.findUniqueOrThrow({ where: { id } }),
+    ).toMatchObject({ status: "PLANNED", revision: 0 });
+    const starts = await Promise.all([
+      change({ action: "start", revision: 0 }),
+      change({ action: "start", revision: 0 }, competitor),
+    ]);
+    expect(starts.map((result) => result.outcome).sort()).toEqual([
+      "conflict",
+      "saved",
+    ]);
+    expect(await change({ action: "complete", revision: 0 })).toEqual({
+      outcome: "conflict",
+    });
+    expect(
+      await change({ action: "complete", revision: 1, costRub: "500.25" }),
+    ).toMatchObject({ outcome: "saved", revision: 2 });
+    const completed = await client.equipmentMaintenance.findUniqueOrThrow({
+      where: { id },
+      include: { occupancies: true },
+    });
+    expect(completed).toMatchObject({
+      status: "COMPLETED",
+      actualStartAt: expect.any(Date),
+      actualEndAt: expect.any(Date),
+      occupancies: [{ releasedAt: expect.any(Date) }],
+    });
+    expect(completed.costRub?.toFixed(2)).toBe("500.25");
+    expect(
+      await change({ action: "cancel", revision: 2, reason: "Test" }),
+    ).toEqual({ outcome: "invalid" });
+    await insertEquipment(client, first, {
+      start: period.startAt,
+      end: period.endAt,
+    });
+    expect(
+      await client.equipmentOccupancy.findUniqueOrThrow({
+        where: { id: booking },
+      }),
+    ).toMatchObject({ releasedAt: null });
   });
 
   it("enforces driver conflicts globally and retains released history", async () => {

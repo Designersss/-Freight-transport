@@ -566,6 +566,7 @@ model EquipmentMaintenance {
   equipmentId        String            @map("equipment_id") @db.Uuid
   kind               MaintenanceKind
   status             MaintenanceStatus @default(PLANNED)
+  revision           Int               @default(0)
   title              String            @db.VarChar(200)
   description        String?           @db.VarChar(2000)
   actualStartAt      DateTime?         @map("actual_start_at") @db.Timestamptz(6)
