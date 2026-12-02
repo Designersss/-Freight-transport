@@ -75,12 +75,18 @@ export async function checkCalendar(page: Page) {
   const filters = main.getByRole("region", { name: "Фильтры" });
   await filters.getByRole("link", { name: /Резерв техники/ }).click();
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toHaveCount(0);
-  await expect(main.getByText("Нет событий по выбранным фильтрам.")).toBeVisible();
+  await expect(
+    main.getByText("Нет событий по выбранным фильтрам."),
+  ).toBeVisible();
   await filters.getByRole("link", { name: /Все события/ }).click();
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
-  await filters.getByRole("searchbox", { name: "Поиск по ресурсу" }).fill("CAT");
+  await filters
+    .getByRole("searchbox", { name: "Поиск по ресурсу" })
+    .fill("CAT");
   await filters.getByRole("button", { name: "Найти" }).click();
-  await expect(main.getByText("Нет событий по выбранным фильтрам.")).toBeVisible();
+  await expect(
+    main.getByText("Нет событий по выбранным фильтрам."),
+  ).toBeVisible();
   await filters.getByRole("link", { name: "Сбросить фильтры событий" }).click();
   await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
   const mini = main.getByRole("region", { name: "Выбор даты календаря" });
@@ -94,6 +100,25 @@ export async function checkCalendar(page: Page) {
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(page.getByRole("banner")).toHaveCount(1);
     await expect(grid).toBeHidden();
+    const panel = main.getByRole("button", { name: "Дата и фильтры" });
+    await expect(panel).toHaveAttribute("aria-expanded", "false");
+    await expect(mini).toBeHidden();
+    await panel.click();
+    await expect(mini).toBeVisible();
+    await expect(filters).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect(mini).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth,
+        ),
+      )
+      .toBe(true);
+    await panel.click();
+    await expect(mini).toBeHidden();
     await expect(main.getByText("Плановое ТО", { exact: true })).toBeVisible();
     await expect
       .poll(() =>

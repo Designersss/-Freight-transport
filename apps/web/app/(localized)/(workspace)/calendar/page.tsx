@@ -12,6 +12,7 @@ import { CalendarFilters } from "../../../../components/cabinet/calendar-filters
 import { CalendarGrid } from "../../../../components/cabinet/calendar-grid";
 import { CalendarMiniMonth } from "../../../../components/cabinet/calendar-mini-month";
 import { CalendarResourceFilter } from "../../../../components/cabinet/calendar-resource-filter";
+import { CalendarSidebar } from "../../../../components/cabinet/calendar-sidebar";
 import { CalendarToolbar } from "../../../../components/cabinet/calendar-toolbar";
 import {
   CreateUnavailability,
@@ -74,11 +75,16 @@ function EventRow({
     <li
       id={`calendar-event-${eventKey(event)}`}
       tabIndex={-1}
-      className="flex min-w-0 scroll-mt-4 flex-col gap-2 border-b py-3 last:border-b-0 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-4"
+      className="flex min-w-0 scroll-mt-4 flex-col gap-3 rounded-xl border bg-card p-3 focus-visible:outline-2 focus-visible:outline-ring sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-4"
     >
       <div className="min-w-0 space-y-1">
         <p className="break-words font-semibold">{eventName(event)}</p>
-        <p className="text-muted-foreground">{eventLabel(event.kind, locale)}</p>
+        <p
+          className="orvano-calendar-kind w-fit max-w-full rounded-md px-2 py-1 text-xs font-medium"
+          data-event-kind={event.kind}
+        >
+          {eventLabel(event.kind, locale)}
+        </p>
         {"reason" in event && event.reason && (
           <p className="break-words text-muted-foreground">{event.reason}</p>
         )}
@@ -221,14 +227,17 @@ export default async function Page({
   const visibleEvents = events.filter(
     (event) =>
       (!kind || event.kind === kind) &&
-      eventName(event).toLocaleLowerCase(locale).includes(
-        search.toLocaleLowerCase(locale),
-      ),
+      eventName(event)
+        .toLocaleLowerCase(locale)
+        .includes(search.toLocaleLowerCase(locale)),
   );
-  const partial = access.kind === "allowed" && (offset > 0 || access.data.hasMore);
+  const partial =
+    access.kind === "allowed" && (offset > 0 || access.data.hasMore);
+  const eventFilterHref = (nextKind: typeof kind, nextSearch = search) =>
+    href(range.date, range.period, view, offset, resource, nextKind, nextSearch);
   return (
     <PageLayout title={t.calendar}>
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="orvano-calendar flex min-w-0 flex-col gap-4">
         <p className="-mt-2 text-muted-foreground">
           {isOwner ? t.calendarDescription : t.calendarMyDescription}
         </p>
@@ -271,8 +280,11 @@ export default async function Page({
           href={href}
           timeZone={timeZone}
         />
-        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[224px_minmax(0,1fr)]">
-          <aside className="flex min-w-0 flex-col gap-3">
+        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[248px_minmax(0,1fr)]">
+          <CalendarSidebar
+            locale={locale}
+            active={Boolean(resource || kind || search)}
+          >
             <section
               aria-label={t.calendarDateNavigation}
               className="min-w-0 rounded-xl border bg-card p-3"
@@ -287,7 +299,7 @@ export default async function Page({
             </section>
             {view !== "mine" && (
               <div className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3">
-                  <h2 className="font-semibold">{t.calendarResource}</h2>
+                <h2 className="font-semibold">{t.calendarResource}</h2>
                 <CalendarResourceFilter
                   key={view}
                   locale={locale}
@@ -313,7 +325,7 @@ export default async function Page({
                 locale={locale}
                 search={search}
                 href={href(range.date, range.period, view, offset)}
-                resetHref={href(range.date, range.period, view, offset, resource, "", "")}
+                resetHref={eventFilterHref("", "")}
                 total={events.length}
                 shown={visibleEvents.length}
                 partial={partial}
@@ -322,18 +334,19 @@ export default async function Page({
                     label: t.calendarAllEvents,
                     count: events.length,
                     selected: !kind,
-                    href: href(range.date, range.period, view, offset, resource, ""),
+                    href: eventFilterHref(""),
                   },
                   ...kinds.map((item) => ({
                     label: eventLabel(item, locale),
+                    kind: item,
                     count: events.filter((event) => event.kind === item).length,
                     selected: kind === item,
-                    href: href(range.date, range.period, view, offset, resource, item),
+                    href: eventFilterHref(item),
                   })),
                 ]}
               />
             )}
-          </aside>
+          </CalendarSidebar>
           <div className="flex min-w-0 flex-col gap-4">
             {access.kind !== "allowed" ? (
               <Alert variant="destructive">
@@ -376,7 +389,7 @@ export default async function Page({
                     </p>
                   </div>
                 ) : (
-                  <ul className="min-w-0 [overflow-wrap:anywhere]">
+                  <ul className="flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere]">
                     {visibleEvents.map((event) => (
                       <EventRow
                         key={eventKey(event)}

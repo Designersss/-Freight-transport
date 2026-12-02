@@ -1,11 +1,12 @@
 "use client";
 
 import { type Locale, messages } from "@freight/i18n";
-import { Button, Input } from "@freight/ui";
+import { Button, Input, WorkspaceIcon } from "@freight/ui";
 import { Link, useRouter } from "@freight/ui/navigation";
 
 type FilterOption = {
   label: string;
+  kind?: string;
   count: number;
   selected: boolean;
   href: string;
@@ -102,13 +103,29 @@ export function CalendarFilters({
                 scroll={false}
                 aria-current={option.selected ? "true" : undefined}
               >
-                <span className="min-w-0">{option.label}</span>
-                <span className="tabular-nums">{option.count}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  {option.kind && (
+                    <span
+                      aria-hidden="true"
+                      className="orvano-calendar-kind size-3 shrink-0 rounded-sm"
+                      data-event-kind={option.kind}
+                    />
+                  )}
+                  <span className="min-w-0">{option.label}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1 tabular-nums">
+                  {option.count}
+                  {option.selected && <WorkspaceIcon name="check" />}
+                </span>
               </Link>
             </Button>
           ))}
         </div>
-        <Button asChild variant="outline" className="h-auto min-h-9 whitespace-normal">
+        <Button
+          asChild
+          variant="outline"
+          className="h-auto min-h-9 whitespace-normal"
+        >
           <Link href={resetHref} prefetch={false} scroll={false}>
             {t.calendarResetEvents}
           </Link>

@@ -10,8 +10,8 @@ export default async function Loading() {
     <PageLayout title={messages[locale].workspace.calendar}>
       <div className="flex min-w-0 flex-col gap-4">
         <Skeleton className="h-16 w-full" />
-        <div className="grid min-w-0 gap-4 xl:grid-cols-[224px_minmax(0,1fr)]">
-          <Skeleton className="h-72 w-full" />
+        <div className="grid min-w-0 gap-4 xl:grid-cols-[248px_minmax(0,1fr)]">
+          <Skeleton className="h-9 w-full xl:h-72" />
           <Skeleton className="h-96 w-full" />
         </div>
       </div>

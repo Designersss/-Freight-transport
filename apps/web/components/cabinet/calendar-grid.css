@@ -1,3 +1,18 @@
+.orvano-calendar {
+  --orvano-calendar-reservation: color-mix(
+    in srgb,
+    var(--primary) 16%,
+    var(--card)
+  );
+  --orvano-calendar-assignment: color-mix(
+    in srgb,
+    var(--success) 15%,
+    var(--card)
+  );
+  --orvano-calendar-unavailable: color-mix(in srgb, #c58a27 20%, var(--card));
+  --orvano-calendar-busy: var(--muted);
+}
+
 .movaro-calendar-grid {
   --fc-classic-background: var(--card);
   --fc-classic-foreground: var(--foreground);
@@ -15,18 +30,6 @@
   --fc-classic-today: color-mix(in srgb, var(--primary) 10%, var(--card));
   --fc-classic-highlight: var(--muted);
   --fc-classic-now: var(--destructive);
-  --orvano-calendar-reservation: color-mix(
-    in srgb,
-    var(--primary) 16%,
-    var(--card)
-  );
-  --orvano-calendar-assignment: color-mix(
-    in srgb,
-    var(--success) 15%,
-    var(--card)
-  );
-  --orvano-calendar-unavailable: color-mix(in srgb, #c58a27 20%, var(--card));
-  --orvano-calendar-busy: var(--muted);
   padding: 8px;
 }
 
@@ -48,4 +51,31 @@
 .movaro-calendar-grid .orvano-calendar-event:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
+}
+
+.orvano-calendar-kind[data-event-kind="BOOKING"] {
+  background: var(--orvano-calendar-reservation);
+}
+
+.orvano-calendar-kind[data-event-kind="UNAVAILABILITY"] {
+  background: var(--orvano-calendar-unavailable);
+}
+
+.orvano-calendar-kind[data-event-kind="DRIVER_BOOKING"],
+.orvano-calendar-kind[data-event-kind="MY_BOOKING"] {
+  background: var(--orvano-calendar-assignment);
+}
+
+.orvano-calendar-kind[data-event-kind="DRIVER_BUSY"] {
+  background: var(--orvano-calendar-busy);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .movaro-calendar-grid .orvano-calendar-event {
+    transition: filter 120ms ease;
+  }
+
+  .movaro-calendar-grid .orvano-calendar-event:hover {
+    filter: brightness(1.08);
+  }
 }

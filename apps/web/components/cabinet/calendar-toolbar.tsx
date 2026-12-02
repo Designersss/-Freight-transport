@@ -53,7 +53,7 @@ export function CalendarToolbar({
             <WorkspaceIcon name="chevronRight" />
           </Link>
         </Button>
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 basis-full space-y-1 sm:basis-auto">
           <h2 className="font-semibold">
             {formatter.formatRange(
               new Date(range.startAt),
@@ -65,12 +65,13 @@ export function CalendarToolbar({
           </p>
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+      <div className="grid w-full grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:w-auto">
         {(["day", "week", "month"] as const).map((period) => (
           <Button
             asChild
             key={period}
             size="sm"
+            className="min-w-0 px-2"
             variant={range.period === period ? "default" : "ghost"}
           >
             <Link
