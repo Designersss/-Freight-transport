@@ -1254,33 +1254,20 @@ body {
   border-radius: var(--radius);
 }
 
-/* Public mobile app shell; Admin retains its existing navigation. */
-.movaro-workspace-shell[data-mobile-app="true"]
-  .movaro-workspace-header-leading {
-  display: none;
+/* Headerless public cabinet; Admin retains its existing navigation. */
+.movaro-workspace-shell[data-mobile-app="true"] {
+  grid-template-rows: 1fr;
+}
+
+.movaro-workspace-shell[data-mobile-app="true"] .movaro-workspace-sidebar {
+  top: 24px;
+  max-height: calc(100dvh - 48px);
+  margin-top: 24px;
 }
 
 @media (max-width: 680px) {
-  .movaro-workspace-shell[data-mobile-app="true"] {
-    grid-template-rows: auto 1fr;
-  }
-
-  .movaro-workspace-shell[data-mobile-app="true"]
-    .movaro-workspace-header-leading {
-    display: flex;
-    grid-column: 1;
-    grid-row: 1;
-    padding: 0;
-    border: 0;
-  }
-
-  .movaro-workspace-shell[data-mobile-app="true"]
-    .movaro-workspace-header
-    .movaro-language {
-    display: none;
-  }
-
   .movaro-workspace-shell[data-mobile-app="true"] .movaro-workspace-content {
+    padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
   }
 

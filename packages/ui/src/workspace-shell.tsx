@@ -123,18 +123,10 @@ export function WorkspaceShell({
             <Button
               aria-label={t.accountMenu}
               variant="ghost"
-              size={mobileApp ? "icon-lg" : "default"}
+              size="default"
             >
-              {mobileApp ? (
-                <span className="movaro-workspace-avatar">
-                  {avatar ?? initials}
-                </span>
-              ) : (
-                <>
-                  <UserRound aria-hidden="true" size={18} />
-                  {t.profile}
-                </>
-              )}
+              <UserRound aria-hidden="true" size={18} />
+              {t.profile}
             </Button>
           ) : (
             <Button
@@ -161,7 +153,7 @@ export function WorkspaceShell({
         </PopoverTrigger>
         <PopoverContent
           align="end"
-          side={mobile ? (mobileApp ? "bottom" : "top") : "right"}
+          side={mobile ? "top" : "right"}
           className="movaro-workspace-popover w-72"
           aria-label={t.accountMenu}
         >
@@ -236,13 +228,14 @@ export function WorkspaceShell({
     >
       {!sessionEnded && (
         <>
-          <Header
-            locale={locale}
-            initialTheme={initialTheme}
-            centeredBrand
-            {...(mobileApp ? { leading: accountMenu(true) } : {})}
-            {...(saveLocale ? { saveLocale } : {})}
-          />
+          {!mobileApp && (
+            <Header
+              locale={locale}
+              initialTheme={initialTheme}
+              centeredBrand
+              {...(saveLocale ? { saveLocale } : {})}
+            />
+          )}
           <aside
             className="movaro-workspace-sidebar"
             data-hints-dismissed={hintsDismissed}
@@ -371,6 +364,15 @@ export function WorkspaceShell({
                   ? t.sections
                   : t.upcoming}
               </DialogTitle>
+              <div className="mb-2 flex min-w-0 items-center gap-3 border-border border-b pb-3">
+                <span className="movaro-workspace-avatar">
+                  {avatar ?? initials}
+                </span>
+                <div className="min-w-0">
+                  <p className="break-words font-semibold">{userName}</p>
+                  <p className="text-muted-foreground text-xs">{roleLabel}</p>
+                </div>
+              </div>
               {settingsHref && (
                 <Link
                   href={settingsHref}
@@ -386,6 +388,7 @@ export function WorkspaceShell({
               {sectionLinks(
                 sections.filter((section) => !mobileSections.includes(section)),
               )}
+              {accountAction}
             </DialogContent>
           </Dialog>
         </nav>

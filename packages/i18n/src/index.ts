@@ -459,6 +459,7 @@ const ru = {
     calendarChooseEquipment: "Выбрать технику",
     calendarOpen: "Открыть календарь",
     calendarCreate: "Запланировать недоступность",
+    calendarCreated: "Недоступность запланирована.",
     calendarRelease: "Снять недоступность",
     calendarReleaseHint:
       "Период освободится для новых резервов. История сохранится.",
@@ -1038,6 +1039,7 @@ const en: typeof ru = {
     calendarChooseEquipment: "Choose equipment",
     calendarOpen: "Open calendar",
     calendarCreate: "Schedule unavailability",
+    calendarCreated: "Unavailability scheduled.",
     calendarRelease: "Release unavailability",
     calendarReleaseHint:
       "The period becomes available for new reservations. History is retained.",

@@ -167,18 +167,16 @@ function ActionDialog({
 
 type EquipmentPage = z.infer<typeof fleetEquipmentListOutput>;
 
-export function EquipmentPicker({
+function EquipmentPicker({
   locale,
   assignedIds,
   selected,
   onSelect,
-  calendar = false,
 }: {
   locale: Locale;
   assignedIds: string[];
   selected: string;
   onSelect: (id: string) => void;
-  calendar?: boolean;
 }) {
   const t = messages[locale].workspace;
   const [offset, setOffset] = useState(0);
@@ -211,7 +209,8 @@ export function EquipmentPicker({
     result?.offset === offset && result.attempt === attempt ? result : null;
   const items = current?.page?.items.filter(
     (item) =>
-      (calendar || (item.status === "ACTIVE" && item.category.active)) &&
+      item.status === "ACTIVE" &&
+      item.category.active &&
       !assignedIds.includes(item.id),
   );
   return (
@@ -232,7 +231,7 @@ export function EquipmentPicker({
           <div className="max-h-56 overflow-y-auto">
             {items?.length === 0 && (
               <p className="text-muted-foreground">
-                {calendar ? t.calendarResourcesEmpty : t.driverAssignEmpty}
+                {t.driverAssignEmpty}
               </p>
             )}
             {items?.map((item) => (

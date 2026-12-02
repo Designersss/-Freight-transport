@@ -10,7 +10,6 @@ import {
   useEffect,
   useState,
 } from "react";
-import { saveProfileLocale } from "../web-header";
 import { useCabinetAvatar } from "./cabinet-avatar";
 import { CabinetLogout } from "./cabinet-logout";
 
@@ -80,7 +79,6 @@ export function CabinetShell({
         }
         mobileApp
         sections={sections}
-        saveLocale={saveProfileLocale}
         sessionEnded={sessionEnded}
       >
         {children}

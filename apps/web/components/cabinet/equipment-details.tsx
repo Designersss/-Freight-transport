@@ -3,6 +3,8 @@ import { type Locale, messages } from "@freight/i18n";
 import { Alert, AlertDescription, Button, WorkspaceIcon } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
+import { readCalendarRange } from "../../lib/calendar-range";
+import { CreateUnavailability } from "./calendar-unavailability";
 import {
   DetailField,
   DetailPage,
@@ -20,10 +22,12 @@ export function EquipmentDetails({
   locale,
   equipment,
   offset,
+  timeZone,
 }: {
   locale: Locale;
   equipment: z.infer<typeof fleetEquipmentReadOutput>["equipment"];
   offset: number;
+  timeZone: string;
 }) {
   const t = messages[locale].workspace;
   const blocked = equipment.companyStatus === "BLOCKED";
@@ -57,6 +61,16 @@ export function EquipmentDetails({
                 {t.equipmentEdit}
               </Link>
             </Button>
+          )}
+          {canUnassign && (
+            <CreateUnavailability
+              key={`${equipment.id}:${timeZone}`}
+              locale={locale}
+              date={readCalendarRange(undefined, "day", timeZone).next}
+              timeZone={timeZone}
+              equipmentId={equipment.id}
+              resourceName={`${equipment.brand} ${equipment.model} · ${equipment.registrationNumber}`}
+            />
           )}
           <Button asChild variant="secondary">
             <Link href="/calendar" prefetch={false}>

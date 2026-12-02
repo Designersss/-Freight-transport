@@ -28,7 +28,6 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { calendarLocalInstant } from "../../lib/calendar-local-time";
 import { requestFleet } from "../../lib/fleet-request";
-import { EquipmentPicker } from "./driver-fleet-actions";
 
 type Mutation = Extract<
   FleetCalendarCommand,
@@ -97,16 +96,20 @@ export function CreateUnavailability({
   locale,
   date,
   timeZone,
+  equipmentId,
+  resourceName,
 }: {
   locale: Locale;
   date: string;
   timeZone: string;
+  equipmentId: string;
+  resourceName: string;
 }) {
   const t = messages[locale].workspace;
   const auth = messages[locale].auth;
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [equipmentId, setEquipmentId] = useState("");
+  const [saved, setSaved] = useState(false);
   const mutation = useCalendarMutation(locale);
   const {
     register,
@@ -123,7 +126,7 @@ export function CreateUnavailability({
     },
   });
   async function submit(values: Values) {
-    if (mutation.busy.current || !equipmentId) return;
+    if (mutation.busy.current) return;
     clearErrors();
     mutation.setError("");
     const startAt = calendarLocalInstant(values.start, timeZone);
@@ -154,132 +157,121 @@ export function CreateUnavailability({
     }
     if (await mutation.save(parsed.data)) {
       setOpen(false);
-      setEquipmentId("");
+      setSaved(true);
       reset();
     }
   }
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        if (mutation.busy.current) return;
-        mutation.setError("");
-        if (!value) {
-          reset();
-          setEquipmentId("");
-        }
-        setOpen(value);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button className="h-auto min-h-9 whitespace-normal">
-          {t.calendarCreate}
-        </Button>
-      </DialogTrigger>
-      <DialogContent
-        closeLabel={messages[locale].common.close}
-        closeDisabled={mutation.pending}
-        onEscapeKeyDown={(event) => {
-          if (mutation.busy.current) event.preventDefault();
-        }}
-        onPointerDownOutside={(event) => {
-          if (mutation.busy.current) event.preventDefault();
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(value) => {
+          if (mutation.busy.current) return;
+          mutation.setError("");
+          if (value) setSaved(false);
+          if (!value) reset();
+          setOpen(value);
         }}
       >
-        <DialogHeader>
-          <DialogTitle>{t.calendarCreate}</DialogTitle>
-          <DialogDescription>{t.calendarChooseEquipment}</DialogDescription>
-        </DialogHeader>
-        {open && (
-          <fieldset disabled={mutation.pending} className="min-w-0">
-            <EquipmentPicker
-              locale={locale}
-              assignedIds={[]}
-              selected={equipmentId}
-              onSelect={setEquipmentId}
-              calendar
-            />
-          </fieldset>
-        )}
-        <form
-          noValidate
-          onSubmit={handleSubmit(submit)}
-          className="flex flex-col gap-4"
+        <DialogTrigger asChild>
+          <Button variant="secondary" className="h-auto min-h-9 whitespace-normal">
+            {t.calendarCreate}
+          </Button>
+        </DialogTrigger>
+        <DialogContent
+          closeLabel={messages[locale].common.close}
+          closeDisabled={mutation.pending}
+          onEscapeKeyDown={(event) => {
+            if (mutation.busy.current) event.preventDefault();
+          }}
+          onPointerDownOutside={(event) => {
+            if (mutation.busy.current) event.preventDefault();
+          }}
         >
-          <fieldset
-            disabled={mutation.pending || !equipmentId}
-            className="flex min-w-0 flex-col gap-4"
+          <DialogHeader>
+            <DialogTitle>{t.calendarCreate}</DialogTitle>
+            <DialogDescription>{resourceName}</DialogDescription>
+          </DialogHeader>
+          <form
+            noValidate
+            onSubmit={handleSubmit(submit)}
+            className="flex flex-col gap-4"
           >
-            <Field>
-              <FieldLabel htmlFor={`${id}-start`}>{t.calendarStart}</FieldLabel>
-              <Input
-                id={`${id}-start`}
-                type="datetime-local"
-                required
-                {...register("start", { required: t.calendarInvalidLocalTime })}
-                aria-invalid={Boolean(errors.start)}
-                aria-describedby={
-                  errors.start ? `${id}-start-error` : undefined
-                }
-              />
-              <FieldError id={`${id}-start-error`}>
-                {errors.start?.message}
-              </FieldError>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-end`}>{t.calendarEnd}</FieldLabel>
-              <Input
-                id={`${id}-end`}
-                type="datetime-local"
-                required
-                {...register("end", { required: t.calendarInvalidLocalTime })}
-                aria-invalid={Boolean(errors.end)}
-                aria-describedby={errors.end ? `${id}-end-error` : undefined}
-              />
-              <FieldError id={`${id}-end-error`}>
-                {errors.end?.message}
-              </FieldError>
-            </Field>
-            <p className="text-muted-foreground text-xs">
-              {t.calendarPeriodZone} {timeZone}
-            </p>
-            <Field>
-              <FieldLabel htmlFor={`${id}-reason`}>
-                {t.calendarReason}
-              </FieldLabel>
-              <Input
-                id={`${id}-reason`}
-                maxLength={200}
-                {...register("reason")}
-              />
-            </Field>
-          </fieldset>
-          {mutation.error && (
-            <Alert variant="destructive">
-              <AlertDescription>{mutation.error}</AlertDescription>
-            </Alert>
-          )}
-          <DialogFooter className="grid grid-cols-1 sm:flex sm:flex-wrap">
-            <Button
-              type="button"
-              variant="outline"
+            <fieldset
               disabled={mutation.pending}
-              onClick={() => {
-                reset();
-                setEquipmentId("");
-                mutation.setError("");
-                setOpen(false);
-              }}
+              className="flex min-w-0 flex-col gap-4"
             >
-              {auth.cancelAction}
-            </Button>
-            <Button type="submit" disabled={mutation.pending || !equipmentId}>
-              {mutation.pending ? auth.submitting : t.calendarCreate}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+              <Field>
+                <FieldLabel htmlFor={`${id}-start`}>{t.calendarStart}</FieldLabel>
+                <Input
+                  id={`${id}-start`}
+                  type="datetime-local"
+                  required
+                  {...register("start", { required: t.calendarInvalidLocalTime })}
+                  aria-invalid={Boolean(errors.start)}
+                  aria-describedby={
+                    errors.start ? `${id}-start-error` : undefined
+                  }
+                />
+                <FieldError id={`${id}-start-error`}>
+                  {errors.start?.message}
+                </FieldError>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-end`}>{t.calendarEnd}</FieldLabel>
+                <Input
+                  id={`${id}-end`}
+                  type="datetime-local"
+                  required
+                  {...register("end", { required: t.calendarInvalidLocalTime })}
+                  aria-invalid={Boolean(errors.end)}
+                  aria-describedby={errors.end ? `${id}-end-error` : undefined}
+                />
+                <FieldError id={`${id}-end-error`}>
+                  {errors.end?.message}
+                </FieldError>
+              </Field>
+              <p className="text-muted-foreground text-xs">
+                {t.calendarPeriodZone} {timeZone}
+              </p>
+              <Field>
+                <FieldLabel htmlFor={`${id}-reason`}>
+                  {t.calendarReason}
+                </FieldLabel>
+                <Input
+                  id={`${id}-reason`}
+                  maxLength={200}
+                  {...register("reason")}
+                />
+              </Field>
+            </fieldset>
+            {mutation.error && (
+              <Alert variant="destructive">
+                <AlertDescription>{mutation.error}</AlertDescription>
+              </Alert>
+            )}
+            <DialogFooter className="grid grid-cols-1 sm:flex sm:flex-wrap">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={mutation.pending}
+                onClick={() => {
+                  reset();
+                  mutation.setError("");
+                  setOpen(false);
+                }}
+              >
+                {auth.cancelAction}
+              </Button>
+              <Button type="submit" disabled={mutation.pending}>
+                {mutation.pending ? auth.submitting : t.calendarCreate}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      {saved && <p role="status">{t.calendarCreated}</p>}
+    </>
   );
 }
 

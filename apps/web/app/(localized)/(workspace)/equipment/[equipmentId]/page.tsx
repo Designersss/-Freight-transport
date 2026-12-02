@@ -6,6 +6,7 @@ import { DetailPage } from "../../../../../components/cabinet/detail-page";
 import { EquipmentDetails } from "../../../../../components/cabinet/equipment-details";
 import {
   readFleetPageOffset,
+  readWorkspaceAccess,
   readWorkspaceEquipment,
 } from "../../../../../lib/workspace-access";
 
@@ -21,14 +22,16 @@ export default async function Page({
   const t = messages[locale].workspace;
   const { equipmentId } = await params;
   const offset = readFleetPageOffset((await searchParams).offset);
+  const session = await readWorkspaceAccess();
   const access = await readWorkspaceEquipment(equipmentId, offset);
   if (access.kind === "anonymous") redirect("/login");
-  if (access.kind === "allowed") {
+  if (access.kind === "allowed" && session.kind === "allowed") {
     return (
       <EquipmentDetails
         locale={locale}
         equipment={access.data.equipment}
         offset={offset}
+        timeZone={session.profile.timeZone}
       />
     );
   }

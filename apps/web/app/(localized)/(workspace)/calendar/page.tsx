@@ -8,10 +8,7 @@ import { CalendarGrid } from "../../../../components/cabinet/calendar-grid";
 import { CalendarMiniMonth } from "../../../../components/cabinet/calendar-mini-month";
 import { CalendarSidebar } from "../../../../components/cabinet/calendar-sidebar";
 import { CalendarToolbar } from "../../../../components/cabinet/calendar-toolbar";
-import {
-  CreateUnavailability,
-  ReleaseUnavailability,
-} from "../../../../components/cabinet/calendar-unavailability";
+import { ReleaseUnavailability } from "../../../../components/cabinet/calendar-unavailability";
 import { readCalendarRange } from "../../../../lib/calendar-range";
 import {
   readWorkspaceAccess,
@@ -160,19 +157,9 @@ export default async function Page({
   return (
     <PageLayout title={t.calendar}>
       <div className="orvano-calendar flex min-w-0 flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-muted-foreground">
-            {isOwner ? t.calendarDescription : t.calendarMyDescription}
-          </p>
-          {canManage && (
-            <CreateUnavailability
-              key={`${range.date}:${timeZone}`}
-              locale={locale}
-              date={range.date}
-              timeZone={timeZone}
-            />
-          )}
-        </div>
+        <p className="text-muted-foreground">
+          {isOwner ? t.calendarDescription : t.calendarMyDescription}
+        </p>
         <CalendarToolbar
           locale={locale}
           range={range}
