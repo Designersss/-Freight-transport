@@ -37,7 +37,7 @@ export function CalendarFilters({
     <>
       <section
         aria-label={t.calendarSummary}
-        className="space-y-3 rounded-xl border bg-card p-3"
+        className="space-y-3 rounded-xl border border-transparent bg-card p-3"
       >
         <h2 className="font-semibold">{t.calendarSummary}</h2>
         <dl className="grid grid-cols-2 gap-2">
@@ -59,7 +59,7 @@ export function CalendarFilters({
       </section>
       <section
         aria-label={t.calendarFilters}
-        className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3"
+        className="flex min-w-0 flex-col gap-3 rounded-xl border border-transparent bg-card p-3"
       >
         <h2 className="font-semibold">{t.calendarFilters}</h2>
         <form

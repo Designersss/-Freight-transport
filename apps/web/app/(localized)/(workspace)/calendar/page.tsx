@@ -75,7 +75,7 @@ function EventRow({
     <li
       id={`calendar-event-${eventKey(event)}`}
       tabIndex={-1}
-      className="flex min-w-0 scroll-mt-4 flex-col gap-3 rounded-xl border bg-card p-3 focus-visible:outline-2 focus-visible:outline-ring sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-4"
+      className="flex min-w-0 scroll-mt-4 flex-col gap-3 rounded-xl border border-transparent bg-card p-3 focus-visible:outline-2 focus-visible:outline-ring sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-4"
     >
       <div className="min-w-0 space-y-1">
         <p className="break-words font-semibold">{eventName(event)}</p>
@@ -295,7 +295,7 @@ export default async function Page({
           >
             <section
               aria-label={t.calendarDateNavigation}
-              className="min-w-0 rounded-xl border bg-card p-3"
+              className="min-w-0 rounded-xl border border-transparent bg-card p-3"
             >
               <CalendarMiniMonth
                 key={range.date}
@@ -306,7 +306,7 @@ export default async function Page({
               />
             </section>
             {view !== "mine" && (
-              <div className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3">
+              <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-transparent bg-card p-3">
                 <h2 className="font-semibold">{t.calendarResource}</h2>
                 <CalendarResourceFilter
                   key={view}

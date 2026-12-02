@@ -28,7 +28,7 @@ export function CalendarToolbar({
     month: t.calendarMonth,
   };
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-transparent bg-card p-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Button asChild size="icon" variant="ghost">
           <Link

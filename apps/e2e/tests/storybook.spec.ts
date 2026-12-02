@@ -72,6 +72,9 @@ for (const locale of ["ru", "en"] as const) {
         `${storybook}/iframe.html?id=orvano-workspace-overview--metrics&viewMode=story&globals=locale:${locale};theme:${theme};${manualA11y}`,
       );
       await expect(page.getByRole("heading", { level: 2 })).toHaveCount(4);
+      for (const card of await page.locator('[data-slot="card"]').all()) {
+        await expect(card).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+      }
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
     });

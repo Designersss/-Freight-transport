@@ -35,6 +35,7 @@ export async function checkCalendar(page: Page) {
   await expect(page.getByRole("banner")).toHaveCount(1);
   const grid = main.getByRole("region", { name: "Календарная сетка" });
   await expect(grid).toBeVisible();
+  await expect(grid).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
   await expect(main.getByText("На этот период нет событий.")).toBeVisible();
 
   const equipmentId = await createCalendarEquipment(page);
@@ -218,6 +219,7 @@ export async function checkCalendar(page: Page) {
   await expect(page.getByRole("banner")).toHaveCount(1);
   await page.getByRole("button", { name: "Светлая тема" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(grid).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Calendar");
   await expect(

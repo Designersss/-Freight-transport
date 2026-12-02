@@ -65,7 +65,7 @@ export function CalendarGrid({
   return (
     <section
       aria-label={label}
-      className="movaro-calendar-grid hidden min-w-0 rounded-xl border bg-card lg:block"
+      className="movaro-calendar-grid hidden min-w-0 rounded-xl border border-transparent bg-card lg:block"
     >
       <FullCalendar
         key={`${period}:${date}:${locale}:${timeZone}`}
