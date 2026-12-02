@@ -58,14 +58,9 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
       ) {
         throw new Error("Invalid auth mail URL");
       }
-      // Better Auth creates an internal API link. Mail must be reachable
-      // through the public Web origin without exposing the API listener.
-      const deliveryLink = resetLink
-        ? new URL(
-            link.pathname.replace("/api/v1/auth/", "/api/auth/"),
-            config.AUTH_WEB_ORIGIN,
-          )
-        : link;
+      // Only the code leaves the trusted mail adapter, never a proof URL.
+      const code = resetLink ? link.pathname.split("/").at(-1) : link.hash.slice(7);
+      if (!code) throw new Error("Missing auth mail code");
       const verification = registration;
       const subject = change
         ? kind === "email-change-old"
@@ -76,17 +71,12 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
           : "Orvano — Reset password / Сброс пароля";
       const instruction = change
         ? kind === "email-change-old"
-          ? "Подтвердите запрос на смену email / Confirm your email change request (15 min):"
-          : "Подтвердите новый email / Confirm your new email (15 min):"
+          ? "Код подтверждения смены email / Email change confirmation code (15 min):"
+          : "Код для нового email / New email confirmation code (15 min):"
         : verification
           ? "Код подтверждения регистрации / Registration confirmation code (60 min):"
-          : "Установите новый пароль / Reset your password (15 min):";
-      const handoff = resetLink
-        ? `\n\nЕсли вы восстанавливаете пароль в приложении Orvano, скопируйте код из этого письма. / If you are resetting your password in the Orvano app, copy this code:\n${link.pathname.split("/").at(-1)}`
-        : "";
-      const content = registration
-        ? `${link.hash.slice(7)}\n\nВведите код в Orvano, где вы начали регистрацию. Никому не передавайте код. / Enter the code in Orvano where you started registration. Never share it.`
-        : `${deliveryLink.href}${handoff}`;
+          : "Код восстановления пароля / Password reset code (15 min):";
+      const content = `${code}\n\nВведите код в Orvano. Никому не передавайте код. / Enter the code in Orvano. Never share it.`;
       try {
         const result = await transport.sendMail({
           from: config.SMTP_FROM,

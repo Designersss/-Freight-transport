@@ -17,7 +17,7 @@ import {
   Input,
   Separator,
 } from "@freight/ui";
-import { useRouter } from "@freight/ui/navigation";
+import { Link, useRouter } from "@freight/ui/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -158,6 +158,12 @@ export function EmailChangeSettings({
           {isSubmitting ? t.submitting : t.emailChangeAction}
         </Button>
       </form>
+      <Link
+        className="font-semibold text-primary hover:underline"
+        href="/email-change-confirmation"
+      >
+        {t.emailChangeConfirmAction}
+      </Link>
     </section>
   );
 }

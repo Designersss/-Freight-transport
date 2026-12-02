@@ -15,7 +15,7 @@ const origin = "http://127.0.0.1:4000";
 const webOrigin = "http://127.0.0.1:3000";
 const base = "/api/v1/auth";
 
-async function mailLink(mailOrigin, email, fragment, previousLink) {
+async function mailCode(mailOrigin, email, pattern, previousCode) {
   for (let i = 0; i < 50; i++) {
     const list = await fetch(`${mailOrigin}/api/v1/messages`, {
       signal: AbortSignal.timeout(3000),
@@ -32,9 +32,11 @@ async function mailLink(mailOrigin, email, fragment, previousLink) {
       });
       assert.equal(message.status, 200);
       const { Text } = await message.json();
-      const link = Text.match(/https?:\/\/[^\s]+/)?.[0];
-      if (link?.includes(fragment) && link !== previousLink)
-        return new URL(link);
+      const code = Text.split(/\r?\n/).find((line) => pattern.test(line));
+      if (code && code !== previousCode) {
+        assert.equal(/https?:\/\/[^\s]+/.test(Text), false);
+        return code;
+      }
     }
     await delay(100);
   }
@@ -235,18 +237,11 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       simultaneous.filter((result) => result.statusCode === 429).length,
       4,
     );
-    const verification = await mailLink(
+    const originalProof = await mailCode(
       mailOrigin,
       email,
-      "/signup/confirm#token=",
+      /^[A-Za-z0-9_-]{43}$/,
     );
-    assert.equal(verification.origin, webOrigin);
-    assert.equal(verification.pathname, "/signup/confirm");
-    assert.equal(verification.search, "");
-    const originalProof = new URLSearchParams(verification.hash.slice(1)).get(
-      "token",
-    );
-    assert.ok(originalProof);
     const throttledResend = await post(
       "/registration/email/start",
       { email, resend: true },
@@ -274,14 +269,12 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
     );
     assert.ok(resentCookie);
     assert.equal(resentCookie.value, registrationCookie.value);
-    const resentLink = await mailLink(
+    const proof = await mailCode(
       mailOrigin,
       email,
-      "/signup/confirm#token=",
-      verification.href,
+      /^[A-Za-z0-9_-]{43}$/,
+      originalProof,
     );
-    const proof = new URLSearchParams(resentLink.hash.slice(1)).get("token");
-    assert.ok(proof);
     assert.notEqual(proof, originalProof);
     assert.equal(
       (
@@ -700,23 +693,17 @@ test("MOVARO email HTTP routes deliver SMTP messages and revoke reset sessions",
       (await post("/request-password-reset", { email })).statusCode,
       429,
     );
-    const reset = await mailLink(mailOrigin, email, "/reset-password/");
-    assert.equal(reset.origin, webOrigin);
-    assert.match(
-      reset.pathname,
-      /^\/api\/auth\/reset-password\/[A-Za-z0-9]{24}$/,
-    );
-    assert.equal(reset.search, "");
-    assert.equal(reset.hash, "");
-    const callback = new URL(
-      reset.pathname.replace("/api/auth/", `${base}/`),
-      origin,
-    );
+    const token = await mailCode(mailOrigin, email, /^[A-Za-z0-9]{24}$/);
+    // Retain coverage of Better Auth's internal callback contract. Web no
+    // longer exposes this route or accepts a token from the query string.
+    const callback = new URL(`${base}/reset-password/${token}`, origin);
     callback.searchParams.set("callbackURL", `${webOrigin}/reset-password`);
     const redirect = await get(callback.pathname + callback.search);
     assert.equal(redirect.statusCode, 302);
-    const token = new URL(redirect.headers.location).searchParams.get("token");
-    assert.ok(token);
+    assert.equal(
+      new URL(redirect.headers.location).searchParams.get("token"),
+      token,
+    );
     const stored = await pool.query(
       'SELECT "expiresAt" FROM "verification" WHERE identifier = $1',
       [`reset-password:${token}`],

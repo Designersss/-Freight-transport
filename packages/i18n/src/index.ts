@@ -101,7 +101,7 @@ const ru = {
       "Подтвердите смену через старую и новую почту. До этого текущий адрес останется действующим.",
     emailChangeSame: "Укажите адрес, отличный от текущего.",
     emailChangeOldSent:
-      "Письмо отправлено на текущую почту. Откройте его и подтвердите запрос.",
+      "Код отправлен на текущую почту. Введите его на экране подтверждения.",
     emailChangeFresh:
       "Для смены почты выйдите и снова войдите через email и пароль.",
     emailChangeConfirmTitle: "Подтверждение смены почты",
@@ -109,11 +109,11 @@ const ru = {
       "Подтвердите действие, только если вы сами запросили смену электронной почты.",
     emailChangeConfirmAction: "Подтвердить смену почты",
     emailChangeNext:
-      "Запрос подтверждён. Проверьте новую почту и подтвердите адрес по второй ссылке.",
+      "Запрос подтверждён. Проверьте новую почту и введите второй код.",
     emailChangeDone:
       "Электронная почта изменена. Войдите с новым адресом. Все прежние сеансы завершены.",
     emailChangeInvalid:
-      "Ссылка недействительна или истекла. Начните смену почты заново в настройках.",
+      "Код недействителен или истёк. Проверьте код или начните смену почты заново.",
     emailChangeRetry:
       "Не удалось завершить действие. Попробуйте позже или начните смену почты заново.",
     emailChangeBackAccount: "Вернуться в аккаунт",
@@ -152,7 +152,7 @@ const ru = {
     forgot: "Забыли пароль?",
     forgotTitle: "Восстановление пароля",
     forgotDescription: "Укажите почту, связанную с аккаунтом.",
-    send: "Отправить ссылку",
+    send: "Отправить код",
     resetTitle: "Новый пароль",
     resetDescription: "Придумайте новый пароль для аккаунта.",
     resetEnterCode: "Ввести код из письма",
@@ -166,7 +166,7 @@ const ru = {
     resend: "Отправить письмо повторно",
     sent: "Если адрес подходит для этой операции, письмо будет отправлено. Проверьте входящие и спам.",
     resetSent:
-      "Если аккаунт существует, вы получите письмо со ссылкой и кодом для восстановления.",
+      "Если аккаунт существует, вы получите письмо с кодом восстановления.",
     resetDone: "Пароль изменён. Войдите с новым паролем.",
     invalidLink: "Ссылка недействительна или устарела. Запросите новую.",
     invalidCode: "Код недействителен или устарел. Запросите новый.",
@@ -693,7 +693,7 @@ const en: typeof ru = {
       "Confirm the change through both your current and new inboxes. Your current address remains active until then.",
     emailChangeSame: "Enter an address different from your current email.",
     emailChangeOldSent:
-      "We sent a message to your current email. Open it and confirm the request.",
+      "We sent a code to your current email. Enter it on the confirmation screen.",
     emailChangeFresh:
       "Sign out and sign in again with your email and password to change your email.",
     emailChangeConfirmTitle: "Confirm email change",
@@ -701,11 +701,11 @@ const en: typeof ru = {
       "Confirm only if you requested an email address change.",
     emailChangeConfirmAction: "Confirm email change",
     emailChangeNext:
-      "Request confirmed. Check your new inbox and confirm the address using the second link.",
+      "Request confirmed. Check your new inbox and enter the second code.",
     emailChangeDone:
       "Email changed. Sign in with your new address. All previous sessions have ended.",
     emailChangeInvalid:
-      "This link is invalid or expired. Start a new email change request in settings.",
+      "This code is invalid or expired. Check it or start again in settings.",
     emailChangeRetry:
       "Unable to complete the action. Try later or start a new email change request.",
     emailChangeBackAccount: "Back to account",
@@ -744,7 +744,7 @@ const en: typeof ru = {
     forgot: "Forgot password?",
     forgotTitle: "Reset your password",
     forgotDescription: "Enter the email associated with your account.",
-    send: "Send link",
+    send: "Send code",
     resetTitle: "New password",
     resetDescription: "Choose a new password for your account.",
     resetEnterCode: "Enter the code from your email",
@@ -758,7 +758,7 @@ const en: typeof ru = {
     resend: "Resend email",
     sent: "If the address is eligible, an email will be sent. Check your inbox and spam folder.",
     resetSent:
-      "If the account exists, you will receive an email with a password reset link and code.",
+      "If the account exists, you will receive an email with a password reset code.",
     resetDone: "Password changed. Sign in with your new password.",
     invalidLink: "The link is invalid or expired. Request a new one.",
     invalidCode: "The code is invalid or expired. Request a new one.",

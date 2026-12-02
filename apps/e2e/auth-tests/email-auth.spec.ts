@@ -56,35 +56,13 @@ async function verificationMessage(
         const body: unknown = await detail.json();
         if (!isRecord(body) || typeof body.Text !== "string")
           throw new Error("Invalid Mailpit message body");
-        const link = body.Text.match(/https?:\/\/[^\s]+/)?.[0];
-        if (kind === "registration") {
-          const code = body.Text.split(/\r?\n/).find((line) =>
-            /^[A-Za-z0-9_-]{43}$/.test(line),
-          );
-          if (!code) continue;
-          if (link)
-            throw new Error("Registration email must not contain a link");
-          found.value = code;
-          return true;
-        }
-        if (!link) continue;
-        const url = new URL(link);
-        if (!url.pathname.includes("/reset-password/")) continue;
-        const expectedLink =
-          /^\/api\/auth\/reset-password\/[A-Za-z0-9]{24}$/.test(url.pathname) &&
-          !url.hash;
-        if (
-          url.origin !== "http://127.0.0.1:3110" ||
-          url.username ||
-          url.password ||
-          url.search ||
-          !expectedLink
-        )
-          throw new Error("Unexpected verification link");
-        const token = url.pathname.split("/").at(-1);
-        if (!token || !body.Text.split(/\r?\n/).includes(token))
-          throw new Error("Reset email is missing the copyable code");
-        found.value = url.href;
+        const pattern =
+          kind === "registration" ? /^[A-Za-z0-9_-]{43}$/ : /^[A-Za-z0-9]{24}$/;
+        const code = body.Text.split(/\r?\n/).find((line) => pattern.test(line));
+        if (!code) continue;
+        if (/https?:\/\/[^\s]+/.test(body.Text))
+          throw new Error("Auth email must not contain a link");
+        found.value = code;
         return true;
       }
       return false;
@@ -586,7 +564,7 @@ test.describe("Independent session lifecycle", () => {
       await expect(page).toHaveURL("/login");
     }
 
-    // Follow the real SMTP reset link through Web, not the private API.
+    // Enter the real SMTP reset code through Web.
     const resetRequest = await page.request.post(
       "/api/auth/request-password-reset",
       {
@@ -598,25 +576,28 @@ test.describe("Independent session lifecycle", () => {
     const resetMail = await playwright.request.newContext({
       extraHTTPHeaders: {},
     });
-    const resetLink = await (async () => {
+    const code = await (async () => {
       try {
-        return new URL(await verificationMessage(resetMail, email, "reset"));
+        return await verificationMessage(resetMail, email, "reset");
       } finally {
         await resetMail.dispose();
       }
     })();
-    const tampered = new URL(resetLink);
-    tampered.searchParams.set("callbackURL", "https://example.test");
+    const retired = `/api/auth/reset-password/${code}`;
     expect(
-      (await page.request.get(tampered.href, { maxRedirects: 0 })).status(),
-    ).toBe(400);
-    await page.goto(resetLink.href);
+      (await page.request.get(retired, { maxRedirects: 0 })).status(),
+    ).toBe(404);
+    expect(
+      (
+        await page.request.get(`${retired}?callbackURL=https://example.test`, {
+          maxRedirects: 0,
+        })
+      ).status(),
+    ).toBe(404);
+    await page.goto("/reset-password");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Новый пароль",
     );
-    await page.goto("/reset-password");
-    const code = resetLink.pathname.split("/").at(-1);
-    if (!code) throw new Error("Reset code missing");
     await page.getByLabel("Код подтверждения").fill(code);
     const resetPassword = randomBytes(24).toString("hex");
     await page.getByLabel("Новый пароль", { exact: true }).fill(resetPassword);
@@ -628,9 +609,12 @@ test.describe("Independent session lifecycle", () => {
     expect(
       await (await page.request.get("/api/auth/get-session")).json(),
     ).toBeNull();
-    await page.goto(resetLink.href);
+    await page.goto("/reset-password");
+    await page.getByLabel("Код подтверждения").fill(code);
+    await page.getByLabel("Новый пароль", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Сохранить пароль" }).click();
     await expect(page.getByRole("main").getByRole("alert")).toContainText(
-      "Ссылка недействительна или устарела.",
+      "Код недействителен или устарел.",
     );
   });
 });

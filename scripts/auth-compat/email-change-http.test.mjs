@@ -63,14 +63,11 @@ test("email change HTTP sends two real SMTP messages and consumes links only by 
           },
         );
         const { Text } = await response.json();
-        const raw = Text.match(/https?:\/\/[^\s]+/)?.[0];
-        if (raw?.includes("/email-change-confirmation")) {
-          const link = new URL(raw);
-          assert.equal(link.origin, webOrigin);
-          assert.equal(link.pathname, "/email-change-confirmation");
-          assert.equal(link.search, "");
-          const token = new URLSearchParams(link.hash.slice(1)).get("token");
-          assert.match(token, /^[A-Za-z0-9_-]{43}$/);
+        const token = Text.split(/\r?\n/).find((line) =>
+          /^[A-Za-z0-9_-]{43}$/.test(line),
+        );
+        if (token) {
+          assert.equal(/https?:\/\/[^\s]+/.test(Text), false);
           return token;
         }
       }

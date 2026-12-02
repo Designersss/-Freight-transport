@@ -8,9 +8,7 @@ import { expectAccessible, expectNoHorizontalOverflow } from "./helpers";
 
 registerAuthFixtures();
 
-test("email change requires an explicit confirmation for each link", async ({
-  page,
-}) => {
+test("email change requires a code from each inbox", async ({ page }) => {
   const token = "a".repeat(43);
   const secondToken = "b".repeat(43);
   let confirmations = 0;
@@ -24,23 +22,17 @@ test("email change requires an explicit confirmation for each link", async ({
       json: { stage: confirmations === 1 ? "new-sent" : "completed" },
     });
   });
-  await gotoLocalized(page, `/email-change-confirmation#token=${token}`, "ru");
-  const confirm = page.getByRole("button", {
-    name: "Подтвердить смену почты",
-  });
-  await expect(confirm).toBeVisible();
-  await expect(page).toHaveURL(/\/email-change-confirmation$/);
+  await gotoLocalized(page, "/email-change-confirmation", "ru");
+  const confirm = page.getByRole("button", { name: "Подтвердить код" });
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel("Код подтверждения").fill(token);
   expect(confirmations).toBe(0);
   await page.getByRole("button", { name: "EN", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Confirm email change" }),
-  ).toBeVisible();
-  await expect(page).toHaveURL(/\/email-change-confirmation$/);
+  await expect(page.getByLabel("Confirmation code")).toHaveValue(token);
   await page.getByRole("button", { name: "RU", exact: true }).click();
-  await expect(confirm).toBeVisible();
+  await expect(page.getByLabel("Код подтверждения")).toHaveValue(token);
   await expect(page).toHaveURL(/\/email-change-confirmation$/);
   expect(confirmations).toBe(0);
-  // App Router may commit streamed metadata after the localized controls.
   await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
   await confirm.click();
@@ -48,26 +40,17 @@ test("email change requires an explicit confirmation for each link", async ({
   expect(confirmations).toBe(1);
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  // Exercise an actual fragment-only navigation in the existing tab.
-  await page.evaluate((token) => {
-    window.location.hash = `token=${token}`;
-  }, secondToken);
-  await expect(page).toHaveURL(/\/email-change-confirmation$/);
-  await expect(
-    page.getByRole("button", { name: "Confirm email change" }),
-  ).toBeVisible();
-  expect(confirmations).toBe(1);
-  await page.getByRole("button", { name: "Confirm email change" }).click();
+  const code = page.getByLabel("Confirmation code");
+  await expect(code).toHaveValue("");
+  await code.fill(secondToken);
+  await page.getByRole("button", { name: "Confirm code" }).click();
   await expect(page.getByRole("status")).toContainText("Email changed.");
   await expectNoHorizontalOverflow(page);
-  await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
   await page.getByRole("link", { name: "Back to sign in" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await gotoLocalized(page, "/email-change-confirmation", "en");
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "invalid or expired",
-  );
+  await expect(page.getByRole("button", { name: "Confirm code" })).toBeDisabled();
   expect(confirmations).toBe(2);
 });
 
@@ -146,6 +129,9 @@ test("email settings validate the address and retain current email until confirm
   await expect(settings.getByRole("status")).toContainText(
     "your current email",
   );
+  await expect(
+    settings.getByRole("link", { name: "Confirm email change" }),
+  ).toHaveAttribute("href", "/email-change-confirmation");
   await expect(
     page.getByText("driver@example.test", { exact: true }),
   ).toBeVisible();
