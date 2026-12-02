@@ -38,8 +38,7 @@ const ru = {
     telegramPasteHint: "Скопируйте код подтверждения в боте и вставьте сюда.",
     proofCode: "Код подтверждения",
     proofSubmit: "Подтвердить код",
-    emailPasteHint:
-      "Если письмо открывается в другом браузере, скопируйте код из письма и вставьте его здесь.",
+    emailPasteHint: "Скопируйте код из письма и вставьте его здесь.",
     telegramBotWaiting: "Ожидаем подтверждения…",
     telegramBotReturn: "Проверяем подтверждение Telegram…",
     telegramBotReturnError:
@@ -58,7 +57,7 @@ const ru = {
     telegramChecking: "Проверяем доступность Telegram…",
     telegramUnavailable: "Вход через Telegram сейчас недоступен.",
     registrationEmailSent:
-      "Откройте ссылку из письма в этом же браузере. Проверьте входящие и спам.",
+      "Мы отправили код на вашу почту. Проверьте входящие и спам.",
     registrationChecking: "Подтверждаем почту…",
     registrationRetry: "Повторить проверку",
     registrationExisting:
@@ -170,6 +169,7 @@ const ru = {
       "Если аккаунт существует, вы получите письмо со ссылкой и кодом для восстановления.",
     resetDone: "Пароль изменён. Войдите с новым паролем.",
     invalidLink: "Ссылка недействительна или устарела. Запросите новую.",
+    invalidCode: "Код недействителен или устарел. Запросите новый.",
     invalidEmail: "Введите корректный email.",
     invalidName: "Введите имя (до 200 символов).",
     invalidPassword: "Проверьте длину пароля.",
@@ -630,8 +630,7 @@ const en: typeof ru = {
       "Copy the confirmation code from the bot and paste it here.",
     proofCode: "Confirmation code",
     proofSubmit: "Confirm code",
-    emailPasteHint:
-      "If your email opens in another browser, copy the code from the email and paste it here.",
+    emailPasteHint: "Copy the code from your email and paste it here.",
     telegramBotWaiting: "Waiting for confirmation…",
     telegramBotReturn: "Checking your Telegram confirmation…",
     telegramBotReturnError:
@@ -650,7 +649,7 @@ const en: typeof ru = {
     telegramChecking: "Checking Telegram availability…",
     telegramUnavailable: "Telegram sign-in is currently unavailable.",
     registrationEmailSent:
-      "Open the email link in this same browser. Check your inbox and spam folder.",
+      "We sent a code to your email. Check your inbox and spam folder.",
     registrationChecking: "Verifying your email…",
     registrationRetry: "Retry verification",
     registrationExisting:
@@ -762,6 +761,7 @@ const en: typeof ru = {
       "If the account exists, you will receive an email with a password reset link and code.",
     resetDone: "Password changed. Sign in with your new password.",
     invalidLink: "The link is invalid or expired. Request a new one.",
+    invalidCode: "The code is invalid or expired. Request a new one.",
     invalidEmail: "Enter a valid email address.",
     invalidName: "Enter a name (up to 200 characters).",
     invalidPassword: "Check your password length.",

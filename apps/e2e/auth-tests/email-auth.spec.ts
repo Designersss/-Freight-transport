@@ -17,7 +17,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-async function verificationLink(
+async function verificationMessage(
   request: APIRequestContext,
   email: string,
   kind: "registration" | "reset" = "registration",
@@ -26,7 +26,7 @@ async function verificationLink(
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error("Invalid isolated Mailpit port");
   const origin = `http://127.0.0.1:${port}`;
-  const found: { url?: URL } = {};
+  const found: { value?: string } = {};
   await expect
     .poll(async () => {
       const response = await request.get(`${origin}/api/v1/messages`);
@@ -57,17 +57,22 @@ async function verificationLink(
         if (!isRecord(body) || typeof body.Text !== "string")
           throw new Error("Invalid Mailpit message body");
         const link = body.Text.match(/https?:\/\/[^\s]+/)?.[0];
+        if (kind === "registration") {
+          const code = body.Text
+            .split(/\r?\n/)
+            .find((line) => /^[A-Za-z0-9_-]{43}$/.test(line));
+          if (!code) continue;
+          if (link) throw new Error("Registration email must not contain a link");
+          found.value = code;
+          return true;
+        }
         if (!link) continue;
         const url = new URL(link);
-        if (kind === "reset" && !url.pathname.includes("/reset-password/"))
-          continue;
+        if (!url.pathname.includes("/reset-password/")) continue;
         const expectedLink =
-          kind === "registration"
-            ? url.pathname === "/signup/confirm" &&
-              /^#token=[A-Za-z0-9_-]{43}$/.test(url.hash)
-            : /^\/api\/auth\/reset-password\/[A-Za-z0-9]{24}$/.test(
-                url.pathname,
-              ) && !url.hash;
+          /^\/api\/auth\/reset-password\/[A-Za-z0-9]{24}$/.test(
+            url.pathname,
+          ) && !url.hash;
         if (
           url.origin !== "http://127.0.0.1:3110" ||
           url.username ||
@@ -76,19 +81,17 @@ async function verificationLink(
           !expectedLink
         )
           throw new Error("Unexpected verification link");
-        if (kind === "reset") {
-          const token = url.pathname.split("/").at(-1);
-          if (!token || !body.Text.split(/\r?\n/).includes(token))
-            throw new Error("Reset email is missing the copyable code");
-        }
-        found.url = url;
+        const token = url.pathname.split("/").at(-1);
+        if (!token || !body.Text.split(/\r?\n/).includes(token))
+          throw new Error("Reset email is missing the copyable code");
+        found.value = url.href;
         return true;
       }
       return false;
     })
     .toBe(true);
-  if (!found.url) throw new Error("Verification message not received");
-  return found.url;
+  if (!found.value) throw new Error("Verification message not received");
+  return found.value;
 }
 
 test("real signup, email ownership, login and profile settings", async ({
@@ -129,9 +132,9 @@ test("real signup, email ownership, login and profile settings", async ({
     await (await page.request.get("/api/auth/get-session")).json(),
   ).toBeNull();
   const mail = await playwright.request.newContext({ extraHTTPHeaders: {} });
-  const link = await (async () => {
+  const registrationCode = await (async () => {
     try {
-      return await verificationLink(mail, email);
+      return await verificationMessage(mail, email);
     } finally {
       await mail.dispose();
     }
@@ -141,13 +144,15 @@ test("real signup, email ownership, login and profile settings", async ({
   });
   try {
     const other = await stranger.newPage();
+    await other.goto("/signup/wait");
+    await other.getByLabel("Код подтверждения").fill(registrationCode);
     const [rejected] = await Promise.all([
       other.waitForResponse(
         (response) =>
           new URL(response.url()).pathname ===
           "/api/auth/registration/email/read",
       ),
-      other.goto(link.href),
+      other.getByRole("button", { name: "Подтвердить код" }).click(),
     ]);
     expect(rejected.status()).toBe(400);
     await expect(other.getByRole("main").getByRole("alert")).toBeVisible();
@@ -158,7 +163,7 @@ test("real signup, email ownership, login and profile settings", async ({
   await expect(page).toHaveURL("/signup/wait");
   await page
     .getByLabel("Код подтверждения", { exact: true })
-    .fill(new URLSearchParams(link.hash.slice(1)).get("token") ?? "");
+    .fill(registrationCode);
   await page.getByRole("button", { name: "Подтвердить код" }).click();
   await expect(page).toHaveURL("/signup/role");
   await page.getByRole("button", { name: "EN", exact: true }).click();
@@ -282,7 +287,6 @@ test("real signup, email ownership, login and profile settings", async ({
       "login",
       "signup",
       "signup/wait",
-      "signup/confirm",
       "signup/role",
       "signup/profile",
       "signup/username",
@@ -594,7 +598,7 @@ test.describe("Independent session lifecycle", () => {
     });
     const resetLink = await (async () => {
       try {
-        return await verificationLink(resetMail, email, "reset");
+        return new URL(await verificationMessage(resetMail, email, "reset"));
       } finally {
         await resetMail.dispose();
       }
@@ -639,14 +643,15 @@ async function registerDriver(page: Page, request: APIRequest) {
   await next.click();
   await expect(page).toHaveURL("/signup/wait");
   const mail = await request.newContext({ extraHTTPHeaders: {} });
-  const link = await (async () => {
+  const registrationCode = await (async () => {
     try {
-      return await verificationLink(mail, email);
+      return await verificationMessage(mail, email);
     } finally {
       await mail.dispose();
     }
   })();
-  await page.goto(link.href);
+  await page.getByLabel("Код подтверждения").fill(registrationCode);
+  await page.getByRole("button", { name: "Подтвердить код" }).click();
   await expect(page).toHaveURL("/signup/role");
   await page.getByRole("button", { name: /^Водитель / }).click();
   await page.getByLabel("Имя", { exact: true }).fill("Иван");
@@ -676,14 +681,15 @@ async function registerCompanyOwner(
   await next.click();
   await expect(page).toHaveURL("/signup/wait");
   const mail = await request.newContext({ extraHTTPHeaders: {} });
-  const link = await (async () => {
+  const registrationCode = await (async () => {
     try {
-      return await verificationLink(mail, email);
+      return await verificationMessage(mail, email);
     } finally {
       await mail.dispose();
     }
   })();
-  await page.goto(link.href);
+  await page.getByLabel("Код подтверждения").fill(registrationCode);
+  await page.getByRole("button", { name: "Подтвердить код" }).click();
   await expect(page).toHaveURL("/signup/role");
   await page.getByRole("button", { name: /^Владелец компании / }).click();
   await page.getByLabel("Имя", { exact: true }).fill("Test");

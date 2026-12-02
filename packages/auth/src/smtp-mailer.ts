@@ -79,19 +79,20 @@ export function createSmtpMailer(config: AuthConfig): AuthMailer {
           ? "Подтвердите запрос на смену email / Confirm your email change request (15 min):"
           : "Подтвердите новый email / Confirm your new email (15 min):"
         : verification
-          ? "Продолжите регистрацию / Continue registration (60 min):"
+          ? "Код подтверждения регистрации / Registration confirmation code (60 min):"
           : "Установите новый пароль / Reset your password (15 min):";
-      const handoff = registration
-        ? `\n\nЕсли вы начали регистрацию в приложении Orvano, скопируйте код и вставьте его в исходном приложении. / If you started registration in the Orvano app, copy this code and paste it in the original app:\n${link.hash.slice(7)}`
-        : resetLink
-          ? `\n\nЕсли вы восстанавливаете пароль в приложении Orvano, скопируйте код из этого письма. / If you are resetting your password in the Orvano app, copy this code:\n${link.pathname.split("/").at(-1)}`
-          : "";
+      const handoff = resetLink
+        ? `\n\nЕсли вы восстанавливаете пароль в приложении Orvano, скопируйте код из этого письма. / If you are resetting your password in the Orvano app, copy this code:\n${link.pathname.split("/").at(-1)}`
+        : "";
+      const content = registration
+        ? `${link.hash.slice(7)}\n\nВведите код в Orvano, где вы начали регистрацию. Никому не передавайте код. / Enter the code in Orvano where you started registration. Never share it.`
+        : `${deliveryLink.href}${handoff}`;
       try {
         const result = await transport.sendMail({
           from: config.SMTP_FROM,
           to: email,
           subject,
-          text: `${instruction}\n${deliveryLink.href}${handoff}\n\nЕсли вы не запрашивали письмо, проигнорируйте его. / If you did not request this message, ignore it.`,
+          text: `${instruction}\n${content}\n\nЕсли вы не запрашивали письмо, проигнорируйте его. / If you did not request this message, ignore it.`,
           disableFileAccess: true,
           disableUrlAccess: true,
         });
