@@ -906,8 +906,14 @@ describe("Calendar reservation database constraints", () => {
       hasMore: false,
       items: expect.arrayContaining([
         busy,
-        expect.objectContaining({ kind: "BOOKING", equipmentId: first.equipmentId }),
-        expect.objectContaining({ kind: "DRIVER_BOOKING", driverUserId: otherDriver }),
+        expect.objectContaining({
+          kind: "BOOKING",
+          equipmentId: first.equipmentId,
+        }),
+        expect.objectContaining({
+          kind: "DRIVER_BOOKING",
+          driverUserId: otherDriver,
+        }),
       ]),
     });
     const personal = () =>

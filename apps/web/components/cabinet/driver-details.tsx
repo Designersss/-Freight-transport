@@ -91,10 +91,7 @@ export function DriverDetails({
             </Badge>
             {mode === "owner" && !driver.endedAt && (
               <Button asChild variant="outline" className="sm:ml-auto">
-                <Link
-                  href="/calendar"
-                  prefetch={false}
-                >
+                <Link href="/calendar" prefetch={false}>
                   {t.calendarOpen}
                 </Link>
               </Button>

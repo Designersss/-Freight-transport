@@ -191,7 +191,7 @@ export function CreateUnavailability({
           <DialogDescription>{t.calendarChooseEquipment}</DialogDescription>
         </DialogHeader>
         {open && (
-          <fieldset disabled={mutation.pending}>
+          <fieldset disabled={mutation.pending} className="min-w-0">
             <EquipmentPicker
               locale={locale}
               assignedIds={[]}

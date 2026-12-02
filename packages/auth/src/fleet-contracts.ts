@@ -321,7 +321,9 @@ const calendarMyEvent = z.strictObject({
 export const fleetCalendarListOutput = z.strictObject({
   outcome: z.literal("found"),
   items: z
-    .array(z.union([calendarEquipmentEvent, calendarDriverEvent, calendarMyEvent]))
+    .array(
+      z.union([calendarEquipmentEvent, calendarDriverEvent, calendarMyEvent]),
+    )
     .max(10000),
   hasMore: z.boolean(),
 });

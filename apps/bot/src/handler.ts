@@ -1047,11 +1047,6 @@ export function createBotHandler(
     const url = new URL("/calendar", config.AUTH_WEB_ORIGIN);
     url.searchParams.set("date", range.date);
     url.searchParams.set("period", period);
-    url.searchParams.set("view", scope.view);
-    if ("equipmentId" in scope && scope.equipmentId)
-      url.searchParams.set("resource", scope.equipmentId);
-    if ("driverUserId" in scope && scope.driverUserId)
-      url.searchParams.set("resource", scope.driverUserId);
     await buttons(actor, text, choices, [[{ text: m.website, url: url.href }]]);
   }
 

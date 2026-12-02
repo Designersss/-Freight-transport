@@ -318,9 +318,7 @@ export function DriverPicker({
         <>
           <div className="max-h-56 overflow-y-auto">
             {items?.length === 0 && (
-              <p className="text-muted-foreground">
-                {t.equipmentDriverEmpty}
-              </p>
+              <p className="text-muted-foreground">{t.equipmentDriverEmpty}</p>
             )}
             {items?.map((item) => (
               <Button
