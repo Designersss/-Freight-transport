@@ -262,20 +262,21 @@ export async function checkFleet(owner: Page, driver: Page) {
     relatedEquipment.getByText("А 123 ВС 77", { exact: true }),
   );
   await expect(owner).toHaveURL(`/equipment/${equipmentId}`);
-  await main
+  const equipmentActions = main
     .getByRole("button", { name: "Действия", exact: true })
-    .first()
-    .click();
-  await owner
-    .getByRole("dialog", { name: "Действия" })
-    .getByRole("button", { name: "Архивировать", exact: true })
-    .click();
-  const archive = owner.getByRole("dialog").filter({
-    has: owner.getByRole("button", { name: "Архивировать", exact: true }),
+    .first();
+  await equipmentActions.click();
+  const menu = owner.getByRole("dialog", { name: "Действия", exact: true });
+  await menu.getByRole("button", { name: "Архивировать", exact: true }).click();
+  const archive = owner.getByRole("dialog", {
+    name: "Архивировать технику?",
+    exact: true,
   });
   await expect(archive).toBeVisible();
+  await expect(menu).toHaveCount(0);
   await owner.keyboard.press("Escape");
   await expect(archive).toHaveCount(0);
+  await expect(equipmentActions).toBeFocused();
   await main.getByRole("link", { name: "Редактировать технику" }).click();
   await expect(main.getByLabel("Госномер")).toHaveValue("А 123 ВС 77");
   await owner.goto(`/equipment/${spareId}`);

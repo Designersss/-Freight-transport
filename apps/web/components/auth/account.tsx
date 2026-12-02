@@ -210,10 +210,7 @@ export function Account({
                   />
                 )}
                 {!telegramOnly && (
-                  <PasswordSettings
-                    locale={locale}
-                    onChanged={() => router.refresh()}
-                  />
+                  <PasswordSettings locale={locale} />
                 )}
                 <DeactivationSettings
                   locale={locale}

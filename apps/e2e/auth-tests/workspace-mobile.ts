@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 export async function checkWorkspaceMobile(
   page: Page,
   dialogName = "Будущие разделы",
+  mode: "app" | "admin" = "app",
 ) {
   const desktop = page.viewportSize();
   if (!desktop) throw new Error("Expected viewport");
@@ -13,19 +14,26 @@ export async function checkWorkspaceMobile(
     ).toBeVisible();
     await expect(page.locator("#workspace-sidebar")).toBeHidden();
     const dock = page.getByRole("navigation", { name: "Мобильная навигация" });
-    await expect(dock).toHaveCSS("position", "fixed");
-    await expect(dock).toHaveCSS("border-top-left-radius", "999px");
-    const dockBounds = await dock.boundingBox();
-    if (!dockBounds) throw new Error("Expected dock bounds");
-    expect(dockBounds.x).toBeGreaterThan(0);
-    expect(dockBounds.x + dockBounds.width).toBeLessThan(320);
-    expect(dockBounds.y + dockBounds.height).toBeLessThan(740);
-    const account = page
-      .getByRole("banner")
-      .getByRole("button", { name: "Меню аккаунта" });
+    if (mode === "admin") {
+      await expect(dock).toHaveCSS("position", "sticky");
+    } else {
+      await expect(dock).toHaveCSS("position", "fixed");
+      await expect(dock).toHaveCSS("border-top-left-radius", "999px");
+      const dockBounds = await dock.boundingBox();
+      if (!dockBounds) throw new Error("Expected dock bounds");
+      expect(dockBounds.x).toBeGreaterThan(0);
+      expect(dockBounds.x + dockBounds.width).toBeLessThan(320);
+      expect(dockBounds.y + dockBounds.height).toBeLessThan(740);
+    }
+    const banner = page.getByRole("banner");
+    const account = (mode === "admin" ? dock : banner).getByRole("button", {
+      name: "Меню аккаунта",
+    });
     await expect(account).toBeVisible();
     await expect(
-      dock.getByRole("button", { name: "Меню аккаунта" }),
+      (mode === "admin" ? banner : dock).getByRole("button", {
+        name: "Меню аккаунта",
+      }),
     ).toHaveCount(0);
     await account.click();
     await expect(
@@ -50,10 +58,16 @@ export async function checkWorkspaceMobile(
     await more.click();
     const sheet = page.getByRole("dialog", { name: dialogName });
     await expect(sheet).toBeVisible();
-    await expect(sheet).toHaveCSS("bottom", "0px");
-    await expect(
-      sheet.getByRole("link", { name: "Настройки", exact: true }),
-    ).toBeVisible();
+    if (mode === "app") {
+      await expect(sheet).toHaveCSS("bottom", "0px");
+      await expect(
+        sheet.getByRole("link", { name: "Настройки", exact: true }),
+      ).toBeVisible();
+    } else {
+      await expect(
+        sheet.getByRole("link", { name: "Настройки", exact: true }),
+      ).toHaveCount(0);
+    }
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: dialogName })).toHaveCount(0);
     await expect(more).toBeFocused();

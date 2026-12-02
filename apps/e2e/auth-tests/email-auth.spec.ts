@@ -507,9 +507,17 @@ test("real signup, email ownership, login and session revocation", async ({
   if (!rotated) throw new Error("Expected rotated session cookie");
   expect(rotated.httpOnly).toBe(true);
   expect(rotated.value).not.toBe(sessionCookie.value);
-  await page
-    .getByRole("link", { name: "Активные сеансы", exact: true })
-    .click();
+  // Observe the actual response after rotation, without logging credentials.
+  const [sessionList] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/auth/sessions" &&
+        response.request().method() === "GET",
+    ),
+    page.getByRole("link", { name: "Активные сеансы", exact: true }).click(),
+  ]);
+  expect(sessionList.status(), "Session list after password rotation").toBe(200);
+  await expect(page).toHaveURL("/account/sessions");
   await expect(sessions.getByText("Текущий сеанс")).toBeVisible();
   await expect(sessions.getByRole("listitem")).toHaveCount(1);
   const rotatedCookie = `${rotated.name}=${rotated.value}`;
