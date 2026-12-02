@@ -334,7 +334,12 @@ export default async function Page({
                       {offset > 0 && (
                         <Button asChild variant="outline">
                           <Link
-                            href={href(range.date, range.period, view, offset - 50)}
+                            href={href(
+                              range.date,
+                              range.period,
+                              view,
+                              offset - 50,
+                            )}
                             prefetch={false}
                           >
                             {t.driverPrevious}
@@ -344,7 +349,12 @@ export default async function Page({
                       {access.data.hasMore && offset < 10000 && (
                         <Button asChild variant="outline">
                           <Link
-                            href={href(range.date, range.period, view, offset + 50)}
+                            href={href(
+                              range.date,
+                              range.period,
+                              view,
+                              offset + 50,
+                            )}
                             prefetch={false}
                           >
                             {t.driverNext}

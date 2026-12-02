@@ -1,7 +1,10 @@
 import { type Locale, messages } from "@freight/i18n";
 import { Button, WorkspaceIcon } from "@freight/ui";
 import { Link } from "@freight/ui/navigation";
-import type { CalendarPeriod, readCalendarRange } from "../../lib/calendar-range";
+import type {
+  CalendarPeriod,
+  readCalendarRange,
+} from "../../lib/calendar-range";
 
 export function CalendarToolbar({
   locale,
