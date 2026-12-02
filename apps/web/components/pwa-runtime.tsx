@@ -9,6 +9,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { PwaLaunch } from "./pwa-launch";
 
 interface InstallPrompt extends Event {
   prompt(): Promise<{ outcome: "accepted" | "dismissed" }>;
@@ -30,6 +31,7 @@ export function PwaRuntime({
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [installed, setInstalled] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [starting, setStarting] = useState(true);
 
   useEffect(() => {
     const display = window.matchMedia("(display-mode: standalone)");
@@ -53,6 +55,7 @@ export function PwaRuntime({
     };
     syncDisplay();
     syncNetwork();
+    setStarting(false);
     display.addEventListener("change", syncDisplay);
     window.addEventListener("online", syncNetwork);
     window.addEventListener("offline", syncNetwork);
@@ -87,6 +90,7 @@ export function PwaRuntime({
 
   return (
     <PwaContext.Provider value={{ prompt, installed, install }}>
+      {starting && <PwaLaunch locale={locale} />}
       {offline && (
         <div role="status" className="orvano-pwa-offline">
           {messages[locale].workspace.pwaOffline}

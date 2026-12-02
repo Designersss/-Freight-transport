@@ -1265,18 +1265,30 @@ body {
   margin-top: 24px;
 }
 
+.orvano-mobile-dock-guard {
+  display: none;
+}
+
 @media (max-width: 680px) {
   .movaro-workspace-shell[data-mobile-app="true"] .movaro-workspace-content {
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
   }
 
-  .orvano-mobile-dock {
+  .orvano-mobile-dock-guard {
     position: fixed;
-    inset-inline: max(10px, env(safe-area-inset-left, 0px))
-      max(10px, env(safe-area-inset-right, 0px));
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    inset-inline: 0;
+    bottom: 0;
     z-index: 20;
+    display: block;
+    padding: 0 max(10px, env(safe-area-inset-right, 0px))
+      calc(4px + env(safe-area-inset-bottom, 0px))
+      max(10px, env(safe-area-inset-left, 0px));
+    pointer-events: auto;
+  }
+
+  .orvano-mobile-dock {
+    position: relative;
     gap: 0;
     padding: 4px;
     border: 0;
@@ -1327,7 +1339,7 @@ body {
   .movaro-workspace-shell[data-mobile-app="true"]:has(
       :is(input:not([type="checkbox"]):not([type="radio"]), textarea):focus
     )
-    .orvano-mobile-dock {
+    .orvano-mobile-dock-guard {
     visibility: hidden;
   }
 
@@ -1413,10 +1425,6 @@ body {
   display: flex;
 }
 
-:root[data-pwa-standalone="true"] .orvano-pwa-dashboard-loading {
-  display: none;
-}
-
 .orvano-pwa-offline {
   padding: 8px 16px;
   background: var(--muted);
@@ -1430,9 +1438,6 @@ body {
     display: flex;
   }
 
-  .orvano-pwa-dashboard-loading {
-    display: none;
-  }
 }
 
 .orvano-mobile-list {

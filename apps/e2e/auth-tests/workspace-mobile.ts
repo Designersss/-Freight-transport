@@ -17,13 +17,40 @@ export async function checkWorkspaceMobile(
     if (mode === "admin") {
       await expect(dock).toHaveCSS("position", "sticky");
     } else {
-      await expect(dock).toHaveCSS("position", "fixed");
+      const guard = page.locator(".orvano-mobile-dock-guard");
+      await expect(guard).toHaveCSS("position", "fixed");
+      await expect(dock).toHaveCSS("position", "relative");
       await expect(dock).toHaveCSS("border-top-left-radius", "999px");
       const dockBounds = await dock.boundingBox();
       if (!dockBounds) throw new Error("Expected dock bounds");
       expect(dockBounds.x).toBeGreaterThan(0);
       expect(dockBounds.x + dockBounds.width).toBeLessThan(320);
-      expect(dockBounds.y + dockBounds.height).toBeLessThan(740);
+      expect(740 - dockBounds.y - dockBounds.height).toBe(4);
+      const guardBounds = await guard.boundingBox();
+      if (!guardBounds) throw new Error("Expected dock guard bounds");
+      expect(guardBounds.x).toBe(0);
+      expect(guardBounds.width).toBe(320);
+      expect(guardBounds.y + guardBounds.height).toBe(740);
+      const url = page.url();
+      for (const [x, y] of [
+        [2, 739],
+        [318, 739],
+        [dockBounds.x + 1, dockBounds.y + 1],
+      ] as const) {
+        expect(
+          await page.evaluate(
+            ({ x, y }) =>
+              Boolean(
+                document
+                  .elementFromPoint(x, y)
+                  ?.closest(".orvano-mobile-dock-guard"),
+              ),
+            { x, y },
+          ),
+        ).toBe(true);
+        await page.mouse.click(x, y);
+        await expect(page).toHaveURL(url);
+      }
     }
     const banner = page.getByRole("banner");
     if (mode === "admin") {

@@ -110,6 +110,20 @@ test("web exposes install metadata and valid icons in both locales", async ({
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
+test("PWA launch markup is present before hydration and removed on startup", async ({
+  page,
+}) => {
+  const response = await page.goto("/login");
+  if (!response) throw new Error("Expected initial document");
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toContain('class="orvano-pwa-launch"');
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-pwa-standalone",
+    "false",
+  );
+  await expect(page.locator(".orvano-pwa-launch")).toHaveCount(0);
+});
+
 test("PWA handles offline navigation without caching private responses", async ({
   page,
   context,
