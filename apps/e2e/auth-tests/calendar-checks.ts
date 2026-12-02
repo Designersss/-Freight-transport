@@ -66,6 +66,13 @@ export async function checkCalendar(page: Page) {
     await expect(page).toHaveURL(new RegExp(`period=${period}(&|$)`));
     await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
   }
+  const mini = main.getByRole("region", { name: "Выбор даты календаря" });
+  await mini.getByRole("button", { name: /16 января 2030/ }).click();
+  await expect(page).toHaveURL(/date=2030-01-16&period=day/);
+  await expect(main.getByText("На этот период нет событий.")).toBeVisible();
+  await mini.getByRole("button", { name: /15 января 2030/ }).click();
+  await expect(page).toHaveURL(/date=2030-01-15&period=day/);
+  await expect(grid.getByText(/Недоступность · JCB 3CX/)).toBeVisible();
   try {
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(page.getByRole("banner")).toHaveCount(1);

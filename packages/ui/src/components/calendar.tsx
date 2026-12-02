@@ -1,6 +1,8 @@
 "use client";
 
 // Adapted from the shadcn new-york-v4 calendar registry (MIT).
+import { type Locale, messages } from "@freight/i18n";
+import { enUS, ru } from "date-fns/locale";
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -11,6 +13,7 @@ import {
   type DayButton,
   DayPicker,
   type DayPickerProps,
+  TZDate,
 } from "react-day-picker";
 import { cn } from "../lib/utils";
 import { Button, buttonVariants } from "./button";
@@ -96,6 +99,62 @@ function Calendar({
         ...components,
       }}
       {...props}
+    />
+  );
+}
+
+// Civil dates are represented in UTC here, independently of the browser zone.
+export function calendarDate(iso: string): Date {
+  return new TZDate(new Date(`${iso}T00:00:00.000Z`), "UTC");
+}
+
+export function CalendarMonth({
+  locale,
+  date,
+  today,
+  onSelect,
+}: {
+  locale: Locale;
+  date: string;
+  today: string;
+  onSelect: (date: string) => void;
+}) {
+  const t = messages[locale].datePicker;
+  const min = calendarDate("2000-01-01");
+  const max = calendarDate("2099-12-31");
+  const selected = calendarDate(date);
+  const dateLabel = new Intl.DateTimeFormat(
+    locale === "ru" ? "ru-RU" : "en-GB",
+    { dateStyle: "full", timeZone: "UTC" },
+  );
+  return (
+    <Calendar
+      mode="single"
+      required
+      locale={locale === "ru" ? ru : enUS}
+      timeZone="UTC"
+      weekStartsOn={1}
+      selected={selected}
+      today={calendarDate(today)}
+      defaultMonth={selected}
+      startMonth={min}
+      endMonth={max}
+      disabled={[{ before: min }, { after: max }]}
+      showOutsideDays
+      labels={{
+        labelNav: () => t.navigation,
+        labelPrevious: () => t.previous,
+        labelNext: () => t.next,
+        labelDayButton: (day, modifiers) =>
+          [
+            modifiers.today ? t.today : "",
+            dateLabel.format(day),
+            modifiers.selected ? t.selected : "",
+          ]
+            .filter(Boolean)
+            .join(", "),
+      }}
+      onSelect={(day) => onSelect(day.toISOString().slice(0, 10))}
     />
   );
 }

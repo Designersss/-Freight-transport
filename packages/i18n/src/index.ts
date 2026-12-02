@@ -427,6 +427,7 @@ const ru = {
     calendarNext: "Следующий период",
     calendarPeriodZone: "Часовой пояс аккаунта:",
     calendarGrid: "Календарная сетка",
+    calendarDateNavigation: "Выбор даты календаря",
     calendarGridTooMany:
       "Слишком много событий для полной сетки. Выберите более короткий период или используйте список.",
     calendarEmpty: "На этот период нет событий.",
@@ -989,6 +990,7 @@ const en: typeof ru = {
     calendarNext: "Next period",
     calendarPeriodZone: "Account time zone:",
     calendarGrid: "Calendar grid",
+    calendarDateNavigation: "Calendar date navigation",
     calendarGridTooMany:
       "Too many events for a complete grid. Choose a shorter period or use the list.",
     calendarEmpty: "No events in this period.",

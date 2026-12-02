@@ -9,7 +9,9 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import type { z } from "zod";
 import { CalendarGrid } from "../../../../components/cabinet/calendar-grid";
+import { CalendarMiniMonth } from "../../../../components/cabinet/calendar-mini-month";
 import { CalendarResourceFilter } from "../../../../components/cabinet/calendar-resource-filter";
+import { CalendarToolbar } from "../../../../components/cabinet/calendar-toolbar";
 import {
   CreateUnavailability,
   ReleaseUnavailability,
@@ -191,17 +193,13 @@ export default async function Page({
     nextResource = nextView === view ? resource : "",
   ) =>
     `/calendar?date=${date}&period=${period}&view=${nextView}&offset=${page}${nextResource ? `&resource=${encodeURIComponent(nextResource)}` : ""}`;
-  const formatter = new Intl.DateTimeFormat(
-    locale === "ru" ? "ru-RU" : "en-GB",
-    { dateStyle: "medium", timeZone },
-  );
   return (
     <PageLayout title={t.calendar}>
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-4">
         <p className="-mt-2 text-muted-foreground">
           {isOwner ? t.calendarDescription : t.calendarMyDescription}
         </p>
-        <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           {isOwner && (
             <div className="flex flex-wrap gap-2">
               {(["equipment", "drivers"] as const).map((item) => (
@@ -255,142 +253,111 @@ export default async function Page({
               )}
             </div>
           )}
-          <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-            <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-              {(["day", "week", "month"] as const).map((period) => (
-                <Button
-                  asChild
-                  key={period}
-                  variant={range.period === period ? "default" : "outline"}
-                >
-                  <Link
-                    href={href(range.date, period)}
-                    prefetch={false}
-                    aria-current={range.period === period ? "page" : undefined}
-                  >
-                    {
-                      {
-                        day: t.calendarDay,
-                        week: t.calendarWeek,
-                        month: t.calendarMonth,
-                      }[period]
-                    }
-                  </Link>
-                </Button>
-              ))}
-            </div>
-            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-              <Button asChild variant="outline">
-                <Link href={href(range.previous)} prefetch={false}>
-                  {t.calendarPrevious}
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href={href(range.today)} prefetch={false}>
-                  {t.calendarToday}
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href={href(range.next)} prefetch={false}>
-                  {t.calendarNext}
-                </Link>
-              </Button>
-            </div>
-          </div>
-          <div className="space-y-1">
-            <h2 className="font-semibold">
-              {formatter.formatRange(
-                new Date(range.startAt),
-                new Date(range.lastDay),
-              )}
-            </h2>
-            <p className="text-muted-foreground text-xs">
-              {t.calendarPeriodZone} {timeZone}
-            </p>
+        </div>
+        <CalendarToolbar
+          locale={locale}
+          range={range}
+          href={href}
+          timeZone={timeZone}
+        />
+        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[224px_minmax(0,1fr)]">
+          <section
+            aria-label={t.calendarDateNavigation}
+            className="min-w-0 rounded-xl border bg-card p-3"
+          >
+            <CalendarMiniMonth
+              key={range.date}
+              locale={locale}
+              date={range.date}
+              today={range.today}
+              href={href()}
+            />
+          </section>
+          <div className="flex min-w-0 flex-col gap-4">
+            {access.kind !== "allowed" ? (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {access.kind === "limited"
+                    ? messages[locale].auth.limited
+                    : access.kind === "denied"
+                      ? t.calendarDenied
+                      : access.kind === "missing"
+                        ? t.calendarResourceMissing
+                        : t.calendarFailed}
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <>
+                {offset === 0 && !access.data.hasMore ? (
+                  <CalendarGrid
+                    date={range.date}
+                    period={range.period}
+                    locale={locale}
+                    label={t.calendarGrid}
+                    timeZone={timeZone}
+                    events={access.data.items.map((event) => ({
+                      id: eventKey(event),
+                      title: `${eventLabel(event, locale)} · ${eventName(event)}`,
+                      start: event.startAt,
+                      end: event.endAt,
+                      kind: event.kind,
+                    }))}
+                  />
+                ) : (
+                  <p className="hidden text-muted-foreground lg:block">
+                    {t.calendarGridTooMany}
+                  </p>
+                )}
+                {access.data.items.length === 0 ? (
+                  <div className="movaro-workspace-empty">
+                    <p className="font-semibold">{t.calendarEmpty}</p>
+                  </div>
+                ) : (
+                  <ul className="min-w-0 [overflow-wrap:anywhere]">
+                    {access.data.items.map((event) => (
+                      <EventRow
+                        key={eventKey(event)}
+                        locale={locale}
+                        event={event}
+                        canManage={canManage}
+                        timeZone={timeZone}
+                      />
+                    ))}
+                  </ul>
+                )}
+                {(offset > 0 || access.data.hasMore) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-muted-foreground text-xs">
+                      {t.driverPage} {offset / 50 + 1}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {offset > 0 && (
+                        <Button asChild variant="outline">
+                          <Link
+                            href={href(range.date, range.period, view, offset - 50)}
+                            prefetch={false}
+                          >
+                            {t.driverPrevious}
+                          </Link>
+                        </Button>
+                      )}
+                      {access.data.hasMore && offset < 10000 && (
+                        <Button asChild variant="outline">
+                          <Link
+                            href={href(range.date, range.period, view, offset + 50)}
+                            prefetch={false}
+                          >
+                            {t.driverNext}
+                          </Link>
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
-        {access.kind !== "allowed" ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {access.kind === "limited"
-                ? messages[locale].auth.limited
-                : access.kind === "denied"
-                  ? t.calendarDenied
-                  : access.kind === "missing"
-                    ? t.calendarResourceMissing
-                    : t.calendarFailed}
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <>
-            {offset === 0 && !access.data.hasMore ? (
-              <CalendarGrid
-                date={range.date}
-                period={range.period}
-                locale={locale}
-                label={t.calendarGrid}
-                timeZone={timeZone}
-                events={access.data.items.map((event) => ({
-                  id: eventKey(event),
-                  title: `${eventLabel(event, locale)} · ${eventName(event)}`,
-                  start: event.startAt,
-                  end: event.endAt,
-                  kind: event.kind,
-                }))}
-              />
-            ) : (
-              <p className="hidden text-muted-foreground lg:block">
-                {t.calendarGridTooMany}
-              </p>
-            )}
-            {access.data.items.length === 0 ? (
-              <div className="movaro-workspace-empty">
-                <p className="font-semibold">{t.calendarEmpty}</p>
-              </div>
-            ) : (
-              <ul className="min-w-0 [overflow-wrap:anywhere]">
-                {access.data.items.map((event) => (
-                  <EventRow
-                    key={eventKey(event)}
-                    locale={locale}
-                    event={event}
-                    canManage={canManage}
-                    timeZone={timeZone}
-                  />
-                ))}
-              </ul>
-            )}
-            {(offset > 0 || access.data.hasMore) && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-muted-foreground text-xs">
-                  {t.driverPage} {offset / 50 + 1}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {offset > 0 && (
-                    <Button asChild variant="outline">
-                      <Link
-                        href={href(range.date, range.period, view, offset - 50)}
-                        prefetch={false}
-                      >
-                        {t.driverPrevious}
-                      </Link>
-                    </Button>
-                  )}
-                  {access.data.hasMore && offset < 10000 && (
-                    <Button asChild variant="outline">
-                      <Link
-                        href={href(range.date, range.period, view, offset + 50)}
-                        prefetch={false}
-                      >
-                        {t.driverNext}
-                      </Link>
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
-          </>
-        )}
       </div>
     </PageLayout>
   );
