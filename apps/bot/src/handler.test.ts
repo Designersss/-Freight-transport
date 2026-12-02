@@ -1016,7 +1016,7 @@ describe("Telegram private chat handler", () => {
   });
 
   it("binds approval to the live actor and message and returns only a code", async () => {
-    const { handle, commands, sent } = fixture();
+    const { handle, commands, sent, telegram } = fixture();
     await handle({
       update_id: 1,
       message: { ...message(), text: `/start ${deepLink}` },
