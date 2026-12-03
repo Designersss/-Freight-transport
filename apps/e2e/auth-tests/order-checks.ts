@@ -131,9 +131,9 @@ export async function checkOrderReads(page: Page) {
   await expect(history.getByRole("listitem").nth(1)).toContainText(
     "Черновик создан",
   );
-  await expect(history.getByRole("button", { name: "Показать ещё" })).toHaveCount(
-    0,
-  );
+  await expect(
+    history.getByRole("button", { name: "Показать ещё" }),
+  ).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
