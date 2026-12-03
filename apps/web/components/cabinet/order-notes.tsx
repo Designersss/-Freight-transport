@@ -14,6 +14,7 @@ import type { z } from "zod";
 import { requestOrder } from "../../lib/order-request";
 import { DetailSection } from "./detail-page";
 import { orderDate } from "./order-display";
+import { NoteActions } from "./order-note-actions";
 
 type NotesPage = z.infer<typeof orderNotesOutput>;
 type NotesAccess =
@@ -168,7 +169,7 @@ function NoteList({
   onDenied,
 }: NotesProps & { initial: NotesPage; onDenied: () => void }) {
   const t = messages[locale].workspace;
-  const [page, setPage] = useState(initial);
+  const [page, setPage] = useState<NotesPage | null>(initial);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -181,8 +182,11 @@ function NoteList({
     };
   }, []);
 
-  async function load() {
-    if (active.current || !page.nextBeforeId) return;
+  async function load(reset = false) {
+    if (active.current) return;
+    const beforeId = reset ? undefined : page?.nextBeforeId;
+    if (!reset && page && !beforeId) return;
+    if (reset) setPage(null);
     const controller = new AbortController();
     active.current = controller;
     setPending(true);
@@ -190,7 +194,11 @@ function NoteList({
     setAnnouncement("");
     try {
       const response = await requestOrder(
-        { action: "notes", id: orderId, beforeId: page.nextBeforeId },
+        {
+          action: "notes",
+          id: orderId,
+          ...(beforeId ? { beforeId } : {}),
+        },
         controller.signal,
       );
       if (controller.signal.aborted) return;
@@ -208,20 +216,22 @@ function NoteList({
       }
       const next = orderNotesOutput.parse(await response.json());
       if (controller.signal.aborted) return;
-      const last = page.items.at(-1);
-      const seen = new Set(page.items.map((item) => item.id));
+      const previous = beforeId ? page?.items ?? [] : [];
+      const last = previous.at(-1);
+      const seen = new Set(previous.map((item) => item.id));
       if (
-        !last ||
+        beforeId &&
+        (!last ||
         next.items.some(
           (item) =>
             seen.has(item.id) ||
             item.createdAt > last.createdAt ||
             (item.createdAt === last.createdAt && item.id >= last.id),
-        )
+        ))
       ) {
         throw new Error("Unexpected notes page");
       }
-      setPage({ ...next, items: [...page.items, ...next.items] });
+      setPage({ ...next, items: [...previous, ...next.items] });
       setAnnouncement(t.orderNotesLoaded);
     } catch {
       if (!controller.signal.aborted) setError(t.orderNotesFailed);
@@ -235,9 +245,10 @@ function NoteList({
 
   return (
     <>
-      {page.items.length === 0 ? (
+      {page?.items.length === 0 && (
         <p className="text-muted-foreground">{t.orderNotesEmpty}</p>
-      ) : (
+      )}
+      {page && page.items.length > 0 && (
         <ol className="divide-y divide-border">
           {page.items.map((note) => (
             <li key={note.id} className="flex min-w-0 flex-col gap-1 py-3">
@@ -251,7 +262,25 @@ function NoteList({
                 >
                   {orderDate(locale, note.createdAt, timeZone)}
                 </time>
+                <div className="ml-auto">
+                  <NoteActions
+                    locale={locale}
+                    orderId={orderId}
+                    note={note}
+                    disabled={pending}
+                    onReload={() => void load(true)}
+                    onDenied={onDenied}
+                  />
+                </div>
               </div>
+              {note.editedAt && (
+                <p className="text-muted-foreground text-xs">
+                  {t.orderNoteEdited}{" "}
+                  <time dateTime={note.editedAt}>
+                    {orderDate(locale, note.editedAt, timeZone)}
+                  </time>
+                </p>
+              )}
               <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {note.body}
               </p>
@@ -264,7 +293,7 @@ function NoteList({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      {page.hasMore && (
+      {(!page || page.hasMore) && (
         <Button
           type="button"
           variant="outline"
