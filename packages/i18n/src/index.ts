@@ -393,7 +393,8 @@ const ru = {
     orderNotePending: "Сохранение заметки…",
     orderNoteSaved: "Заметка сохранена.",
     orderNoteInvalid: "Введите текст заметки (до 2000 символов).",
-    orderNoteUncertain: "Не удалось подтвердить сохранение. Повторите отправку, чтобы не создать дубликат.",
+    orderNoteUncertain:
+      "Не удалось подтвердить сохранение. Повторите отправку, чтобы не создать дубликат.",
     orderNotesEmpty: "Заметок пока нет.",
     orderNotesFailed: "Не удалось загрузить заметки.",
     orderNotesLoading: "Загрузка заметок…",
@@ -1250,7 +1251,8 @@ const en: typeof ru = {
     orderNotePending: "Saving note…",
     orderNoteSaved: "Note saved.",
     orderNoteInvalid: "Enter note text (up to 2000 characters).",
-    orderNoteUncertain: "Saving could not be confirmed. Retry submission to avoid creating a duplicate.",
+    orderNoteUncertain:
+      "Saving could not be confirmed. Retry submission to avoid creating a duplicate.",
     orderNotesEmpty: "No notes yet.",
     orderNotesFailed: "Could not load notes.",
     orderNotesLoading: "Loading notes…",
