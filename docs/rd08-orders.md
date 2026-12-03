@@ -578,3 +578,17 @@ Integration fixture на 51 событие и последующий реаль�
 HTTP/Zod/OpenAPI и интерфейс подключаются отдельно; wire contract пока
 не изменён. Источник Prisma 6 pagination:
 https://www.prisma.io/docs/orm/v6/prisma-client/queries/pagination
+
+## RD-08.5.2b — HTTP контракт истории
+
+POST /api/v1/auth/orders (Web proxy /api/auth/orders), action history,
+id и необязательная beforeRevision. Только чтение, существующая
+проверка origin/session/role, read quota и private no-store.
+Выход strict Zod page: outcome found, items до 50, hasMore и
+nextBeforeRevision (null в конце). Проверяем типы, порядок revision,
+соответствие CREATED нулевой revision, границу и отсутствие лишних полей.
+DB авторизация остаётся источником истины; 401/403/404/400/429/503
+по существующему контракту. OpenAPI использует общий Zod exporter;
+генерируемые файлы должны быть обновлены штатным pnpm api:generate,
+не вручную. Contract tests и реальный fleet HTTP test расширены.
+Новые зависимости, миграции и отдельные маршруты не требуются.
