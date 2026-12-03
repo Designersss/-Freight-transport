@@ -177,6 +177,7 @@ describe("Calendar reservation database constraints", () => {
         where: { event: { aggregateId } },
       });
       await client.outboxEvent.deleteMany({ where: { aggregateId } });
+      await client.companyDocument.deleteMany({ where: { companyId } });
       await client.equipmentMeterReading.deleteMany({ where: { companyId } });
       await client.equipmentMaintenanceRule.deleteMany({
         where: { companyId },
@@ -239,6 +240,121 @@ describe("Calendar reservation database constraints", () => {
     expect(released.releasedAt).not.toBeNull();
     expect(released.startAt.toISOString()).toBe(period.start);
     expect(released.endAt.toISOString()).toBe(period.end);
+  });
+
+  it("enforces document subject, tenant, file and history constraints", async () => {
+    const work = await client.equipmentMaintenance.create({
+      data: {
+        ...first,
+        kind: "SERVICE",
+        title: "Synthetic attachment work",
+        timeZone: "UTC",
+      },
+    });
+
+    async function insert(
+      resource: {
+        companyId: string;
+        equipmentId?: string;
+        driverUserId?: string;
+        maintenanceId?: string;
+      },
+      options: {
+        kind?: "DOCUMENT" | "PHOTO" | "RECEIPT";
+        contentType?: string;
+        byteSize?: number;
+        storageKey?: string;
+        expiresOn?: string;
+        archivedAt?: string;
+      } = {},
+    ) {
+      const id = randomUUID();
+      const key = options.storageKey ?? `files/${randomUUID()}`;
+      const kind = options.kind ?? "DOCUMENT";
+      const document = kind === "DOCUMENT";
+      await client.$executeRaw`
+        INSERT INTO company_documents (
+          id, company_id, equipment_id, driver_user_id, maintenance_id,
+          kind, title, document_number, issued_on, expires_on, time_zone,
+          storage_key, content_type, byte_size, archived_at
+        ) VALUES (
+          ${id}::uuid, ${resource.companyId}::uuid,
+          ${resource.equipmentId ?? null}::uuid, ${resource.driverUserId ?? null},
+          ${resource.maintenanceId ?? null}::uuid, ${kind}::company_document_kind,
+          'Synthetic attachment', ${document ? "TEST-1" : null},
+          ${document ? "2026-01-01" : null}::date,
+          ${document ? options.expiresOn ?? "2027-01-01" : null}::date,
+          'UTC', ${key}, ${options.contentType ?? "application/pdf"},
+          ${options.byteSize ?? 100}, ${options.archivedAt ?? null}::timestamptz
+        )
+      `;
+      return { id, key };
+    }
+
+    const document = await insert(first);
+    await insert({ companyId: first.companyId, driverUserId: driver });
+    await insert(
+      { ...first, maintenanceId: work.id },
+      { kind: "RECEIPT" },
+    );
+    await insert(first, { kind: "PHOTO", contentType: "image/png" });
+
+    await expect(insert({ companyId: first.companyId })).rejects.toMatchObject(
+      sqlError("23514"),
+    );
+    await expect(
+      insert({ ...first, driverUserId: driver }),
+    ).rejects.toMatchObject(sqlError("23514"));
+    await expect(
+      insert({ companyId: second.companyId, equipmentId: first.equipmentId }),
+    ).rejects.toMatchObject(sqlError("23503"));
+    await expect(
+      insert({ companyId: second.companyId, driverUserId: otherDriver }),
+    ).rejects.toMatchObject(sqlError("23503"));
+    await expect(
+      insert({ ...second, maintenanceId: work.id }, { kind: "RECEIPT" }),
+    ).rejects.toMatchObject(sqlError("23503"));
+    await expect(
+      insert(
+        { companyId: first.companyId, maintenanceId: work.id },
+        { kind: "RECEIPT" },
+      ),
+    ).rejects.toMatchObject(sqlError("23514"));
+    await expect(
+      insert(first, { expiresOn: "2025-01-01" }),
+    ).rejects.toMatchObject(sqlError("23514"));
+    await expect(insert(first, { kind: "PHOTO" })).rejects.toMatchObject(
+      sqlError("23514"),
+    );
+    await expect(
+      insert(first, { contentType: "text/html" }),
+    ).rejects.toMatchObject(sqlError("23514"));
+    for (const byteSize of [0, 10 * 1024 * 1024 + 1]) {
+      await expect(insert(first, { byteSize })).rejects.toMatchObject(
+        sqlError("23514"),
+      );
+    }
+    await expect(
+      insert(first, { storageKey: "files/../../invalid" }),
+    ).rejects.toMatchObject(sqlError("23514"));
+    await expect(
+      insert(first, { storageKey: document.key }),
+    ).rejects.toMatchObject(sqlError("23505"));
+    await expect(
+      insert(first, { archivedAt: "2030-01-01T00:00:00.000Z" }),
+    ).rejects.toMatchObject(sqlError("23514"));
+
+    await client.$executeRaw`
+      UPDATE company_documents
+      SET ready_at = clock_timestamp(), archived_at = clock_timestamp()
+      WHERE id = ${document.id}::uuid
+    `;
+    const archived = await client.companyDocument.findUniqueOrThrow({
+      where: { id: document.id },
+    });
+    expect(archived.readyAt).not.toBeNull();
+    expect(archived.archivedAt).not.toBeNull();
+    expect(archived.storageKey).toBe(document.key);
   });
 
   it("isolates maintenance records and reserves the same equipment calendar", async () => {

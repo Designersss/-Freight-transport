@@ -413,6 +413,7 @@ model CompanyDriver {
   rates        DriverCategoryRate[]
   invitations  DriverInvitation[]
   bookings     DriverBooking[]
+  documents    CompanyDocument[]
 
   @@id([companyId, driverUserId], map: "company_drivers_pkey")
   @@index([driverUserId, companyId], map: "company_drivers_driver_idx")
@@ -445,6 +446,7 @@ model CompanyEquipment {
   maintenanceRecords EquipmentMaintenance[]
   maintenanceRules EquipmentMaintenanceRule[]
   meterReadings      EquipmentMeterReading[]
+  documents          CompanyDocument[]
 
   @@unique([companyId, id], map: "company_equipment_company_id_uidx")
   @@index([companyId, status, categoryId], map: "company_equipment_status_category_idx")
@@ -582,6 +584,7 @@ model EquipmentMaintenance {
   occupancies        EquipmentOccupancy[]
   meterReadings      EquipmentMeterReading[]
   advancedRules      EquipmentMaintenanceRule[]
+  documents          CompanyDocument[]
 
   @@unique([companyId, equipmentId, id], map: "equipment_maintenance_company_resource_uidx")
   @@index([companyId, equipmentId, status, createdAt], map: "equipment_maintenance_resource_status_idx")
@@ -638,4 +641,44 @@ model EquipmentMaintenanceRule {
   @@index([companyId, equipmentId, archivedAt], map: "equipment_maintenance_rules_resource_idx")
   @@index([archivedAt, nextCheckAt, id], map: "equipment_maintenance_rules_scan_idx")
   @@map("equipment_maintenance_rules")
+}
+
+enum CompanyDocumentKind {
+  DOCUMENT
+  PHOTO
+  RECEIPT
+
+  @@map("company_document_kind")
+}
+
+// One immutable attachment per record. The SQL subject constraint requires
+// exactly one resource: equipment, driver membership, or maintenance work.
+// Pending uploads are never readable as published documents.
+model CompanyDocument {
+  id             String                @id @default(uuid()) @db.Uuid
+  companyId      String                @map("company_id") @db.Uuid
+  equipmentId    String?               @map("equipment_id") @db.Uuid
+  driverUserId   String?               @map("driver_user_id")
+  maintenanceId  String?               @map("maintenance_id") @db.Uuid
+  kind           CompanyDocumentKind
+  title          String                @db.VarChar(200)
+  documentNumber String?               @map("document_number") @db.VarChar(120)
+  issuedOn       DateTime?             @map("issued_on") @db.Date
+  expiresOn      DateTime?             @map("expires_on") @db.Date
+  timeZone       String                @map("time_zone") @db.VarChar(100)
+  storageKey     String                @unique(map: "company_documents_storage_key_uidx") @map("storage_key") @db.VarChar(100)
+  contentType    String                @map("content_type") @db.VarChar(50)
+  byteSize       Int                   @map("byte_size")
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  readyAt        DateTime?             @map("ready_at") @db.Timestamptz(6)
+  archivedAt     DateTime?             @map("archived_at") @db.Timestamptz(6)
+  equipment      CompanyEquipment?    @relation(fields: [companyId, equipmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict, map: "company_documents_equipment_fkey")
+  membership     CompanyDriver?       @relation(fields: [companyId, driverUserId], references: [companyId, driverUserId], onDelete: Restrict, onUpdate: Restrict, map: "company_documents_membership_fkey")
+  maintenance    EquipmentMaintenance? @relation(fields: [companyId, equipmentId, maintenanceId], references: [companyId, equipmentId, id], onDelete: Restrict, onUpdate: Restrict, map: "company_documents_maintenance_fkey")
+
+  @@index([companyId, equipmentId, maintenanceId, createdAt], map: "company_documents_equipment_idx")
+  @@index([companyId, driverUserId, createdAt], map: "company_documents_membership_idx")
+  @@index([readyAt, createdAt, id], map: "company_documents_pending_idx")
+  @@index([archivedAt, expiresOn, id], map: "company_documents_expiry_idx")
+  @@map("company_documents")
 }
