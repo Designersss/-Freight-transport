@@ -256,10 +256,7 @@ export function OrderForm({
       if (result.id !== current.id || result.source !== source) {
         throw new Error("Unexpected recovered order");
       }
-      if (
-        result.status === "DRAFT" &&
-        result.revision === current.revision
-      ) {
+      if (result.status === "DRAFT" && result.revision === current.revision) {
         setCheckCurrent(false);
         setError(t.orderRecoveryRetry);
       } else {

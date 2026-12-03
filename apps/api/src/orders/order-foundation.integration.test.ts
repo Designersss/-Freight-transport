@@ -672,9 +672,9 @@ describe("Order database foundation", () => {
     expect(await saveServiceOrder(client, owner, unknownId)).toEqual({
       outcome: "not-found",
     });
-    expect(await client.serviceOrder.count({ where: { id: unknownId.id } })).toBe(
-      0,
-    );
+    expect(
+      await client.serviceOrder.count({ where: { id: unknownId.id } }),
+    ).toBe(0);
     expect(
       await saveServiceOrder(client, dispatcher, {
         ...market,
@@ -709,7 +709,9 @@ describe("Order database foundation", () => {
       outcome: "invalid-catalog",
     });
     expect(
-      await client.serviceOrder.findUniqueOrThrow({ where: { id: missing.id } }),
+      await client.serviceOrder.findUniqueOrThrow({
+        where: { id: missing.id },
+      }),
     ).toMatchObject({ status: "DRAFT", revision: 0, plannedTotalRub: null });
     expect(
       await client.serviceOrderLine.count({ where: { orderId: missing.id } }),

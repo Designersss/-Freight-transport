@@ -310,7 +310,12 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       hasMore: false,
     });
     assert.equal(
-      (await orders({ action: "save", input: { ...orderInput, revision: null } }, owner)).status,
+      (
+        await orders(
+          { action: "save", input: { ...orderInput, revision: null } },
+          owner,
+        )
+      ).status,
       400,
     );
     assert.equal(

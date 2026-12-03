@@ -60,7 +60,9 @@ export default async function Page({
           ) : (
             <OrderReadError
               locale={locale}
-              kind={draft && draft.kind !== "allowed" ? draft.kind : "unavailable"}
+              kind={
+                draft && draft.kind !== "allowed" ? draft.kind : "unavailable"
+              }
               href={`${href}/edit`}
             />
           )
