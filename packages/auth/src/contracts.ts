@@ -430,4 +430,6 @@ export {
 export {
   fleetMaintenanceListOutput,
   fleetMaintenanceMetersOutput,
+  fleetMaintenanceReadOutput,
+  fleetMaintenanceRulesOutput,
 } from "./maintenance-contracts.js";

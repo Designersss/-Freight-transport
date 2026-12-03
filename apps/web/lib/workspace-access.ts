@@ -11,6 +11,8 @@ import {
   fleetInvitationListOutput,
   fleetMaintenanceListOutput,
   fleetMaintenanceMetersOutput,
+  fleetMaintenanceReadOutput,
+  fleetMaintenanceRulesOutput,
   fleetMyCompaniesOutput,
   ownedCompany,
 } from "@freight/auth/contracts";
@@ -145,6 +147,25 @@ export function readWorkspaceMeters(equipmentId: string, offset: number) {
   return readFleetResource(
     { action: "maintenance-meters", equipmentId, offset },
     fleetMaintenanceMetersOutput,
+    "COMPANY_OWNER",
+  );
+}
+
+export function readWorkspaceMaintenanceWork(equipmentId: string, id: string) {
+  return readFleetResource(
+    { action: "maintenance-read", equipmentId, id },
+    fleetMaintenanceReadOutput,
+    "COMPANY_OWNER",
+  );
+}
+
+export function readWorkspaceMaintenanceRules(
+  equipmentId: string,
+  offset: number,
+) {
+  return readFleetResource(
+    { action: "maintenance-rule-list", equipmentId, offset },
+    fleetMaintenanceRulesOutput,
     "COMPANY_OWNER",
   );
 }

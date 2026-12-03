@@ -53,11 +53,18 @@ export default async function Page({
       title={t.maintenanceTitle}
       actions={
         access.kind === "allowed" && (
-          <Button asChild variant="secondary">
-            <Link href={`${href}/meters`} prefetch={false}>
-              {t.metersTitle}
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="secondary">
+              <Link href={`${href}/meters`} prefetch={false}>
+                {t.metersTitle}
+              </Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href={`${href}/rules`} prefetch={false}>
+                {t.rulesTitle}
+              </Link>
+            </Button>
+          </>
         )
       }
       {...(equipment.kind === "allowed"
@@ -194,6 +201,22 @@ export default async function Page({
                               endAt: work.actualEndAt,
                             }}
                           />
+                        </div>
+                      )}
+                    {equipment.kind === "allowed" &&
+                      equipment.data.equipment.companyStatus === "ACTIVE" &&
+                      equipment.data.equipment.status !== "ARCHIVED" &&
+                      work.kind === "SERVICE" &&
+                      work.status === "COMPLETED" && (
+                        <div>
+                          <Button asChild variant="outline">
+                            <Link
+                              href={`${href}/rules?maintenanceId=${encodeURIComponent(work.id)}`}
+                              prefetch={false}
+                            >
+                              {t.rulesAdvance}
+                            </Link>
+                          </Button>
                         </div>
                       )}
                   </li>

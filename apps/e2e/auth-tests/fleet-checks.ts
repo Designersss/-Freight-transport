@@ -171,6 +171,48 @@ export async function checkFleet(owner: Page, driver: Page) {
   await main.getByRole("link", { name: "Назад" }).click();
   await expect(owner).toHaveURL(`/equipment/${equipmentId}/maintenance`);
 
+  await main.getByRole("link", { name: "Регламенты ТО" }).click();
+  await expect(owner).toHaveURL(`/equipment/${equipmentId}/maintenance/rules`);
+  await expect(main.getByText("Регламентов пока нет.")).toBeVisible();
+  await main.getByRole("button", { name: "Добавить регламент" }).click();
+  const ruleDialog = owner.getByRole("dialog", { name: "Добавить регламент" });
+  await ruleDialog.getByLabel("Название регламента").fill("ТО по пробегу");
+  await ruleDialog.getByRole("button", { name: "Километры" }).click();
+  await ruleDialog.getByLabel("Интервал", { exact: true }).fill("0");
+  await ruleDialog.getByLabel("Следующее показание для ТО").fill("1000");
+  await ruleDialog.getByLabel("Предупредить за", { exact: true }).fill("50");
+  await ruleDialog.getByRole("button", { name: "Сохранить" }).click();
+  await expect(ruleDialog.getByText("Проверьте заполненные поля.")).toBeVisible();
+  await ruleDialog.getByLabel("Интервал", { exact: true }).fill("250");
+  await ruleDialog.getByRole("button", { name: "Сохранить" }).click();
+  await expect(main.getByText("ТО по пробегу", { exact: true })).toBeVisible();
+  await main.getByRole("link", { name: "Назад" }).click();
+  await completed.getByRole("link", { name: "Закрыть цикл ТО" }).click();
+  const schedule = main.getByRole("listitem").filter({ hasText: "ТО по пробегу" });
+  await schedule.getByRole("button", { name: "Закрыть цикл ТО" }).click();
+  const advance = owner.getByRole("dialog", { name: "Закрыть цикл ТО" });
+  await advance.getByRole("button", { name: "Закрыть цикл ТО" }).click();
+  await expect(schedule.getByText("Этот цикл уже закрыт выбранным ТО.")).toBeVisible();
+  const rules = record(
+    await fleet(owner, {
+      action: "maintenance-rule-list",
+      equipmentId,
+      offset: 0,
+    }),
+  ).items;
+  expect(rules).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ title: "ТО по пробегу", dueValue: "250.00", cycle: 1 }),
+    ]),
+  );
+  await schedule.getByRole("button", { name: "Архивировать регламент" }).click();
+  const archiveRule = owner.getByRole("dialog", { name: "Архивировать регламент" });
+  await archiveRule.getByRole("button", { name: "Архивировать регламент" }).click();
+  await expect(schedule.getByText("В архиве", { exact: true })).toBeVisible();
+  await expect(schedule.getByRole("button")).toHaveCount(0);
+  await main.getByRole("link", { name: "Назад" }).click();
+  await expect(owner).toHaveURL(`/equipment/${equipmentId}/maintenance`);
+
   const local = (days: number, hour: string) =>
     `${new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)}T${hour}`;
   const start = local(2, "08:00");
