@@ -84,7 +84,11 @@ function normalizePosition(line: ServiceOrderPositionInput, position: number) {
 
   return {
     period,
-    plan: { quantity: line.quantity, durationMs, tariff } satisfies OrderPlanLine,
+    plan: {
+      quantity: line.quantity,
+      durationMs,
+      tariff,
+    } satisfies OrderPlanLine,
     row: {
       position,
       categoryId: line.categoryId.toLowerCase(),

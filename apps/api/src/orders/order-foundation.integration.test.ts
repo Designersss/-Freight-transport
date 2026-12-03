@@ -322,9 +322,9 @@ describe("Order database foundation", () => {
       "order.submitted.v1",
     ]);
     expect(JSON.stringify(events)).not.toContain("Synthetic contact");
-    expect(await client.equipmentOccupancy.count({ where: { companyId } })).toBe(
-      0,
-    );
+    expect(
+      await client.equipmentOccupancy.count({ where: { companyId } }),
+    ).toBe(0);
   });
 
   it("denies role crossover, foreign edits and unavailable categories", async () => {
@@ -381,9 +381,9 @@ describe("Order database foundation", () => {
     expect(await saveServiceOrder(client, dispatcher, missing)).toEqual({
       outcome: "invalid-catalog",
     });
-    expect(
-      await client.serviceOrder.count({ where: { id: missing.id } }),
-    ).toBe(0);
+    expect(await client.serviceOrder.count({ where: { id: missing.id } })).toBe(
+      0,
+    );
   });
 
   it("rejects divergent shared schedules and serializes concurrent revisions", async () => {
