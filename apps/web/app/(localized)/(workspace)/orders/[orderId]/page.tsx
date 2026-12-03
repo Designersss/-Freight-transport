@@ -131,7 +131,9 @@ export default async function Page({
                 <DetailField label={t.orderEnd}>
                   {orderDate(locale, line.endAt, line.timeZone)}
                 </DetailField>
-                <DetailField label={t.timeZone}>{line.timeZone}</DetailField>
+                <DetailField label={messages[locale].auth.timeZone}>
+                  {line.timeZone}
+                </DetailField>
                 <DetailField label={t.orderQuantity}>
                   {line.quantity}
                 </DetailField>
