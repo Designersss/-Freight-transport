@@ -1,5 +1,6 @@
 import { type Locale, messages } from "@freight/i18n";
 import { Badge, Button, WorkspaceIcon } from "@freight/ui";
+import { GuardedLink } from "@freight/ui/components/navigation-guard";
 import { Link } from "@freight/ui/navigation";
 import type { ReactNode } from "react";
 
@@ -32,10 +33,10 @@ export function DetailPage({
               variant="ghost"
               className="px-0 text-muted-foreground"
             >
-              <Link href={backHref} prefetch={false}>
+              <GuardedLink href={backHref} prefetch={false}>
                 <WorkspaceIcon name="back" />
                 {messages[locale].workspace.workspaceBack}
-              </Link>
+              </GuardedLink>
             </Button>
           ) : (
             <Button
