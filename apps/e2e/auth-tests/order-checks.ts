@@ -140,7 +140,9 @@ export async function checkOrderReads(page: Page) {
   await expect(
     main.getByRole("heading", { name: "Создать заказ", exact: true }),
   ).toBeVisible();
-  await main.getByLabel("Адрес объекта", { exact: true }).fill("Order form draft");
+  await main
+    .getByLabel("Адрес объекта", { exact: true })
+    .fill("Order form draft");
   await main.getByRole("button", { name: "Регион", exact: true }).click();
   await page.getByRole("textbox", { name: "Поиск региона" }).fill("Москва");
   await page.getByRole("button", { name: "Москва", exact: true }).click();
@@ -168,37 +170,64 @@ export async function checkOrderReads(page: Page) {
     throw new Error("Missing order category label");
   }
   await main.getByRole("button", { name: "Категория", exact: true }).click();
-  await page.getByRole("button", { name: category.nameRu, exact: true }).click();
+  await page
+    .getByRole("button", { name: category.nameRu, exact: true })
+    .click();
   await main.getByLabel("Начало", { exact: true }).fill("2030-01-15T08:00");
   await main.getByLabel("Окончание", { exact: true }).fill("2030-01-15T16:00");
   await main.getByLabel("Ставка, ₽", { exact: true }).fill("1000,50");
   await main.getByLabel("Количество техники", { exact: true }).fill("2");
-  await main.getByRole("button", { name: "Сохранить черновик", exact: true }).click();
+  await main
+    .getByRole("button", { name: "Сохранить черновик", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
-  await expect(main.getByRole("heading", { name: "Order form draft" })).toBeVisible();
+  await expect(
+    main.getByRole("heading", { name: "Order form draft" }),
+  ).toBeVisible();
   const formOrderUrl = page.url();
   await main.getByRole("link", { name: "Редактировать", exact: true }).click();
   await expect(page).toHaveURL(`${formOrderUrl}/edit`);
-  await expect(main.getByLabel("Ставка, ₽", { exact: true })).toHaveValue("1000.50");
-  await main.getByRole("button", { name: "Добавить позицию", exact: true }).click();
-  const second = main.getByRole("button", { name: "Категория", exact: true }).nth(1);
+  await expect(main.getByLabel("Ставка, ₽", { exact: true })).toHaveValue(
+    "1000.50",
+  );
+  await main
+    .getByRole("button", { name: "Добавить позицию", exact: true })
+    .click();
+  const second = main
+    .getByRole("button", { name: "Категория", exact: true })
+    .nth(1);
   await second.click();
-  await page.getByRole("button", { name: category.nameRu, exact: true }).click();
+  await page
+    .getByRole("button", { name: category.nameRu, exact: true })
+    .click();
   await main.getByLabel("Ставка, ₽", { exact: true }).nth(1).fill("8000");
-  await main.getByRole("button", { name: "Посменный", exact: true }).nth(1).click();
+  await main
+    .getByRole("button", { name: "Посменный", exact: true })
+    .nth(1)
+    .click();
   await main.getByRole("button", { name: "Общий график", exact: true }).click();
   const ends = main.getByLabel("Окончание", { exact: true });
   await expect(ends).toHaveCount(2);
   // Preserve the copied schedule, then deliberately diverge.
   expect(await ends.nth(0).inputValue()).toBe(await ends.nth(1).inputValue());
   await ends.nth(1).fill("2030-01-15T17:00");
-  await main.getByRole("button", { name: "Раздельный график", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Объединить графики" })).toBeVisible();
-  await page.getByRole("button", { name: "Заменить графики", exact: true }).click();
+  await main
+    .getByRole("button", { name: "Раздельный график", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Объединить графики" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Заменить графики", exact: true })
+    .click();
   await expect(ends).toHaveCount(1);
   await main.getByRole("button", { name: "Подать заказ", exact: true }).click();
   await expect(page).toHaveURL(formOrderUrl);
-  await expect(main.getByRole("heading", { name: "Order form draft" })).toBeVisible();
+  await expect(
+    main.getByRole("heading", { name: "Order form draft" }),
+  ).toBeVisible();
   await expect(main.getByText(/24\s*008,00/)).toBeVisible();
-  await expect(main.getByRole("link", { name: "Редактировать", exact: true })).toHaveCount(0);
+  await expect(
+    main.getByRole("link", { name: "Редактировать", exact: true }),
+  ).toHaveCount(0);
 }

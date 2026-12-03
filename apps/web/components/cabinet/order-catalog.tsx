@@ -13,13 +13,17 @@ async function loadCategories(regionId: string, signal: AbortSignal) {
   const items: Category[] = [];
   let offset = 0;
   for (;;) {
-    const response = await requestOrder({ action: "categories", regionId, offset }, signal);
+    const response = await requestOrder(
+      { action: "categories", regionId, offset },
+      signal,
+    );
     if (!response.ok) throw new Error("Order catalog unavailable");
     const page = orderCategoriesOutput.parse(await response.json());
     items.push(...page.items);
     if (!page.hasMore) return items;
     offset += page.items.length;
-    if (!page.items.length || offset > 10000) throw new Error("Order catalog limit");
+    if (!page.items.length || offset > 10000)
+      throw new Error("Order catalog limit");
   }
 }
 
@@ -48,9 +52,8 @@ export function useOrderCatalog(regionId: string) {
       });
     return () => controller.abort();
   }, [regionId, attempt]);
-  const current = result?.regionId === regionId && result.attempt === attempt
-    ? result
-    : null;
+  const current =
+    result?.regionId === regionId && result.attempt === attempt ? result : null;
   return {
     items: current?.items ?? null,
     failed: current?.failed ?? false,
@@ -83,10 +86,11 @@ export function OrderCategoryPicker({
 }) {
   const t = messages[locale].workspace;
   const selected = catalog.items?.find((item) => item.id === value);
-  const items = catalog.items?.map((item) => ({
-    id: item.id,
-    name: locale === "ru" ? item.nameRu : item.nameEn,
-  })) ?? null;
+  const items =
+    catalog.items?.map((item) => ({
+      id: item.id,
+      name: locale === "ru" ? item.nameRu : item.nameEn,
+    })) ?? null;
   const errorId = `${id}-error`;
   return (
     <Field data-invalid={Boolean(error)}>
@@ -94,7 +98,9 @@ export function OrderCategoryPicker({
       <MultiSelect
         id={id}
         label={t.equipmentCategory}
-        placeholder={regionId ? t.orderSelectCategory : t.orderSelectRegionFirst}
+        placeholder={
+          regionId ? t.orderSelectCategory : t.orderSelectRegionFirst
+        }
         searchLabel={t.orderCategorySearch}
         emptyLabel={t.orderCategoryEmpty}
         loadingLabel={t.orderCatalogLoading}

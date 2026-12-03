@@ -1,4 +1,4 @@
-import { orderSaveInput, type orderReadOutput } from "@freight/auth/contracts";
+import { type orderReadOutput, orderSaveInput } from "@freight/auth/contracts";
 import { Temporal } from "temporal-polyfill";
 import type { z } from "zod";
 
@@ -43,7 +43,10 @@ export function defaultOrderPeriod(now: string, timeZone: string): OrderPeriod {
     .round({ smallestUnit: "hour", roundingMode: "ceil" });
   return {
     start: localOrderTime(start.toInstant().toString(), timeZone),
-    end: localOrderTime(start.add({ hours: 8 }).toInstant().toString(), timeZone),
+    end: localOrderTime(
+      start.add({ hours: 8 }).toInstant().toString(),
+      timeZone,
+    ),
     timeZone,
   };
 }
@@ -70,23 +73,24 @@ export function orderFormValues(
   order?: Order,
 ): OrderFormValues {
   const initialPeriod = defaultOrderPeriod(now, timeZone);
-  const lines = order?.lines.map((line) => ({
-    categoryId: line.category.id,
-    quantity: String(line.quantity),
-    period: {
-      start: localOrderTime(line.startAt, line.timeZone),
-      end: localOrderTime(line.endAt, line.timeZone),
-      timeZone: line.timeZone,
-    },
-    unit: line.unit,
-    rateRub: line.rateRub,
-    deliveryRub: line.deliveryRub,
-    idleHourlyRub: line.idleHourlyRub ?? "",
-    overtimeHourlyRub: line.overtimeHourlyRub ?? "",
-    minimumMinutes: String(line.minimumMinutes ?? 0),
-    shiftMinutes: String(line.shiftMinutes ?? 480),
-    tripsPerUnit: String(line.tripsPerUnit ?? 1),
-  })) ?? [];
+  const lines =
+    order?.lines.map((line) => ({
+      categoryId: line.category.id,
+      quantity: String(line.quantity),
+      period: {
+        start: localOrderTime(line.startAt, line.timeZone),
+        end: localOrderTime(line.endAt, line.timeZone),
+        timeZone: line.timeZone,
+      },
+      unit: line.unit,
+      rateRub: line.rateRub,
+      deliveryRub: line.deliveryRub,
+      idleHourlyRub: line.idleHourlyRub ?? "",
+      overtimeHourlyRub: line.overtimeHourlyRub ?? "",
+      minimumMinutes: String(line.minimumMinutes ?? 0),
+      shiftMinutes: String(line.shiftMinutes ?? 480),
+      tripsPerUnit: String(line.tripsPerUnit ?? 1),
+    })) ?? [];
   const period = lines[0]?.period ?? initialPeriod;
   return {
     regionIds: order?.region ? [order.region.id] : [],
@@ -105,9 +109,7 @@ export function sameOrderPeriod(a: OrderPeriod, b: OrderPeriod) {
 }
 
 function instant(local: string, zone: string) {
-  if (
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(local)
-  ) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(local)) {
     return null;
   }
   try {
@@ -145,8 +147,12 @@ function money(value: string) {
 function tariff(line: PositionValues) {
   const amounts = {
     rateRub: money(line.rateRub),
-    ...(line.deliveryRub.trim() ? { deliveryRub: money(line.deliveryRub) } : {}),
-    ...(line.idleHourlyRub.trim() ? { idleHourlyRub: money(line.idleHourlyRub) } : {}),
+    ...(line.deliveryRub.trim()
+      ? { deliveryRub: money(line.deliveryRub) }
+      : {}),
+    ...(line.idleHourlyRub.trim()
+      ? { idleHourlyRub: money(line.idleHourlyRub) }
+      : {}),
     ...(line.overtimeHourlyRub.trim()
       ? { overtimeHourlyRub: money(line.overtimeHourlyRub) }
       : {}),
@@ -154,7 +160,11 @@ function tariff(line: PositionValues) {
   switch (line.unit) {
     case "HOUR":
     case "DAY":
-      return { ...amounts, unit: line.unit, minimumMinutes: integer(line.minimumMinutes) };
+      return {
+        ...amounts,
+        unit: line.unit,
+        minimumMinutes: integer(line.minimumMinutes),
+      };
     case "SHIFT":
       return {
         ...amounts,
@@ -163,7 +173,11 @@ function tariff(line: PositionValues) {
         shiftMinutes: integer(line.shiftMinutes),
       };
     case "TRIP":
-      return { ...amounts, unit: line.unit, tripsPerUnit: integer(line.tripsPerUnit) };
+      return {
+        ...amounts,
+        unit: line.unit,
+        tripsPerUnit: integer(line.tripsPerUnit),
+      };
     case "FIXED":
       return { ...amounts, unit: line.unit };
   }
@@ -183,9 +197,15 @@ export function buildOrderInput(
   const contacts =
     identity.source === "COMPANY"
       ? {
-          ...(values.contactName.trim() ? { contactName: values.contactName.trim() } : {}),
-          ...(values.contactPhone.trim() ? { contactPhone: values.contactPhone.trim() } : {}),
-          ...(values.contactComment.trim() ? { contactComment: values.contactComment.trim() } : {}),
+          ...(values.contactName.trim()
+            ? { contactName: values.contactName.trim() }
+            : {}),
+          ...(values.contactPhone.trim()
+            ? { contactPhone: values.contactPhone.trim() }
+            : {}),
+          ...(values.contactComment.trim()
+            ? { contactComment: values.contactComment.trim() }
+            : {}),
         }
       : {};
   return orderSaveInput.safeParse({

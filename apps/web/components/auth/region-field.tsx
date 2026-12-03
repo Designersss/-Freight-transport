@@ -113,7 +113,9 @@ export function RegionPicker({
       <MultiSelect
         id="regionIds"
         label={label ?? t.companyRegions}
-        placeholder={max === 1 ? (label ?? t.companyRegions) : t.regionsPlaceholder}
+        placeholder={
+          max === 1 ? (label ?? t.companyRegions) : t.regionsPlaceholder
+        }
         searchLabel={t.regionsSearch}
         emptyLabel={t.regionsEmpty}
         loadingLabel={t.regionsLoading}
@@ -134,7 +136,10 @@ export function RegionPicker({
         max={max}
       />
       {value.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label={label ?? t.companyRegions}>
+        <ul
+          className="flex flex-wrap gap-1.5"
+          aria-label={label ?? t.companyRegions}
+        >
           {value.map((id) => {
             const name = known.get(id);
             if (!name) return null;

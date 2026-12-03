@@ -94,8 +94,20 @@ function PeriodFields({
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <TextField form={form} name={`${name}.start`} label={t.orderStart} type="datetime-local" required />
-        <TextField form={form} name={`${name}.end`} label={t.orderEnd} type="datetime-local" required />
+        <TextField
+          form={form}
+          name={`${name}.start`}
+          label={t.orderStart}
+          type="datetime-local"
+          required
+        />
+        <TextField
+          form={form}
+          name={`${name}.end`}
+          label={t.orderEnd}
+          type="datetime-local"
+          required
+        />
       </div>
       <p className="text-muted-foreground text-xs">
         {messages[locale].auth.timeZone}: {timeZone}
@@ -119,7 +131,11 @@ export function OrderForm({
   const auth = messages[locale].auth;
   const router = useRouter();
   const id = useId();
-  const ready = useSyncExternalStore(subscribeHydration, () => true, () => false);
+  const ready = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  );
   const busy = useRef(false);
   const requestId = useRef<string | null>(order?.id ?? null);
   const [saved, setSaved] = useState(false);
@@ -127,7 +143,10 @@ export function OrderForm({
   const [checkCurrent, setCheckCurrent] = useState(false);
   const [confirmShared, setConfirmShared] = useState(false);
   const form = useForm<OrderFormValues>({ defaultValues: initial });
-  const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "lines",
+  });
   const values = form.watch();
   const regionId = values.regionIds[0] ?? "";
   const catalog = useOrderCatalog(regionId);
@@ -150,14 +169,21 @@ export function OrderForm({
   function toggleShared() {
     const current = form.getValues();
     if (current.sharedSchedule) {
-      current.lines.forEach((_, index) =>
-        form.setValue(`lines.${index}.period`, { ...current.period }, { shouldDirty: true }),
-      );
+      current.lines.forEach((_, index) => {
+        form.setValue(
+          `lines.${index}.period`,
+          { ...current.period },
+          { shouldDirty: true },
+        );
+      });
       form.setValue("sharedSchedule", false, { shouldDirty: true });
       return;
     }
     const first = current.lines[0]?.period;
-    if (first && current.lines.some((line) => !sameOrderPeriod(first, line.period))) {
+    if (
+      first &&
+      current.lines.some((line) => !sameOrderPeriod(first, line.period))
+    ) {
       setConfirmShared(true);
     } else {
       combine();
@@ -169,38 +195,62 @@ export function OrderForm({
     form.clearErrors();
     setError("");
     requestId.current ??= crypto.randomUUID();
-    const parsed = buildOrderInput(input, {
-      id: requestId.current,
-      revision: order?.revision ?? null,
-      source,
-    }, submit);
+    const parsed = buildOrderInput(
+      input,
+      {
+        id: requestId.current,
+        revision: order?.revision ?? null,
+        source,
+      },
+      submit,
+    );
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         const [key, index, field] = issue.path;
-        if (key === "address" || key === "contactName" || key === "contactPhone" || key === "contactComment") {
+        if (
+          key === "address" ||
+          key === "contactName" ||
+          key === "contactPhone" ||
+          key === "contactComment"
+        ) {
           form.setError(key, { message: t.orderInvalid });
         } else if (key === "regionId") {
           form.setError("regionIds", { message: "invalidRegions" });
         } else if (key === "lines" && typeof index === "number") {
           if (field === "quantity" || field === "categoryId") {
-            form.setError(`lines.${index}.${field}`, { message: t.orderInvalid });
+            form.setError(`lines.${index}.${field}`, {
+              message: t.orderInvalid,
+            });
           } else if (field === "period") {
-            form.setError(input.sharedSchedule ? "period.end" : `lines.${index}.period.end`, { message: t.calendarInvalidLocalTime });
+            form.setError(
+              input.sharedSchedule ? "period.end" : `lines.${index}.period.end`,
+              { message: t.calendarInvalidLocalTime },
+            );
           } else if (field === "tariff") {
-            form.setError(`lines.${index}.rateRub`, { message: t.orderInvalid });
+            form.setError(`lines.${index}.rateRub`, {
+              message: t.orderInvalid,
+            });
           }
         }
       }
       setError(t.orderInvalid);
       return;
     }
-    if (!catalog.items || input.lines.some((line) => !catalog.items?.some((item) => item.id === line.categoryId))) {
+    if (
+      !catalog.items ||
+      input.lines.some(
+        (line) => !catalog.items?.some((item) => item.id === line.categoryId),
+      )
+    ) {
       setError(t.orderCategoryRequired);
       return;
     }
     busy.current = true;
     try {
-      const response = await requestOrder({ action: "save", input: parsed.data });
+      const response = await requestOrder({
+        action: "save",
+        input: parsed.data,
+      });
       if (response.status === 401) {
         setError(auth.cabinetDenied);
         return;
@@ -208,12 +258,19 @@ export function OrderForm({
       if (!response.ok) {
         const uncertain = response.status === 409 || response.status >= 500;
         setCheckCurrent(uncertain);
-        setError(response.status === 409 ? t.orderConflict
-          : response.status === 403 ? t.orderDenied
-          : response.status === 404 ? t.orderMissing
-          : response.status === 429 ? auth.limited
-          : response.status === 400 || response.status === 413 ? t.orderInvalid
-          : t.orderSaveFailed);
+        setError(
+          response.status === 409
+            ? t.orderConflict
+            : response.status === 403
+              ? t.orderDenied
+              : response.status === 404
+                ? t.orderMissing
+                : response.status === 429
+                  ? auth.limited
+                  : response.status === 400 || response.status === 413
+                    ? t.orderInvalid
+                    : t.orderSaveFailed,
+        );
         return;
       }
       const result = orderSavedOutput.parse(await response.json());
@@ -251,9 +308,9 @@ export function OrderForm({
                 selectedItems={order?.region ? [order.region] : []}
                 onChange={(next) => {
                   if (next[0] !== field.value[0]) {
-                    form.getValues("lines").forEach((_, index) =>
-                      form.setValue(`lines.${index}.categoryId`, "", { shouldDirty: true }),
-                    );
+                    form.getValues("lines").forEach((_, index) => {
+                      form.setValue(`lines.${index}.categoryId`, "", { shouldDirty: true });
+                    });
                   }
                   field.onChange(next);
                   form.clearErrors("regionIds");

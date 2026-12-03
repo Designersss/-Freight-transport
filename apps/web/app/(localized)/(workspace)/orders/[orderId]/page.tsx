@@ -59,11 +59,15 @@ export default async function Page({
       subtitle={title}
       emblem={<WorkspaceIcon name="requests" />}
       status={<OrderStatus locale={locale} order={order} />}
-      actions={order.status === "DRAFT" ? (
-        <Button asChild variant="outline">
-          <Link href={`/orders/${order.id}/edit`} prefetch={false}>{t.orderEdit}</Link>
-        </Button>
-      ) : null}
+      actions={
+        order.status === "DRAFT" ? (
+          <Button asChild variant="outline">
+            <Link href={`/orders/${order.id}/edit`} prefetch={false}>
+              {t.orderEdit}
+            </Link>
+          </Button>
+        ) : null
+      }
     >
       <DetailSection title={t.detailInformation}>
         <dl className="grid gap-3 sm:grid-cols-2">
