@@ -144,6 +144,11 @@ export const orderCommandInput = z.discriminatedUnion("action", [
     status: status.optional(),
   }),
   z.strictObject({ action: z.literal("read"), id }),
+  z.strictObject({
+    action: z.literal("history"),
+    id,
+    beforeRevision: savedRevision.optional(),
+  }),
   z.strictObject({ action: z.literal("categories"), regionId: id, offset }),
   z.strictObject({ action: z.literal("quote"), input: orderQuoteInput }),
   z.strictObject({ action: z.literal("create-draft"), requestId: id }),
@@ -230,6 +235,32 @@ const page = <T extends z.ZodType>(item: T) =>
 
 export const orderListOutput = page(summary);
 export const orderCategoriesOutput = page(category);
+export const orderHistoryOutput = page(
+  z.strictObject({
+    revision: savedRevision,
+    kind: z.enum(["CREATED", "UPDATED", "SUBMITTED"]),
+    createdAt: date,
+    actor: z.strictObject({ firstName: z.string(), lastName: z.string() }),
+  }),
+)
+  .extend({ nextBeforeRevision: savedRevision.nullable() })
+  .refine(({ items, hasMore, nextBeforeRevision }) => {
+    if (
+      items.some(
+        (item, index) =>
+          (item.kind === "CREATED") !== (item.revision === 0) ||
+          (index > 0 && (items[index - 1]?.revision ?? 0) <= item.revision),
+      )
+    ) {
+      return false;
+    }
+    return hasMore
+      ? items.length === 50 &&
+          nextBeforeRevision !== null &&
+          nextBeforeRevision > 0 &&
+          nextBeforeRevision === items.at(-1)?.revision
+      : nextBeforeRevision === null;
+  });
 export const orderReadOutput = z.strictObject({
   outcome: z.literal("found"),
   order: summary.extend({
@@ -282,6 +313,7 @@ export const orderDraftSavedOutput = orderSavedOutput.extend({
 export const orderCommandOutput = z.union([
   orderListOutput,
   orderCategoriesOutput,
+  orderHistoryOutput,
   orderReadOutput,
   orderSavedOutput,
   orderQuoteOutput,
