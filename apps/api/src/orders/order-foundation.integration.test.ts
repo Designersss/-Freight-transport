@@ -109,7 +109,9 @@ describe("Order database foundation", () => {
       await client.userEventStream.deleteMany({
         where: { userId: { in: users } },
       });
-      await client.serviceOrderHistory.deleteMany({ where: { order: authors } });
+      await client.serviceOrderHistory.deleteMany({
+        where: { order: authors },
+      });
       await client.serviceOrderLine.deleteMany({ where: { order: authors } });
       await client.serviceOrder.deleteMany({ where: authors });
       await client.companyEquipment.deleteMany({
