@@ -378,7 +378,8 @@ export function OrderForm({
         : orderDraftSavedOutput.parse(raw);
       if (
         result.id !== current.id ||
-        result.revision !== current.revision + 1 ||
+        (result.revision !== current.revision + 1 &&
+          (submit || result.revision !== current.revision)) ||
         result.status !== (submit ? "SUBMITTED" : "DRAFT")
       ) {
         throw new Error("Unexpected saved order");
