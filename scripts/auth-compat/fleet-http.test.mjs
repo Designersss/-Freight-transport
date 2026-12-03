@@ -599,7 +599,10 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.equal((await orders(privateNote, owner)).status, 404);
     const notesResponse = await orders(notesCommand, dispatcher);
     assert.equal(notesResponse.status, 200);
-    assert.equal(notesResponse.headers.get("cache-control"), "private, no-store");
+    assert.equal(
+      notesResponse.headers.get("cache-control"),
+      "private, no-store",
+    );
     assert.deepEqual(await notesResponse.json(), {
       outcome: "found",
       items: [note.note],
