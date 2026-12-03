@@ -4,9 +4,11 @@ import {
 } from "@freight/auth/contracts";
 import {
   createServiceOrderDraft,
+  createServiceOrderNote,
   type DatabaseClient,
   listServiceOrderCategories,
   listServiceOrderHistory,
+  listServiceOrderNotes,
   listServiceOrders,
   type OrderTariff,
   quoteServiceOrder,
@@ -91,6 +93,14 @@ export async function executeOrderCommand(
         command.id,
         command.beforeRevision,
       );
+    case "notes":
+      return listServiceOrderNotes(database, user, command.id, command.beforeId);
+    case "note-create":
+      return createServiceOrderNote(database, user, {
+        orderId: command.id,
+        requestId: command.requestId,
+        body: command.body,
+      });
     case "categories":
       return listServiceOrderCategories(
         database,
