@@ -1,0 +1,114 @@
+import {
+  type OrderCommand,
+  orderCommandAllowed,
+} from "@freight/auth/contracts";
+import {
+  type DatabaseClient,
+  listServiceOrderCategories,
+  listServiceOrders,
+  type OrderTariff,
+  readServiceOrder,
+  saveServiceOrder,
+} from "@freight/database";
+
+type SaveInput = Extract<OrderCommand, { action: "save" }>["input"];
+type TariffInput = SaveInput["lines"][number]["tariff"];
+
+function toTariff(tariff: TariffInput): OrderTariff {
+  const amounts = {
+    rateRub: tariff.rateRub,
+    ...(tariff.deliveryRub === undefined
+      ? {}
+      : { deliveryRub: tariff.deliveryRub }),
+    ...(tariff.idleHourlyRub === undefined
+      ? {}
+      : { idleHourlyRub: tariff.idleHourlyRub }),
+    ...(tariff.overtimeHourlyRub === undefined
+      ? {}
+      : { overtimeHourlyRub: tariff.overtimeHourlyRub }),
+  };
+  switch (tariff.unit) {
+    case "HOUR":
+    case "DAY":
+      return {
+        ...amounts,
+        unit: tariff.unit,
+        ...(tariff.minimumMinutes === undefined
+          ? {}
+          : { minimumMinutes: tariff.minimumMinutes }),
+      };
+    case "SHIFT":
+      return {
+        ...amounts,
+        unit: tariff.unit,
+        ...(tariff.minimumMinutes === undefined
+          ? {}
+          : { minimumMinutes: tariff.minimumMinutes }),
+        ...(tariff.shiftMinutes === undefined
+          ? {}
+          : { shiftMinutes: tariff.shiftMinutes }),
+      };
+    case "TRIP":
+      return { ...amounts, unit: tariff.unit, tripsPerUnit: tariff.tripsPerUnit };
+    case "FIXED":
+      return { ...amounts, unit: tariff.unit };
+  }
+}
+
+export async function executeOrderCommand(
+  database: DatabaseClient,
+  actor: { userId: string; role: string },
+  command: OrderCommand,
+): Promise<unknown> {
+  if (!orderCommandAllowed(actor, command)) return { outcome: "denied" };
+  const user = actor.userId;
+  switch (command.action) {
+    case "list":
+      return listServiceOrders(database, user, {
+        offset: command.offset,
+        ...(command.status === undefined ? {} : { status: command.status }),
+      });
+    case "read":
+      return readServiceOrder(database, user, command.id);
+    case "categories":
+      return listServiceOrderCategories(
+        database,
+        user,
+        command.regionId,
+        command.offset,
+      );
+    case "save": {
+      const input = command.input;
+      const contacts =
+        input.source === "COMPANY"
+          ? {
+              ...(input.contactName === undefined
+                ? {}
+                : { contactName: input.contactName }),
+              ...(input.contactPhone === undefined
+                ? {}
+                : { contactPhone: input.contactPhone }),
+              ...(input.contactComment === undefined
+                ? {}
+                : { contactComment: input.contactComment }),
+            }
+          : {};
+      return saveServiceOrder(database, user, {
+        id: input.id,
+        source: input.source,
+        revision: input.revision,
+        submit: input.submit,
+        regionId: input.regionId,
+        address: input.address,
+        sharedSchedule: input.sharedSchedule,
+        ...contacts,
+        lines: input.lines.map(({ categoryId, quantity, period, tariff }) => ({
+          categoryId,
+          quantity,
+          period,
+          tariff: toTariff(tariff),
+        })),
+      });
+    }
+  }
+}

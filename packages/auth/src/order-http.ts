@@ -1,0 +1,126 @@
+import type { Pool } from "pg";
+import { z } from "zod";
+import type { EmailAuth } from "./auth.js";
+import { boundedJson } from "./bounded-json.js";
+import { type AuthConfig, telegramEnabled } from "./config.js";
+import { reserveOrderRequest } from "./mail-rate-limit.js";
+import {
+  ORDER_COMMAND_BODY_LIMIT,
+  type OrderCommand,
+  type OrderDirectory,
+  orderCategoriesOutput,
+  orderCommandAllowed,
+  orderCommandInput,
+  orderCommandWrites,
+  orderListOutput,
+  orderReadOutput,
+  orderSavedOutput,
+} from "./order-contracts.js";
+import { readPublicPrincipal } from "./public-principal.js";
+import { readAuthSession } from "./verified-session.js";
+
+const failure = z.strictObject({
+  outcome: z.enum([
+    "invalid",
+    "invalid-catalog",
+    "denied",
+    "not-found",
+    "conflict",
+  ]),
+});
+
+function successOutput(command: OrderCommand, result: unknown) {
+  switch (command.action) {
+    case "list":
+      return orderListOutput.parse(result);
+    case "read":
+      return orderReadOutput.parse(result);
+    case "categories":
+      return orderCategoriesOutput.parse(result);
+    case "save":
+      return orderSavedOutput.parse(result);
+  }
+}
+
+export async function handleOrders(
+  request: Request,
+  config: AuthConfig,
+  auth: EmailAuth,
+  pool: Pool,
+  directory: OrderDirectory,
+): Promise<Response> {
+  const headers = new Headers({
+    "cache-control": "private, no-store",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+  });
+  const fail = (status: number, code: string) =>
+    Response.json({ code }, { status, headers });
+
+  if (request.method !== "POST") {
+    headers.set("allow", "POST");
+    return fail(405, "METHOD_NOT_ALLOWED");
+  }
+  if (request.headers.get("origin") !== config.AUTH_WEB_ORIGIN)
+    return fail(403, "INVALID_ORIGIN");
+  if (
+    new URL(request.url).search ||
+    request.headers.get("content-type")?.split(";")[0] !== "application/json" ||
+    (request.headers.has("content-encoding") &&
+      request.headers.get("content-encoding") !== "identity")
+  ) {
+    return fail(400, "INVALID_REQUEST");
+  }
+
+  try {
+    const session = await readAuthSession(request, config, auth, headers);
+    if (session instanceof Response) return session;
+    const principal = await readPublicPrincipal(
+      pool,
+      { userId: session.user.id, sessionId: session.session.id },
+      telegramEnabled(config),
+    );
+    if (
+      !principal ||
+      (principal.role !== "COMPANY_OWNER" && principal.role !== "DISPATCHER")
+    ) {
+      return fail(403, "AUTH_REQUEST_FAILED");
+    }
+    const parsed = orderCommandInput.safeParse(
+      await boundedJson(request, ORDER_COMMAND_BODY_LIMIT),
+    );
+    if (!parsed.success) return fail(400, "INVALID_REQUEST");
+    const command = parsed.data;
+    if (!orderCommandAllowed(principal, command))
+      return fail(403, "AUTH_REQUEST_FAILED");
+
+    const retry = await reserveOrderRequest(
+      pool,
+      config.AUTH_SECRET,
+      principal.userId,
+      orderCommandWrites(command),
+    );
+    if (retry !== null) {
+      headers.set("retry-after", String(retry));
+      return fail(429, "RATE_LIMITED");
+    }
+    const result = await directory.executeOrder(principal, command);
+    const rejected = failure.safeParse(result);
+    if (rejected.success) {
+      switch (rejected.data.outcome) {
+        case "invalid":
+        case "invalid-catalog":
+          return fail(400, "INVALID_REQUEST");
+        case "denied":
+          return fail(403, "AUTH_REQUEST_FAILED");
+        case "not-found":
+          return fail(404, "NOT_FOUND");
+        case "conflict":
+          return fail(409, "ORDER_CONFLICT");
+      }
+    }
+    return Response.json(successOutput(command, result), { headers });
+  } catch {
+    return fail(503, "AUTH_REQUEST_FAILED");
+  }
+}

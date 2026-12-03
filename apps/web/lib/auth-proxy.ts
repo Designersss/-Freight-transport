@@ -1,6 +1,9 @@
 import "server-only";
 
-import { DOCUMENT_UPLOAD_BODY_LIMIT } from "@freight/auth/contracts";
+import {
+  DOCUMENT_UPLOAD_BODY_LIMIT,
+  ORDER_COMMAND_BODY_LIMIT,
+} from "@freight/auth/contracts";
 import {
   forwardTrustedProxyIp,
   protectedStagingConfigured,
@@ -28,6 +31,7 @@ const paths = new Set([
   "equipment-categories/search",
   "company",
   "fleet",
+  "orders",
   "documents",
   "documents/upload",
   "documents/download",
@@ -81,6 +85,7 @@ export async function forwardAuth(
 ): Promise<Response> {
   const method = request.method;
   const photo = path === "profile/photo";
+  const orders = path === "orders";
   const documentUpload = path === "documents/upload";
   const documentDownload = path === "documents/download";
   const allowed = photo
@@ -169,7 +174,9 @@ export async function forwardAuth(
             ? maxPhotoBody
             : documentUpload
               ? DOCUMENT_UPLOAD_BODY_LIMIT
-              : maxBody,
+              : orders
+                ? ORDER_COMMAND_BODY_LIMIT
+                : maxBody,
         );
         body = photo ? new Uint8Array(bytes) : bytes.toString("utf8");
       } catch {
@@ -190,7 +197,7 @@ export async function forwardAuth(
     });
     const output = new Headers({
       "cache-control":
-        photo || documentDownload ? "private, no-store" : "no-store",
+        photo || documentDownload || orders ? "private, no-store" : "no-store",
       "referrer-policy": "no-referrer",
       "x-content-type-options": "nosniff",
     });

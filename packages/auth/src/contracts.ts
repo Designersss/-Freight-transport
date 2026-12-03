@@ -447,6 +447,7 @@ export {
   fleetMaintenanceRulesOutput,
 } from "./maintenance-contracts.js";
 export {
+  ORDER_COMMAND_BODY_LIMIT,
   type OrderCommand,
   type OrderDirectory,
   type OrderFailure,

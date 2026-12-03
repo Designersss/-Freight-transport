@@ -19,6 +19,8 @@ import { handleFleet } from "./fleet-http.js";
 import { handleGeographySearch } from "./geography-http.js";
 import type { GeographyReader } from "./geography-reader.js";
 import { reserveMailRequest } from "./mail-rate-limit.js";
+import type { OrderDirectory } from "./order-contracts.js";
+import { handleOrders } from "./order-http.js";
 import { handleProfile, handleProfileSettings } from "./profile.js";
 import { handleProfileLocale } from "./profile-locale.js";
 import { handleProfilePhoto } from "./profile-photo.js";
@@ -50,6 +52,7 @@ export type { DocumentDirectory } from "./document-contracts.js";
 export type { EquipmentDirectory } from "./equipment-directory.js";
 export type { FleetDirectory } from "./fleet-contracts.js";
 export type { GeographyReader } from "./geography-reader.js";
+export type { OrderDirectory } from "./order-contracts.js";
 
 export interface AuthHttpRuntime {
   handle(request: Request): Promise<Response>;
@@ -74,6 +77,7 @@ export function createAuthHttpRuntime(
   company?: CompanyDirectory,
   fleet?: FleetDirectory,
   documents?: DocumentDirectory,
+  orders?: OrderDirectory,
 ): AuthHttpRuntime {
   const pool = new Pool({
     connectionString: databaseUrl,
@@ -144,6 +148,10 @@ export function createAuthHttpRuntime(
       if (path === "/company")
         return company
           ? handleOwnedCompany(request, config, auth, pool, company)
+          : failure(503, "AUTH_REQUEST_FAILED");
+      if (path === "/orders")
+        return orders
+          ? handleOrders(request, config, auth, pool, orders)
           : failure(503, "AUTH_REQUEST_FAILED");
       if (path === "/fleet")
         return fleet

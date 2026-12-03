@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const ORDER_COMMAND_BODY_LIMIT = 65_536;
+
 const id = z.uuid();
 const offset = z.number().int().min(0).max(10_000);
 const source = z.enum(["COMPANY", "MARKETPLACE"]);

@@ -75,6 +75,7 @@ describe("OpenAPI contract", () => {
         "GET /company",
         "POST /company",
         "POST /fleet",
+        "POST /orders",
         "POST /documents",
         "POST /documents/upload",
         "POST /documents/download",

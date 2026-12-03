@@ -3,6 +3,7 @@ import type {
   DocumentSubject,
   FleetActor,
   FleetCommand,
+  OrderCommand,
 } from "@freight/auth/contracts";
 import {
   archiveCompanyDocument,
@@ -23,6 +24,7 @@ import {
 } from "@freight/database";
 import type { OnModuleDestroy } from "@nestjs/common";
 import { executeFleetCommand } from "../equipment/fleet-service.js";
+import { executeOrderCommand } from "../orders/order-service.js";
 
 export class DatabaseService implements OnModuleDestroy {
   private readonly client: DatabaseClient;
@@ -64,6 +66,10 @@ export class DatabaseService implements OnModuleDestroy {
     input: { name: string; regionIds: string[] },
   ) {
     return updateOwnedCompany(this.client, ownerUserId, input);
+  }
+
+  executeOrder(actor: { userId: string; role: string }, command: OrderCommand) {
+    return executeOrderCommand(this.client, actor, command);
   }
 
   executeFleet(actor: FleetActor, command: FleetCommand) {

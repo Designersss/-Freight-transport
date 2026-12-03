@@ -56,6 +56,7 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     database,
     database,
     database,
+    database,
   );
   const pool = new pg.Pool({ connectionString: databaseUrl });
   const clientIps = new Map();
@@ -240,6 +241,109 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     const firstEquipmentId = (await firstMachine.json()).equipmentId;
     const secondEquipmentId = (await secondMachine.json()).equipmentId;
     assert.notEqual(firstEquipmentId, secondEquipmentId);
+
+    const orders = (command, cookie, requestOrigin) =>
+      call("/orders", command, cookie, requestOrigin);
+    const orderList = { action: "list", offset: 0 };
+    assert.equal((await orders(orderList)).status, 401);
+    assert.equal((await orders(orderList, driver)).status, 403);
+    assert.equal(
+      (await orders(orderList, owner, "https://untrusted.invalid")).status,
+      403,
+    );
+    assert.equal(
+      (await orders({ ...orderList, companyId: membership.companyId }, owner))
+        .status,
+      400,
+    );
+    const categories = await orders(
+      { action: "categories", regionId: rows[0].id, offset: 0 },
+      owner,
+    );
+    assert.equal(categories.status, 200);
+    assert.ok(
+      (await categories.json()).items.some(({ id }) => id === categoryId),
+    );
+
+    const orderId = randomUUID();
+    const orderInput = {
+      id: orderId,
+      source: "COMPANY",
+      revision: null,
+      submit: false,
+      regionId: rows[0].id,
+      address: "Synthetic work site",
+      contactPhone: "Synthetic contact",
+      sharedSchedule: true,
+      lines: [
+        {
+          categoryId,
+          quantity: 2,
+          period: {
+            startAt: "2030-01-15T08:00:00.000+03:00",
+            endAt: "2030-01-15T16:00:00.000+03:00",
+            timeZone: "Europe/Moscow",
+          },
+          tariff: { unit: "HOUR", rateRub: "1000.50" },
+        },
+      ],
+    };
+    const save = { action: "save", input: orderInput };
+    assert.equal((await orders(save, dispatcher)).status, 403);
+    const draft = await orders(save, owner);
+    assert.equal(draft.status, 200);
+    assert.deepEqual(await draft.json(), {
+      outcome: "saved",
+      id: orderId,
+      revision: 0,
+      status: "DRAFT",
+      plannedTotalRub: null,
+    });
+    const replay = await orders(save, owner);
+    assert.equal(replay.status, 409);
+    assert.deepEqual(await replay.json(), { code: "ORDER_CONFLICT" });
+    const readOrder = { action: "read", id: orderId };
+    assert.equal((await orders(readOrder, foreign)).status, 404);
+    assert.equal((await orders(readOrder, dispatcher)).status, 404);
+    const submitted = await orders(
+      { action: "save", input: { ...orderInput, revision: 0, submit: true } },
+      owner,
+    );
+    assert.equal(submitted.status, 200);
+    assert.equal((await submitted.json()).plannedTotalRub, "16008.00");
+    const detail = await orders(readOrder, owner);
+    assert.equal(detail.status, 200);
+    assert.equal(detail.headers.get("cache-control"), "private, no-store");
+    assert.equal((await detail.json()).order.contactPhone, "Synthetic contact");
+    const orderPage = await orders(orderList, owner);
+    assert.equal(orderPage.status, 200);
+    const orderItems = (await orderPage.json()).items;
+    assert.equal(orderItems.length, 1);
+    assert.equal(orderItems[0].id, orderId);
+    assert.ok(!Object.hasOwn(orderItems[0], "contactPhone"));
+
+    const marketplace = {
+      ...orderInput,
+      id: randomUUID(),
+      source: "MARKETPLACE",
+      submit: true,
+    };
+    delete marketplace.contactPhone;
+    assert.equal(
+      (await orders({ action: "save", input: marketplace }, owner)).status,
+      403,
+    );
+    const published = await orders(
+      { action: "save", input: marketplace },
+      dispatcher,
+    );
+    assert.equal(published.status, 200);
+    assert.equal(
+      (await orders({ action: "read", id: marketplace.id }, owner)).status,
+      404,
+    );
+    assert.equal((await orders(orderList, foreign)).status, 200);
+
     const assign = { action: "driver-assign", driverUserId };
     assert.equal(
       (await fleet({ ...assign, equipmentId: secondEquipmentId }, owner))

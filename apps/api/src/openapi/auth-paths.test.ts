@@ -92,6 +92,22 @@ describe("Auth OpenAPI contract", () => {
     expect(operation?.responses[429]).toBeDefined();
   });
 
+  it("documents author-scoped order commands and conflicts", () => {
+    const orders = document().paths["/api/v1/auth/orders"]?.post;
+    expect(orders?.operationId).toBe("executeOrderCommand");
+    expect(orders?.security).toEqual([
+      { publicSession: [] },
+      { publicSecureSession: [] },
+    ]);
+    expect(orders?.requestBody).toMatchObject({
+      required: true,
+      content: { "application/json": { schema: { oneOf: expect.any(Array) } } },
+    });
+    expect(orders?.responses[409]).toBeDefined();
+    expect(orders?.responses[413]).toBeDefined();
+    expect(orders?.responses[429]).toBeDefined();
+  });
+
   it("documents private document operations without exposing storage keys", () => {
     const { paths } = document();
     const commands = paths["/api/v1/auth/documents"]?.post;
