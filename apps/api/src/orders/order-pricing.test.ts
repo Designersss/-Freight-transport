@@ -76,9 +76,9 @@ describe("Order quote", () => {
       },
     ];
     for (const line of invalid) {
-      expect(quoteServiceOrder({ sharedSchedule: true, lines: [line] })).toEqual(
-        { outcome: "invalid" },
-      );
+      expect(
+        quoteServiceOrder({ sharedSchedule: true, lines: [line] }),
+      ).toEqual({ outcome: "invalid" });
     }
   });
 });

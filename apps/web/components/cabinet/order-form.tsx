@@ -590,7 +590,10 @@ export function OrderForm({
                   {quote.kind === "calculated" && (
                     <p className="font-medium tabular-nums">
                       {t.orderLineTotal}:{" "}
-                      {orderMoney(locale, quote.quote.lineTotalsRub[index] ?? null)}
+                      {orderMoney(
+                        locale,
+                        quote.quote.lineTotalsRub[index] ?? null,
+                      )}
                     </p>
                   )}
                 </div>
