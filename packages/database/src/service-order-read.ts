@@ -319,7 +319,9 @@ export async function listServiceOrderNotes(
         select: {
           id: true,
           body: true,
+          revision: true,
           createdAt: true,
+          editedAt: true,
           author: { select: { firstName: true, lastName: true } },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -329,6 +331,7 @@ export async function listServiceOrderNotes(
         notes.map((note) => ({
           ...note,
           createdAt: note.createdAt.toISOString(),
+          editedAt: note.editedAt?.toISOString() ?? null,
         })),
       );
       return {
