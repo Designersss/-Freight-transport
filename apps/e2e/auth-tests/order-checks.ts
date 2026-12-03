@@ -223,7 +223,13 @@ export async function checkOrderReads(page: Page) {
   await main.getByLabel("Ставка, ₽", { exact: true }).fill("1000,50");
   await expect(plan.filter({ hasText: /16\s*008,00/ })).toBeVisible();
 
+  await expect(autosaveStatus).toHaveText("Все изменения сохранены");
+  const formOrderUrl = page.url().replace(/\/edit$/, "");
   let upstreamStatus: number | undefined;
+  let releaseResponse: () => void = () => undefined;
+  const responseGate = new Promise<void>((resolve) => {
+    releaseResponse = resolve;
+  });
   async function loseSaveResponse(route: Route) {
     const body: unknown = route.request().postDataJSON();
     if (
@@ -235,6 +241,7 @@ export async function checkOrderReads(page: Page) {
     ) {
       const response = await route.fetch();
       upstreamStatus = response.status();
+      await responseGate;
       await route.abort("failed");
       return;
     }
@@ -244,7 +251,14 @@ export async function checkOrderReads(page: Page) {
   try {
     await main
       .getByLabel("Адрес объекта", { exact: true })
+      .fill("Order form intermediate");
+    await expect
+      .poll(() => upstreamStatus, { timeout: 15000 })
+      .toBe(200);
+    await main
+      .getByLabel("Адрес объекта", { exact: true })
       .fill("Order form draft");
+    releaseResponse();
     const check = main.getByRole("button", {
       name: "Проверить сохранение",
       exact: true,
@@ -255,19 +269,22 @@ export async function checkOrderReads(page: Page) {
       "1000,50",
     );
     await check.click();
-    await main
-      .getByRole("link", { name: "Открыть актуальную карточку", exact: true })
-      .click();
-    await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+    await expect(check).toHaveCount(0);
+    await expect(page).toHaveURL(`${formOrderUrl}/edit`);
+    await expect(main.getByLabel("Адрес объекта", { exact: true })).toHaveValue(
+      "Order form draft",
+    );
+    await expect(autosaveStatus).toHaveText("Все изменения сохранены", {
+      timeout: 15000,
+    });
   } finally {
+    releaseResponse();
     await page.unroute("**/api/auth/orders", loseSaveResponse);
   }
-  await expect(
-    main.getByRole("heading", { name: "Order form draft" }),
-  ).toBeVisible();
-  const formOrderUrl = page.url();
-  await main.getByRole("link", { name: "Редактировать", exact: true }).click();
-  await expect(page).toHaveURL(`${formOrderUrl}/edit`);
+  await page.reload();
+  await expect(main.getByLabel("Адрес объекта", { exact: true })).toHaveValue(
+    "Order form draft",
+  );
   await expect(main.getByLabel("Ставка, ₽", { exact: true })).toHaveValue(
     "1000,50",
   );
