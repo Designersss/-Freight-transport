@@ -77,7 +77,10 @@ export function CabinetShell({
           roleLabel={roleLabel}
           avatar={avatar}
           accountAction={
-            <CabinetLogout locale={locale} onEnded={() => setRedirecting(true)} />
+            <CabinetLogout
+              locale={locale}
+              onEnded={() => setRedirecting(true)}
+            />
           }
           mobileApp
           sections={sections}
