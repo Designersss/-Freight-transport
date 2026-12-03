@@ -48,6 +48,10 @@ export default async function Page({
   const { order } = access.data;
   const history = await readWorkspaceOrderHistory(order.id);
   if (history.kind === "anonymous") redirect("/login");
+  const historyVersion =
+    history.kind === "allowed"
+      ? (history.data.items[0]?.revision ?? "empty")
+      : history.kind;
   const partial = order.status === "DRAFT" && order.lines.length === 0;
   const title = order.source === "COMPANY" ? t.orderCard : t.requestCard;
   const zone = session.profile.timeZone;
@@ -202,7 +206,7 @@ export default async function Page({
         </ul>
       </DetailSection>
       <OrderHistory
-        key={`${order.id}:${order.revision}:${locale}`}
+        key={`${order.id}:${order.revision}:${locale}:${historyVersion}`}
         locale={locale}
         orderId={order.id}
         source={order.source}
