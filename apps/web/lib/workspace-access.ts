@@ -1,6 +1,9 @@
 import "server-only";
 
 import {
+  documentCommandInput,
+  documentCommandOutput,
+  type DocumentSubject,
   type FleetCalendarCommand,
   fleetCalendarListOutput,
   fleetCommandInput,
@@ -104,6 +107,42 @@ async function readFleetResource<T extends z.ZodType>(
     if (response.status === 429) return { kind: "limited" };
     if (!response.ok) return { kind: "unavailable" };
     return { kind: "allowed", data: output.parse(await response.json()) };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+export async function readWorkspaceDocuments(
+  companyId: string,
+  subject: DocumentSubject,
+  offset: number,
+): Promise<
+  FleetReadAccess<
+    Extract<z.infer<typeof documentCommandOutput>, { outcome: "found" }>
+  >
+> {
+  const access = await readWorkspaceAccess();
+  if (access.kind !== "allowed") return { kind: access.kind };
+  if (access.profile.role === "DISPATCHER") return { kind: "denied" };
+  const input = documentCommandInput.safeParse({
+    action: "list",
+    companyId,
+    subject,
+    offset,
+  });
+  if (!input.success || input.data.action !== "list")
+    return { kind: "missing" };
+  try {
+    const response = await readCabinetResource("documents", input.data);
+    if (response.status === 401) return { kind: "anonymous" };
+    if (response.status === 403) return { kind: "denied" };
+    if (response.status === 404) return { kind: "missing" };
+    if (response.status === 429) return { kind: "limited" };
+    if (!response.ok) return { kind: "unavailable" };
+    const data = documentCommandOutput.parse(await response.json());
+    return data.outcome === "found"
+      ? { kind: "allowed", data }
+      : { kind: "unavailable" };
   } catch {
     return { kind: "unavailable" };
   }

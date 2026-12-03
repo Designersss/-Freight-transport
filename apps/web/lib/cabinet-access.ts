@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  type documentCommandInput,
   type FleetCommand,
   fleetCommandWrites,
   publicProfile,
@@ -18,12 +19,21 @@ type CabinetAccess =
   | { kind: "allowed"; profile: Profile }
   | { kind: "anonymous" | "denied" | "unavailable" };
 
+type DocumentListCommand = Extract<
+  z.infer<typeof documentCommandInput>,
+  { action: "list" }
+>;
+
 export async function readCabinetResource(
   path: string,
-  command?: FleetCommand,
+  command?: FleetCommand | DocumentListCommand,
 ) {
-  if (command && (path !== "fleet" || fleetCommandWrites(command))) {
-    return new Response(null, { status: 400 });
+  if (command) {
+    const allowed =
+      command.action === "list"
+        ? path === "documents"
+        : path === "fleet" && !fleetCommandWrites(command);
+    if (!allowed) return new Response(null, { status: 400 });
   }
   const incoming = await headers();
   const cookie = incoming.get("cookie");

@@ -219,6 +219,19 @@ export default async function Page({
                           </Button>
                         </div>
                       )}
+                    {equipment.kind === "allowed" &&
+                      equipment.data.equipment.companyStatus === "ACTIVE" && (
+                        <div>
+                          <Button asChild variant="outline">
+                            <Link
+                              href={`/documents/maintenance/${work.id}?equipmentId=${encodeURIComponent(equipmentId)}`}
+                              prefetch={false}
+                            >
+                              {t.documentsAttachments}
+                            </Link>
+                          </Button>
+                        </div>
+                      )}
                   </li>
                 );
               })}

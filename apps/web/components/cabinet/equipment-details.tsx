@@ -82,6 +82,11 @@ export function EquipmentDetails({
             </Link>
           </Button>
           <Button asChild variant="secondary">
+            <Link href={`/documents/equipment/${equipment.id}`} prefetch={false}>
+              {t.documentsTitle}
+            </Link>
+          </Button>
+          <Button asChild variant="secondary">
             <Link href="/calendar" prefetch={false}>
               <WorkspaceIcon name="calendar" />
               {t.calendarOpen}
