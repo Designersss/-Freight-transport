@@ -87,7 +87,11 @@ describe("Calendar local time", () => {
       expect(parseCalendarInterval({ ...period, startAt }, true)).toBeNull();
     }
     expect(
-      parseCalendarInterval({ ...period, endAt: second }, true, new Date(first)),
+      parseCalendarInterval(
+        { ...period, endAt: second },
+        true,
+        new Date(first),
+      ),
     ).toBeNull();
   });
 
