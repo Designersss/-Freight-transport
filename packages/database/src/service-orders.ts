@@ -16,6 +16,41 @@ import { orderCatalogFilter } from "./service-order-catalog.js";
 import { validOrderDraftSnapshot } from "./service-order-draft.js";
 import { appendUserInvalidation } from "./user-events.js";
 
+type OrderChange = {
+  orderId: string;
+  actorUserId: string;
+  source: "MARKETPLACE" | "COMPANY";
+  companyId: string | null;
+  revision: number;
+  kind: "CREATED" | "UPDATED" | "SUBMITTED";
+};
+
+const orderChangeEvents = {
+  CREATED: "order.draft.created.v1",
+  UPDATED: "order.draft.updated.v1",
+  SUBMITTED: "order.submitted.v1",
+} as const;
+
+// A persistent audit entry and its delivery event commit with the order.
+async function appendOrderChange(tx: DatabaseTransaction, change: OrderChange) {
+  const { orderId, actorUserId, source, companyId, revision, kind } = change;
+  await tx.serviceOrderHistory.create({
+    data: { orderId, actorUserId, revision, kind },
+  });
+  await appendOutboxEvent(tx, {
+    eventType: orderChangeEvents[kind],
+    aggregateId: orderId,
+    payload: {
+      source,
+      companyId,
+      actorUserId,
+      revision,
+      status: kind === "SUBMITTED" ? "SUBMITTED" : "DRAFT",
+    },
+  });
+  await appendUserInvalidation(tx, actorUserId);
+}
+
 export interface ServiceOrderPositionInput {
   categoryId: string;
   quantity: number;
@@ -313,18 +348,14 @@ export async function createServiceOrderDraft(
           data: { ...scope, id: randomUUID() },
           select,
         });
-        await appendOutboxEvent(tx, {
-          eventType: "order.draft.created.v1",
-          aggregateId: draft.id,
-          payload: {
-            source: owned.source,
-            companyId: owned.companyId,
-            actorUserId,
-            revision: draft.revision,
-            status: draft.status,
-          },
+        await appendOrderChange(tx, {
+          orderId: draft.id,
+          source: owned.source,
+          companyId: owned.companyId,
+          actorUserId,
+          revision: draft.revision,
+          kind: "CREATED",
         });
-        await appendUserInvalidation(tx, actorUserId);
         return { outcome: "resolved" as const, ...draft };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
@@ -414,18 +445,14 @@ export async function saveServiceOrderDraft(
         if (updated.count !== 1) return { outcome: "conflict" as const };
         // Do not leave a previous validated position set next to new raw input.
         await tx.serviceOrderLine.deleteMany({ where: { orderId: scope.id } });
-        await appendOutboxEvent(tx, {
-          eventType: "order.draft.updated.v1",
-          aggregateId: scope.id,
-          payload: {
-            source: owned.source,
-            companyId: owned.companyId,
-            actorUserId,
-            revision,
-            status: "DRAFT",
-          },
+        await appendOrderChange(tx, {
+          orderId: scope.id,
+          source: owned.source,
+          companyId: owned.companyId,
+          actorUserId,
+          revision,
+          kind: "UPDATED",
         });
-        await appendUserInvalidation(tx, actorUserId);
         return {
           outcome: "saved" as const,
           id: scope.id,
@@ -511,20 +538,14 @@ export async function saveServiceOrder(
         where: { orderId: normalized.id },
       });
       await tx.serviceOrderLine.createMany({ data: normalized.lines });
-      await appendOutboxEvent(tx, {
-        eventType: input.submit
-          ? "order.submitted.v1"
-          : "order.draft.updated.v1",
-        aggregateId: normalized.id,
-        payload: {
-          source: input.source,
-          companyId,
-          actorUserId,
-          revision,
-          status,
-        },
+      await appendOrderChange(tx, {
+        orderId: normalized.id,
+        source: input.source,
+        companyId,
+        actorUserId,
+        revision,
+        kind: input.submit ? "SUBMITTED" : "UPDATED",
       });
-      await appendUserInvalidation(tx, actorUserId);
       return {
         outcome: "saved" as const,
         id: normalized.id,
