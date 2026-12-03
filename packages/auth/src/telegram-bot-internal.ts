@@ -37,6 +37,10 @@ import {
   reserveCompanyRequest,
   reserveTelegramActorRequest,
 } from "./mail-rate-limit.js";
+import {
+  fleetMaintenanceCommandInput,
+  fleetMaintenanceCommandOutput,
+} from "./maintenance-contracts.js";
 import { updatePersonalData } from "./profile.js";
 import {
   activeBotAccount,
@@ -151,7 +155,21 @@ export const telegramInvitationOutput = z.strictObject({
   expiresAt: z.iso.datetime(),
 });
 
+const botMaintenanceInput = fleetMaintenanceCommandInput.refine(
+  (input) =>
+    input.action === "maintenance-list" ||
+    input.action === "maintenance-read" ||
+    input.action === "maintenance-create" ||
+    input.action === "maintenance-change",
+);
+export type TelegramMaintenanceCommand = z.infer<typeof botMaintenanceInput>;
+
 export const telegramBotCommandInput = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("fleet-maintenance"),
+    actor,
+    input: botMaintenanceInput,
+  }),
   z.strictObject({
     action: z.literal("fleet-calendar"),
     actor,
@@ -442,6 +460,25 @@ async function execute(
         items: page.items.slice(0, 10),
         hasMore: page.hasMore || page.items.length > 10,
       };
+    }
+    case "fleet-maintenance": {
+      const principal = await readBotFleetPrincipal(pool, command.actor);
+      if (principal?.role !== "COMPANY_OWNER") return null;
+      if (!fleet) throw new Error("Fleet directory unavailable");
+      if (!fleetCommandAllowed(principal, command.input)) return null;
+      const retry = await reserveCompanyRequest(
+        pool,
+        secret,
+        principal.userId,
+        fleetCommandWrites(command.input),
+      );
+      if (retry !== null) return null;
+      const raw: unknown = JSON.parse(
+        JSON.stringify(await fleet.executeFleet(principal, command.input)),
+      );
+      const result = fleetMaintenanceCommandOutput.safeParse(raw);
+      if (!result.success) return null;
+      return "items" in result.data ? limitBotPage(result.data) : result.data;
     }
     case "fleet-calendar":
     case "fleet-list":
