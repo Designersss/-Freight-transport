@@ -125,6 +125,55 @@ async function readScope(tx: DatabaseTransaction, actorUserId: string) {
   return null;
 }
 
+export async function listServiceOrderLabels(
+  database: DatabaseClient,
+  actorUserId: string,
+  orderId?: string,
+) {
+  if (orderId !== undefined && !uuidPattern.test(orderId)) {
+    return { outcome: "invalid" as const };
+  }
+  return database.$transaction(
+    async (tx) => {
+      const scope = await readScope(tx, actorUserId);
+      if (!scope) return { outcome: "denied" as const };
+      const order =
+        orderId === undefined
+          ? null
+          : await tx.serviceOrder.findFirst({
+              where: { ...scope, id: orderId },
+              select: { id: true },
+            });
+      if (orderId !== undefined && !order) {
+        return { outcome: "not-found" as const };
+      }
+      const labels = await tx.serviceOrderLabel.findMany({
+        where: { authorUserId: actorUserId },
+        select: { id: true, name: true, color: true },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        take: 101,
+      });
+      const links = order
+        ? await tx.serviceOrderLabelLink.findMany({
+            where: { orderId: order.id, authorUserId: actorUserId },
+            select: { labelId: true },
+            orderBy: { labelId: "asc" },
+            take: 11,
+          })
+        : [];
+      if (labels.length > 100 || links.length > 10) {
+        throw new Error("Order label limit exceeded");
+      }
+      return {
+        outcome: "found" as const,
+        items: labels,
+        assignedIds: links.map(({ labelId }) => labelId),
+      };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+}
+
 export async function listServiceOrders(
   database: DatabaseClient,
   actorUserId: string,
