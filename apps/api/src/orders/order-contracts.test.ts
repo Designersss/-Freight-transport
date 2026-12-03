@@ -376,9 +376,9 @@ describe("Order command contract", () => {
       { companyId: id },
       { actorUserId: "other" },
     ]) {
-      expect(orderCommandInput.safeParse({ ...command, ...extra }).success).toBe(
-        false,
-      );
+      expect(
+        orderCommandInput.safeParse({ ...command, ...extra }).success,
+      ).toBe(false);
     }
     const actor = { firstName: "Synthetic", lastName: "Author" };
     const event = {
@@ -411,7 +411,10 @@ describe("Order command contract", () => {
       { ...result, items: [event, event] },
       { ...result, items: [{ ...event, kind: "CREATED" }] },
       { ...result, items: [{ ...event, actorUserId: "private" }] },
-      { ...result, items: [{ ...event, actor: { ...actor, email: "private" } }] },
+      {
+        ...result,
+        items: [{ ...event, actor: { ...actor, email: "private" } }],
+      },
       { ...result, hasMore: true, nextBeforeRevision: 1 },
       { ...result, nextBeforeRevision: 1 },
       { ...result, items, hasMore: true, nextBeforeRevision: 2 },
