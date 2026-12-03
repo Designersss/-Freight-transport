@@ -5,6 +5,7 @@ import {
   orderCommandAllowed,
   orderCommandInput,
   orderDraftReadOutput,
+  orderHistoryOutput,
   orderListOutput,
   orderReadOutput,
 } from "@freight/auth/contracts";
@@ -58,4 +59,8 @@ export function readWorkspaceOrder(id: string) {
 
 export function readWorkspaceOrderDraft(id: string) {
   return readOrderResource({ action: "read-draft", id }, orderDraftReadOutput);
+}
+
+export function readWorkspaceOrderHistory(id: string) {
+  return readOrderResource({ action: "history", id }, orderHistoryOutput);
 }
