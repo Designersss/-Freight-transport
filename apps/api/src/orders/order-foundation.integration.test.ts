@@ -1045,7 +1045,10 @@ describe("Order database foundation", () => {
       createdAt,
     }));
     await client.serviceOrderNote.createMany({ data: notes });
-    const ids = notes.map((note) => note.id).sort().reverse();
+    const ids = notes
+      .map((note) => note.id)
+      .sort()
+      .reverse();
     const first = await listServiceOrderNotes(client, owner, draft.id);
     if (first.outcome !== "found" || !first.nextBeforeId) {
       throw new Error("Missing notes cursor");
