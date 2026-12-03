@@ -719,3 +719,22 @@ delete replay, empty list). OpenAPI/Orval синхронизировать из 
 генерации CI. UI edit/delete и обработка конфликтов остаются открытыми.
 Источники Zod 4.6 https://zod.dev/api и Prisma 6
 https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions.
+
+## RD-08.6.4c — интерфейс изменения заметок
+
+Каждая запись имеет Popover действий и существующий Dialog для edit/delete.
+RHF/Zod, неизменная исходная revision, редактируемый текст до отправки,
+readonly при неопределённом результате или конфликте. 409 блокирует повтор
+старой правки, оставляет текст для копирования, обновление перечитывает
+первую страницу. Удаление подтверждается, начальный focus на отмене.
+После подтверждённого изменения список перечитывается с первой страницы
+включая операции над старой страницей; прежние строки не показываются
+при неудачном перечитывании, retry восстанавливает список. 401/403/404
+скрывают приватную секцию. Pending блокирует закрытие/повтор. EditedAt
+отображается отдельно в timezone профиля. E2E расширен edit, cancel/delete,
+reload и неизменной историей на 375px. Conflict browser scenario, фокус
+после удаления и concurrent refresh требуют реальной проверки. При уходе
+со страницы незаписанная правка не сохраняется. Новых зависимостей нет.
+Источники: https://www.radix-ui.com/primitives/docs/components/dialog,
+https://www.radix-ui.com/primitives/docs/components/popover,
+https://react-hook-form.com/docs/useform/handlesubmit.
