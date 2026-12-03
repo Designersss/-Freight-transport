@@ -463,6 +463,8 @@ export {
   orderHistoryOutput,
   orderListOutput,
   orderNoteCreatedOutput,
+  orderNoteDeletedOutput,
+  orderNoteUpdatedOutput,
   orderNotesOutput,
   orderQuoteInput,
   orderQuoteOutput,
