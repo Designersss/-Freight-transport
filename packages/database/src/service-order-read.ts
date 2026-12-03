@@ -306,6 +306,7 @@ export async function listServiceOrderNotes(
       const notes = await tx.serviceOrderNote.findMany({
         where: {
           ...owner,
+          deletedAt: null,
           ...(before
             ? {
                 OR: [
