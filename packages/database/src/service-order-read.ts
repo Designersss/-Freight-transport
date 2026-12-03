@@ -270,6 +270,76 @@ export async function listServiceOrderHistory(
   );
 }
 
+// Resolve the cursor inside the same private scope as the returned notes.
+export async function listServiceOrderNotes(
+  database: DatabaseClient,
+  actorUserId: string,
+  orderId: string,
+  beforeId?: string,
+) {
+  if (
+    !uuidPattern.test(orderId) ||
+    (beforeId !== undefined && !uuidPattern.test(beforeId))
+  ) {
+    return { outcome: "invalid" as const };
+  }
+  return database.$transaction(
+    async (tx) => {
+      const scope = await readScope(tx, actorUserId);
+      if (!scope) return { outcome: "denied" as const };
+      const order = await tx.serviceOrder.findFirst({
+        where: { ...scope, id: orderId },
+        select: { id: true },
+      });
+      if (!order) return { outcome: "not-found" as const };
+      const owner = { orderId: order.id, authorUserId: actorUserId };
+      const before =
+        beforeId === undefined
+          ? null
+          : await tx.serviceOrderNote.findFirst({
+              where: { ...owner, id: beforeId },
+              select: { id: true, createdAt: true },
+            });
+      if (beforeId !== undefined && !before) {
+        return { outcome: "not-found" as const };
+      }
+      const notes = await tx.serviceOrderNote.findMany({
+        where: {
+          ...owner,
+          ...(before
+            ? {
+                OR: [
+                  { createdAt: { lt: before.createdAt } },
+                  { createdAt: before.createdAt, id: { lt: before.id } },
+                ],
+              }
+            : {}),
+        },
+        select: {
+          id: true,
+          body: true,
+          createdAt: true,
+          author: { select: { firstName: true, lastName: true } },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: pageSize + 1,
+      });
+      const result = page(
+        notes.map((note) => ({
+          ...note,
+          createdAt: note.createdAt.toISOString(),
+        })),
+      );
+      return {
+        outcome: "found" as const,
+        ...result,
+        nextBeforeId: result.hasMore ? (result.items.at(-1)?.id ?? null) : null,
+      };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+}
+
 // Raw editing data is returned only by this author-scoped draft read.
 export async function readServiceOrderDraft(
   database: DatabaseClient,
