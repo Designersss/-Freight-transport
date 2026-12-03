@@ -17,6 +17,8 @@ import {
   orderDraftSavedOutput,
   orderHistoryOutput,
   orderListOutput,
+  orderNoteCreatedOutput,
+  orderNotesOutput,
   orderQuoteOutput,
   orderReadOutput,
   orderSavedOutput,
@@ -42,6 +44,10 @@ function successOutput(command: OrderCommand, result: unknown) {
       return orderReadOutput.parse(result);
     case "history":
       return orderHistoryOutput.parse(result);
+    case "notes":
+      return orderNotesOutput.parse(result);
+    case "note-create":
+      return orderNoteCreatedOutput.parse(result);
     case "categories":
       return orderCategoriesOutput.parse(result);
     case "quote":
