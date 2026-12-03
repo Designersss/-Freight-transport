@@ -15,9 +15,11 @@ import {
   orderMoney,
 } from "../../../../../components/cabinet/order-display";
 import { OrderHistory } from "../../../../../components/cabinet/order-history";
+import { OrderNotes } from "../../../../../components/cabinet/order-notes";
 import {
   readWorkspaceOrder,
   readWorkspaceOrderHistory,
+  readWorkspaceOrderNotes,
 } from "../../../../../lib/order-access";
 import { readWorkspaceAccess } from "../../../../../lib/workspace-access";
 
@@ -46,8 +48,13 @@ export default async function Page({
     );
   }
   const { order } = access.data;
-  const history = await readWorkspaceOrderHistory(order.id);
-  if (history.kind === "anonymous") redirect("/login");
+  const [history, notes] = await Promise.all([
+    readWorkspaceOrderHistory(order.id),
+    readWorkspaceOrderNotes(order.id),
+  ]);
+  if (history.kind === "anonymous" || notes.kind === "anonymous") {
+    redirect("/login");
+  }
   const historyVersion =
     history.kind === "allowed"
       ? (history.data.items[0]?.revision ?? "empty")
@@ -205,6 +212,13 @@ export default async function Page({
           ))}
         </ul>
       </DetailSection>
+      <OrderNotes
+        key={`${order.id}:${locale}`}
+        locale={locale}
+        orderId={order.id}
+        timeZone={zone}
+        initial={notes}
+      />
       <OrderHistory
         key={`${order.id}:${order.revision}:${locale}:${historyVersion}`}
         locale={locale}
