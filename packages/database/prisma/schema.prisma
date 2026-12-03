@@ -222,6 +222,7 @@ model UserProfile {
   company     Company?
   driverMemberships CompanyDriver[]
   authoredOrders ServiceOrder[]
+  orderHistory ServiceOrderHistory[]
 
   @@map("user_profiles")
 }
@@ -741,12 +742,27 @@ model ServiceOrder {
   company         Company?    @relation(fields: [companyId, authorUserId], references: [id, ownerUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_orders_company_owner_fkey")
   region          Region?     @relation(fields: [regionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_orders_region_fkey")
   lines           ServiceOrderLine[]
+  history         ServiceOrderHistory[]
 
   @@unique([authorUserId, creationRequestId], map: "service_orders_creation_request_uidx")
   @@index([authorUserId, status, createdAt, id], map: "service_orders_author_status_idx")
   @@index([companyId, status, createdAt, id], map: "service_orders_company_status_idx")
   @@index([source, status, regionId, createdAt, id], map: "service_orders_marketplace_idx")
   @@map("service_orders")
+}
+
+model ServiceOrderHistory {
+  orderId     String       @map("order_id") @db.Uuid
+  revision    Int
+  kind        String       @db.VarChar(32)
+  actorUserId String       @map("actor_user_id")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  order       ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_order_history_order_fkey")
+  actor       UserProfile  @relation(fields: [actorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_history_actor_fkey")
+
+  @@id([orderId, revision], map: "service_order_history_pkey")
+  @@index([actorUserId], map: "service_order_history_actor_idx")
+  @@map("service_order_history")
 }
 
 model ServiceOrderLine {
