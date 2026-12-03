@@ -131,7 +131,40 @@ export async function checkFleet(owner: Page, driver: Page) {
   const completed = main.getByRole("listitem").filter({
     hasText: "Тестовое обслуживание",
   });
+  await expect(
+    completed.getByRole("button", { name: "Редактировать" }),
+  ).toHaveCount(0);
+  await completed.getByRole("button", { name: "Записать показания" }).click();
+  const linkedReading = owner.getByRole("dialog", { name: "Записать показания" });
+  await linkedReading.getByLabel("Пробег, км").fill("0");
+  await linkedReading.getByRole("button", { name: "Сохранить" }).click();
+  await expect(completed.getByText("0.00", { exact: true })).toBeVisible();
   await expect(completed.getByRole("button")).toHaveCount(0);
+
+  await main.getByRole("link", { name: "Пробег и моточасы" }).click();
+  await expect(owner).toHaveURL(`/equipment/${equipmentId}/maintenance/meters`);
+  await main.getByRole("button", { name: "Записать показания" }).click();
+  const reading = owner.getByRole("dialog", { name: "Записать показания" });
+  await reading.getByLabel("Дата и время измерения").fill("2020-01-02T10:00");
+  await reading.getByRole("button", { name: "Сохранить" }).click();
+  await expect(reading.getByText("Укажите хотя бы один счётчик.")).toBeVisible();
+  await reading.getByLabel("Моточасы, ч").fill("120,50");
+  await reading.getByRole("button", { name: "Сохранить" }).click();
+  await expect(reading).toHaveCount(0);
+  await expect
+    .poll(async () =>
+      record(
+        await fleet(owner, {
+          action: "maintenance-meters",
+          equipmentId,
+          offset: 0,
+        }),
+      ).current,
+    )
+    .toMatchObject({ odometerKm: "0.00", engineHours: "120.50" });
+  await expect(main.getByRole("listitem")).toHaveCount(2);
+  await main.getByRole("link", { name: "Назад" }).click();
+  await expect(owner).toHaveURL(`/equipment/${equipmentId}/maintenance`);
 
   const local = (days: number, hour: string) =>
     `${new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)}T${hour}`;
@@ -169,7 +202,12 @@ export async function checkFleet(owner: Page, driver: Page) {
   await finish.getByLabel("Стоимость, ₽").fill("2100");
   await finish.getByRole("button", { name: "Завершить работу" }).click();
   await expect(planned.getByText("Завершено", { exact: true })).toBeVisible();
-  await expect(planned.getByRole("button")).toHaveCount(0);
+  await expect(
+    planned.getByRole("button", { name: "Завершить работу" }),
+  ).toHaveCount(0);
+  await expect(
+    planned.getByRole("button", { name: "Записать показания" }),
+  ).toBeVisible();
 
   await makePlanned("ТО к отмене");
   const cancelled = main

@@ -427,4 +427,7 @@ export {
   fleetMyCompaniesOutput,
   fleetUnavailabilityCreatedOutput,
 } from "./fleet-contracts.js";
-export { fleetMaintenanceListOutput } from "./maintenance-contracts.js";
+export {
+  fleetMaintenanceListOutput,
+  fleetMaintenanceMetersOutput,
+} from "./maintenance-contracts.js";

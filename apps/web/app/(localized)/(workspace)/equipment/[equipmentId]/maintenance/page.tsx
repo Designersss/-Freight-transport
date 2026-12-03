@@ -10,6 +10,7 @@ import {
   DetailStatus,
 } from "../../../../../../components/cabinet/detail-page";
 import { MaintenanceActions } from "../../../../../../components/cabinet/maintenance-actions";
+import { MeterRecordDialog } from "../../../../../../components/cabinet/meter-record-dialog";
 import {
   readFleetPageOffset,
   readWorkspaceAccess,
@@ -50,6 +51,15 @@ export default async function Page({
       locale={locale}
       backHref={backHref}
       title={t.maintenanceTitle}
+      actions={
+        access.kind === "allowed" && (
+          <Button asChild variant="secondary">
+            <Link href={`${href}/meters`} prefetch={false}>
+              {t.metersTitle}
+            </Link>
+          </Button>
+        )
+      }
       {...(equipment.kind === "allowed"
         ? {
             subtitle: `${equipment.data.equipment.brand} ${equipment.data.equipment.model}`,
@@ -134,6 +144,19 @@ export default async function Page({
                           {work.cancellationReason}
                         </DetailField>
                       )}
+                      {work.meter && (
+                        <>
+                          <DetailField label={t.metersMeasuredAt}>
+                            {formatDate(work.meter.measuredAt)}
+                          </DetailField>
+                          <DetailField label={t.metersOdometer}>
+                            {work.meter.odometerKm ?? t.maintenanceNotRecorded}
+                          </DetailField>
+                          <DetailField label={t.metersHours}>
+                            {work.meter.engineHours ?? t.maintenanceNotRecorded}
+                          </DetailField>
+                        </>
+                      )}
                     </dl>
                     {work.description && (
                       <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -151,6 +174,27 @@ export default async function Page({
                           work={work}
                           timeZone={session.profile.timeZone}
                         />
+                      )}
+                    {equipment.kind === "allowed" &&
+                      equipment.data.equipment.companyStatus === "ACTIVE" &&
+                      equipment.data.equipment.status !== "ARCHIVED" &&
+                      work.status === "COMPLETED" &&
+                      !work.meter &&
+                      work.actualStartAt &&
+                      work.actualEndAt && (
+                        <div>
+                          <MeterRecordDialog
+                            locale={locale}
+                            equipmentId={equipmentId}
+                            timeZone={work.timeZone}
+                            resourceName={work.title}
+                            work={{
+                              id: work.id,
+                              startAt: work.actualStartAt,
+                              endAt: work.actualEndAt,
+                            }}
+                          />
+                        </div>
                       )}
                   </li>
                 );
