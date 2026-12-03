@@ -460,6 +460,7 @@ export {
   orderDraftReadOutput,
   orderDraftSavedOutput,
   orderDraftSnapshot,
+  orderHistoryOutput,
   orderListOutput,
   orderQuoteInput,
   orderQuoteOutput,
