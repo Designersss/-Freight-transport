@@ -1316,6 +1316,111 @@ export type ExecuteOrderCommandBody = {
      */
   offset: number;
 } | {
+  action: 'quote';
+  input: {
+  sharedSchedule: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  lines: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  categoryId: string;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity: number;
+  period: {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
+  startAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
+  endAt: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  tariff: {
+  unit: 'HOUR';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     */
+  minimumMinutes?: number;
+} | {
+  unit: 'DAY';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     */
+  minimumMinutes?: number;
+} | {
+  unit: 'SHIFT';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     */
+  minimumMinutes?: number;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     */
+  shiftMinutes?: number;
+} | {
+  unit: 'TRIP';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  tripsPerUnit: number;
+} | {
+  unit: 'FIXED';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+};
+})[];
+};
+} | {
   action: 'save';
   input: {
   source: 'COMPANY';
@@ -1741,6 +1846,16 @@ export type ExecuteOrderCommand200 = {
      * @pattern ^(?:0|[1-9][0-9]{0,21})\.[0-9]{2}$
      */
   plannedTotalRub: string | null;
+} | {
+  outcome: 'calculated';
+  /**
+     * @minItems 1
+     * @maxItems 50
+     * @items.pattern ^(?:0|[1-9][0-9]{0,21})\.[0-9]{2}$
+     */
+  lineTotalsRub: string[];
+  /** @pattern ^(?:0|[1-9][0-9]{0,21})\.[0-9]{2}$ */
+  totalRub: string;
 };
 
 export type ExecuteOrderCommand400 = {
@@ -4073,7 +4188,7 @@ export const getExecuteOrderCommandUrl = () => {
 }
 
 /**
- * Live owner or dispatcher session and configured Web Origin required. List/read are author-scoped. Categories reflect active fleet in the selected scope, not availability. Save creates or replaces a complete draft or submits it; stable ID and revision conflicts return 409. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.
+ * Live owner or dispatcher session and configured Web Origin required. List/read are author-scoped. Categories reflect active fleet in the selected scope, not availability. Save creates or replaces a complete draft or submits it; stable ID and revision conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.
  * @summary Manage own service orders
  */
 export const executeOrderCommand = async (executeOrderCommandBody: ExecuteOrderCommandBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<executeOrderCommandResponse> => {
