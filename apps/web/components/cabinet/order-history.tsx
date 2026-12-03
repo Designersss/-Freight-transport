@@ -10,7 +10,12 @@ import { DetailSection } from "./detail-page";
 import { orderDate } from "./order-display";
 
 type HistoryPage = z.infer<typeof orderHistoryOutput>;
-type HistoryError = "anonymous" | "denied" | "missing" | "limited" | "unavailable";
+type HistoryError =
+  | "anonymous"
+  | "denied"
+  | "missing"
+  | "limited"
+  | "unavailable";
 type HistoryAccess =
   | { kind: "allowed"; data: HistoryPage }
   | { kind: HistoryError };
