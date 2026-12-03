@@ -316,9 +316,9 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       (await orders({ ...create, source: "COMPANY" }, owner)).status,
       400,
     );
-    const created = await orders(create, owner);
-    assert.equal(created.status, 200);
-    const identity = await created.json();
+    const createdDraft = await orders(create, owner);
+    assert.equal(createdDraft.status, 200);
+    const identity = await createdDraft.json();
     const orderId = identity.id;
     assert.notEqual(orderId, create.requestId);
     assert.deepEqual(identity, {

@@ -111,7 +111,8 @@ export const orderDraftSnapshot = z
     lines: z.array(draftPosition).max(50),
   })
   .refine(
-    (value) => new TextEncoder().encode(JSON.stringify(value)).byteLength <= 49_152,
+    (value) =>
+      new TextEncoder().encode(JSON.stringify(value)).byteLength <= 49_152,
   );
 
 const saveFields = {

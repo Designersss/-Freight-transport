@@ -305,10 +305,14 @@ describe("Order command contract", () => {
     for (const raw of [create, save]) {
       const command = orderCommandInput.parse(raw);
       expect(orderCommandWrites(command)).toBe(true);
-      expect(orderCommandAllowed({ role: "COMPANY_OWNER" }, command)).toBe(true);
+      expect(orderCommandAllowed({ role: "COMPANY_OWNER" }, command)).toBe(
+        true,
+      );
       expect(orderCommandAllowed({ role: "DISPATCHER" }, command)).toBe(true);
       expect(orderCommandAllowed({ role: "DRIVER" }, command)).toBe(false);
-      expect(orderCommandAllowed({ role: "PLATFORM_ADMIN" }, command)).toBe(false);
+      expect(orderCommandAllowed({ role: "PLATFORM_ADMIN" }, command)).toBe(
+        false,
+      );
       expect(
         orderCommandInput.safeParse({ ...raw, source: "COMPANY" }).success,
       ).toBe(false);
