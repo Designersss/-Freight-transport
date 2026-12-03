@@ -316,6 +316,7 @@ const ru = {
     orderAutosavePending: "Сохраняем черновик…",
     orderAutosaveSaved: "Все изменения сохранены",
     orderAutosavePaused: "Автосохранение приостановлено",
+    orderAutosaveRetry: "Повторить сохранение",
     orderLeaveTitle: "Несохранённые изменения",
     orderLeaveDescription:
       "Сохранённые данные останутся в черновике. Несохранённые изменения могут быть потеряны.",
@@ -1149,6 +1150,7 @@ const en: typeof ru = {
     orderAutosavePending: "Saving draft…",
     orderAutosaveSaved: "All changes saved",
     orderAutosavePaused: "Autosave paused",
+    orderAutosaveRetry: "Retry saving",
     orderLeaveTitle: "Unsaved changes",
     orderLeaveDescription:
       "Saved data will remain in the draft. Unsaved changes may be lost.",
