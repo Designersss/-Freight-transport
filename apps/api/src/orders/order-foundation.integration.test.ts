@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import {
+  changeServiceOrderLabel,
   changeServiceOrderNote,
   createDatabaseClient,
   createServiceOrderDraft,
   createServiceOrderNote,
   listServiceOrderCategories,
   listServiceOrderHistory,
+  listServiceOrderLabels,
   listServiceOrderNotes,
   listServiceOrders,
   type OrderDraftSnapshot,
@@ -14,6 +16,7 @@ import {
   type SaveServiceOrderInput,
   saveServiceOrder,
   saveServiceOrderDraft,
+  setServiceOrderLabel,
 } from "@freight/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseApiConfig } from "../config/api-config.js";
@@ -218,6 +221,121 @@ describe("Order database foundation", () => {
         `,
       ).rejects.toMatchObject(sqlError("23514"));
     }
+  });
+
+  it("manages reusable labels and membership within the order scope", async () => {
+    const own = await newOrderInput(owner);
+    const market = await newOrderInput(dispatcher, "MARKETPLACE");
+    const fields = { name: "Service test urgent", color: "RED" };
+    const create = { action: "create" as const, ...fields };
+    const [first, replay] = await Promise.all([
+      changeServiceOrderLabel(client, owner, create),
+      changeServiceOrderLabel(competitor, owner, create),
+    ]);
+    if (first.outcome !== "created") throw new Error("Missing label");
+    expect(replay).toEqual(first);
+    const foreign = await changeServiceOrderLabel(client, dispatcher, create);
+    if (foreign.outcome !== "created") throw new Error("Missing foreign label");
+    expect(foreign.label.id).not.toBe(first.label.id);
+    expect(
+      await changeServiceOrderLabel(client, owner, {
+        ...create,
+        color: "BLUE",
+      }),
+    ).toEqual({ outcome: "conflict" });
+    const assign = {
+      orderId: own.id,
+      labelId: first.label.id,
+      assigned: true,
+    };
+    const [assigned, duplicate] = await Promise.all([
+      setServiceOrderLabel(client, owner, assign),
+      setServiceOrderLabel(competitor, owner, assign),
+    ]);
+    expect(assigned).toEqual({ outcome: "assigned", ...assign });
+    expect(duplicate).toEqual(assigned);
+    expect(
+      await setServiceOrderLabel(client, owner, {
+        ...assign,
+        labelId: foreign.label.id,
+      }),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await setServiceOrderLabel(client, owner, {
+        ...assign,
+        orderId: market.id,
+      }),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await listServiceOrderLabels(client, dispatcher, own.id),
+    ).toEqual({ outcome: "not-found" });
+    const listed = await listServiceOrderLabels(client, owner, own.id);
+    expect(listed).toMatchObject({
+      outcome: "found",
+      assignedIds: [first.label.id],
+    });
+    if (listed.outcome !== "found") throw new Error("Missing catalog");
+    expect(listed.items).toContainEqual(first.label);
+    expect(listed.items).not.toContainEqual(foreign.label);
+
+    const edit = {
+      action: "edit" as const,
+      labelId: first.label.id,
+      expected: fields,
+      name: "Service test renamed",
+      color: "GREEN",
+    };
+    expect(await changeServiceOrderLabel(client, dispatcher, edit)).toEqual({
+      outcome: "not-found",
+    });
+    const changed = await changeServiceOrderLabel(client, owner, edit);
+    expect(changed).toEqual({
+      outcome: "updated",
+      label: { id: first.label.id, name: edit.name, color: edit.color },
+    });
+    expect(await changeServiceOrderLabel(client, owner, edit)).toEqual({
+      outcome: "conflict",
+    });
+    const detach = { ...assign, assigned: false };
+    expect(await setServiceOrderLabel(client, owner, detach)).toEqual({
+      outcome: "assigned",
+      ...detach,
+    });
+    expect(await setServiceOrderLabel(client, owner, detach)).toEqual({
+      outcome: "assigned",
+      ...detach,
+    });
+    await setServiceOrderLabel(client, owner, assign);
+    const remove = {
+      action: "delete" as const,
+      labelId: first.label.id,
+      expected: { name: edit.name, color: edit.color },
+    };
+    expect(await changeServiceOrderLabel(client, dispatcher, remove)).toEqual({
+      outcome: "not-found",
+    });
+    expect(await changeServiceOrderLabel(client, owner, remove)).toEqual({
+      outcome: "deleted",
+      id: first.label.id,
+    });
+    expect(await listServiceOrderLabels(client, owner, own.id)).toMatchObject({
+      outcome: "found",
+      assignedIds: [],
+    });
+    expect(await readServiceOrder(client, owner, own.id)).toMatchObject({
+      outcome: "found",
+      order: { revision: 0 },
+    });
+    expect(
+      await client.serviceOrderHistory.count({ where: { orderId: own.id } }),
+    ).toBe(1);
+    const driver = await profile("DRIVER");
+    expect(await changeServiceOrderLabel(client, driver, create)).toEqual({
+      outcome: "denied",
+    });
+    expect(await listServiceOrderLabels(client, driver)).toEqual({
+      outcome: "denied",
+    });
   });
 
   it("binds company orders to their author and separates marketplace drafts", async () => {
