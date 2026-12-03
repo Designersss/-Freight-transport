@@ -180,7 +180,7 @@ export function OrderForm({
         if (key === "address" || key === "contactName" || key === "contactPhone" || key === "contactComment") {
           form.setError(key, { message: t.orderInvalid });
         } else if (key === "regionId") {
-          form.setError("regionIds", { message: auth.invalidRegions });
+          form.setError("regionIds", { message: "invalidRegions" });
         } else if (key === "lines" && typeof index === "number") {
           if (field === "quantity" || field === "categoryId") {
             form.setError(`lines.${index}.${field}`, { message: t.orderInvalid });
@@ -303,7 +303,7 @@ export function OrderForm({
                       render={({ field: category, fieldState }) => (
                         <OrderCategoryPicker
                           locale={locale}
-                          id={`${id}-${field.id}-category`}
+                          id={`${id}-${index}-category`}
                           regionId={regionId}
                           catalog={catalog}
                           value={category.value}

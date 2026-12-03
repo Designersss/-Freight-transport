@@ -113,7 +113,7 @@ export function RegionPicker({
       <MultiSelect
         id="regionIds"
         label={label ?? t.companyRegions}
-        placeholder={t.regionsPlaceholder}
+        placeholder={max === 1 ? (label ?? t.companyRegions) : t.regionsPlaceholder}
         searchLabel={t.regionsSearch}
         emptyLabel={t.regionsEmpty}
         loadingLabel={t.regionsLoading}

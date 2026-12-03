@@ -34,6 +34,7 @@ export function useOrderCatalog(regionId: string) {
   useEffect(() => {
     if (!regionId) return;
     const controller = new AbortController();
+    setResult(null);
     void loadCategories(regionId, controller.signal)
       .then((items) => {
         if (!controller.signal.aborted) {
