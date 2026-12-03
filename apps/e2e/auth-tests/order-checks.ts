@@ -123,6 +123,17 @@ export async function checkOrderReads(page: Page) {
   ).toBeVisible();
   await expect(main.getByText("Synthetic private contact")).toBeVisible();
   await expect(main.getByText("Europe/Moscow", { exact: true })).toBeVisible();
+  const history = main.getByRole("region", { name: "История действий" });
+  await expect(history.getByRole("listitem")).toHaveCount(2);
+  await expect(history.getByRole("listitem").nth(0)).toContainText(
+    "Заказ подан",
+  );
+  await expect(history.getByRole("listitem").nth(1)).toContainText(
+    "Черновик создан",
+  );
+  await expect(history.getByRole("button", { name: "Показать ещё" })).toHaveCount(
+    0,
+  );
   await expectNoHorizontalOverflow(page);
   await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
@@ -135,6 +146,7 @@ export async function checkOrderReads(page: Page) {
     await expect(
       main.getByRole("heading", { name: "Synthetic order address" }),
     ).toBeVisible();
+    await expect(history.getByRole("listitem")).toHaveCount(2);
     await expectNoHorizontalOverflow(page);
     await main.getByRole("link", { name: "Назад", exact: true }).click();
     await expect(page).toHaveURL("/orders");
