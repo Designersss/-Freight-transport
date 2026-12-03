@@ -61,6 +61,7 @@ export const authMigrations = [
   "20261203192000_service_order_history",
   "20261203224500_service_order_notes",
   "20261203231000_service_order_note_lifecycle",
+  "20261203235000_service_order_labels",
 ] as const;
 
 const columns = {
@@ -333,6 +334,8 @@ const columns = {
     "created_at",
     "updated_at",
   ],
+  service_order_labels: ["id", "author_user_id", "name", "color", "created_at"],
+  service_order_label_links: ["order_id", "label_id", "author_user_id"],
   service_order_notes: [
     "id",
     "order_id",
@@ -449,6 +452,11 @@ const uniqueIndexes = [
   ["companies", "companies_owner_user_uidx"],
   ["companies", "companies_id_owner_uidx"],
   ["service_orders", "service_orders_creation_request_uidx"],
+  ["service_orders", "service_orders_id_author_uidx"],
+  ["service_order_labels", "service_order_labels_pkey"],
+  ["service_order_labels", "service_order_labels_id_author_uidx"],
+  ["service_order_labels", "service_order_labels_author_name_uidx"],
+  ["service_order_label_links", "service_order_label_links_pkey"],
   ["service_order_history", "service_order_history_pkey"],
   ["service_order_notes", "service_order_notes_pkey"],
   ["service_order_notes", "service_order_notes_request_uidx"],
@@ -570,6 +578,11 @@ const constraints = [
   ["service_order_notes", "service_order_notes_author_fkey"],
   ["service_order_notes", "service_order_notes_body_check"],
   ["service_order_notes", "service_order_notes_revision_check"],
+  ["service_order_labels", "service_order_labels_author_fkey"],
+  ["service_order_labels", "service_order_labels_name_check"],
+  ["service_order_labels", "service_order_labels_color_check"],
+  ["service_order_label_links", "service_order_label_links_order_fkey"],
+  ["service_order_label_links", "service_order_label_links_label_fkey"],
   ["service_order_lines", "service_order_lines_order_fkey"],
   ["service_order_lines", "service_order_lines_category_fkey"],
   ["service_order_lines", "service_order_lines_quantity_check"],
