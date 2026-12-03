@@ -24,7 +24,14 @@ import {
   Input,
 } from "@freight/ui";
 import { Link, useRouter } from "@freight/ui/navigation";
-import { useId, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Controller,
   type FieldPath,
@@ -47,6 +54,11 @@ import { type OrderDetail, orderMoney } from "./order-display";
 
 const subscribeHydration = () => () => undefined;
 const units = ["HOUR", "SHIFT", "DAY", "TRIP", "FIXED"] as const;
+
+function snapshotKey(values: OrderFormValues) {
+  const snapshot = orderDraftSnapshot.safeParse({ ...values, version: 1 });
+  return snapshot.success ? JSON.stringify(snapshot.data) : null;
+}
 
 function TextField({
   form,
@@ -144,11 +156,21 @@ export function OrderForm({
     () => false,
   );
   const busy = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const requestId = useRef<string | null>(null);
   const identity = useRef(
     order ? { id: order.id, revision: order.revision } : null,
   );
   const [saved, setSaved] = useState(false);
+  const [lastSavedKey, setLastSavedKey] = useState(() => snapshotKey(initial));
+  const [autoPending, setAutoPending] = useState(false);
+  const [autoPaused, setAutoPaused] = useState(false);
   const [error, setError] = useState("");
   const [checkCurrent, setCheckCurrent] = useState(false);
   const [checkingCurrent, setCheckingCurrent] = useState(false);
@@ -160,6 +182,8 @@ export function OrderForm({
     name: "lines",
   });
   const values = form.watch();
+  const currentKey = snapshotKey(values);
+  const unsaved = currentKey === null || currentKey !== lastSavedKey;
   const regionId = values.regionIds[0] ?? "";
   const catalog = useOrderCatalog(regionId);
   const disabled = !ready || form.formState.isSubmitting || saved;
@@ -271,9 +295,14 @@ export function OrderForm({
     }
   }
 
-  async function save(input: OrderFormValues, submit: boolean) {
+  async function save(
+    input: OrderFormValues,
+    submit: boolean,
+    automatic = false,
+  ) {
     if (busy.current || saved || !ready || checkCurrent) return;
-    form.clearErrors();
+    if (automatic && (autoPaused || form.formState.isSubmitting)) return;
+    if (!automatic) form.clearErrors();
     setRecoveryOrderId(null);
     setError("");
     const snapshot = orderDraftSnapshot.safeParse({ ...input, version: 1 });
@@ -281,6 +310,8 @@ export function OrderForm({
       setError(t.orderInvalid);
       return;
     }
+    const key = JSON.stringify(snapshot.data);
+    if (automatic && key === lastSavedKey) return;
     // The creation key is used only for local validation until the server
     // returns the actual order ID. It is never sent as the order ID.
     requestId.current ??= crypto.randomUUID();
@@ -336,6 +367,9 @@ export function OrderForm({
       return;
     }
     busy.current = true;
+    if (automatic) setAutoPending(true);
+    // A failure must not silently trigger another write.
+    setAutoPaused(true);
     try {
       const current = identity.current ?? (await resolveDraft());
       if (!current) return;
@@ -384,6 +418,19 @@ export function OrderForm({
       ) {
         throw new Error("Unexpected saved order");
       }
+      identity.current = { id: result.id, revision: result.revision };
+      setLastSavedKey(key);
+      setAutoPaused(false);
+      if (!mounted.current) return;
+      if (automatic) {
+        // Keep edits made while the request was in flight. Once the first
+        // snapshot is current, use the canonical route for reload recovery.
+        if (!order && snapshotKey(form.getValues()) === key) {
+          setSaved(true);
+          router.replace(`/orders/${result.id}/edit`, { locale });
+        }
+        return;
+      }
       setSaved(true);
       router.replace(`/orders/${result.id}`, { locale });
       router.refresh();
@@ -392,8 +439,32 @@ export function OrderForm({
       setError(t.orderSaveFailed);
     } finally {
       busy.current = false;
+      if (automatic) setAutoPending(false);
     }
   }
+
+  const autosave = useEffectEvent(() => {
+    void save(form.getValues(), false, true);
+  });
+  const autoEnabled =
+    !disabled && !autoPending && !autoPaused && !checkCurrent && !confirmShared;
+  useEffect(() => {
+    if (!autoEnabled || !currentKey || !unsaved) return;
+    const timer = setTimeout(() => {
+      autosave();
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [autoEnabled, currentKey, unsaved]);
+
+  useEffect(() => {
+    if (!ready || saved || (!unsaved && !autoPending)) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [ready, saved, unsaved, autoPending]);
 
   return (
     <form
@@ -401,6 +472,21 @@ export function OrderForm({
       onSubmit={form.handleSubmit((input) => save(input, false))}
       className="flex min-w-0 flex-col gap-6"
     >
+      <p
+        role="status"
+        aria-label={t.orderAutosave}
+        className="text-muted-foreground text-sm"
+      >
+        {autoPending
+          ? t.orderAutosavePending
+          : autoPaused || checkCurrent
+            ? t.orderAutosavePaused
+            : unsaved
+              ? t.orderAutosaveWaiting
+              : order
+                ? t.orderAutosaveSaved
+                : t.orderAutosaveReady}
+      </p>
       <fieldset
         disabled={disabled || checkCurrent}
         className="flex min-w-0 flex-col gap-6"
@@ -700,7 +786,7 @@ export function OrderForm({
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
-          disabled={disabled || checkCurrent}
+          disabled={disabled || checkCurrent || autoPending}
           onClick={form.handleSubmit((input) => save(input, true))}
         >
           {form.formState.isSubmitting
@@ -712,7 +798,7 @@ export function OrderForm({
         <Button
           type="submit"
           variant="outline"
-          disabled={disabled || checkCurrent}
+          disabled={disabled || checkCurrent || autoPending}
         >
           {t.orderSaveDraft}
         </Button>
