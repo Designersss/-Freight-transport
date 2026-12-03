@@ -161,7 +161,34 @@ export async function checkOrderReads(page: Page) {
   await expect(main.getByLabel("Ставка, ₽", { exact: true })).toHaveValue(
     "1000,",
   );
-  await main.getByLabel("Ставка, ₽", { exact: true }).fill("1001,");
+  async function limitDraftSave(route: Route) {
+    const body: unknown = route.request().postDataJSON();
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      "action" in body &&
+      body.action === "save-draft"
+    ) {
+      await route.fulfill({
+        status: 429,
+        contentType: "application/json",
+        body: JSON.stringify({ code: "RATE_LIMITED" }),
+      });
+      return;
+    }
+    await route.continue();
+  }
+  await page.route("**/api/auth/orders", limitDraftSave);
+  try {
+    await main.getByLabel("Ставка, ₽", { exact: true }).fill("1001,");
+    await expect(autosaveStatus).toHaveText("Автосохранение приостановлено");
+    await expect(
+      main.getByRole("button", { name: "Повторить сохранение" }),
+    ).toBeEnabled();
+  } finally {
+    await page.unroute("**/api/auth/orders", limitDraftSave);
+  }
+  await main.getByRole("button", { name: "Повторить сохранение" }).click();
   await expect(autosaveStatus).toHaveText("Все изменения сохранены");
   await page.reload();
   await expect(main.getByLabel("Ставка, ₽", { exact: true })).toHaveValue(
@@ -187,6 +214,65 @@ export async function checkOrderReads(page: Page) {
   await main.getByRole("link", { name: "Назад", exact: true }).click();
   await expect(page).toHaveURL(partialEditUrl.replace(/\/edit$/, ""));
   await expect(leaveDialog).toHaveCount(0);
+  await main.getByRole("link", { name: "Редактировать", exact: true }).click();
+  await expect(page).toHaveURL(partialEditUrl);
+  const partialId = new URL(partialEditUrl).pathname.split("/").at(-2);
+  if (!partialId) throw new Error("Missing partial draft ID");
+  const readDraft = { action: "read-draft", id: partialId };
+  const draftResponse = await page.request.post("/api/auth/orders", {
+    headers,
+    data: readDraft,
+  });
+  expect(draftResponse.status()).toBe(200);
+  const draftData: unknown = await draftResponse.json();
+  if (
+    typeof draftData !== "object" ||
+    draftData === null ||
+    !("revision" in draftData) ||
+    typeof draftData.revision !== "number" ||
+    !("snapshot" in draftData) ||
+    typeof draftData.snapshot !== "object" ||
+    draftData.snapshot === null
+  ) {
+    throw new Error("Missing saved draft snapshot");
+  }
+  const competingSnapshot = {
+    ...draftData.snapshot,
+    address: "Competing draft edit",
+  };
+  const competing = await page.request.post("/api/auth/orders", {
+    headers,
+    data: {
+      action: "save-draft",
+      id: partialId,
+      revision: draftData.revision,
+      snapshot: competingSnapshot,
+    },
+  });
+  expect(competing.status()).toBe(200);
+  await main.getByLabel("Адрес объекта", { exact: true }).fill("Stale local edit");
+  await expect(
+    main.getByRole("button", { name: "Проверить сохранение" }),
+  ).toBeVisible();
+  await main.getByRole("button", { name: "Проверить сохранение" }).click();
+  await expect(main.getByLabel("Адрес объекта", { exact: true })).toHaveValue(
+    "Stale local edit",
+  );
+  await main.getByRole("link", { name: "Открыть актуальную карточку" }).click();
+  await expect(leaveDialog).toBeVisible();
+  await leaveDialog.getByRole("button", { name: "Выйти", exact: true }).click();
+  await expect(
+    main.getByRole("heading", { name: "Competing draft edit" }),
+  ).toBeVisible();
+  const actualDraft = await page.request.post("/api/auth/orders", {
+    headers,
+    data: readDraft,
+  });
+  expect(actualDraft.status()).toBe(200);
+  expect(await actualDraft.json()).toMatchObject({
+    revision: draftData.revision + 1,
+    snapshot: competingSnapshot,
+  });
   await main.getByRole("link", { name: "Назад", exact: true }).click();
   await expect(page).toHaveURL("/orders");
 
