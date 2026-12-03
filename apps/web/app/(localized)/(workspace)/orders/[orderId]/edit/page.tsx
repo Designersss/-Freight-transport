@@ -5,8 +5,14 @@ import { getLocale } from "next-intl/server";
 import { DetailPage } from "../../../../../../components/cabinet/detail-page";
 import { OrderReadError } from "../../../../../../components/cabinet/order-display";
 import { OrderForm } from "../../../../../../components/cabinet/order-form";
-import { readWorkspaceOrder } from "../../../../../../lib/order-access";
-import { orderFormValues } from "../../../../../../lib/order-form-values";
+import {
+  readWorkspaceOrder,
+  readWorkspaceOrderDraft,
+} from "../../../../../../lib/order-access";
+import {
+  orderFormValues,
+  restoreOrderDraft,
+} from "../../../../../../lib/order-form-values";
 import { readWorkspaceAccess } from "../../../../../../lib/workspace-access";
 
 export default async function Page({
@@ -23,21 +29,41 @@ export default async function Page({
   if (session.kind === "anonymous" || access.kind === "anonymous")
     redirect("/login");
   const href = `/orders/${encodeURIComponent(orderId)}`;
+  const draft =
+    access.kind === "allowed" && access.data.order.status === "DRAFT"
+      ? await readWorkspaceOrderDraft(orderId)
+      : null;
+  if (draft?.kind === "anonymous") redirect("/login");
   return (
     <DetailPage locale={locale} backHref={href} title={t.orderEdit}>
       {access.kind === "allowed" && session.kind === "allowed" ? (
         access.data.order.status === "DRAFT" ? (
-          <OrderForm
-            key={access.data.order.revision}
-            locale={locale}
-            source={access.data.order.source}
-            order={access.data.order}
-            initial={orderFormValues(
-              new Date().toISOString(),
-              session.profile.timeZone,
-              access.data.order,
-            )}
-          />
+          draft?.kind === "allowed" &&
+          draft.data.revision === access.data.order.revision &&
+          draft.data.source === access.data.order.source &&
+          draft.data.id === access.data.order.id ? (
+            <OrderForm
+              key={draft.data.revision}
+              locale={locale}
+              source={draft.data.source}
+              order={access.data.order}
+              initial={
+                draft.data.snapshot
+                  ? restoreOrderDraft(draft.data.snapshot)
+                  : orderFormValues(
+                      new Date().toISOString(),
+                      session.profile.timeZone,
+                      access.data.order,
+                    )
+              }
+            />
+          ) : (
+            <OrderReadError
+              locale={locale}
+              kind={draft && draft.kind !== "allowed" ? draft.kind : "unavailable"}
+              href={`${href}/edit`}
+            />
+          )
         ) : (
           <Alert variant="destructive">
             <AlertDescription>{t.orderEditUnavailable}</AlertDescription>

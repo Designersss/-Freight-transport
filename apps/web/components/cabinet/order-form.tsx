@@ -1,6 +1,12 @@
 "use client";
 
-import { orderReadOutput, orderSavedOutput } from "@freight/auth/contracts";
+import {
+  orderDraftCreatedOutput,
+  orderDraftSavedOutput,
+  orderDraftSnapshot,
+  orderReadOutput,
+  orderSavedOutput,
+} from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
 import {
   Alert,
@@ -138,12 +144,15 @@ export function OrderForm({
     () => false,
   );
   const busy = useRef(false);
-  const requestId = useRef<string | null>(order?.id ?? null);
+  const requestId = useRef<string | null>(null);
+  const identity = useRef(
+    order ? { id: order.id, revision: order.revision } : null,
+  );
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [checkCurrent, setCheckCurrent] = useState(false);
   const [checkingCurrent, setCheckingCurrent] = useState(false);
-  const [currentFound, setCurrentFound] = useState(false);
+  const [recoveryOrderId, setRecoveryOrderId] = useState<string | null>(null);
   const [confirmShared, setConfirmShared] = useState(false);
   const form = useForm<OrderFormValues>({ defaultValues: initial });
   const { fields, append, remove } = useFieldArray({
@@ -197,18 +206,40 @@ export function OrderForm({
     }
   }
 
+  async function resolveDraft() {
+    requestId.current ??= crypto.randomUUID();
+    const response = await requestOrder({
+      action: "create-draft",
+      requestId: requestId.current,
+    });
+    if (!response.ok) throw new Error("Unable to resolve draft");
+    const result = orderDraftCreatedOutput.parse(await response.json());
+    if (result.source !== source) throw new Error("Unexpected draft source");
+    if (result.status !== "DRAFT" || result.revision !== 0) {
+      setRecoveryOrderId(result.id);
+      setCheckCurrent(true);
+      setError(t.orderRecoveryFound);
+      return null;
+    }
+    const resolved = { id: result.id, revision: result.revision };
+    identity.current = resolved;
+    return resolved;
+  }
+
   async function recoverSave() {
-    const currentId = requestId.current;
-    if (busy.current || !currentId || !checkCurrent) return;
+    if (busy.current || !checkCurrent) return;
     busy.current = true;
     setCheckingCurrent(true);
     try {
-      const response = await requestOrder({ action: "read", id: currentId });
-      if (response.status === 404 && !order) {
-        setCheckCurrent(false);
-        setError(t.orderRecoveryRetry);
+      const current = identity.current;
+      if (!current) {
+        if (await resolveDraft()) {
+          setCheckCurrent(false);
+          setError(t.orderRecoveryRetry);
+        }
         return;
       }
+      const response = await requestOrder({ action: "read", id: current.id });
       if (!response.ok) {
         setError(
           response.status === 401
@@ -222,18 +253,17 @@ export function OrderForm({
         return;
       }
       const result = orderReadOutput.parse(await response.json()).order;
-      if (result.id !== currentId || result.source !== source) {
+      if (result.id !== current.id || result.source !== source) {
         throw new Error("Unexpected recovered order");
       }
       if (
-        order &&
         result.status === "DRAFT" &&
-        result.revision === order.revision
+        result.revision === current.revision
       ) {
         setCheckCurrent(false);
         setError(t.orderRecoveryRetry);
       } else {
-        setCurrentFound(true);
+        setRecoveryOrderId(result.id);
         setError(t.orderRecoveryFound);
       }
     } catch {
@@ -247,19 +277,26 @@ export function OrderForm({
   async function save(input: OrderFormValues, submit: boolean) {
     if (busy.current || saved || !ready || checkCurrent) return;
     form.clearErrors();
-    setCurrentFound(false);
+    setRecoveryOrderId(null);
     setError("");
+    const snapshot = orderDraftSnapshot.safeParse({ ...input, version: 1 });
+    if (!snapshot.success) {
+      setError(t.orderInvalid);
+      return;
+    }
+    // The creation key is used only for local validation until the server
+    // returns the actual order ID. It is never sent as the order ID.
     requestId.current ??= crypto.randomUUID();
     const parsed = buildOrderInput(
       input,
       {
-        id: requestId.current,
-        revision: order?.revision ?? null,
+        id: identity.current?.id ?? requestId.current,
+        revision: identity.current?.revision ?? 0,
         source,
       },
-      submit,
+      true,
     );
-    if (!parsed.success) {
+    if (submit && !parsed.success) {
       for (const issue of parsed.error.issues) {
         const [key, index, field] = issue.path;
         if (
@@ -292,20 +329,30 @@ export function OrderForm({
       return;
     }
     if (
-      !catalog.items ||
-      input.lines.some(
-        (line) => !catalog.items?.some((item) => item.id === line.categoryId),
-      )
+      submit &&
+      (!catalog.items ||
+        input.lines.some(
+          (line) => !catalog.items?.some((item) => item.id === line.categoryId),
+        ))
     ) {
       setError(t.orderCategoryRequired);
       return;
     }
     busy.current = true;
     try {
-      const response = await requestOrder({
-        action: "save",
-        input: parsed.data,
-      });
+      const current = identity.current ?? (await resolveDraft());
+      if (!current) return;
+      const response =
+        submit && parsed.success
+          ? await requestOrder({
+              action: "save",
+              input: { ...parsed.data, ...current },
+            })
+          : await requestOrder({
+              action: "save-draft",
+              ...current,
+              snapshot: snapshot.data,
+            });
       if (response.status === 401) {
         setError(auth.cabinetDenied);
         return;
@@ -328,10 +375,13 @@ export function OrderForm({
         );
         return;
       }
-      const result = orderSavedOutput.parse(await response.json());
+      const raw: unknown = await response.json();
+      const result = submit
+        ? orderSavedOutput.parse(raw)
+        : orderDraftSavedOutput.parse(raw);
       if (
-        result.id !== requestId.current ||
-        result.revision !== (order ? order.revision + 1 : 0) ||
+        result.id !== current.id ||
+        result.revision !== current.revision + 1 ||
         result.status !== (submit ? "SUBMITTED" : "DRAFT")
       ) {
         throw new Error("Unexpected saved order");
@@ -668,7 +718,7 @@ export function OrderForm({
         >
           {t.orderSaveDraft}
         </Button>
-        {checkCurrent && !currentFound && (
+        {checkCurrent && !recoveryOrderId && (
           <Button
             type="button"
             variant="outline"
@@ -678,9 +728,9 @@ export function OrderForm({
             {checkingCurrent ? t.orderRecoveryChecking : t.orderRecoveryCheck}
           </Button>
         )}
-        {checkCurrent && currentFound && requestId.current && (
+        {checkCurrent && recoveryOrderId && (
           <Button asChild variant="outline">
-            <Link href={`/orders/${requestId.current}`} prefetch={false}>
+            <Link href={`/orders/${recoveryOrderId}`} prefetch={false}>
               {t.orderOpenCurrent}
             </Link>
           </Button>

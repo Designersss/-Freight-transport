@@ -101,7 +101,9 @@ export function OrderList({
                       )}
                     </TableCell>
                     <TableCell className="tabular-nums">
-                      {order.lineCount}
+                      {order.status === "DRAFT" && order.lineCount === 0
+                        ? t.orderNotSpecified
+                        : order.lineCount}
                     </TableCell>
                     <TableCell className="tabular-nums">
                       {orderMoney(locale, order.plannedTotalRub)}

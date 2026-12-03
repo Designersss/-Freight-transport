@@ -43,16 +43,29 @@ export async function checkOrderReads(page: Page) {
     },
   });
   expect(machine.status()).toBe(200);
-  const id = randomUUID();
-  const save = async (orderId: string, submit: boolean, address: string) =>
-    page.request.post("/api/auth/orders", {
+  async function save(submit: boolean, address: string) {
+    const created = await page.request.post("/api/auth/orders", {
+      headers,
+      data: { action: "create-draft", requestId: randomUUID() },
+    });
+    expect(created.status()).toBe(200);
+    const identity: unknown = await created.json();
+    if (
+      typeof identity !== "object" ||
+      identity === null ||
+      !("id" in identity) ||
+      typeof identity.id !== "string"
+    ) {
+      throw new Error("Missing server order ID");
+    }
+    const response = await page.request.post("/api/auth/orders", {
       headers,
       data: {
         action: "save",
         input: {
-          id: orderId,
+          id: identity.id,
           source: "COMPANY",
-          revision: null,
+          revision: 0,
           submit,
           regionId: region.id,
           address,
@@ -73,10 +86,11 @@ export async function checkOrderReads(page: Page) {
         },
       },
     });
-  expect((await save(id, true, "Synthetic order address")).status()).toBe(200);
-  expect(
-    (await save(randomUUID(), false, "Synthetic draft address")).status(),
-  ).toBe(200);
+    expect(response.status()).toBe(200);
+    return identity.id;
+  }
+  const id = await save(true, "Synthetic order address");
+  await save(false, "Synthetic draft address");
 
   await page.reload();
   await expect(
@@ -136,6 +150,26 @@ export async function checkOrderReads(page: Page) {
 
   await page.goto("/orders");
   await main.getByRole("link", { name: "Создать заказ", exact: true }).click();
+  await main.getByLabel("Адрес объекта", { exact: true }).fill("Partial draft");
+  await main.getByLabel("Ставка, ₽", { exact: true }).fill("1000,");
+  await main
+    .getByRole("button", { name: "Сохранить черновик", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+  await main.getByRole("link", { name: "Редактировать", exact: true }).click();
+  await expect(main.getByLabel("Ставка, ₽", { exact: true })).toHaveValue(
+    "1000,",
+  );
+  await page.reload();
+  await expect(main.getByLabel("Ставка, ₽", { exact: true })).toHaveValue(
+    "1000,",
+  );
+  await expect(main.getByLabel("Адрес объекта", { exact: true })).toHaveValue(
+    "Partial draft",
+  );
+
+  await page.goto("/orders");
+  await main.getByRole("link", { name: "Создать заказ", exact: true }).click();
   await expect(page).toHaveURL("/orders/new");
   await expect(
     main.getByRole("heading", { name: "Создать заказ", exact: true }),
@@ -192,7 +226,7 @@ export async function checkOrderReads(page: Page) {
       typeof body === "object" &&
       body !== null &&
       "action" in body &&
-      body.action === "save"
+      body.action === "save-draft"
     ) {
       const response = await route.fetch();
       upstreamStatus = response.status();
@@ -230,7 +264,7 @@ export async function checkOrderReads(page: Page) {
   await main.getByRole("link", { name: "Редактировать", exact: true }).click();
   await expect(page).toHaveURL(`${formOrderUrl}/edit`);
   await expect(main.getByLabel("Ставка, ₽", { exact: true })).toHaveValue(
-    "1000.50",
+    "1000,50",
   );
   await main
     .getByRole("button", { name: "Добавить позицию", exact: true })

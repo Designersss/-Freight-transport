@@ -292,6 +292,7 @@ const ru = {
     exchange: "Биржа заявок",
     requests: "Мои заявки",
     orders: "Заказы",
+    orderDraftEditingHint: "Данные черновика доступны в режиме редактирования.",
     orderQuotePending: "Рассчитываем стоимость…",
     orderQuoteIncomplete:
       "Укажите категории, график, количество и тарифы всех позиций.",
@@ -1113,6 +1114,7 @@ const en: typeof ru = {
     exchange: "Request exchange",
     requests: "My requests",
     orders: "Orders",
+    orderDraftEditingHint: "Draft values are available in edit mode.",
     orderQuotePending: "Calculating cost…",
     orderQuoteIncomplete:
       "Complete the categories, schedule, quantities and tariffs for all positions.",

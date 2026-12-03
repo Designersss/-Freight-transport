@@ -42,6 +42,7 @@ export default async function Page({
     );
   }
   const { order } = access.data;
+  const partial = order.status === "DRAFT" && order.lines.length === 0;
   const title = order.source === "COMPANY" ? t.orderCard : t.requestCard;
   const zone = session.profile.timeZone;
   const tariffs = {
@@ -100,7 +101,7 @@ export default async function Page({
           <p className="text-muted-foreground">{t.orderSubmissionHint}</p>
         )}
       </DetailSection>
-      {order.source === "COMPANY" && (
+      {order.source === "COMPANY" && !partial && (
         <DetailSection title={t.orderContact}>
           <dl className="grid gap-3 sm:grid-cols-2">
             <DetailField label={t.orderContactName}>
@@ -118,6 +119,9 @@ export default async function Page({
         </DetailSection>
       )}
       <DetailSection title={t.orderPositions}>
+        {partial && (
+          <p className="text-muted-foreground">{t.orderDraftEditingHint}</p>
+        )}
         <ul className="divide-y divide-border">
           {order.lines.map((line) => (
             <li key={line.id} className="flex min-w-0 flex-col gap-3 py-4">

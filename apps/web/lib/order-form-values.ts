@@ -1,4 +1,5 @@
 import {
+  type orderDraftSnapshot,
   orderQuoteInput,
   type orderReadOutput,
   orderSaveInput,
@@ -105,6 +106,21 @@ export function orderFormValues(
     sharedSchedule: order?.sharedSchedule ?? true,
     period: { ...period },
     lines: lines.length ? lines : [newOrderPosition(period)],
+  };
+}
+
+export function restoreOrderDraft(
+  snapshot: z.infer<typeof orderDraftSnapshot>,
+): OrderFormValues {
+  return {
+    regionIds: snapshot.regionIds,
+    address: snapshot.address,
+    contactName: snapshot.contactName,
+    contactPhone: snapshot.contactPhone,
+    contactComment: snapshot.contactComment,
+    sharedSchedule: snapshot.sharedSchedule,
+    period: snapshot.period,
+    lines: snapshot.lines,
   };
 }
 
