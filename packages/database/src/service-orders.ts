@@ -368,6 +368,25 @@ export async function saveServiceOrderDraft(
           return { outcome: "invalid" as const };
         }
         const snapshot = input.snapshot;
+        // JSONB equality ignores object key order, but preserves array order.
+        const unchanged = await tx.serviceOrder.findFirst({
+          where: {
+            ...scope,
+            status: "DRAFT",
+            revision: input.revision,
+            draftPayload: { equals: snapshot },
+          },
+          select: { id: true },
+        });
+        if (unchanged) {
+          return {
+            outcome: "saved" as const,
+            id: unchanged.id,
+            revision: input.revision,
+            status: "DRAFT" as const,
+            plannedTotalRub: null,
+          };
+        }
 
         // A summary may reference a real region, but unfinished selection
         // is preserved in the snapshot even if the catalog changes.
