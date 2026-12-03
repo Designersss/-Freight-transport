@@ -221,7 +221,7 @@ export function buildOrderQuote(values: OrderFormValues) {
 
 export function buildOrderInput(
   values: OrderFormValues,
-  identity: { id: string; source: Order["source"]; revision: number | null },
+  identity: { id: string; source: Order["source"]; revision: number },
   submit: boolean,
 ) {
   const lines = orderPositions(values);

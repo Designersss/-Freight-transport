@@ -268,7 +268,7 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     const orderInput = {
       id: randomUUID(),
       source: "COMPANY",
-      revision: null,
+      revision: 0,
       submit: false,
       regionId: rows[0].id,
       address: "Synthetic work site",
@@ -309,6 +309,14 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       items: [],
       hasMore: false,
     });
+    assert.equal(
+      (await orders({ action: "save", input: { ...orderInput, revision: null } }, owner)).status,
+      400,
+    );
+    assert.equal(
+      (await orders({ action: "save", input: orderInput }, owner)).status,
+      404,
+    );
     const create = { action: "create-draft", requestId: randomUUID() };
     assert.equal((await orders(create)).status, 401);
     assert.equal((await orders(create, driver)).status, 403);
@@ -429,11 +437,18 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.equal(orderItems[0].id, orderId);
     assert.ok(!Object.hasOwn(orderItems[0], "contactPhone"));
 
+    const marketCreated = await orders(
+      { action: "create-draft", requestId: randomUUID() },
+      dispatcher,
+    );
+    assert.equal(marketCreated.status, 200);
+    const marketIdentity = await marketCreated.json();
+    assert.equal(marketIdentity.source, "MARKETPLACE");
     const marketplace = {
       ...orderInput,
-      id: randomUUID(),
+      id: marketIdentity.id,
       source: "MARKETPLACE",
-      revision: null,
+      revision: 0,
       submit: true,
     };
     delete marketplace.contactPhone;

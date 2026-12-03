@@ -63,7 +63,7 @@ const snapshot = {
 const order = {
   id,
   source: "COMPANY",
-  revision: null,
+  revision: 0,
   submit: false,
   regionId: id,
   address: "Synthetic address",
@@ -166,6 +166,7 @@ describe("Order command contract", () => {
 
   it("bounds requests, revisions and page offsets", () => {
     for (const invalid of [
+      { revision: null },
       { revision: -1 },
       { revision: 2_147_483_647 },
       { lines: [] },

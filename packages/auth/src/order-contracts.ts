@@ -117,7 +117,7 @@ export const orderDraftSnapshot = z
 
 const saveFields = {
   id,
-  revision: revision.nullable(),
+  revision,
   submit: z.boolean(),
   regionId: id,
   address: field(500),
