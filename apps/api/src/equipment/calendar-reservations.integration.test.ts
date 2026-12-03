@@ -844,9 +844,45 @@ describe("Calendar reservation database constraints", () => {
     expect(await change({ action: "complete", revision: 0 })).toEqual({
       outcome: "conflict",
     });
+    const runningReserve = await client.equipmentOccupancy.findFirstOrThrow({
+      where: { maintenanceId: id },
+      select: { startAt: true },
+    });
+    const extendedEnd = at(2.5);
     expect(
-      await change({ action: "complete", revision: 2, costRub: "500.25" }),
+      await change({
+        action: "reschedule",
+        revision: 2,
+        period: {
+          startAt: new Date(+runningReserve.startAt + 1000).toISOString(),
+          endAt: extendedEnd,
+          timeZone: "UTC",
+        },
+      }),
+    ).toEqual({ outcome: "invalid" });
+    expect(
+      await change({
+        action: "reschedule",
+        revision: 2,
+        period: {
+          startAt: runningReserve.startAt.toISOString(),
+          endAt: extendedEnd,
+          timeZone: "UTC",
+        },
+      }),
     ).toMatchObject({ outcome: "saved", revision: 3 });
+    expect(
+      await client.equipmentOccupancy.findFirstOrThrow({
+        where: { maintenanceId: id },
+      }),
+    ).toMatchObject({
+      startAt: runningReserve.startAt,
+      endAt: new Date(extendedEnd),
+      releasedAt: null,
+    });
+    expect(
+      await change({ action: "complete", revision: 3, costRub: "500.25" }),
+    ).toMatchObject({ outcome: "saved", revision: 4 });
     const completed = await client.equipmentMaintenance.findUniqueOrThrow({
       where: { id },
       include: { occupancies: true },
@@ -866,7 +902,7 @@ describe("Calendar reservation database constraints", () => {
         id,
         status: "COMPLETED",
         costRub: "500.25",
-        revision: 3,
+        revision: 4,
         overdue: false,
         reservation: { releasedAt: expect.any(String) },
       },
@@ -895,9 +931,9 @@ describe("Calendar reservation database constraints", () => {
       await client.outboxEvent.count({
         where: { aggregateId: id, eventType: "maintenance.work.changed.v1" },
       }),
-    ).toBe(3);
+    ).toBe(4);
     expect(
-      await change({ action: "cancel", revision: 3, reason: "Test" }),
+      await change({ action: "cancel", revision: 4, reason: "Test" }),
     ).toEqual({ outcome: "invalid" });
     await insertEquipment(client, first, {
       start: period.startAt,

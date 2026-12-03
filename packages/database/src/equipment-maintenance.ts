@@ -187,10 +187,6 @@ export async function changeCompanyMaintenance(
   ) {
     return { outcome: "invalid" as const };
   }
-  const period =
-    input.action === "reschedule"
-      ? parseCalendarInterval(input.period, true)
-      : null;
   const reason =
     input.action === "cancel" ? cleanText(input.reason, 200) : null;
   const title = input.action === "edit" ? cleanText(input.title, 200) : null;
@@ -204,7 +200,6 @@ export async function changeCompanyMaintenance(
         !["SERVICE", "REPAIR"].includes(input.kind) ||
         (input.description !== null && !description) ||
         (input.costRub !== null && !amountPattern.test(input.costRub)))) ||
-    (input.action === "reschedule" && !period) ||
     (input.action === "cancel" && !reason) ||
     (input.action === "complete" &&
       input.costRub !== undefined &&
@@ -269,13 +264,16 @@ export async function changeCompanyMaintenance(
         data.status = "IN_PROGRESS";
         data.actualStartAt = now;
       } else if (input.action === "reschedule") {
+        const period = parseCalendarInterval(
+          input.period,
+          true,
+          work.status === "IN_PROGRESS" ? reserve.startAt : undefined,
+        );
         if (
           !period ||
           period.endAt <= now ||
           period.timeZone !== owned.timeZone ||
-          (work.status === "IN_PROGRESS" &&
-            (+period.startAt !== +reserve.startAt ||
-              period.timeZone !== work.timeZone))
+          (work.status === "IN_PROGRESS" && period.timeZone !== work.timeZone)
         ) {
           return { outcome: "invalid" as const };
         }
