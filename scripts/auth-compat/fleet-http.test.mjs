@@ -574,6 +574,39 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       [[0, "CREATED"]],
     );
 
+    const privateNote = {
+      action: "note-create",
+      id: longIdentity.id,
+      requestId: randomUUID(),
+      body: "Private dispatcher note",
+    };
+    const noteResult = await orders(privateNote, dispatcher);
+    assert.equal(noteResult.status, 200);
+    const note = await noteResult.json();
+    assert.equal(note.outcome, "created");
+    assert.equal(note.note.body, privateNote.body);
+    const noteReplay = await orders(privateNote, dispatcher);
+    assert.equal(noteReplay.status, 200);
+    assert.deepEqual(await noteReplay.json(), note);
+    assert.equal(
+      (await orders({ ...privateNote, body: "Changed" }, dispatcher)).status,
+      409,
+    );
+    const notesCommand = { action: "notes", id: longIdentity.id };
+    assert.equal((await orders(notesCommand)).status, 401);
+    assert.equal((await orders(notesCommand, driver)).status, 403);
+    assert.equal((await orders(notesCommand, owner)).status, 404);
+    assert.equal((await orders(privateNote, owner)).status, 404);
+    const notesResponse = await orders(notesCommand, dispatcher);
+    assert.equal(notesResponse.status, 200);
+    assert.equal(notesResponse.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(await notesResponse.json(), {
+      outcome: "found",
+      items: [note.note],
+      hasMore: false,
+      nextBeforeId: null,
+    });
+
     const assign = { action: "driver-assign", driverUserId };
     assert.equal(
       (await fleet({ ...assign, equipmentId: secondEquipmentId }, owner))
