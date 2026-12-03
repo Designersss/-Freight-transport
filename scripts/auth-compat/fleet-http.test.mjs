@@ -479,16 +479,17 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
         "kind",
         "revision",
       ]);
-      assert.deepEqual(Object.keys(item.actor).sort(), ["firstName", "lastName"]);
+      assert.deepEqual(Object.keys(item.actor).sort(), [
+        "firstName",
+        "lastName",
+      ]);
     }
-    const older = await orders(
-      { ...historyCommand, beforeRevision: 1 },
-      owner,
-    );
+    const older = await orders({ ...historyCommand, beforeRevision: 1 }, owner);
     assert.equal(older.status, 200);
-    assert.deepEqual((await older.json()).items.map(({ revision }) => revision), [
-      0,
-    ]);
+    assert.deepEqual(
+      (await older.json()).items.map(({ revision }) => revision),
+      [0],
+    );
 
     const orderPage = await orders(orderList, owner);
     assert.equal(orderPage.status, 200);
