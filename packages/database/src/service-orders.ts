@@ -359,7 +359,9 @@ export async function createServiceOrderNote(
         const select = {
           id: true,
           body: true,
+          revision: true,
           createdAt: true,
+          editedAt: true,
           author: { select: { firstName: true, lastName: true } },
         } satisfies Prisma.ServiceOrderNoteSelect;
         const existing = await tx.serviceOrderNote.findUnique({
@@ -378,7 +380,11 @@ export async function createServiceOrderNote(
         if (!existing) await appendUserInvalidation(tx, actorUserId);
         return {
           outcome: "created" as const,
-          note: { ...note, createdAt: note.createdAt.toISOString() },
+          note: {
+            ...note,
+            createdAt: note.createdAt.toISOString(),
+            editedAt: note.editedAt?.toISOString() ?? null,
+          },
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
@@ -409,8 +415,7 @@ export async function changeServiceOrderNote(
   ) {
     return { outcome: "invalid" as const };
   }
-  const body =
-    input.action === "edit" ? normalizeNoteBody(input.body) : "";
+  const body = input.action === "edit" ? normalizeNoteBody(input.body) : "";
   if (body === null) return { outcome: "invalid" as const };
   try {
     return await database.$transaction(
@@ -466,7 +471,10 @@ export async function changeServiceOrderNote(
         if (changed.count !== 1) return { outcome: "conflict" as const };
         await appendUserInvalidation(tx, actorUserId);
         return {
-          outcome: input.action === "edit" ? "updated" as const : "deleted" as const,
+          outcome:
+            input.action === "edit"
+              ? ("updated" as const)
+              : ("deleted" as const),
           id: note.id,
           revision: note.revision + 1,
         };
