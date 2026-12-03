@@ -2,6 +2,7 @@
 
 import {
   orderDraftCreatedOutput,
+  orderDraftReadOutput,
   orderDraftSavedOutput,
   orderDraftSnapshot,
   orderReadOutput,
@@ -164,6 +165,7 @@ export function OrderForm({
     };
   }, []);
   const requestId = useRef<string | null>(null);
+  const attemptedDraftKey = useRef<string | null>(null);
   const identity = useRef(
     order ? { id: order.id, revision: order.revision } : null,
   );
@@ -250,6 +252,18 @@ export function OrderForm({
     return resolved;
   }
 
+  function acceptDraft(id: string, revision: number, key: string) {
+    identity.current = { id, revision };
+    attemptedDraftKey.current = null;
+    setLastSavedKey(key);
+    setAutoPaused(false);
+    if (!mounted.current) return;
+    if (!order && snapshotKey(form.getValues()) === key) {
+      setSaved(true);
+      router.replace(`/orders/${id}/edit`, { locale });
+    }
+  }
+
   async function recoverSave() {
     if (busy.current || !checkCurrent) return;
     busy.current = true;
@@ -280,7 +294,42 @@ export function OrderForm({
       if (result.id !== current.id || result.source !== source) {
         throw new Error("Unexpected recovered order");
       }
+      const attemptedKey = attemptedDraftKey.current;
+      if (
+        attemptedKey !== null &&
+        result.status === "DRAFT" &&
+        (result.revision === current.revision ||
+          result.revision === current.revision + 1)
+      ) {
+        const draftResponse = await requestOrder({
+          action: "read-draft",
+          id: current.id,
+        });
+        if (!draftResponse.ok) {
+          setError(t.orderRecoveryFailed);
+          return;
+        }
+        const draft = orderDraftReadOutput.parse(await draftResponse.json());
+        if (draft.id !== current.id || draft.source !== source) {
+          throw new Error("Unexpected recovered draft");
+        }
+        if (draft.revision !== result.revision) {
+          setRecoveryOrderId(draft.id);
+          setError(t.orderRecoveryFound);
+          return;
+        }
+        if (
+          draft.snapshot !== null &&
+          JSON.stringify(draft.snapshot) === attemptedKey
+        ) {
+          setCheckCurrent(false);
+          setError("");
+          acceptDraft(draft.id, draft.revision, attemptedKey);
+          return;
+        }
+      }
       if (result.status === "DRAFT" && result.revision === current.revision) {
+        attemptedDraftKey.current = null;
         setCheckCurrent(false);
         setError(t.orderRecoveryRetry);
       } else {
@@ -373,6 +422,7 @@ export function OrderForm({
     try {
       const current = identity.current ?? (await resolveDraft());
       if (!current) return;
+      attemptedDraftKey.current = submit ? null : key;
       const response =
         submit && parsed.success
           ? await requestOrder({
@@ -418,19 +468,15 @@ export function OrderForm({
       ) {
         throw new Error("Unexpected saved order");
       }
+      if (automatic) {
+        acceptDraft(result.id, result.revision, key);
+        return;
+      }
       identity.current = { id: result.id, revision: result.revision };
+      attemptedDraftKey.current = null;
       setLastSavedKey(key);
       setAutoPaused(false);
       if (!mounted.current) return;
-      if (automatic) {
-        // Keep edits made while the request was in flight. Once the first
-        // snapshot is current, use the canonical route for reload recovery.
-        if (!order && snapshotKey(form.getValues()) === key) {
-          setSaved(true);
-          router.replace(`/orders/${result.id}/edit`, { locale });
-        }
-        return;
-      }
       setSaved(true);
       router.replace(`/orders/${result.id}`, { locale });
       router.refresh();
