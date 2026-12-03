@@ -462,6 +462,8 @@ export {
   orderDraftSnapshot,
   orderHistoryOutput,
   orderListOutput,
+  orderNoteCreatedOutput,
+  orderNotesOutput,
   orderQuoteInput,
   orderQuoteOutput,
   orderReadOutput,
