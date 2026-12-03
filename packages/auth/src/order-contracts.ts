@@ -173,6 +173,19 @@ export const orderCommandInput = z.discriminatedUnion("action", [
     requestId: id,
     body: noteBody,
   }),
+  z.strictObject({
+    action: z.literal("note-edit"),
+    id,
+    noteId: id,
+    revision,
+    body: noteBody,
+  }),
+  z.strictObject({
+    action: z.literal("note-delete"),
+    id,
+    noteId: id,
+    revision,
+  }),
   z.strictObject({ action: z.literal("categories"), regionId: id, offset }),
   z.strictObject({ action: z.literal("quote"), input: orderQuoteInput }),
   z.strictObject({ action: z.literal("create-draft"), requestId: id }),
@@ -207,6 +220,8 @@ export function orderCommandWrites(command: OrderCommand) {
     command.action === "save" ||
     command.action === "create-draft" ||
     command.action === "note-create" ||
+    command.action === "note-edit" ||
+    command.action === "note-delete" ||
     command.action === "save-draft"
   );
 }
@@ -286,12 +301,16 @@ export const orderHistoryOutput = page(
           nextBeforeRevision === items.at(-1)?.revision
       : nextBeforeRevision === null;
   });
-const note = z.strictObject({
-  id,
-  body: noteBody,
-  createdAt: z.iso.datetime({ precision: 3 }),
-  author: z.strictObject({ firstName: z.string(), lastName: z.string() }),
-});
+const note = z
+  .strictObject({
+    id,
+    body: noteBody,
+    revision: savedRevision,
+    createdAt: z.iso.datetime({ precision: 3 }),
+    editedAt: z.iso.datetime({ precision: 3 }).nullable(),
+    author: z.strictObject({ firstName: z.string(), lastName: z.string() }),
+  })
+  .refine(({ revision, editedAt }) => (revision === 0) === (editedAt === null));
 export const orderNotesOutput = page(note)
   .extend({ nextBeforeId: id.nullable() })
   .refine(({ items, hasMore, nextBeforeId }) => {
@@ -315,6 +334,17 @@ export const orderNotesOutput = page(note)
 export const orderNoteCreatedOutput = z.strictObject({
   outcome: z.literal("created"),
   note,
+});
+
+export const orderNoteUpdatedOutput = z.strictObject({
+  outcome: z.literal("updated"),
+  id,
+  revision: savedRevision,
+});
+export const orderNoteDeletedOutput = z.strictObject({
+  outcome: z.literal("deleted"),
+  id,
+  revision: savedRevision.min(1),
 });
 
 export const orderReadOutput = z.strictObject({
@@ -372,6 +402,8 @@ export const orderCommandOutput = z.union([
   orderHistoryOutput,
   orderNotesOutput,
   orderNoteCreatedOutput,
+  orderNoteUpdatedOutput,
+  orderNoteDeletedOutput,
   orderReadOutput,
   orderSavedOutput,
   orderQuoteOutput,
