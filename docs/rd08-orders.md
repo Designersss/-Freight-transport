@@ -624,3 +624,27 @@ freight_auth_compat БД; production API, квоты и миграции не м
 Browser suite не имеет прямой DB зависимости; браузерная проверка
 длинной истории и ошибок остаётся открытой. Источник React:
 https://react.dev/learn/preserving-and-resetting-state
+
+## RD-08.6.1 — приватные заметки: модель и запись
+
+Предлагаемый минимальный scope: автор заказа (COMPANY owner или
+MARKETPLACE dispatcher) добавляет собственные заметки к черновику или
+поданному заказу. Заметки не являются контактом, публичным комментарием,
+частью draft snapshot или данными для водителя/биржи/Telegram. Будущие
+заметки принявшей компании требуют отдельного явного scope; не раскрывать
+заметки диспетчера при принятии заявки. Пока append-only, редактирование
+и удаление не входят в этот срез. Текст до 2000 UTF-16 единиц на сервере,
+trim/CRLF normalization, LF/tab допустимы, прочие control characters нет;
+БД проверяет непустой текст, длину VARCHAR и finite timestamp. Время UTC
+с точностью до миллисекунд для будущего cursor (createdAt,id).
+Уникальный (orderId,authorUserId,requestId) защищает повтор: одинаковый
+нормализованный body возвращает прежнюю запись, другой — conflict.
+Транзакция повторно проверяет действующий lockOrderScope и заказ;
+внутри только insert note и существующий user invalidation без текста.
+Ревизия, статус, плановая сумма и история ревизий заказа неизменны.
+Миграция добавочная; readiness и тесты проверяют constraints, конкурентный
+replay, изоляцию, невалидный текст и неизменность revision. Только серверная
+запись; list, HTTP, UI и политика редактирования остаются открытыми.
+Источники PostgreSQL 17 constraints и Prisma 6 compound unique:
+https://www.postgresql.org/docs/17/ddl-constraints.html
+https://www.prisma.io/docs/orm/v6/prisma-client/special-fields-and-types/working-with-composite-ids-and-constraints
