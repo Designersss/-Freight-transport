@@ -283,7 +283,7 @@ describe("Calendar reservation database constraints", () => {
           ${resource.maintenanceId ?? null}::uuid, ${kind}::company_document_kind,
           'Synthetic attachment', ${document ? "TEST-1" : null},
           ${document ? "2026-01-01" : null}::date,
-          ${document ? options.expiresOn ?? "2027-01-01" : null}::date,
+          ${document ? (options.expiresOn ?? "2027-01-01") : null}::date,
           'UTC', ${key}, ${options.contentType ?? "application/pdf"},
           ${options.byteSize ?? 100}, ${options.archivedAt ?? null}::timestamptz
         )
@@ -293,10 +293,7 @@ describe("Calendar reservation database constraints", () => {
 
     const document = await insert(first);
     await insert({ companyId: first.companyId, driverUserId: driver });
-    await insert(
-      { ...first, maintenanceId: work.id },
-      { kind: "RECEIPT" },
-    );
+    await insert({ ...first, maintenanceId: work.id }, { kind: "RECEIPT" });
     await insert(first, { kind: "PHOTO", contentType: "image/png" });
 
     await expect(insert({ companyId: first.companyId })).rejects.toMatchObject(
