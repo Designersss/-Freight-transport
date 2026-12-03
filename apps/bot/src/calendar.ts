@@ -49,7 +49,7 @@ export function calendarRange(
   };
 }
 
-function localTimestamp(value: string, timeZone: string) {
+export function localTimestamp(value: string, timeZone: string) {
   if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}$/.test(value)) return null;
   try {
     return Temporal.ZonedDateTime.from(

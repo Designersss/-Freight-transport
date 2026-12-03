@@ -45,6 +45,7 @@ import {
   type MaintenanceMode,
   maintenanceSaved,
   parseMaintenanceMessage,
+  parseMaintenancePeriod,
 } from "./maintenance.js";
 import { messages, roleLabel } from "./messages.js";
 import {
@@ -1822,49 +1823,50 @@ export function createBotHandler(
         });
       }
       if (work.status === "PLANNED" || work.status === "IN_PROGRESS") {
-        actions.push({
-          label: m.maintenanceReschedule,
-          run: () =>
-            askText(
-              actor,
-              `${work.timeZone}\n\n${m.maintenancePeriodInput}`,
-              refresh,
-              async (value) => {
-                const period = parseDowntimeMessage(
-                  equipmentId,
-                  value,
-                  work.timeZone,
-                );
-                if (!period || period.reason !== undefined) {
-                  await say(actor, m.invalid);
-                  await refresh();
-                  return;
-                }
-                await confirmMaintenance(
-                  actor,
-                  locale,
-                  {
-                    action: "maintenance-change",
+        const fixedStartAt =
+          work.status === "IN_PROGRESS" ? work.reservation?.startAt : undefined;
+        if (work.reservation) {
+          actions.push({
+            label: m.maintenanceReschedule,
+            run: () =>
+              askText(
+                actor,
+                `${work.timeZone}\n\n${fixedStartAt ? m.maintenanceEndInput : m.maintenancePeriodInput}`,
+                refresh,
+                async (value) => {
+                  const period = parseMaintenancePeriod(
                     equipmentId,
-                    id,
-                    mutation: {
-                      action: "reschedule",
-                      revision: work.revision,
-                      period: {
-                        startAt: period.startAt,
-                        endAt: period.endAt,
-                        timeZone: period.timeZone,
+                    value,
+                    work.timeZone,
+                    fixedStartAt,
+                  );
+                  if (!period) {
+                    await say(actor, m.invalid);
+                    await refresh();
+                    return;
+                  }
+                  await confirmMaintenance(
+                    actor,
+                    locale,
+                    {
+                      action: "maintenance-change",
+                      equipmentId,
+                      id,
+                      mutation: {
+                        action: "reschedule",
+                        revision: work.revision,
+                        period,
                       },
                     },
-                  },
-                  `${m.maintenanceConfirm}\n\n${compact(work.title)}\n${period.startAt}\n${period.endAt}\n${period.timeZone}`,
-                  refresh,
-                );
-              },
-              locale,
-              m.maintenanceReschedule,
-            ),
-        });
+                    `${m.maintenanceConfirm}\n\n${compact(work.title)}\n${period.startAt}\n${period.endAt}\n${period.timeZone}`,
+                    refresh,
+                  );
+                },
+                locale,
+                m.maintenanceReschedule,
+              ),
+          });
+        }
         actions.push({
           label: m.maintenanceCancel,
           run: () =>

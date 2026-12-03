@@ -519,6 +519,7 @@ describe("Telegram private chat handler", () => {
       ...event,
       id: "00000000-0000-4000-8000-000000000003",
       maintenanceId: requestId,
+      startAt: "2030-01-15T05:00:12.345Z",
       reason: "Synthetic maintenance",
     };
     const { handle, sent, commands } = fixture(
@@ -555,11 +556,11 @@ describe("Telegram private chat handler", () => {
             work: {
               id: requestId,
               kind: "SERVICE",
-              status: "PLANNED",
+              status: "IN_PROGRESS",
               revision: 0,
               title: linkedEvent.reason,
               description: null,
-              actualStartAt: null,
+              actualStartAt: linkedEvent.startAt,
               actualEndAt: null,
               timeZone: event.timeZone,
               cancelledAt: null,
@@ -568,7 +569,7 @@ describe("Telegram private chat handler", () => {
               createdAt: event.startAt,
               updatedAt: event.startAt,
               reservation: {
-                startAt: event.startAt,
+                startAt: linkedEvent.startAt,
                 endAt: event.endAt,
                 releasedAt: null,
               },
@@ -576,6 +577,8 @@ describe("Telegram private chat handler", () => {
               meter: null,
             },
           };
+        if (command.input.action === "maintenance-change")
+          return { outcome: "saved", id: requestId, revision: 1 };
         if (command.input.action === "unavailability-create")
           return { outcome: "saved", id: requestId };
         if (command.input.action === "unavailability-release")
@@ -690,6 +693,47 @@ describe("Telegram private chat handler", () => {
           command.input.action === "unavailability-release",
       ),
     ).toHaveLength(1);
+    await click("Изменить интервал");
+    const endPrompt = sent.at(-1);
+    if (!endPrompt) throw new Error("Expected end input");
+    await handle({
+      update_id: updateId++,
+      message: {
+        ...message(),
+        text: "2030-01-15 17:00",
+        reply_to_message: { message_id: endPrompt.id },
+      },
+    });
+    const changes = () =>
+      commands.filter(
+        (command) =>
+          command.action === "fleet-maintenance" &&
+          command.input.action === "maintenance-change",
+      );
+    expect(changes()).toHaveLength(0);
+    const extension = callback("Подтвердить");
+    await handle({ update_id: updateId++, callback_query: extension });
+    await handle({ update_id: updateId++, callback_query: extension });
+    expect(changes()).toEqual([
+      {
+        action: "fleet-maintenance",
+        actor,
+        input: {
+          action: "maintenance-change",
+          equipmentId: requestId,
+          id: requestId,
+          mutation: {
+            action: "reschedule",
+            revision: 0,
+            period: {
+              startAt: "2030-01-15T08:00:12.345+03:00",
+              endAt: "2030-01-15T17:00:00.000+03:00",
+              timeZone: "Europe/Moscow",
+            },
+          },
+        },
+      },
+    ]);
   });
 
   it("creates maintenance once and links to private document pages", async () => {

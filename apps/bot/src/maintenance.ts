@@ -1,6 +1,7 @@
 import { type FleetCommand, fleetCommandInput } from "@freight/auth/contracts";
+import { Temporal } from "temporal-polyfill";
 import { z } from "zod";
-import { parseDowntimeMessage } from "./calendar.js";
+import { localTimestamp, parseDowntimeMessage } from "./calendar.js";
 
 type Create = Extract<FleetCommand, { action: "maintenance-create" }>;
 export type MaintenanceKind = Create["input"]["kind"];
@@ -47,4 +48,34 @@ export function parseMaintenanceMessage(
   return parsed.success && parsed.data.action === "maintenance-create"
     ? parsed.data
     : null;
+}
+
+export function parseMaintenancePeriod(
+  equipmentId: string,
+  value: string,
+  timeZone: string,
+  fixedStartAt?: string,
+) {
+  if (fixedStartAt === undefined) {
+    const period = parseDowntimeMessage(equipmentId, value, timeZone);
+    if (!period || period.reason !== undefined) return null;
+    return { startAt: period.startAt, endAt: period.endAt, timeZone };
+  }
+  const endAt = localTimestamp(value.trim(), timeZone);
+  if (!endAt) return null;
+  try {
+    // Preserve the reserved instant, including sub-minute precision and DST fold.
+    const startAt = Temporal.Instant.from(fixedStartAt)
+      .toZonedDateTimeISO(timeZone)
+      .toString({
+        timeZoneName: "never",
+        calendarName: "never",
+        fractionalSecondDigits: 3,
+      });
+    if (Date.parse(startAt) >= Date.parse(endAt)) return null;
+    return { startAt, endAt, timeZone };
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
 }

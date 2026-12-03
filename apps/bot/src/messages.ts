@@ -55,6 +55,8 @@ const ru = {
   documentsWeb: "📄 Документы на сайте",
   assignedDocuments: "Документы назначенной техники",
   maintenanceReschedule: "Изменить интервал",
+  maintenanceEndInput:
+    "Введите новое окончание в часовом поясе работы. Начало не изменится. Пример:\n2030-01-15 16:00",
   maintenancePeriodInput:
     "Введите начало и окончание двумя строками в часовом поясе работы. Пример:\n2030-01-15 08:00\n2030-01-15 16:00",
   calendarDay: "День",
@@ -275,6 +277,8 @@ const en: typeof ru = {
   documentsWeb: "📄 Documents on the website",
   assignedDocuments: "Assigned equipment documents",
   maintenanceReschedule: "Change interval",
+  maintenanceEndInput:
+    "Enter the new end in the work time zone. The start will stay unchanged. Example:\n2030-01-15 16:00",
   maintenancePeriodInput:
     "Enter start and end on two lines in the work time zone. Example:\n2030-01-15 08:00\n2030-01-15 16:00",
   calendarDay: "Day",
