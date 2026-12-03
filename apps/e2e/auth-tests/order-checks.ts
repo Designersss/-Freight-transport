@@ -30,6 +30,7 @@ export async function checkOrderReads(page: Page) {
   ) {
     throw new Error("Missing synthetic region");
   }
+  const regionId = region.id;
   const categoryId = "71e20ac0-0732-4c80-8c00-000000000002";
   const headers = { origin: "http://127.0.0.1:3110" };
   const machine = await page.request.post("/api/auth/fleet", {
@@ -67,7 +68,7 @@ export async function checkOrderReads(page: Page) {
           source: "COMPANY",
           revision: 0,
           submit,
-          regionId: region.id,
+          regionId,
           address,
           contactPhone: "Synthetic private contact",
           sharedSchedule: true,
@@ -182,7 +183,7 @@ export async function checkOrderReads(page: Page) {
   await page.getByRole("button", { name: "Москва", exact: true }).click();
   const catalog = await page.request.post("/api/auth/orders", {
     headers,
-    data: { action: "categories", regionId: region.id, offset: 0 },
+    data: { action: "categories", regionId, offset: 0 },
   });
   expect(catalog.status()).toBe(200);
   const catalogData: unknown = await catalog.json();
