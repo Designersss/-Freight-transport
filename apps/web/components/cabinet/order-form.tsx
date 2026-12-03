@@ -274,9 +274,11 @@ export function OrderForm({
         return;
       }
       const result = orderSavedOutput.parse(await response.json());
-      if (result.id !== requestId.current ||
-          result.revision !== (order ? order.revision + 1 : 0) ||
-          result.status !== (submit ? "SUBMITTED" : "DRAFT")) {
+      if (
+        result.id !== requestId.current ||
+        result.revision !== (order ? order.revision + 1 : 0) ||
+        result.status !== (submit ? "SUBMITTED" : "DRAFT")
+      ) {
         throw new Error("Unexpected saved order");
       }
       setSaved(true);
@@ -291,8 +293,15 @@ export function OrderForm({
   }
 
   return (
-    <form noValidate onSubmit={form.handleSubmit((input) => save(input, false))} className="flex min-w-0 flex-col gap-6">
-      <fieldset disabled={disabled || checkCurrent} className="flex min-w-0 flex-col gap-6">
+    <form
+      noValidate
+      onSubmit={form.handleSubmit((input) => save(input, false))}
+      className="flex min-w-0 flex-col gap-6"
+    >
+      <fieldset
+        disabled={disabled || checkCurrent}
+        className="flex min-w-0 flex-col gap-6"
+      >
         <DetailSection title={t.detailInformation}>
           <Controller
             control={form.control}
@@ -309,7 +318,9 @@ export function OrderForm({
                 onChange={(next) => {
                   if (next[0] !== field.value[0]) {
                     form.getValues("lines").forEach((_, index) => {
-                      form.setValue(`lines.${index}.categoryId`, "", { shouldDirty: true });
+                      form.setValue(`lines.${index}.categoryId`, "", {
+                        shouldDirty: true,
+                      });
                     });
                   }
                   field.onChange(next);
@@ -321,23 +332,62 @@ export function OrderForm({
               />
             )}
           />
-          <TextField form={form} name="address" label={t.orderAddress} maxLength={500} required />
+          <TextField
+            form={form}
+            name="address"
+            label={t.orderAddress}
+            maxLength={500}
+            required
+          />
         </DetailSection>
         {source === "COMPANY" && (
           <DetailSection title={t.orderContact}>
-            <p className="text-muted-foreground text-xs">{t.orderContactOptional}</p>
+            <p className="text-muted-foreground text-xs">
+              {t.orderContactOptional}
+            </p>
             <div className="grid gap-3 sm:grid-cols-2">
-              <TextField form={form} name="contactName" label={t.orderContactName} maxLength={200} />
-              <TextField form={form} name="contactPhone" label={t.orderContactPhone} maxLength={40} inputMode="tel" />
+              <TextField
+                form={form}
+                name="contactName"
+                label={t.orderContactName}
+                maxLength={200}
+              />
+              <TextField
+                form={form}
+                name="contactPhone"
+                label={t.orderContactPhone}
+                maxLength={40}
+                inputMode="tel"
+              />
             </div>
-            <TextField form={form} name="contactComment" label={t.orderContactComment} maxLength={1000} />
+            <TextField
+              form={form}
+              name="contactComment"
+              label={t.orderContactComment}
+              maxLength={1000}
+            />
           </DetailSection>
         )}
         <DetailSection title={t.orderSchedule}>
-          <Button type="button" variant={values.sharedSchedule ? "default" : "outline"} aria-pressed={values.sharedSchedule} onClick={toggleShared} className="self-start">
-            {values.sharedSchedule ? t.orderSharedSchedule : t.orderSeparateSchedule}
+          <Button
+            type="button"
+            variant={values.sharedSchedule ? "default" : "outline"}
+            aria-pressed={values.sharedSchedule}
+            onClick={toggleShared}
+            className="self-start"
+          >
+            {values.sharedSchedule
+              ? t.orderSharedSchedule
+              : t.orderSeparateSchedule}
           </Button>
-          {values.sharedSchedule && <PeriodFields form={form} locale={locale} name="period" timeZone={values.period.timeZone} />}
+          {values.sharedSchedule && (
+            <PeriodFields
+              form={form}
+              locale={locale}
+              name="period"
+              timeZone={values.period.timeZone}
+            />
+          )}
         </DetailSection>
         <DetailSection title={t.orderPositions}>
           <div className="divide-y divide-border">
@@ -346,10 +396,20 @@ export function OrderForm({
               if (!line) return null;
               const prefix = `lines.${index}` as const;
               return (
-                <div key={field.id} className="flex min-w-0 flex-col gap-3 py-4">
+                <div
+                  key={field.id}
+                  className="flex min-w-0 flex-col gap-3 py-4"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-semibold">{t.orderPosition} {index + 1}</h3>
-                    <Button type="button" variant="ghost" disabled={fields.length <= 1} onClick={() => remove(index)}>
+                    <h3 className="font-semibold">
+                      {t.orderPosition} {index + 1}
+                    </h3>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={fields.length <= 1}
+                      onClick={() => remove(index)}
+                    >
                       {t.orderRemovePosition}
                     </Button>
                   </div>
@@ -372,54 +432,154 @@ export function OrderForm({
                         />
                       )}
                     />
-                    <TextField form={form} name={`${prefix}.quantity`} label={t.orderQuantity} inputMode="numeric" maxLength={4} required />
+                    <TextField
+                      form={form}
+                      name={`${prefix}.quantity`}
+                      label={t.orderQuantity}
+                      inputMode="numeric"
+                      maxLength={4}
+                      required
+                    />
                   </div>
                   {!values.sharedSchedule && (
-                    <PeriodFields form={form} locale={locale} name={`${prefix}.period`} timeZone={line.period.timeZone} />
+                    <PeriodFields
+                      form={form}
+                      locale={locale}
+                      name={`${prefix}.period`}
+                      timeZone={line.period.timeZone}
+                    />
                   )}
                   <fieldset className="flex min-w-0 flex-col gap-2">
                     <legend className="font-medium">{t.orderTariff}</legend>
                     <div className="flex flex-wrap gap-2">
                       {units.map((unit) => (
-                        <Button key={unit} type="button" variant={line.unit === unit ? "default" : "outline"} aria-pressed={line.unit === unit} onClick={() => form.setValue(`${prefix}.unit`, unit, { shouldDirty: true })}>
+                        <Button
+                          key={unit}
+                          type="button"
+                          variant={
+                            line.unit === unit ? "default" : "outline"
+                          }
+                          aria-pressed={line.unit === unit}
+                          onClick={() =>
+                            form.setValue(`${prefix}.unit`, unit, {
+                              shouldDirty: true,
+                            })
+                          }
+                        >
                           {tariffs[unit]}
                         </Button>
                       ))}
                     </div>
                   </fieldset>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <TextField form={form} name={`${prefix}.rateRub`} label={`${t.orderRate}, ${t.orderRub}`} inputMode="decimal" maxLength={13} required />
-                    {(line.unit === "HOUR" || line.unit === "SHIFT" || line.unit === "DAY") && (
-                      <TextField form={form} name={`${prefix}.minimumMinutes`} label={t.orderMinimumMinutes} inputMode="numeric" maxLength={6} required />
+                    <TextField
+                      form={form}
+                      name={`${prefix}.rateRub`}
+                      label={`${t.orderRate}, ${t.orderRub}`}
+                      inputMode="decimal"
+                      maxLength={13}
+                      required
+                    />
+                    {(line.unit === "HOUR" ||
+                      line.unit === "SHIFT" ||
+                      line.unit === "DAY") && (
+                      <TextField
+                        form={form}
+                        name={`${prefix}.minimumMinutes`}
+                        label={t.orderMinimumMinutes}
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                      />
                     )}
                     {line.unit === "SHIFT" && (
-                      <TextField form={form} name={`${prefix}.shiftMinutes`} label={t.orderShiftMinutes} inputMode="numeric" maxLength={4} required />
+                      <TextField
+                        form={form}
+                        name={`${prefix}.shiftMinutes`}
+                        label={t.orderShiftMinutes}
+                        inputMode="numeric"
+                        maxLength={4}
+                        required
+                      />
                     )}
                     {line.unit === "TRIP" && (
-                      <TextField form={form} name={`${prefix}.tripsPerUnit`} label={t.orderTripsPerUnit} inputMode="numeric" maxLength={6} required />
+                      <TextField
+                        form={form}
+                        name={`${prefix}.tripsPerUnit`}
+                        label={t.orderTripsPerUnit}
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                      />
                     )}
-                    <TextField form={form} name={`${prefix}.deliveryRub`} label={`${t.orderDelivery}, ${t.orderRub}`} inputMode="decimal" maxLength={13} />
-                    <TextField form={form} name={`${prefix}.idleHourlyRub`} label={`${t.orderIdle}, ${t.orderRub}`} inputMode="decimal" maxLength={13} />
-                    <TextField form={form} name={`${prefix}.overtimeHourlyRub`} label={`${t.orderOvertime}, ${t.orderRub}`} inputMode="decimal" maxLength={13} />
+                    <TextField
+                      form={form}
+                      name={`${prefix}.deliveryRub`}
+                      label={`${t.orderDelivery}, ${t.orderRub}`}
+                      inputMode="decimal"
+                      maxLength={13}
+                    />
+                    <TextField
+                      form={form}
+                      name={`${prefix}.idleHourlyRub`}
+                      label={`${t.orderIdle}, ${t.orderRub}`}
+                      inputMode="decimal"
+                      maxLength={13}
+                    />
+                    <TextField
+                      form={form}
+                      name={`${prefix}.overtimeHourlyRub`}
+                      label={`${t.orderOvertime}, ${t.orderRub}`}
+                      inputMode="decimal"
+                      maxLength={13}
+                    />
                   </div>
                 </div>
               );
             })}
           </div>
-          <Button type="button" variant="outline" className="self-start" disabled={fields.length >= 50} onClick={() => append(newOrderPosition(form.getValues("period")))}>
+          <Button
+            type="button"
+            variant="outline"
+            className="self-start"
+            disabled={fields.length >= 50}
+            onClick={() => append(newOrderPosition(form.getValues("period")))}
+          >
             {t.orderAddPosition}
           </Button>
         </DetailSection>
       </fieldset>
       <p className="text-muted-foreground">{t.orderPlanOnSave}</p>
-      {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={disabled || checkCurrent} onClick={form.handleSubmit((input) => save(input, true))}>
-          {form.formState.isSubmitting ? auth.submitting : source === "COMPANY" ? t.orderSubmit : t.requestSubmit}
+        <Button
+          type="button"
+          disabled={disabled || checkCurrent}
+          onClick={form.handleSubmit((input) => save(input, true))}
+        >
+          {form.formState.isSubmitting
+            ? auth.submitting
+            : source === "COMPANY"
+              ? t.orderSubmit
+              : t.requestSubmit}
         </Button>
-        <Button type="submit" variant="outline" disabled={disabled || checkCurrent}>{t.orderSaveDraft}</Button>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={disabled || checkCurrent}
+        >
+          {t.orderSaveDraft}
+        </Button>
         {checkCurrent && requestId.current && (
-          <Button asChild variant="outline"><Link href={`/orders/${requestId.current}`} prefetch={false}>{t.orderOpenCurrent}</Link></Button>
+          <Button asChild variant="outline">
+            <Link href={`/orders/${requestId.current}`} prefetch={false}>
+              {t.orderOpenCurrent}
+            </Link>
+          </Button>
         )}
       </div>
       <Dialog open={confirmShared} onOpenChange={setConfirmShared}>
@@ -429,8 +589,16 @@ export function OrderForm({
             <DialogDescription>{t.orderSharedWarning}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setConfirmShared(false)}>{auth.cancelAction}</Button>
-            <Button type="button" onClick={combine}>{t.orderUseShared}</Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmShared(false)}
+            >
+              {auth.cancelAction}
+            </Button>
+            <Button type="button" onClick={combine}>
+              {t.orderUseShared}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
