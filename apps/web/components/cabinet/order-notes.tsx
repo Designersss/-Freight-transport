@@ -41,6 +41,7 @@ function NoteComposer({
   const form = useForm<{ body: string }>({ defaultValues: { body: "" } });
   const body = form.watch("body");
   const [retry, setRetry] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const requestId = useRef<string | null>(null);
@@ -61,7 +62,7 @@ function NoteComposer({
   }).success;
 
   async function submit(values: { body: string }) {
-    if (active.current) return;
+    if (active.current || conflict) return;
     const id = requestId.current ?? crypto.randomUUID();
     const command = orderCommandInput.safeParse({
       action: "note-create",
@@ -83,6 +84,11 @@ function NoteComposer({
       if (controller.signal.aborted) return;
       if (denied(response.status)) {
         onDenied();
+        return;
+      }
+      if (response.status === 409) {
+        setConflict(true);
+        setError(t.orderNoteCreateConflict);
         return;
       }
       if (response.status === 400) {
@@ -131,7 +137,7 @@ function NoteComposer({
         id={fieldId}
         maxLength={2000}
         rows={3}
-        readOnly={form.formState.isSubmitting || retry}
+        readOnly={form.formState.isSubmitting || retry || conflict}
         aria-describedby={`${fieldId}-hint`}
       />
       <p id={`${fieldId}-hint`} className="text-muted-foreground text-xs">
@@ -143,17 +149,36 @@ function NoteComposer({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <Button
-        type="submit"
-        className="self-start"
-        disabled={!valid || form.formState.isSubmitting}
-      >
-        {form.formState.isSubmitting
-          ? t.orderNotePending
-          : retry
-            ? t.orderNoteRetry
-            : t.orderNoteAdd}
-      </Button>
+      {conflict ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          disabled={form.formState.isSubmitting}
+          onClick={() => {
+            requestId.current = null;
+            form.resetField("body");
+            setConflict(false);
+            setRetry(false);
+            setError("");
+            router.refresh();
+          }}
+        >
+          {t.orderNoteDiscard}
+        </Button>
+      ) : (
+        <Button
+          type="submit"
+          className="self-start"
+          disabled={!valid || form.formState.isSubmitting}
+        >
+          {form.formState.isSubmitting
+            ? t.orderNotePending
+            : retry
+              ? t.orderNoteRetry
+              : t.orderNoteAdd}
+        </Button>
+      )}
       <p role="status" className="text-muted-foreground text-xs">
         {saved ? t.orderNoteSaved : ""}
       </p>
