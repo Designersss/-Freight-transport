@@ -14,7 +14,11 @@ import {
   orderDate,
   orderMoney,
 } from "../../../../../components/cabinet/order-display";
-import { readWorkspaceOrder } from "../../../../../lib/order-access";
+import { OrderHistory } from "../../../../../components/cabinet/order-history";
+import {
+  readWorkspaceOrder,
+  readWorkspaceOrderHistory,
+} from "../../../../../lib/order-access";
 import { readWorkspaceAccess } from "../../../../../lib/workspace-access";
 
 export default async function Page({
@@ -42,6 +46,8 @@ export default async function Page({
     );
   }
   const { order } = access.data;
+  const history = await readWorkspaceOrderHistory(order.id);
+  if (history.kind === "anonymous") redirect("/login");
   const partial = order.status === "DRAFT" && order.lines.length === 0;
   const title = order.source === "COMPANY" ? t.orderCard : t.requestCard;
   const zone = session.profile.timeZone;
@@ -195,6 +201,14 @@ export default async function Page({
           ))}
         </ul>
       </DetailSection>
+      <OrderHistory
+        key={`${order.id}:${order.revision}:${locale}`}
+        locale={locale}
+        orderId={order.id}
+        source={order.source}
+        timeZone={zone}
+        initial={history}
+      />
     </DetailPage>
   );
 }
