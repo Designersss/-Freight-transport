@@ -37,10 +37,12 @@ export async function checkWorkspaceMobile(
       0,
     );
     const dock = page.getByRole("navigation", { name: "Мобильная навигация" });
+    await expect(dock).toHaveCount(1);
     if (mode === "admin") {
       await expect(dock).toHaveCSS("position", "sticky");
     } else {
-      const guard = page.locator(".orvano-mobile-dock-guard");
+      const guard = page.locator(".orvano-mobile-dock-guard:visible");
+      await expect(guard).toHaveCount(1);
       await expect(guard).toHaveCSS("position", "fixed");
       await expect(dock).toHaveCSS("position", "relative");
       await expect(dock).toHaveCSS("border-top-left-radius", "999px");

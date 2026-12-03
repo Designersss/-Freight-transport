@@ -7,7 +7,11 @@ import {
   test,
 } from "@playwright/test";
 import { checkCalendar } from "./calendar-checks";
-import { checkFleet } from "./fleet-checks";
+import {
+  checkFleet,
+  checkMaintenanceHistory,
+  checkMaintenanceLifecycle,
+} from "./fleet-checks";
 import { ingressHeaders } from "./ingress-headers";
 import { checkWorkspaceMobile } from "./workspace-mobile";
 
@@ -930,5 +934,29 @@ test.describe("Independent calendar scenarios", () => {
   test("owner views real calendar events", async ({ page, playwright }) => {
     await registerCompanyOwner(page, playwright.request, "Synthetic calendar");
     await checkCalendar(page);
+  });
+});
+
+test.describe("Independent maintenance history", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.15") });
+
+  test("owner records historical work, meters and maintenance rules", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic history");
+    await checkMaintenanceHistory(page);
+  });
+});
+
+test.describe("Independent maintenance lifecycle", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.16") });
+
+  test("owner plans, edits, starts, completes and cancels maintenance", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic lifecycle");
+    await checkMaintenanceLifecycle(page);
   });
 });
