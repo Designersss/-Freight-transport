@@ -70,6 +70,50 @@ export const orderQuoteInput = z.strictObject({
   lines: z.array(position).min(1).max(50),
 });
 
+// Editing values are not coerced or fully validated as tariffs.
+// Match the database guard, including its UTF-16 and UTF-8 limits.
+const draftText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine((value) => value.length <= max && !/[\p{Cc}\p{Cs}]/u.test(value));
+const draftId = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+const draftPeriod = z.strictObject({
+  start: draftText(32),
+  end: draftText(32),
+  timeZone,
+});
+const draftPosition = z.strictObject({
+  categoryId: z.union([z.literal(""), draftId]),
+  quantity: draftText(4),
+  period: draftPeriod,
+  unit: z.enum(["HOUR", "DAY", "SHIFT", "TRIP", "FIXED"]),
+  rateRub: draftText(13),
+  deliveryRub: draftText(13),
+  idleHourlyRub: draftText(13),
+  overtimeHourlyRub: draftText(13),
+  minimumMinutes: draftText(6),
+  shiftMinutes: draftText(4),
+  tripsPerUnit: draftText(6),
+});
+export const orderDraftSnapshot = z
+  .strictObject({
+    version: z.literal(1),
+    regionIds: z.array(draftId).max(1),
+    address: draftText(500),
+    contactName: draftText(200),
+    contactPhone: draftText(40),
+    contactComment: draftText(1000),
+    sharedSchedule: z.boolean(),
+    period: draftPeriod,
+    lines: z.array(draftPosition).max(50),
+  })
+  .refine(
+    (value) => new TextEncoder().encode(JSON.stringify(value)).byteLength <= 49_152,
+  );
+
 const saveFields = {
   id,
   revision: revision.nullable(),
@@ -101,6 +145,14 @@ export const orderCommandInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("read"), id }),
   z.strictObject({ action: z.literal("categories"), regionId: id, offset }),
   z.strictObject({ action: z.literal("quote"), input: orderQuoteInput }),
+  z.strictObject({ action: z.literal("create-draft"), requestId: id }),
+  z.strictObject({ action: z.literal("read-draft"), id }),
+  z.strictObject({
+    action: z.literal("save-draft"),
+    id,
+    revision,
+    snapshot: orderDraftSnapshot,
+  }),
   z.strictObject({ action: z.literal("save"), input: orderSaveInput }),
 ]);
 
@@ -121,7 +173,11 @@ export function orderCommandAllowed(
 }
 
 export function orderCommandWrites(command: OrderCommand) {
-  return command.action === "save";
+  return (
+    command.action === "save" ||
+    command.action === "create-draft" ||
+    command.action === "save-draft"
+  );
 }
 
 const date = z.iso.datetime();
@@ -195,12 +251,41 @@ export const orderQuoteOutput = z.strictObject({
   lineTotalsRub: z.array(total).min(1).max(50),
   totalRub: total,
 });
+export const orderDraftCreatedOutput = z.strictObject({
+  outcome: z.literal("resolved"),
+  id,
+  source,
+  revision: savedRevision,
+  status,
+});
+export const orderDraftReadOutput = z
+  .strictObject({
+    outcome: z.literal("found"),
+    id,
+    source,
+    revision: savedRevision,
+    snapshot: orderDraftSnapshot.nullable(),
+  })
+  .refine(
+    ({ source, snapshot }) =>
+      source === "COMPANY" ||
+      snapshot === null ||
+      (snapshot.contactName === "" &&
+        snapshot.contactPhone === "" &&
+        snapshot.contactComment === ""),
+  );
+export const orderDraftSavedOutput = orderSavedOutput.extend({
+  status: z.literal("DRAFT"),
+  plannedTotalRub: z.null(),
+});
 export const orderCommandOutput = z.union([
   orderListOutput,
   orderCategoriesOutput,
   orderReadOutput,
   orderSavedOutput,
   orderQuoteOutput,
+  orderDraftCreatedOutput,
+  orderDraftReadOutput,
 ]);
 
 export type OrderFailure =

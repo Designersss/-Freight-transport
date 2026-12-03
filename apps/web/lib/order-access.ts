@@ -4,6 +4,7 @@ import {
   type OrderCommand,
   orderCommandAllowed,
   orderCommandInput,
+  orderDraftReadOutput,
   orderListOutput,
   orderReadOutput,
 } from "@freight/auth/contracts";
@@ -16,7 +17,10 @@ type ReadAccess<T> =
   | { kind: "anonymous" | "denied" | "missing" | "limited" | "unavailable" };
 
 async function readOrderResource<T extends z.ZodType>(
-  command: Exclude<OrderCommand, { action: "save" }>,
+  command: Exclude<
+    OrderCommand,
+    { action: "save" | "save-draft" | "create-draft" }
+  >,
   output: T,
 ): Promise<ReadAccess<z.infer<T>>> {
   const access = await readWorkspaceAccess();
@@ -50,4 +54,8 @@ export function readWorkspaceOrders(
 
 export function readWorkspaceOrder(id: string) {
   return readOrderResource({ action: "read", id }, orderReadOutput);
+}
+
+export function readWorkspaceOrderDraft(id: string) {
+  return readOrderResource({ action: "read-draft", id }, orderDraftReadOutput);
 }

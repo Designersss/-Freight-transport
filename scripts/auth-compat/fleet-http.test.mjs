@@ -265,9 +265,8 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       (await categories.json()).items.some(({ id }) => id === categoryId),
     );
 
-    const orderId = randomUUID();
     const orderInput = {
-      id: orderId,
+      id: randomUUID(),
       source: "COMPANY",
       revision: null,
       submit: false,
@@ -310,6 +309,85 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       items: [],
       hasMore: false,
     });
+    const create = { action: "create-draft", requestId: randomUUID() };
+    assert.equal((await orders(create)).status, 401);
+    assert.equal((await orders(create, driver)).status, 403);
+    assert.equal(
+      (await orders({ ...create, source: "COMPANY" }, owner)).status,
+      400,
+    );
+    const created = await orders(create, owner);
+    assert.equal(created.status, 200);
+    const identity = await created.json();
+    const orderId = identity.id;
+    assert.notEqual(orderId, create.requestId);
+    assert.deepEqual(identity, {
+      outcome: "resolved",
+      id: orderId,
+      source: "COMPANY",
+      revision: 0,
+      status: "DRAFT",
+    });
+    assert.deepEqual(await (await orders(create, owner)).json(), identity);
+    const readDraft = { action: "read-draft", id: orderId };
+    assert.equal((await orders(readDraft, foreign)).status, 404);
+    assert.deepEqual(await (await orders(readDraft, owner)).json(), {
+      outcome: "found",
+      id: orderId,
+      source: "COMPANY",
+      revision: 0,
+      snapshot: null,
+    });
+    const partial = {
+      version: 1,
+      regionIds: [],
+      address: "Unfinished work site",
+      contactName: "",
+      contactPhone: "Synthetic unfinished contact",
+      contactComment: "",
+      sharedSchedule: true,
+      period: { start: "2030-01-15T08:00", end: "", timeZone: "Europe/Moscow" },
+      lines: [],
+    };
+    const update = {
+      action: "save-draft",
+      id: orderId,
+      revision: 0,
+      snapshot: partial,
+    };
+    assert.equal((await orders(update, foreign)).status, 404);
+    assert.equal(
+      (await orders({ ...update, revision: null }, owner)).status,
+      400,
+    );
+    const stored = await orders(update, owner);
+    assert.equal(stored.status, 200);
+    assert.deepEqual(await stored.json(), {
+      outcome: "saved",
+      id: orderId,
+      revision: 1,
+      status: "DRAFT",
+      plannedTotalRub: null,
+    });
+    assert.equal((await orders(update, owner)).status, 409);
+    const restored = await orders(readDraft, owner);
+    assert.equal(restored.status, 200);
+    assert.equal(restored.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(await restored.json(), {
+      outcome: "found",
+      id: orderId,
+      source: "COMPANY",
+      revision: 1,
+      snapshot: partial,
+    });
+    const ordinary = await orders({ action: "read", id: orderId }, owner);
+    assert.equal(ordinary.status, 200);
+    assert.ok(
+      !JSON.stringify(await ordinary.json()).includes(partial.contactPhone),
+    );
+
+    orderInput.id = orderId;
+    orderInput.revision = 1;
     const save = { action: "save", input: orderInput };
     assert.equal((await orders(save, dispatcher)).status, 403);
     const draft = await orders(save, owner);
@@ -317,7 +395,7 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.deepEqual(await draft.json(), {
       outcome: "saved",
       id: orderId,
-      revision: 0,
+      revision: 2,
       status: "DRAFT",
       plannedTotalRub: null,
     });
@@ -328,11 +406,18 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.equal((await orders(readOrder, foreign)).status, 404);
     assert.equal((await orders(readOrder, dispatcher)).status, 404);
     const submitted = await orders(
-      { action: "save", input: { ...orderInput, revision: 0, submit: true } },
+      { action: "save", input: { ...orderInput, revision: 2, submit: true } },
       owner,
     );
     assert.equal(submitted.status, 200);
     assert.equal((await submitted.json()).plannedTotalRub, "16008.00");
+    assert.equal((await orders(readDraft, owner)).status, 409);
+    assert.equal((await orders(update, owner)).status, 409);
+    assert.deepEqual(await (await orders(create, owner)).json(), {
+      ...identity,
+      revision: 3,
+      status: "SUBMITTED",
+    });
     const detail = await orders(readOrder, owner);
     assert.equal(detail.status, 200);
     assert.equal(detail.headers.get("cache-control"), "private, no-store");
@@ -348,6 +433,7 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       ...orderInput,
       id: randomUUID(),
       source: "MARKETPLACE",
+      revision: null,
       submit: true,
     };
     delete marketplace.contactPhone;

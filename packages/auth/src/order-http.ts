@@ -12,6 +12,9 @@ import {
   orderCommandAllowed,
   orderCommandInput,
   orderCommandWrites,
+  orderDraftCreatedOutput,
+  orderDraftReadOutput,
+  orderDraftSavedOutput,
   orderListOutput,
   orderQuoteOutput,
   orderReadOutput,
@@ -40,6 +43,12 @@ function successOutput(command: OrderCommand, result: unknown) {
       return orderCategoriesOutput.parse(result);
     case "quote":
       return orderQuoteOutput.parse(result);
+    case "create-draft":
+      return orderDraftCreatedOutput.parse(result);
+    case "read-draft":
+      return orderDraftReadOutput.parse(result);
+    case "save-draft":
+      return orderDraftSavedOutput.parse(result);
     case "save":
       return orderSavedOutput.parse(result);
   }

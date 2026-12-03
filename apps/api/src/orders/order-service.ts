@@ -3,13 +3,16 @@ import {
   orderCommandAllowed,
 } from "@freight/auth/contracts";
 import {
+  createServiceOrderDraft,
   type DatabaseClient,
   listServiceOrderCategories,
   listServiceOrders,
   type OrderTariff,
   quoteServiceOrder,
   readServiceOrder,
+  readServiceOrderDraft,
   saveServiceOrder,
+  saveServiceOrderDraft,
 } from "@freight/database";
 
 type SaveInput = Extract<OrderCommand, { action: "save" }>["input"];
@@ -91,6 +94,16 @@ export async function executeOrderCommand(
       return quoteServiceOrder({
         sharedSchedule: command.input.sharedSchedule,
         lines: command.input.lines.map(toPosition),
+      });
+    case "create-draft":
+      return createServiceOrderDraft(database, user, command.requestId);
+    case "read-draft":
+      return readServiceOrderDraft(database, user, command.id);
+    case "save-draft":
+      return saveServiceOrderDraft(database, user, {
+        id: command.id,
+        revision: command.revision,
+        snapshot: command.snapshot,
       });
     case "save": {
       const input = command.input;

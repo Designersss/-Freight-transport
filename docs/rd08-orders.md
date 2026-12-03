@@ -386,3 +386,29 @@ readiness и integration сценарии: незавершённый тариф
 контактов в списке/событии, полная подача и SQL CHECK.
 HTTP DTO, coordinated replacement of client-ID create, видимость
 черновых строк в Web и actual autosave — следующие срезы.
+
+## RD-08.4.3a — HTTP API черновиков
+
+В существующий POST /api/v1/auth/orders (Web bridge /api/auth/orders)
+добавлены create-draft (requestId, resolved ID/source/revision/status),
+read-draft (id, found ID/source/revision/snapshot|null),
+save-draft (id, revision, snapshot, saved DRAFT с null итогом).
+Create/save используют существующую write quota, read — read quota;
+общий размер HTTP 64 КиБ, snapshot 48 КиБ, все объекты strict.
+Вход не принимает source/companyId/authorUserId/status/итог.
+Источник и права проверяет DB по действующему профилю, в MARKETPLACE
+контактные строки обязаны быть пустыми. Read после подачи возвращает
+409, повтор create возвращает актуальную запись даже после подачи.
+Чужая запись 404, запрещённая роль 403, неверный payload 400.
+Приватный snapshot не попадает в обычные list/read или события.
+HTTP проверяет отдельные выходы каждого действия. Zod и независимый
+DB guard сверяются контрактными тестами, UTF-16 и UTF-8 пределы явные.
+Server-side read bridge запрещает обе новые записи, разрешает read-draft.
+Добавлены real-session сценарии пустого черновика, повторного создания,
+сохранения, восстановления, изоляции, конфликтов и повторного create
+после подачи. Новые API/DB тесты не считаются выполненными до CI.
+
+Переходный старый save(revision:null) сохранён в этом Draft-срезе только
+до согласованной замены Web и fixture flows в RD-08.4.3b/4.4. Его удаление
+обязательно до приёмки RD-08.4; новый клиентский ID не является
+утверждённым окончательным контрактом. Нет новых зависимостей/миграций.

@@ -3,6 +3,10 @@ import {
   orderCommandInput,
   orderCommandOutput,
   orderCommandWrites,
+  orderDraftCreatedOutput,
+  orderDraftReadOutput,
+  orderDraftSavedOutput,
+  orderDraftSnapshot,
   orderListOutput,
   orderQuoteInput,
   orderQuoteOutput,
@@ -11,6 +15,7 @@ import {
   orderSaveInput,
   orderTariffInput,
 } from "@freight/auth/contracts";
+import { validOrderDraftSnapshot } from "@freight/database";
 import { describe, expect, it } from "vitest";
 import { openApiSchema } from "../openapi/zod-schema.js";
 
@@ -24,6 +29,36 @@ const line = {
     timeZone: "Europe/Moscow",
   },
   tariff: { unit: "HOUR", rateRub: "1000.50" },
+};
+const partialPeriod = {
+  start: "2030-01-15T08:00",
+  end: "",
+  timeZone: "Europe/Moscow",
+};
+const snapshot = {
+  version: 1,
+  regionIds: [],
+  address: "Unfinished site",
+  contactName: "",
+  contactPhone: "",
+  contactComment: "",
+  sharedSchedule: true,
+  period: partialPeriod,
+  lines: [
+    {
+      categoryId: "",
+      quantity: "",
+      period: partialPeriod,
+      unit: "HOUR",
+      rateRub: "1000,",
+      deliveryRub: "",
+      idleHourlyRub: "",
+      overtimeHourlyRub: "",
+      minimumMinutes: "0",
+      shiftMinutes: "480",
+      tripsPerUnit: "1",
+    },
+  ],
 };
 const order = {
   id,
@@ -54,6 +89,7 @@ describe("Order command contract", () => {
     for (const raw of [
       { action: "list", offset: 0 },
       { action: "read", id },
+      { action: "read-draft", id },
       { action: "categories", regionId: id, offset: 0 },
       { action: "quote", input: { sharedSchedule: true, lines: [line] } },
     ]) {
@@ -237,8 +273,91 @@ describe("Order command contract", () => {
     ).toBe(false);
   });
 
+  it("accepts incomplete snapshots with matching database validation", () => {
+    const position = snapshot.lines[0];
+    const valid = [snapshot, { ...snapshot, lines: [] }];
+    const invalid = [
+      { ...snapshot, version: 2 },
+      { ...snapshot, companyId: id },
+      { ...snapshot, regionIds: [id, id] },
+      { ...snapshot, address: "x".repeat(501) },
+      { ...snapshot, address: "😀".repeat(251) },
+      { ...snapshot, contactName: "\u0000" },
+      { ...snapshot, address: "\ud800" },
+      { ...snapshot, lines: Array(51).fill(position) },
+      { ...snapshot, lines: [{ ...position, quantity: 1 }] },
+      { ...snapshot, lines: [{ ...position, plannedTotalRub: "1.00" }] },
+    ];
+    for (const [cases, expected] of [
+      [valid, true],
+      [invalid, false],
+    ] as const) {
+      for (const value of cases) {
+        expect(orderDraftSnapshot.safeParse(value).success).toBe(expected);
+        expect(validOrderDraftSnapshot(value, "COMPANY")).toBe(expected);
+      }
+    }
+  });
+
+  it("restricts draft actions and response shapes", () => {
+    const create = { action: "create-draft", requestId: id };
+    const save = { action: "save-draft", id, revision: 0, snapshot };
+    for (const raw of [create, save]) {
+      const command = orderCommandInput.parse(raw);
+      expect(orderCommandWrites(command)).toBe(true);
+      expect(orderCommandAllowed({ role: "COMPANY_OWNER" }, command)).toBe(true);
+      expect(orderCommandAllowed({ role: "DISPATCHER" }, command)).toBe(true);
+      expect(orderCommandAllowed({ role: "DRIVER" }, command)).toBe(false);
+      expect(orderCommandAllowed({ role: "PLATFORM_ADMIN" }, command)).toBe(false);
+      expect(
+        orderCommandInput.safeParse({ ...raw, source: "COMPANY" }).success,
+      ).toBe(false);
+      expect(
+        orderCommandInput.safeParse({ ...raw, companyId: id }).success,
+      ).toBe(false);
+    }
+    expect(
+      orderCommandInput.safeParse({ ...save, revision: null }).success,
+    ).toBe(false);
+    const resolved = {
+      outcome: "resolved",
+      id,
+      source: "COMPANY",
+      revision: 0,
+      status: "DRAFT",
+    };
+    expect(orderDraftCreatedOutput.parse(resolved)).toEqual(resolved);
+    expect(
+      orderDraftCreatedOutput.safeParse({ ...resolved, requestId: id }).success,
+    ).toBe(false);
+    const found = {
+      outcome: "found",
+      id,
+      source: "COMPANY",
+      revision: 1,
+      snapshot,
+    };
+    expect(orderDraftReadOutput.parse(found)).toEqual(found);
+    expect(
+      orderDraftReadOutput.safeParse({
+        ...found,
+        source: "MARKETPLACE",
+        snapshot: { ...snapshot, contactPhone: "Private" },
+      }).success,
+    ).toBe(false);
+    expect(
+      orderDraftSavedOutput.safeParse({
+        outcome: "saved",
+        id,
+        revision: 1,
+        status: "SUBMITTED",
+        plannedTotalRub: null,
+      }).success,
+    ).toBe(false);
+  });
+
   it("converts both wire schemas with the existing OpenAPI adapter", () => {
-    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(5);
-    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(5);
+    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(8);
+    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(7);
   });
 });
