@@ -224,6 +224,7 @@ model UserProfile {
   authoredOrders ServiceOrder[]
   orderHistory ServiceOrderHistory[]
   orderNotes ServiceOrderNote[]
+  orderLabels ServiceOrderLabel[]
 
   @@map("user_profiles")
 }
@@ -745,7 +746,9 @@ model ServiceOrder {
   lines           ServiceOrderLine[]
   history         ServiceOrderHistory[]
   notes           ServiceOrderNote[]
+  labels          ServiceOrderLabelLink[]
 
+  @@unique([id, authorUserId], map: "service_orders_id_author_uidx")
   @@unique([authorUserId, creationRequestId], map: "service_orders_creation_request_uidx")
   @@index([authorUserId, status, createdAt, id], map: "service_orders_author_status_idx")
   @@index([companyId, status, createdAt, id], map: "service_orders_company_status_idx")
@@ -784,6 +787,32 @@ model ServiceOrderNote {
   @@index([orderId, authorUserId, createdAt, id], map: "service_order_notes_page_idx")
   @@index([authorUserId], map: "service_order_notes_author_idx")
   @@map("service_order_notes")
+}
+
+model ServiceOrderLabel {
+  id           String      @id @default(uuid()) @db.Uuid
+  authorUserId String      @map("author_user_id")
+  name         String      @db.VarChar(48)
+  color        String      @db.VarChar(16)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  author       UserProfile @relation(fields: [authorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_labels_author_fkey")
+  orders       ServiceOrderLabelLink[]
+
+  @@unique([id, authorUserId], map: "service_order_labels_id_author_uidx")
+  @@unique([authorUserId, name], map: "service_order_labels_author_name_uidx")
+  @@map("service_order_labels")
+}
+
+model ServiceOrderLabelLink {
+  orderId      String            @map("order_id") @db.Uuid
+  labelId      String            @map("label_id") @db.Uuid
+  authorUserId String            @map("author_user_id")
+  order        ServiceOrder      @relation(fields: [orderId, authorUserId], references: [id, authorUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_label_links_order_fkey")
+  label        ServiceOrderLabel @relation(fields: [labelId, authorUserId], references: [id, authorUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_label_links_label_fkey")
+
+  @@id([orderId, labelId], map: "service_order_label_links_pkey")
+  @@index([labelId, authorUserId, orderId], map: "service_order_label_links_filter_idx")
+  @@map("service_order_label_links")
 }
 
 model ServiceOrderLine {
