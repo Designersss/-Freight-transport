@@ -18,6 +18,8 @@ import {
   orderHistoryOutput,
   orderListOutput,
   orderNoteCreatedOutput,
+  orderNoteDeletedOutput,
+  orderNoteUpdatedOutput,
   orderNotesOutput,
   orderQuoteOutput,
   orderReadOutput,
@@ -48,6 +50,27 @@ function successOutput(command: OrderCommand, result: unknown) {
       return orderNotesOutput.parse(result);
     case "note-create":
       return orderNoteCreatedOutput.parse(result);
+    case "note-edit": {
+      const updated = orderNoteUpdatedOutput.parse(result);
+      if (
+        updated.id !== command.noteId.toLowerCase() ||
+        (updated.revision !== command.revision &&
+          updated.revision !== command.revision + 1)
+      ) {
+        throw new Error("Unexpected note update");
+      }
+      return updated;
+    }
+    case "note-delete": {
+      const deleted = orderNoteDeletedOutput.parse(result);
+      if (
+        deleted.id !== command.noteId.toLowerCase() ||
+        deleted.revision !== command.revision + 1
+      ) {
+        throw new Error("Unexpected note deletion");
+      }
+      return deleted;
+    }
     case "categories":
       return orderCategoriesOutput.parse(result);
     case "quote":
