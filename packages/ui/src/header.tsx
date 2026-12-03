@@ -8,8 +8,8 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState, useTransition } from "react";
 import { BrandLogo } from "./components/brand-logo";
 import { Button } from "./components/button";
+import { GuardedLink as Link } from "./components/navigation-guard";
 import { cn } from "./lib/utils";
-import { Link } from "./navigation";
 import { parseTheme, type Theme, themeCookie, toggleTheme } from "./theme";
 
 interface HeaderProps {
