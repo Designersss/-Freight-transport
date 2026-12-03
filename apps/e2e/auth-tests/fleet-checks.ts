@@ -649,7 +649,9 @@ export async function checkMaintenanceLifecycle(owner: Page) {
   );
   await back.click();
   await expect(owner).toHaveURL(historyPath);
-  await expect(planned.getByText("Запланировано", { exact: true })).toBeVisible();
+  await expect(
+    planned.getByText("Запланировано", { exact: true }),
+  ).toBeVisible();
   await expect(
     planned.getByRole("button", { name: "Перенести сроки" }),
   ).toBeEnabled();

@@ -8,10 +8,7 @@ export default async function Loading() {
   const locale = await getLocale();
   if (!isLocale(locale)) notFound();
   return (
-    <DetailPage
-      locale={locale}
-      title={messages[locale].workspace.rulesTitle}
-    >
+    <DetailPage locale={locale} title={messages[locale].workspace.rulesTitle}>
       <Skeleton className="h-48 w-full" />
     </DetailPage>
   );
