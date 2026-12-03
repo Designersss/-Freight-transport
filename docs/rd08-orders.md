@@ -561,3 +561,20 @@ Readiness дополнена таблицей/колонками/PK/FK/CHECK и 
 Источники PostgreSQL 17 constraints и Prisma 6 compound IDs:
 https://www.postgresql.org/docs/17/ddl-constraints.html
 https://www.prisma.io/docs/orm/v6/prisma-client/special-fields-and-types/working-with-composite-ids-and-constraints
+
+## RD-08.5.2a — авторизованное чтение истории из БД
+
+listServiceOrderHistory повторно определяет активный scope по actorUserId,
+проверяет доступ к заказу и читает историю в одной RepeatableRead
+транзакции. Чужой/неизвестный ID возвращает not-found; неподдерживаемая
+роль или неактивная область denied. Только текущие имена автора, kind,
+revision и UTC timestamp, без внутреннего ID автора, tenant ID, контактов
+и snapshot. Исторический ID сохраняется в БД, отображаемое имя берётся
+из текущего профиля. Порядок revision DESC, 50 записей и hasMore,
+nextBeforeRevision — граница следующей страницы (revision < cursor),
+null в конце. Не используем offset, новые записи не сдвигают старые.
+Integration fixture на 51 событие и последующий реальный save-draft
+проверяет стабильность границы, чужие компании, роли и источники.
+HTTP/Zod/OpenAPI и интерфейс подключаются отдельно; wire contract пока
+не изменён. Источник Prisma 6 pagination:
+https://www.prisma.io/docs/orm/v6/prisma-client/queries/pagination
