@@ -329,8 +329,8 @@ export async function createServiceOrderNote(
     !uuidPattern.test(input.orderId) ||
     !uuidPattern.test(input.requestId) ||
     body.length === 0 ||
-    body.length > 2000 ||
-    /\p{Cc}/u.test(body.replace(/[\n\t]/g, ""))
+    input.body.length > 2000 ||
+    /[\p{Cc}\p{Cs}]/u.test(body.replace(/[\n\t]/g, ""))
   ) {
     return { outcome: "invalid" as const };
   }
