@@ -39,6 +39,7 @@ export function NoteActions({
   disabled,
   onReload,
   onDenied,
+  restoreListFocus,
 }: {
   locale: Locale;
   orderId: string;
@@ -46,14 +47,18 @@ export function NoteActions({
   disabled: boolean;
   onReload: () => void;
   onDenied: () => void;
+  restoreListFocus: () => void;
 }) {
   const t = messages[locale].workspace;
   const [menu, setMenu] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
   const openingDialog = useRef(false);
+  const reloading = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
 
   function choose(next: Action) {
+    if (disabled) return;
+    reloading.current = false;
     openingDialog.current = true;
     setMenu(false);
     setAction(next);
@@ -109,12 +114,17 @@ export function NoteActions({
           action={action}
           onDenied={onDenied}
           onClose={(reload) => {
+            reloading.current = reload;
             setAction(null);
             if (reload) onReload();
           }}
           restoreFocus={() => {
             openingDialog.current = false;
-            trigger.current?.focus();
+            if (reloading.current || !trigger.current?.isConnected) {
+              restoreListFocus();
+            } else {
+              trigger.current.focus();
+            }
           }}
         />
       )}
