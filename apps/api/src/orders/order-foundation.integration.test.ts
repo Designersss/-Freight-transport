@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { createDatabaseClient } from "@freight/database";
+import {
+  createDatabaseClient,
+  type SaveServiceOrderInput,
+  saveServiceOrder,
+} from "@freight/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseApiConfig } from "../config/api-config.js";
 
@@ -7,15 +11,18 @@ const sqlError = (code: string) => ({ code: "P2010", meta: { code } });
 
 describe("Order database foundation", () => {
   let client: ReturnType<typeof createDatabaseClient>;
+  let competitor: ReturnType<typeof createDatabaseClient>;
   let owner: string;
   let dispatcher: string;
   let companyId: string;
   let regionId: string;
   let categoryId: string;
+  let secondCategoryId: string;
+  let unavailableCategoryId: string;
   const users: string[] = [];
   const source = `test-${randomUUID()}`;
 
-  async function profile(role: "COMPANY_OWNER" | "DISPATCHER") {
+  async function profile(role: "COMPANY_OWNER" | "DISPATCHER" | "DRIVER") {
     const id = randomUUID();
     users.push(id);
     await client.user.create({
@@ -44,6 +51,7 @@ describe("Order database foundation", () => {
       DATABASE_URL: process.env.TEST_DATABASE_URL,
     });
     client = createDatabaseClient(config.DATABASE_URL);
+    competitor = createDatabaseClient(config.DATABASE_URL);
     owner = await profile("COMPANY_OWNER");
     dispatcher = await profile("DISPATCHER");
     const company = await client.company.create({
@@ -58,23 +66,61 @@ describe("Order database foundation", () => {
       data: { nameRu: source, nameEn: source },
     });
     categoryId = category.id;
+    const second = await client.equipmentCategory.create({
+      data: { nameRu: `${source}-second`, nameEn: `${source}-second` },
+    });
+    secondCategoryId = second.id;
+    const unavailable = await client.equipmentCategory.create({
+      data: { nameRu: `${source}-missing`, nameEn: `${source}-missing` },
+    });
+    unavailableCategoryId = unavailable.id;
+    await client.companyRegion.create({ data: { companyId, regionId } });
+    await client.companyEquipment.createMany({
+      data: [categoryId, secondCategoryId].map((categoryId) => ({
+        companyId,
+        categoryId,
+        brand: "Test",
+        model: "Machine",
+        registrationNumber: "Synthetic",
+      })),
+    });
   });
 
   afterAll(async () => {
     if (!client) return;
     try {
       const authors = { authorUserId: { in: users } };
+      const orders = await client.serviceOrder.findMany({
+        where: authors,
+        select: { id: true },
+      });
+      const aggregateId = { in: orders.map(({ id }) => id) };
+      await client.eventPublication.deleteMany({
+        where: { event: { aggregateId } },
+      });
+      await client.outboxEvent.deleteMany({ where: { aggregateId } });
+      await client.userEventStream.deleteMany({
+        where: { userId: { in: users } },
+      });
       await client.serviceOrderLine.deleteMany({ where: { order: authors } });
       await client.serviceOrder.deleteMany({ where: authors });
+      await client.companyEquipment.deleteMany({
+        where: { company: { ownerUserId: { in: users } } },
+      });
+      await client.companyRegion.deleteMany({
+        where: { company: { ownerUserId: { in: users } } },
+      });
       await client.company.deleteMany({
         where: { ownerUserId: { in: users } },
       });
-      await client.equipmentCategory.deleteMany({ where: { nameRu: source } });
+      await client.equipmentCategory.deleteMany({
+        where: { nameRu: { startsWith: source } },
+      });
       await client.region.deleteMany({ where: { source } });
       await client.userProfile.deleteMany({ where: { userId: { in: users } } });
       await client.user.deleteMany({ where: { id: { in: users } } });
     } finally {
-      await client.$disconnect();
+      await Promise.all([client.$disconnect(), competitor.$disconnect()]);
     }
   });
 
@@ -186,5 +232,209 @@ describe("Order database foundation", () => {
     expect(
       await client.serviceOrder.findUniqueOrThrow({ where: { id: orderId } }),
     ).toMatchObject({ status: "SUBMITTED", regionId });
+  });
+  function orderInput(
+    source: SaveServiceOrderInput["source"] = "COMPANY",
+  ): SaveServiceOrderInput {
+    const period = {
+      startAt: "2030-01-15T08:00:00Z",
+      endAt: "2030-01-15T16:00:00Z",
+      timeZone: "UTC",
+    };
+    return {
+      id: randomUUID(),
+      source,
+      revision: null,
+      submit: false,
+      regionId,
+      address: "Synthetic address",
+      sharedSchedule: true,
+      lines: [
+        {
+          categoryId,
+          quantity: 2,
+          period,
+          tariff: { unit: "HOUR", rateRub: "1000" },
+        },
+        {
+          categoryId: secondCategoryId,
+          quantity: 1,
+          period,
+          tariff: { unit: "SHIFT", rateRub: "8000" },
+        },
+      ],
+    };
+  }
+
+  it("creates and submits a complete multi-category order with exact totals", async () => {
+    const draft = { ...orderInput(), contactName: "Synthetic contact" };
+    expect(await saveServiceOrder(client, owner, draft)).toEqual({
+      outcome: "saved",
+      id: draft.id,
+      revision: 0,
+      status: "DRAFT",
+      plannedTotalRub: null,
+    });
+    expect(await saveServiceOrder(client, owner, draft)).toEqual({
+      outcome: "conflict",
+    });
+    const [first, second] = draft.lines;
+    if (!first || !second) throw new Error("Missing fixture positions");
+    const submit = {
+      ...draft,
+      revision: 0,
+      submit: true,
+      lines: [{ ...first, quantity: 3 }, second],
+    };
+    expect(await saveServiceOrder(client, owner, submit)).toEqual({
+      outcome: "saved",
+      id: draft.id,
+      revision: 1,
+      status: "SUBMITTED",
+      plannedTotalRub: "32000.00",
+    });
+    expect(await saveServiceOrder(client, owner, submit)).toEqual({
+      outcome: "conflict",
+    });
+    const saved = await client.serviceOrder.findUniqueOrThrow({
+      where: { id: draft.id },
+      include: { lines: { orderBy: { position: "asc" } } },
+    });
+    expect(saved).toMatchObject({
+      authorUserId: owner,
+      companyId,
+      status: "SUBMITTED",
+      revision: 1,
+      contactName: "Synthetic contact",
+    });
+    expect(saved.plannedTotalRub?.toFixed(2)).toBe("32000.00");
+    expect(saved.lines.map((line) => line.plannedTotalRub.toFixed(2))).toEqual([
+      "24000.00",
+      "8000.00",
+    ]);
+    const events = await client.outboxEvent.findMany({
+      where: { aggregateId: draft.id },
+      select: { eventType: true, payload: true },
+    });
+    expect(events).toHaveLength(2);
+    expect(events.map((event) => event.eventType).sort()).toEqual([
+      "order.draft.created.v1",
+      "order.submitted.v1",
+    ]);
+    expect(JSON.stringify(events)).not.toContain("Synthetic contact");
+    expect(await client.equipmentOccupancy.count({ where: { companyId } })).toBe(
+      0,
+    );
+  });
+
+  it("denies role crossover, foreign edits and unavailable categories", async () => {
+    const draft = orderInput();
+    const market = { ...orderInput("MARKETPLACE"), submit: true };
+    const driver = await profile("DRIVER");
+    const otherOwner = await profile("COMPANY_OWNER");
+    await client.company.create({
+      data: { ownerUserId: otherOwner, name: "Other company" },
+    });
+
+    expect(await saveServiceOrder(client, dispatcher, draft)).toEqual({
+      outcome: "denied",
+    });
+    expect(await saveServiceOrder(client, owner, market)).toEqual({
+      outcome: "denied",
+    });
+    expect(await saveServiceOrder(client, driver, market)).toEqual({
+      outcome: "denied",
+    });
+    expect(await saveServiceOrder(client, otherOwner, draft)).toEqual({
+      outcome: "invalid-catalog",
+    });
+    expect(
+      await saveServiceOrder(client, dispatcher, {
+        ...market,
+        contactPhone: "123",
+      }),
+    ).toEqual({ outcome: "invalid" });
+    expect(await saveServiceOrder(client, owner, draft)).toMatchObject({
+      outcome: "saved",
+    });
+    expect(
+      await saveServiceOrder(client, otherOwner, { ...draft, revision: 0 }),
+    ).toEqual({ outcome: "not-found" });
+    expect(await saveServiceOrder(client, dispatcher, market)).toMatchObject({
+      outcome: "saved",
+      status: "SUBMITTED",
+      plannedTotalRub: "24000.00",
+    });
+    expect(
+      await client.serviceOrder.findUniqueOrThrow({
+        where: { id: market.id },
+      }),
+    ).toMatchObject({ companyId: null, authorUserId: dispatcher });
+
+    const [first] = market.lines;
+    if (!first) throw new Error("Missing fixture position");
+    const missing = {
+      ...market,
+      id: randomUUID(),
+      lines: [{ ...first, categoryId: unavailableCategoryId }],
+    };
+    expect(await saveServiceOrder(client, dispatcher, missing)).toEqual({
+      outcome: "invalid-catalog",
+    });
+    expect(
+      await client.serviceOrder.count({ where: { id: missing.id } }),
+    ).toBe(0);
+  });
+
+  it("rejects divergent shared schedules and serializes concurrent revisions", async () => {
+    const draft = orderInput();
+    const [first, second] = draft.lines;
+    if (!first || !second) throw new Error("Missing fixture positions");
+    const different = {
+      ...draft,
+      lines: [
+        first,
+        {
+          ...second,
+          period: { ...second.period, endAt: "2030-01-15T17:00:00Z" },
+        },
+      ],
+    };
+    expect(await saveServiceOrder(client, owner, different)).toEqual({
+      outcome: "invalid",
+    });
+    const separate = { ...different, sharedSchedule: false };
+    const creates = await Promise.all([
+      saveServiceOrder(client, owner, separate),
+      saveServiceOrder(competitor, owner, separate),
+    ]);
+    expect(creates.map((result) => result.outcome).sort()).toEqual([
+      "conflict",
+      "saved",
+    ]);
+    const edits = await Promise.all([
+      saveServiceOrder(client, owner, {
+        ...separate,
+        revision: 0,
+        address: "First edit",
+      }),
+      saveServiceOrder(competitor, owner, {
+        ...separate,
+        revision: 0,
+        address: "Second edit",
+      }),
+    ]);
+    expect(edits.map((result) => result.outcome).sort()).toEqual([
+      "conflict",
+      "saved",
+    ]);
+    expect(
+      await client.serviceOrder.findUniqueOrThrow({
+        where: { id: draft.id },
+      }),
+    ).toMatchObject({ revision: 1, sharedSchedule: false });
+    expect(
+      await client.outboxEvent.count({ where: { aggregateId: draft.id } }),
+    ).toBe(2);
   });
 });

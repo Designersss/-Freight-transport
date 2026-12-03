@@ -1,0 +1,364 @@
+import { randomUUID } from "node:crypto";
+import { Prisma } from "../generated/client/index.js";
+import {
+  type CalendarIntervalInput,
+  parseCalendarInterval,
+} from "./calendar-interval.js";
+import { lockOwnedCompany } from "./company-access.js";
+import type { DatabaseClient, DatabaseTransaction } from "./index.js";
+import {
+  calculateOrderPlan,
+  type OrderPlanLine,
+  type OrderTariff,
+} from "./order-pricing.js";
+import { appendOutboxEvent } from "./outbox.js";
+import { appendUserInvalidation } from "./user-events.js";
+
+export interface ServiceOrderPositionInput {
+  categoryId: string;
+  quantity: number;
+  period: CalendarIntervalInput;
+  tariff: OrderTariff;
+}
+
+// Full, normalized positions only. Incomplete form autosave is a later slice.
+// actorUserId comes from the authenticated server, never from this input.
+export interface SaveServiceOrderInput {
+  id: string;
+  source: "MARKETPLACE" | "COMPANY";
+  revision: number | null;
+  submit: boolean;
+  regionId: string;
+  address: string;
+  sharedSchedule: boolean;
+  contactName?: string;
+  contactPhone?: string;
+  contactComment?: string;
+  lines: readonly ServiceOrderPositionInput[];
+}
+
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const maxDurationMs = 366 * 86_400_000;
+const maxMinutes = 527040;
+
+function integerInRange(value: number, min: number, max: number) {
+  return Number.isInteger(value) && value >= min && value <= max;
+}
+
+function cleanText(value: string, limit: number) {
+  const trimmed = value.trim();
+  return trimmed && trimmed.length <= limit && !/\p{Cc}/u.test(value)
+    ? trimmed
+    : null;
+}
+
+function normalizePosition(line: ServiceOrderPositionInput, position: number) {
+  if (
+    !uuidPattern.test(line.categoryId) ||
+    !integerInRange(line.quantity, 1, 1000)
+  ) {
+    return null;
+  }
+  const period = parseCalendarInterval(line.period, true);
+  if (!period) return null;
+  const durationMs = +period.endAt - +period.startAt;
+  if (durationMs > maxDurationMs) return null;
+
+  const { tariff } = line;
+  const minimumMinutes =
+    tariff.unit === "HOUR" || tariff.unit === "DAY" || tariff.unit === "SHIFT"
+      ? (tariff.minimumMinutes ?? 0)
+      : null;
+  const shiftMinutes =
+    tariff.unit === "SHIFT" ? (tariff.shiftMinutes ?? 480) : null;
+  const tripsPerUnit = tariff.unit === "TRIP" ? tariff.tripsPerUnit : null;
+  if (
+    (minimumMinutes !== null &&
+      !integerInRange(minimumMinutes, 0, maxMinutes)) ||
+    (shiftMinutes !== null && !integerInRange(shiftMinutes, 1, 1440)) ||
+    (tripsPerUnit !== null && !integerInRange(tripsPerUnit, 1, 100000))
+  ) {
+    return null;
+  }
+
+  return {
+    period,
+    plan: { quantity: line.quantity, durationMs, tariff } satisfies OrderPlanLine,
+    row: {
+      position,
+      categoryId: line.categoryId.toLowerCase(),
+      quantity: line.quantity,
+      ...period,
+      unit: tariff.unit,
+      rateRub: tariff.rateRub,
+      minimumMinutes,
+      shiftMinutes,
+      tripsPerUnit,
+      deliveryRub: tariff.deliveryRub ?? "0",
+      idleHourlyRub: tariff.idleHourlyRub ?? null,
+      overtimeHourlyRub: tariff.overtimeHourlyRub ?? null,
+    },
+  };
+}
+
+function normalizeOrder(input: SaveServiceOrderInput) {
+  const address = cleanText(input.address, 500);
+  const contactName =
+    input.contactName === undefined ? null : cleanText(input.contactName, 200);
+  const contactPhone =
+    input.contactPhone === undefined ? null : cleanText(input.contactPhone, 40);
+  const contactComment =
+    input.contactComment === undefined
+      ? null
+      : cleanText(input.contactComment, 1000);
+  if (
+    !uuidPattern.test(input.id) ||
+    !uuidPattern.test(input.regionId) ||
+    (input.source !== "COMPANY" && input.source !== "MARKETPLACE") ||
+    (input.revision !== null &&
+      !integerInRange(input.revision, 0, 2_147_483_646)) ||
+    typeof input.submit !== "boolean" ||
+    typeof input.sharedSchedule !== "boolean" ||
+    !address ||
+    (input.contactName !== undefined && !contactName) ||
+    (input.contactPhone !== undefined && !contactPhone) ||
+    (input.contactComment !== undefined && !contactComment) ||
+    (input.source === "MARKETPLACE" &&
+      (contactName !== null ||
+        contactPhone !== null ||
+        contactComment !== null)) ||
+    input.lines.length < 1 ||
+    input.lines.length > 50
+  ) {
+    return null;
+  }
+
+  const positions = [];
+  for (const [index, line] of input.lines.entries()) {
+    const position = normalizePosition(line, index);
+    if (!position) return null;
+    const first = positions[0]?.period;
+    if (
+      input.sharedSchedule &&
+      first &&
+      (+first.startAt !== +position.period.startAt ||
+        +first.endAt !== +position.period.endAt ||
+        first.timeZone !== position.period.timeZone)
+    ) {
+      return null;
+    }
+    positions.push(position);
+  }
+
+  const plan = calculateOrderPlan(positions.map((position) => position.plan));
+  if (plan.outcome !== "calculated") return null;
+  const id = input.id.toLowerCase();
+  const lines = positions.map(({ row }, index) => {
+    const plannedTotalRub = plan.lineTotalsRub[index];
+    if (plannedTotalRub === undefined) {
+      throw new Error("Missing calculated order position");
+    }
+    return {
+      ...row,
+      id: randomUUID(),
+      orderId: id,
+      plannedTotalRub,
+    } satisfies Prisma.ServiceOrderLineCreateManyInput;
+  });
+
+  return {
+    id,
+    regionId: input.regionId.toLowerCase(),
+    address,
+    contactName,
+    contactPhone,
+    contactComment,
+    lines,
+    totalRub: plan.totalRub,
+  };
+}
+
+async function orderCompany(
+  tx: DatabaseTransaction,
+  actorUserId: string,
+  source: SaveServiceOrderInput["source"],
+) {
+  if (source === "COMPANY") {
+    const company = await lockOwnedCompany(tx, actorUserId);
+    return company ? { companyId: company.id } : null;
+  }
+  const [dispatcher] = await tx.$queryRaw<{ user_id: string }[]>`
+    SELECT user_id FROM user_profiles
+    WHERE user_id = ${actorUserId} AND role = 'DISPATCHER' AND status = 'ACTIVE'
+    FOR UPDATE
+  `;
+  return dispatcher ? { companyId: null } : null;
+}
+
+async function validCatalog(
+  tx: DatabaseTransaction,
+  regionId: string,
+  companyId: string | null,
+  categoryIds: string[],
+) {
+  const [region] = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM regions
+    WHERE id = ${regionId}::uuid AND active AND country_code = 'RU'
+    FOR SHARE
+  `;
+  if (!region) return false;
+
+  const categories = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM equipment_categories
+    WHERE active AND id IN (
+      ${Prisma.join(categoryIds.map((id) => Prisma.sql`${id}::uuid`))}
+    )
+    ORDER BY id FOR SHARE
+  `;
+  if (categories.length !== categoryIds.length) return false;
+
+  // Catalog presence is a snapshot, not an available-slot or capacity promise.
+  // Never reserve other companies' equipment while composing an order.
+  const available = await tx.equipmentCategory.count({
+    where: {
+      id: { in: categoryIds },
+      active: true,
+      equipment: {
+        some: {
+          status: "ACTIVE",
+          ...(companyId === null
+            ? {
+                company: {
+                  status: "ACTIVE",
+                  owner: { role: "COMPANY_OWNER", status: "ACTIVE" },
+                  regions: { some: { regionId } },
+                },
+              }
+            : { companyId }),
+        },
+      },
+    },
+  });
+  return available === categoryIds.length;
+}
+
+function isConflict(error: unknown) {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    (error.code === "P2002" ||
+      error.code === "P2034" ||
+      (error.code === "P2010" &&
+        ["23505", "40P01"].includes(String(error.meta?.code))))
+  );
+}
+
+export async function saveServiceOrder(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: SaveServiceOrderInput,
+) {
+  const normalized = normalizeOrder(input);
+  if (!normalized) return { outcome: "invalid" as const };
+
+  try {
+    return await database.$transaction(async (tx) => {
+      const owned = await orderCompany(tx, actorUserId, input.source);
+      if (!owned) return { outcome: "denied" as const };
+      const { companyId } = owned;
+      const scope = {
+        id: normalized.id,
+        source: input.source,
+        authorUserId: actorUserId,
+        companyId,
+      };
+
+      if (input.revision !== null) {
+        const existing = await tx.serviceOrder.findFirst({
+          where: scope,
+          select: { revision: true, status: true },
+        });
+        if (!existing) return { outcome: "not-found" as const };
+        if (
+          existing.status !== "DRAFT" ||
+          existing.revision !== input.revision
+        ) {
+          return { outcome: "conflict" as const };
+        }
+      }
+
+      const categoryIds = [
+        ...new Set(normalized.lines.map((line) => line.categoryId)),
+      ].sort();
+      if (
+        !(await validCatalog(tx, normalized.regionId, companyId, categoryIds))
+      ) {
+        return { outcome: "invalid-catalog" as const };
+      }
+
+      const [clock] = await tx.$queryRaw<{ now: Date }[]>`
+        SELECT date_trunc('milliseconds', clock_timestamp()) AS now
+      `;
+      if (!clock) throw new Error("Database clock unavailable");
+
+      const status = input.submit ? ("SUBMITTED" as const) : ("DRAFT" as const);
+      const revision = input.revision === null ? 0 : input.revision + 1;
+      const plannedTotalRub = input.submit ? normalized.totalRub : null;
+      const data = {
+        regionId: normalized.regionId,
+        address: normalized.address,
+        sharedSchedule: input.sharedSchedule,
+        contactName: normalized.contactName,
+        contactPhone: normalized.contactPhone,
+        contactComment: normalized.contactComment,
+        status,
+        revision,
+        plannedTotalRub,
+        submittedAt: input.submit ? clock.now : null,
+      };
+
+      if (input.revision === null) {
+        // The stable order ID is the creation idempotency fence.
+        await tx.serviceOrder.create({
+          data: { ...scope, ...data, createdAt: clock.now },
+        });
+      } else {
+        const updated = await tx.serviceOrder.updateMany({
+          where: { ...scope, status: "DRAFT", revision: input.revision },
+          data,
+        });
+        if (updated.count !== 1) return { outcome: "conflict" as const };
+        await tx.serviceOrderLine.deleteMany({
+          where: { orderId: normalized.id },
+        });
+      }
+      await tx.serviceOrderLine.createMany({ data: normalized.lines });
+      await appendOutboxEvent(tx, {
+        eventType: input.submit
+          ? "order.submitted.v1"
+          : input.revision === null
+            ? "order.draft.created.v1"
+            : "order.draft.updated.v1",
+        aggregateId: normalized.id,
+        payload: {
+          source: input.source,
+          companyId,
+          actorUserId,
+          revision,
+          status,
+        },
+      });
+      await appendUserInvalidation(tx, actorUserId);
+      return {
+        outcome: "saved" as const,
+        id: normalized.id,
+        revision,
+        status,
+        plannedTotalRub,
+      };
+    });
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
+}
