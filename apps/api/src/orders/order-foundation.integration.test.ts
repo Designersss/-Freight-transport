@@ -450,6 +450,20 @@ describe("Order database foundation", () => {
     expect(await saveServiceOrderDraft(client, owner, update)).toEqual({
       outcome: "conflict",
     });
+    const { address, ...rest } = snapshot;
+    expect(
+      await saveServiceOrderDraft(competitor, owner, {
+        ...update,
+        revision: 1,
+        snapshot: { ...rest, address },
+      }),
+    ).toEqual({
+      outcome: "saved",
+      id: draft.id,
+      revision: 1,
+      status: "DRAFT",
+      plannedTotalRub: null,
+    });
     expect(await readServiceOrderDraft(competitor, owner, draft.id)).toEqual({
       outcome: "found",
       id: draft.id,
