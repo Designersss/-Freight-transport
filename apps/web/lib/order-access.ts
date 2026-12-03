@@ -21,7 +21,15 @@ type ReadAccess<T> =
 async function readOrderResource<T extends z.ZodType>(
   command: Exclude<
     OrderCommand,
-    { action: "save" | "save-draft" | "create-draft" | "note-create" }
+    {
+      action:
+        | "save"
+        | "save-draft"
+        | "create-draft"
+        | "note-create"
+        | "note-edit"
+        | "note-delete";
+    }
   >,
   output: T,
 ): Promise<ReadAccess<z.infer<T>>> {
