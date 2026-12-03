@@ -122,6 +122,12 @@ export {
 } from "./profile-photo-scan.js";
 export { deleteExpiredRegistrationProofs } from "./registration-proof-cleanup.js";
 export {
+  listServiceOrderCategories,
+  listServiceOrders,
+  readServiceOrder,
+  type ServiceOrderListInput,
+} from "./service-order-read.js";
+export {
   type SaveServiceOrderInput,
   type ServiceOrderPositionInput,
   saveServiceOrder,

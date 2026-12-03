@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
   createDatabaseClient,
+  listServiceOrderCategories,
+  listServiceOrders,
+  readServiceOrder,
   type SaveServiceOrderInput,
   saveServiceOrder,
 } from "@freight/database";
@@ -436,5 +439,189 @@ describe("Order database foundation", () => {
     expect(
       await client.outboxEvent.count({ where: { aggregateId: draft.id } }),
     ).toBe(2);
+  });
+
+  it("returns only authored orders and keeps private contacts out of summaries", async () => {
+    const own = {
+      ...orderInput(),
+      submit: true,
+      contactPhone: "Synthetic phone",
+    };
+    const market = { ...orderInput("MARKETPLACE"), submit: true };
+    const anotherDispatcher = await profile("DISPATCHER");
+    const anotherOwner = await profile("COMPANY_OWNER");
+    await client.company.create({
+      data: { ownerUserId: anotherOwner, name: "Separate company" },
+    });
+    expect(await saveServiceOrder(client, owner, own)).toMatchObject({
+      outcome: "saved",
+    });
+    expect(await saveServiceOrder(client, dispatcher, market)).toMatchObject({
+      outcome: "saved",
+    });
+    const owned = await listServiceOrders(client, owner, {
+      status: "SUBMITTED",
+    });
+    if (owned.outcome !== "found") throw new Error("Missing owned orders");
+    expect(owned.items).toContainEqual(
+      expect.objectContaining({ id: own.id, plannedTotalRub: "24000.00" }),
+    );
+    expect(owned.items.every((order) => order.source === "COMPANY")).toBe(true);
+    expect(JSON.stringify(owned)).not.toContain("Synthetic phone");
+    const dispatched = await listServiceOrders(client, dispatcher);
+    if (dispatched.outcome !== "found") throw new Error("Missing requests");
+    expect(dispatched.items).toContainEqual(
+      expect.objectContaining({ id: market.id, source: "MARKETPLACE" }),
+    );
+    expect(
+      dispatched.items.every((order) => order.source === "MARKETPLACE"),
+    ).toBe(true);
+    expect(await listServiceOrders(client, anotherDispatcher)).toEqual({
+      outcome: "found",
+      items: [],
+      hasMore: false,
+    });
+    expect(await listServiceOrders(client, anotherOwner)).toEqual({
+      outcome: "found",
+      items: [],
+      hasMore: false,
+    });
+    for (const actor of [dispatcher, anotherDispatcher, anotherOwner]) {
+      expect(await readServiceOrder(client, actor, own.id)).toEqual({
+        outcome: "not-found",
+      });
+    }
+    expect(await readServiceOrder(client, owner, market.id)).toEqual({
+      outcome: "not-found",
+    });
+    expect(
+      await readServiceOrder(client, anotherDispatcher, market.id),
+    ).toEqual({ outcome: "not-found" });
+    const detail = await readServiceOrder(client, owner, own.id);
+    expect(detail).toMatchObject({
+      outcome: "found",
+      order: {
+        id: own.id,
+        contactPhone: "Synthetic phone",
+        sharedSchedule: true,
+        lineCount: 2,
+        lines: [
+          {
+            position: 0,
+            category: { id: categoryId },
+            startAt: "2030-01-15T08:00:00.000Z",
+            rateRub: "1000.00",
+            plannedTotalRub: "16000.00",
+          },
+          {
+            position: 1,
+            category: { id: secondCategoryId },
+            shiftMinutes: 480,
+            plannedTotalRub: "8000.00",
+          },
+        ],
+      },
+    });
+    expect(JSON.stringify(detail)).not.toContain("authorUserId");
+    expect(JSON.stringify(detail)).not.toContain("companyId");
+  });
+
+  it("limits pages and denies deactivated or unsupported principals", async () => {
+    const actor = await profile("DISPATCHER");
+    const driver = await profile("DRIVER");
+    const ids = Array.from({ length: 51 }, () => randomUUID()).sort();
+    await client.serviceOrder.createMany({
+      data: ids.map((id) => ({
+        id,
+        source: "MARKETPLACE",
+        authorUserId: actor,
+        createdAt: new Date("2030-01-01T00:00:00Z"),
+      })),
+    });
+    const first = await listServiceOrders(client, actor);
+    const second = await listServiceOrders(client, actor, { offset: 50 });
+    if (first.outcome !== "found" || second.outcome !== "found") {
+      throw new Error("Missing order pages");
+    }
+    expect(first.hasMore).toBe(true);
+    expect(second.hasMore).toBe(false);
+    expect([...first.items, ...second.items].map(({ id }) => id)).toEqual(
+      [...ids].reverse(),
+    );
+    expect(await listServiceOrders(client, actor, { offset: -1 })).toEqual({
+      outcome: "invalid",
+    });
+    const id = ids[0];
+    if (!id) throw new Error("Missing order");
+    expect(await readServiceOrder(client, driver, id)).toEqual({
+      outcome: "denied",
+    });
+    await client.userProfile.update({
+      where: { userId: actor },
+      data: { status: "DEACTIVATED" },
+    });
+    expect(await listServiceOrders(client, actor)).toEqual({
+      outcome: "denied",
+    });
+    expect(await readServiceOrder(client, actor, id)).toEqual({
+      outcome: "denied",
+    });
+    expect(await listServiceOrderCategories(client, actor, regionId)).toEqual({
+      outcome: "denied",
+    });
+  });
+
+  it("lists only active categories present in the relevant fleet and region", async () => {
+    const otherOwner = await profile("COMPANY_OWNER");
+    await client.company.create({
+      data: { ownerUserId: otherOwner, name: "Empty company" },
+    });
+    const emptyRegion = await client.region.create({
+      data: { countryCode: "RU", source, sourceId: "2", name: "Empty" },
+    });
+    const own = await listServiceOrderCategories(client, owner, regionId);
+    const market = await listServiceOrderCategories(
+      client,
+      dispatcher,
+      regionId,
+    );
+    for (const result of [own, market]) {
+      if (result.outcome !== "found") throw new Error("Missing catalog");
+      expect(result.items.map(({ id }) => id).sort()).toEqual(
+        [categoryId, secondCategoryId].sort(),
+      );
+      expect(result.hasMore).toBe(false);
+    }
+    expect(
+      await listServiceOrderCategories(client, otherOwner, regionId),
+    ).toEqual({ outcome: "found", items: [], hasMore: false });
+    expect(
+      await listServiceOrderCategories(client, dispatcher, emptyRegion.id),
+    ).toEqual({ outcome: "found", items: [], hasMore: false });
+
+    await client.equipmentCategory.update({
+      where: { id: secondCategoryId },
+      data: { active: false },
+    });
+    try {
+      const filtered = await listServiceOrderCategories(
+        client,
+        dispatcher,
+        regionId,
+      );
+      expect(filtered).toMatchObject({
+        outcome: "found",
+        items: [{ id: categoryId }],
+        hasMore: false,
+      });
+      expect(
+        await saveServiceOrder(client, dispatcher, orderInput("MARKETPLACE")),
+      ).toEqual({ outcome: "invalid-catalog" });
+    } finally {
+      await client.equipmentCategory.update({
+        where: { id: secondCategoryId },
+        data: { active: true },
+      });
+    }
   });
 });

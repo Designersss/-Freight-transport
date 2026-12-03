@@ -1,0 +1,231 @@
+import { Prisma } from "../generated/client/index.js";
+import type { DatabaseClient, DatabaseTransaction } from "./index.js";
+import { orderCatalogFilter } from "./service-order-catalog.js";
+
+const pageSize = 50;
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const categorySelect = {
+  id: true,
+  nameRu: true,
+  nameEn: true,
+  active: true,
+} satisfies Prisma.EquipmentCategorySelect;
+
+const summarySelect = {
+  id: true,
+  source: true,
+  status: true,
+  revision: true,
+  region: { select: { id: true, name: true, active: true } },
+  address: true,
+  plannedTotalRub: true,
+  submittedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  _count: { select: { lines: true } },
+} satisfies Prisma.ServiceOrderSelect;
+
+const lineSelect = {
+  id: true,
+  position: true,
+  category: { select: categorySelect },
+  quantity: true,
+  startAt: true,
+  endAt: true,
+  timeZone: true,
+  unit: true,
+  rateRub: true,
+  minimumMinutes: true,
+  shiftMinutes: true,
+  tripsPerUnit: true,
+  deliveryRub: true,
+  idleHourlyRub: true,
+  overtimeHourlyRub: true,
+  plannedTotalRub: true,
+} satisfies Prisma.ServiceOrderLineSelect;
+
+type Summary = Prisma.ServiceOrderGetPayload<{
+  select: typeof summarySelect;
+}>;
+
+type Line = Prisma.ServiceOrderLineGetPayload<{ select: typeof lineSelect }>;
+
+export interface ServiceOrderListInput {
+  offset?: number;
+  status?: "DRAFT" | "SUBMITTED";
+}
+
+function validOffset(offset: number) {
+  return Number.isInteger(offset) && offset >= 0 && offset <= 10_000;
+}
+
+function page<T>(items: T[]) {
+  return {
+    items: items.slice(0, pageSize),
+    hasMore: items.length > pageSize,
+  };
+}
+
+function serializeSummary(order: Summary) {
+  return {
+    id: order.id,
+    source: order.source,
+    status: order.status,
+    revision: order.revision,
+    region: order.region,
+    address: order.address,
+    plannedTotalRub: order.plannedTotalRub?.toFixed(2) ?? null,
+    submittedAt: order.submittedAt?.toISOString() ?? null,
+    createdAt: order.createdAt.toISOString(),
+    updatedAt: order.updatedAt.toISOString(),
+    lineCount: order._count.lines,
+  };
+}
+
+function serializeLine(line: Line) {
+  return {
+    ...line,
+    startAt: line.startAt.toISOString(),
+    endAt: line.endAt.toISOString(),
+    rateRub: line.rateRub.toFixed(2),
+    deliveryRub: line.deliveryRub.toFixed(2),
+    idleHourlyRub: line.idleHourlyRub?.toFixed(2) ?? null,
+    overtimeHourlyRub: line.overtimeHourlyRub?.toFixed(2) ?? null,
+    plannedTotalRub: line.plannedTotalRub.toFixed(2),
+  };
+}
+
+// A source and tenant are inferred from the live server principal's profile.
+// Use the same snapshot for authorization, summary and related positions.
+async function readScope(tx: DatabaseTransaction, actorUserId: string) {
+  const profile = await tx.userProfile.findFirst({
+    where: { userId: actorUserId, status: "ACTIVE" },
+    select: { role: true, company: { select: { id: true, status: true } } },
+  });
+  if (profile?.role === "DISPATCHER") {
+    return {
+      authorUserId: actorUserId,
+      source: "MARKETPLACE" as const,
+      companyId: null,
+    };
+  }
+  if (
+    profile?.role === "COMPANY_OWNER" &&
+    profile.company?.status === "ACTIVE"
+  ) {
+    return {
+      authorUserId: actorUserId,
+      source: "COMPANY" as const,
+      companyId: profile.company.id,
+    };
+  }
+  return null;
+}
+
+export async function listServiceOrders(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: ServiceOrderListInput = {},
+) {
+  const offset = input.offset ?? 0;
+  if (
+    !validOffset(offset) ||
+    (input.status !== undefined &&
+      input.status !== "DRAFT" &&
+      input.status !== "SUBMITTED")
+  ) {
+    return { outcome: "invalid" as const };
+  }
+  return database.$transaction(
+    async (tx) => {
+      const scope = await readScope(tx, actorUserId);
+      if (!scope) return { outcome: "denied" as const };
+      const orders = await tx.serviceOrder.findMany({
+        where: {
+          ...scope,
+          ...(input.status === undefined ? {} : { status: input.status }),
+        },
+        select: summarySelect,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: offset,
+        take: pageSize + 1,
+      });
+      return {
+        outcome: "found" as const,
+        ...page(orders.map(serializeSummary)),
+      };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+}
+
+export async function readServiceOrder(
+  database: DatabaseClient,
+  actorUserId: string,
+  orderId: string,
+) {
+  if (!uuidPattern.test(orderId)) return { outcome: "invalid" as const };
+  return database.$transaction(
+    async (tx) => {
+      const scope = await readScope(tx, actorUserId);
+      if (!scope) return { outcome: "denied" as const };
+      const order = await tx.serviceOrder.findFirst({
+        where: { ...scope, id: orderId },
+        select: {
+          ...summarySelect,
+          sharedSchedule: true,
+          contactName: true,
+          contactPhone: true,
+          contactComment: true,
+          lines: { select: lineSelect, orderBy: { position: "asc" } },
+        },
+      });
+      if (!order) return { outcome: "not-found" as const };
+      return {
+        outcome: "found" as const,
+        order: {
+          ...serializeSummary(order),
+          sharedSchedule: order.sharedSchedule,
+          contactName: order.contactName,
+          contactPhone: order.contactPhone,
+          contactComment: order.contactComment,
+          lines: order.lines.map(serializeLine),
+        },
+      };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+}
+
+export async function listServiceOrderCategories(
+  database: DatabaseClient,
+  actorUserId: string,
+  regionId: string,
+  offset = 0,
+) {
+  if (!uuidPattern.test(regionId) || !validOffset(offset)) {
+    return { outcome: "invalid" as const };
+  }
+  return database.$transaction(
+    async (tx) => {
+      const scope = await readScope(tx, actorUserId);
+      if (!scope) return { outcome: "denied" as const };
+      const region = await tx.region.findFirst({
+        where: { id: regionId, active: true, countryCode: "RU" },
+        select: { id: true },
+      });
+      if (!region) return { outcome: "invalid-catalog" as const };
+      const categories = await tx.equipmentCategory.findMany({
+        where: orderCatalogFilter(region.id, scope.companyId),
+        select: categorySelect,
+        orderBy: [{ nameRu: "asc" }, { id: "asc" }],
+        skip: offset,
+        take: pageSize + 1,
+      });
+      return { outcome: "found" as const, ...page(categories) };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+}

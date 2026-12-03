@@ -12,6 +12,7 @@ import {
   type OrderTariff,
 } from "./order-pricing.js";
 import { appendOutboxEvent } from "./outbox.js";
+import { orderCatalogFilter } from "./service-order-catalog.js";
 import { appendUserInvalidation } from "./user-events.js";
 
 export interface ServiceOrderPositionInput {
@@ -227,21 +228,7 @@ async function validCatalog(
   const available = await tx.equipmentCategory.count({
     where: {
       id: { in: categoryIds },
-      active: true,
-      equipment: {
-        some: {
-          status: "ACTIVE",
-          ...(companyId === null
-            ? {
-                company: {
-                  status: "ACTIVE",
-                  owner: { role: "COMPANY_OWNER", status: "ACTIVE" },
-                  regions: { some: { regionId } },
-                },
-              }
-            : { companyId }),
-        },
-      },
+      ...orderCatalogFilter(regionId, companyId),
     },
   });
   return available === categoryIds.length;
