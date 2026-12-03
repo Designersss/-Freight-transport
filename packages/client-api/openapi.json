@@ -4188,7 +4188,7 @@
         "tags": [
           "Auth"
         ],
-        "description": "Live owner or dispatcher session and configured Web Origin required. List/read are author-scoped. Categories reflect active fleet in the selected scope, not availability. Save creates or replaces a complete draft or submits it; stable ID and revision conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.",
+        "description": "Live owner or dispatcher session and configured Web Origin required. List/read/read-draft are author-scoped. Create-draft resolves a server-generated ID from an author-scoped requestId, replay returns current revision and status. Save-draft replaces a bounded version-1 editing snapshot on a matching draft revision, with no business reservations or calculated totals. Read-draft returns the private snapshot only for a draft. Categories reflect active fleet in the selected scope, not availability. Save creates or replaces a complete draft or submits it; stable ID and revision conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.",
         "security": [
           {
             "publicSession": []
@@ -4540,6 +4540,253 @@
                                       "additionalProperties": false
                                     }
                                   ]
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "requestId"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "create-draft"
+                        ]
+                      },
+                      "requestId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "id"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "read-draft"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "id",
+                      "revision",
+                      "snapshot"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "save-draft"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483646
+                      },
+                      "snapshot": {
+                        "type": "object",
+                        "required": [
+                          "version",
+                          "regionIds",
+                          "address",
+                          "contactName",
+                          "contactPhone",
+                          "contactComment",
+                          "sharedSchedule",
+                          "period",
+                          "lines"
+                        ],
+                        "properties": {
+                          "version": {
+                            "type": "number",
+                            "enum": [
+                              1
+                            ]
+                          },
+                          "regionIds": {
+                            "maxItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                            }
+                          },
+                          "address": {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          "contactName": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "contactPhone": {
+                            "type": "string",
+                            "maxLength": 40
+                          },
+                          "contactComment": {
+                            "type": "string",
+                            "maxLength": 1000
+                          },
+                          "sharedSchedule": {
+                            "type": "boolean"
+                          },
+                          "period": {
+                            "type": "object",
+                            "required": [
+                              "start",
+                              "end",
+                              "timeZone"
+                            ],
+                            "properties": {
+                              "start": {
+                                "type": "string",
+                                "maxLength": 32
+                              },
+                              "end": {
+                                "type": "string",
+                                "maxLength": 32
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "maxLength": 100,
+                                "pattern": "^[A-Za-z][A-Za-z0-9_+/-]*$"
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "lines": {
+                            "maxItems": 50,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "categoryId",
+                                "quantity",
+                                "period",
+                                "unit",
+                                "rateRub",
+                                "deliveryRub",
+                                "idleHourlyRub",
+                                "overtimeHourlyRub",
+                                "minimumMinutes",
+                                "shiftMinutes",
+                                "tripsPerUnit"
+                              ],
+                              "properties": {
+                                "categoryId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        ""
+                                      ]
+                                    },
+                                    {
+                                      "type": "string",
+                                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                                    }
+                                  ]
+                                },
+                                "quantity": {
+                                  "type": "string",
+                                  "maxLength": 4
+                                },
+                                "period": {
+                                  "type": "object",
+                                  "required": [
+                                    "start",
+                                    "end",
+                                    "timeZone"
+                                  ],
+                                  "properties": {
+                                    "start": {
+                                      "type": "string",
+                                      "maxLength": 32
+                                    },
+                                    "end": {
+                                      "type": "string",
+                                      "maxLength": 32
+                                    },
+                                    "timeZone": {
+                                      "type": "string",
+                                      "maxLength": 100,
+                                      "pattern": "^[A-Za-z][A-Za-z0-9_+/-]*$"
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                },
+                                "unit": {
+                                  "type": "string",
+                                  "enum": [
+                                    "HOUR",
+                                    "DAY",
+                                    "SHIFT",
+                                    "TRIP",
+                                    "FIXED"
+                                  ]
+                                },
+                                "rateRub": {
+                                  "type": "string",
+                                  "maxLength": 13
+                                },
+                                "deliveryRub": {
+                                  "type": "string",
+                                  "maxLength": 13
+                                },
+                                "idleHourlyRub": {
+                                  "type": "string",
+                                  "maxLength": 13
+                                },
+                                "overtimeHourlyRub": {
+                                  "type": "string",
+                                  "maxLength": 13
+                                },
+                                "minimumMinutes": {
+                                  "type": "string",
+                                  "maxLength": 6
+                                },
+                                "shiftMinutes": {
+                                  "type": "string",
+                                  "maxLength": 4
+                                },
+                                "tripsPerUnit": {
+                                  "type": "string",
+                                  "maxLength": 6
                                 }
                               },
                               "additionalProperties": false
@@ -5680,6 +5927,263 @@
                         "totalRub": {
                           "type": "string",
                           "pattern": "^(?:0|[1-9][0-9]{0,21})\\.[0-9]{2}$"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "outcome",
+                        "id",
+                        "source",
+                        "revision",
+                        "status"
+                      ],
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "resolved"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "COMPANY",
+                            "MARKETPLACE"
+                          ]
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "DRAFT",
+                            "SUBMITTED"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "outcome",
+                        "id",
+                        "source",
+                        "revision",
+                        "snapshot"
+                      ],
+                      "properties": {
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "found"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "COMPANY",
+                            "MARKETPLACE"
+                          ]
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "snapshot": {
+                          "nullable": true,
+                          "type": "object",
+                          "required": [
+                            "version",
+                            "regionIds",
+                            "address",
+                            "contactName",
+                            "contactPhone",
+                            "contactComment",
+                            "sharedSchedule",
+                            "period",
+                            "lines"
+                          ],
+                          "properties": {
+                            "version": {
+                              "type": "number",
+                              "enum": [
+                                1
+                              ]
+                            },
+                            "regionIds": {
+                              "maxItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                              }
+                            },
+                            "address": {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            "contactName": {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            "contactPhone": {
+                              "type": "string",
+                              "maxLength": 40
+                            },
+                            "contactComment": {
+                              "type": "string",
+                              "maxLength": 1000
+                            },
+                            "sharedSchedule": {
+                              "type": "boolean"
+                            },
+                            "period": {
+                              "type": "object",
+                              "required": [
+                                "start",
+                                "end",
+                                "timeZone"
+                              ],
+                              "properties": {
+                                "start": {
+                                  "type": "string",
+                                  "maxLength": 32
+                                },
+                                "end": {
+                                  "type": "string",
+                                  "maxLength": 32
+                                },
+                                "timeZone": {
+                                  "type": "string",
+                                  "maxLength": 100,
+                                  "pattern": "^[A-Za-z][A-Za-z0-9_+/-]*$"
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            "lines": {
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "categoryId",
+                                  "quantity",
+                                  "period",
+                                  "unit",
+                                  "rateRub",
+                                  "deliveryRub",
+                                  "idleHourlyRub",
+                                  "overtimeHourlyRub",
+                                  "minimumMinutes",
+                                  "shiftMinutes",
+                                  "tripsPerUnit"
+                                ],
+                                "properties": {
+                                  "categoryId": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          ""
+                                        ]
+                                      },
+                                      {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                                      }
+                                    ]
+                                  },
+                                  "quantity": {
+                                    "type": "string",
+                                    "maxLength": 4
+                                  },
+                                  "period": {
+                                    "type": "object",
+                                    "required": [
+                                      "start",
+                                      "end",
+                                      "timeZone"
+                                    ],
+                                    "properties": {
+                                      "start": {
+                                        "type": "string",
+                                        "maxLength": 32
+                                      },
+                                      "end": {
+                                        "type": "string",
+                                        "maxLength": 32
+                                      },
+                                      "timeZone": {
+                                        "type": "string",
+                                        "maxLength": 100,
+                                        "pattern": "^[A-Za-z][A-Za-z0-9_+/-]*$"
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  },
+                                  "unit": {
+                                    "type": "string",
+                                    "enum": [
+                                      "HOUR",
+                                      "DAY",
+                                      "SHIFT",
+                                      "TRIP",
+                                      "FIXED"
+                                    ]
+                                  },
+                                  "rateRub": {
+                                    "type": "string",
+                                    "maxLength": 13
+                                  },
+                                  "deliveryRub": {
+                                    "type": "string",
+                                    "maxLength": 13
+                                  },
+                                  "idleHourlyRub": {
+                                    "type": "string",
+                                    "maxLength": 13
+                                  },
+                                  "overtimeHourlyRub": {
+                                    "type": "string",
+                                    "maxLength": 13
+                                  },
+                                  "minimumMinutes": {
+                                    "type": "string",
+                                    "maxLength": 6
+                                  },
+                                  "shiftMinutes": {
+                                    "type": "string",
+                                    "maxLength": 4
+                                  },
+                                  "tripsPerUnit": {
+                                    "type": "string",
+                                    "maxLength": 6
+                                  }
+                                },
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "additionalProperties": false

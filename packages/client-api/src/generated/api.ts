@@ -1421,6 +1421,83 @@ export type ExecuteOrderCommandBody = {
 })[];
 };
 } | {
+  action: 'create-draft';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  requestId: string;
+} | {
+  action: 'read-draft';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+} | {
+  action: 'save-draft';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+  snapshot: {
+  version: 1;
+  /**
+     * @maxItems 1
+     * @items.pattern ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+     */
+  regionIds: string[];
+  /** @maxLength 500 */
+  address: string;
+  /** @maxLength 200 */
+  contactName: string;
+  /** @maxLength 40 */
+  contactPhone: string;
+  /** @maxLength 1000 */
+  contactComment: string;
+  sharedSchedule: boolean;
+  period: {
+  /** @maxLength 32 */
+  start: string;
+  /** @maxLength 32 */
+  end: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  /** @maxItems 50 */
+  lines: ({
+  categoryId: '' | string;
+  /** @maxLength 4 */
+  quantity: string;
+  period: {
+  /** @maxLength 32 */
+  start: string;
+  /** @maxLength 32 */
+  end: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  unit: 'HOUR' | 'DAY' | 'SHIFT' | 'TRIP' | 'FIXED';
+  /** @maxLength 13 */
+  rateRub: string;
+  /** @maxLength 13 */
+  deliveryRub: string;
+  /** @maxLength 13 */
+  idleHourlyRub: string;
+  /** @maxLength 13 */
+  overtimeHourlyRub: string;
+  /** @maxLength 6 */
+  minimumMinutes: string;
+  /** @maxLength 4 */
+  shiftMinutes: string;
+  /** @maxLength 6 */
+  tripsPerUnit: string;
+})[];
+};
+} | {
   action: 'save';
   input: {
   source: 'COMPANY';
@@ -1856,6 +1933,88 @@ export type ExecuteOrderCommand200 = {
   lineTotalsRub: string[];
   /** @pattern ^(?:0|[1-9][0-9]{0,21})\.[0-9]{2}$ */
   totalRub: string;
+} | {
+  outcome: 'resolved';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  source: 'COMPANY' | 'MARKETPLACE';
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  status: 'DRAFT' | 'SUBMITTED';
+} | {
+  outcome: 'found';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  source: 'COMPANY' | 'MARKETPLACE';
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @nullable */
+  snapshot: {
+  version: 1;
+  /**
+     * @maxItems 1
+     * @items.pattern ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+     */
+  regionIds: string[];
+  /** @maxLength 500 */
+  address: string;
+  /** @maxLength 200 */
+  contactName: string;
+  /** @maxLength 40 */
+  contactPhone: string;
+  /** @maxLength 1000 */
+  contactComment: string;
+  sharedSchedule: boolean;
+  period: {
+  /** @maxLength 32 */
+  start: string;
+  /** @maxLength 32 */
+  end: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  /** @maxItems 50 */
+  lines: ({
+  categoryId: '' | string;
+  /** @maxLength 4 */
+  quantity: string;
+  period: {
+  /** @maxLength 32 */
+  start: string;
+  /** @maxLength 32 */
+  end: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  unit: 'HOUR' | 'DAY' | 'SHIFT' | 'TRIP' | 'FIXED';
+  /** @maxLength 13 */
+  rateRub: string;
+  /** @maxLength 13 */
+  deliveryRub: string;
+  /** @maxLength 13 */
+  idleHourlyRub: string;
+  /** @maxLength 13 */
+  overtimeHourlyRub: string;
+  /** @maxLength 6 */
+  minimumMinutes: string;
+  /** @maxLength 4 */
+  shiftMinutes: string;
+  /** @maxLength 6 */
+  tripsPerUnit: string;
+})[];
+} | null;
 };
 
 export type ExecuteOrderCommand400 = {
@@ -4188,7 +4347,7 @@ export const getExecuteOrderCommandUrl = () => {
 }
 
 /**
- * Live owner or dispatcher session and configured Web Origin required. List/read are author-scoped. Categories reflect active fleet in the selected scope, not availability. Save creates or replaces a complete draft or submits it; stable ID and revision conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.
+ * Live owner or dispatcher session and configured Web Origin required. List/read/read-draft are author-scoped. Create-draft resolves a server-generated ID from an author-scoped requestId, replay returns current revision and status. Save-draft replaces a bounded version-1 editing snapshot on a matching draft revision, with no business reservations or calculated totals. Read-draft returns the private snapshot only for a draft. Categories reflect active fleet in the selected scope, not availability. Save creates or replaces a complete draft or submits it; stable ID and revision conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.
  * @summary Manage own service orders
  */
 export const executeOrderCommand = async (executeOrderCommandBody: ExecuteOrderCommandBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<executeOrderCommandResponse> => {
