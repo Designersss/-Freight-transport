@@ -1316,6 +1316,23 @@ export type ExecuteOrderCommandBody = {
      */
   beforeRevision?: number;
 } | {
+  action: 'notes';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  beforeId?: string;
+} | {
+  action: 'note-create';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  requestId: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  body: string;
+} | {
   action: 'categories';
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   regionId: string;
@@ -1825,6 +1842,47 @@ export type ExecuteOrderCommand200 = {
      * @nullable
      */
   nextBeforeRevision: number | null;
+} | {
+  outcome: 'found';
+  /** @maxItems 50 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  body: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$ */
+  createdAt: string;
+  author: {
+  firstName: string;
+  lastName: string;
+};
+})[];
+  hasMore: boolean;
+  /**
+     * @nullable
+     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  nextBeforeId: string | null;
+} | {
+  outcome: 'created';
+  note: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  body: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$ */
+  createdAt: string;
+  author: {
+  firstName: string;
+  lastName: string;
+};
+};
 } | {
   outcome: 'found';
   order: {
@@ -4378,7 +4436,7 @@ export const getExecuteOrderCommandUrl = () => {
 }
 
 /**
- * Live owner or dispatcher session and configured Web Origin required. List/read/read-draft/history are author-scoped. History returns up to 50 actions in descending revision order with current actor names and UTC timestamps; use nextBeforeRevision as beforeRevision for older entries. No private draft payload or actor ID in history. Create-draft resolves a server-generated ID from an author-scoped requestId, replay returns current revision and status. Save-draft replaces a bounded version-1 editing snapshot on a matching draft revision, with no business reservations or calculated totals. Read-draft returns the private snapshot only for a draft. Categories reflect active fleet in the selected scope, not availability. Save replaces a complete existing draft or submits it; server-issued ID and numeric revision required, conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.
+ * Live owner or dispatcher session and configured Web Origin required. List/read/read-draft/history are author-scoped. History returns up to 50 actions in descending revision order with current actor names and UTC timestamps; use nextBeforeRevision as beforeRevision for older entries. No private draft payload or actor ID in history. Notes lists up to 50 private author-scoped notes by descending creation time and ID; use nextBeforeId as beforeId. Note-create accepts a requestId and text up to 2000 UTF-16 units, replays the same normalized text or returns 409 for a different text. Notes never alter the order revision or enter marketplace data. Create-draft resolves a server-generated ID from an author-scoped requestId, replay returns current revision and status. Save-draft replaces a bounded version-1 editing snapshot on a matching draft revision, with no business reservations or calculated totals. Read-draft returns the private snapshot only for a draft. Categories reflect active fleet in the selected scope, not availability. Save replaces a complete existing draft or submits it; server-issued ID and numeric revision required, conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.
  * @summary Manage own service orders
  */
 export const executeOrderCommand = async (executeOrderCommandBody: ExecuteOrderCommandBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<executeOrderCommandResponse> => {
