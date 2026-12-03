@@ -352,10 +352,6 @@ export async function saveServiceOrderDraft(
       async (tx) => {
         const owned = await lockOrderScope(tx, actorUserId);
         if (!owned) return { outcome: "denied" as const };
-        if (!validOrderDraftSnapshot(input.snapshot, owned.source)) {
-          return { outcome: "invalid" as const };
-        }
-        const snapshot = input.snapshot;
         const scope = { ...owned, id: input.id.toLowerCase() };
         const existing = await tx.serviceOrder.findFirst({
           where: scope,
@@ -368,6 +364,11 @@ export async function saveServiceOrderDraft(
         ) {
           return { outcome: "conflict" as const };
         }
+
+        if (!validOrderDraftSnapshot(input.snapshot, owned.source)) {
+          return { outcome: "invalid" as const };
+        }
+        const snapshot = input.snapshot;
 
         // A summary may reference a real region, but unfinished selection
         // is preserved in the snapshot even if the catalog changes.
