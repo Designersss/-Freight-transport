@@ -166,7 +166,11 @@ describe("Order database foundation", () => {
       data: { authorUserId: dispatcher, name, color: "BLUE" },
     });
     const another = await client.serviceOrderLabel.create({
-      data: { authorUserId: owner, name: "Synthetic important", color: "GREEN" },
+      data: {
+        authorUserId: owner,
+        name: "Synthetic important",
+        color: "GREEN",
+      },
     });
     async function link(orderId: string, labelId: string, authorId: string) {
       return client.$executeRaw`
@@ -181,7 +185,9 @@ describe("Order database foundation", () => {
       await client.serviceOrderLabelLink.count({ where: { orderId: own } }),
     ).toBe(2);
     expect(
-      await client.serviceOrderLabelLink.count({ where: { labelId: label.id } }),
+      await client.serviceOrderLabelLink.count({
+        where: { labelId: label.id },
+      }),
     ).toBe(2);
     await expect(link(own, label.id, owner)).rejects.toMatchObject(
       sqlError("23505"),
