@@ -10,7 +10,6 @@ export default async function Loading() {
   return (
     <DetailPage
       locale={locale}
-      backHref="/dashboard"
       title={messages[locale].workspace.documentsTitle}
     >
       <Skeleton className="h-48 w-full" />

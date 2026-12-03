@@ -635,12 +635,24 @@ export async function checkMaintenanceLifecycle(owner: Page) {
   const maintenanceEvent = main.getByRole("listitem").filter({
     hasText: "Плановое ТО — изменено",
   });
+  await expect(maintenanceEvent).toBeVisible();
   await expect(
     maintenanceEvent.getByRole("button", { name: "Снять недоступность" }),
   ).toHaveCount(0);
   await maintenanceEvent.getByRole("link", { name: "ТО и ремонт" }).click();
   await expect(owner).toHaveURL(workPath);
-  await main.getByRole("link", { name: "Назад" }).click();
+  const back = main.getByRole("link", { name: "Назад", exact: true });
+  const historyPath = `/equipment/${equipmentId}/maintenance`;
+  await expect(back).toHaveAttribute("href", historyPath);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+    "Плановое ТО — изменено",
+  );
+  await back.click();
+  await expect(owner).toHaveURL(historyPath);
+  await expect(planned.getByText("Запланировано", { exact: true })).toBeVisible();
+  await expect(
+    planned.getByRole("button", { name: "Перенести сроки" }),
+  ).toBeEnabled();
   await planned.getByRole("button", { name: "Перенести сроки" }).click();
   const move = owner.getByRole("dialog", { name: "Перенести сроки" });
   await move.getByLabel("Окончание", { exact: true }).fill(laterEnd);
