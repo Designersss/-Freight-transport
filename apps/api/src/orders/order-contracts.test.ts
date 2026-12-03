@@ -9,6 +9,8 @@ import {
   orderDraftSnapshot,
   orderHistoryOutput,
   orderListOutput,
+  orderNoteCreatedOutput,
+  orderNotesOutput,
   orderQuoteInput,
   orderQuoteOutput,
   orderReadOutput,
@@ -93,6 +95,8 @@ describe("Order command contract", () => {
       { action: "read-draft", id },
       { action: "history", id },
       { action: "history", id, beforeRevision: 0 },
+      { action: "notes", id },
+      { action: "notes", id, beforeId: id },
       { action: "categories", regionId: id, offset: 0 },
       { action: "quote", input: { sharedSchedule: true, lines: [line] } },
     ]) {
@@ -306,7 +310,8 @@ describe("Order command contract", () => {
   it("restricts draft actions and response shapes", () => {
     const create = { action: "create-draft", requestId: id };
     const save = { action: "save-draft", id, revision: 0, snapshot };
-    for (const raw of [create, save]) {
+    const note = { action: "note-create", id, requestId: id, body: "Note" };
+    for (const raw of [create, save, note]) {
       const command = orderCommandInput.parse(raw);
       expect(orderCommandWrites(command)).toBe(true);
       expect(orderCommandAllowed({ role: "COMPANY_OWNER" }, command)).toBe(
@@ -423,8 +428,52 @@ describe("Order command contract", () => {
     }
   });
 
+  it("validates note input and private paginated output", () => {
+    const command = { action: "note-create", id, requestId: id };
+    expect(
+      orderCommandInput.safeParse({ ...command, body: "Text\nLine" }).success,
+    ).toBe(true);
+    for (const body of [" ", "😀".repeat(1001), "\u0000", "\ud800"]) {
+      expect(
+        orderCommandInput.safeParse({ ...command, body }).success,
+      ).toBe(false);
+    }
+    expect(
+      orderCommandInput.safeParse({
+        ...command,
+        body: "Private",
+        authorUserId: "other",
+      }).success,
+    ).toBe(false);
+    const note = {
+      id,
+      body: "Private",
+      createdAt: "2030-01-01T10:00:00.000Z",
+      author: { firstName: "Synthetic", lastName: "Author" },
+    };
+    expect(orderNoteCreatedOutput.parse({ outcome: "created", note })).toEqual({
+      outcome: "created",
+      note,
+    });
+    const result = {
+      outcome: "found",
+      items: [note],
+      hasMore: false,
+      nextBeforeId: null,
+    };
+    expect(orderNotesOutput.parse(result)).toEqual(result);
+    for (const invalid of [
+      { ...result, items: [note, note] },
+      { ...result, nextBeforeId: id },
+      { ...result, hasMore: true, nextBeforeId: id },
+      { ...result, items: [{ ...note, requestId: id }] },
+    ]) {
+      expect(orderNotesOutput.safeParse(invalid).success).toBe(false);
+    }
+  });
+
   it("converts both wire schemas with the existing OpenAPI adapter", () => {
-    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(9);
-    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(8);
+    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(11);
+    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(10);
   });
 });
