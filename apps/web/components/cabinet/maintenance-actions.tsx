@@ -13,7 +13,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -24,7 +23,7 @@ import {
   FieldSet,
   Input,
 } from "@freight/ui";
-import { useRouter } from "@freight/ui/navigation";
+import { Link, useRouter } from "@freight/ui/navigation";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { Temporal } from "temporal-polyfill";
@@ -96,10 +95,12 @@ function ActionDialog({
   action,
   disabled,
   onSaved,
+  standalone = false,
 }: Context & {
   action: Action;
   disabled: boolean;
   onSaved: () => void;
+  standalone?: boolean;
 }) {
   const t = messages[locale].workspace;
   const auth = messages[locale].auth;
@@ -236,6 +237,11 @@ function ActionDialog({
       }
       setOpen(false);
       onSaved();
+      if (standalone) {
+        router.replace(`/equipment/${equipmentId}/maintenance/${work.id}`, {
+          locale,
+        });
+      }
       router.refresh();
     } catch {
       setError(t.maintenanceSaveFailed);
@@ -294,6 +300,114 @@ function ActionDialog({
               ]
             : [];
 
+  const form = (
+    <form
+      noValidate
+      onSubmit={handleSubmit(submit)}
+      className="flex flex-col gap-4"
+    >
+      <fieldset
+        disabled={isSubmitting || disabled}
+        className="flex min-w-0 flex-col gap-4"
+      >
+        {action === "edit" && (
+          <FieldSet>
+            <FieldLegend variant="label">{t.maintenanceKind}</FieldLegend>
+            <div className="flex flex-wrap gap-2">
+              {(["SERVICE", "REPAIR"] as const).map((value) => (
+                <Button
+                  key={value}
+                  type="button"
+                  variant={kind === value ? "default" : "outline"}
+                  aria-pressed={kind === value}
+                  disabled={running}
+                  onClick={() => setKind(value)}
+                  className="h-auto min-h-9 whitespace-normal"
+                >
+                  {value === "SERVICE"
+                    ? t.maintenanceService
+                    : t.maintenanceRepair}
+                </Button>
+              ))}
+            </div>
+          </FieldSet>
+        )}
+        {fields.map((field) => (
+          <Field
+            key={field.name}
+            data-invalid={Boolean(errors[field.name])}
+          >
+            <FieldLabel htmlFor={`${id}-${field.name}`}>
+              {field.label}
+            </FieldLabel>
+            <Input
+              id={`${id}-${field.name}`}
+              type={field.type ?? "text"}
+              inputMode={field.name === "costRub" ? "decimal" : undefined}
+              required={field.required}
+              readOnly={field.readOnly}
+              maxLength={field.maxLength}
+              aria-invalid={Boolean(errors[field.name])}
+              aria-describedby={
+                errors[field.name] ? `${id}-${field.name}-error` : undefined
+              }
+              {...register(
+                field.name,
+                field.required ? { required: t.maintenanceInvalid } : {},
+              )}
+            />
+            <FieldError id={`${id}-${field.name}-error`}>
+              {errors[field.name]?.message}
+            </FieldError>
+          </Field>
+        ))}
+        {action === "reschedule" && (
+          <p className="text-muted-foreground text-xs">
+            {t.calendarPeriodZone} {timeZone}
+          </p>
+        )}
+      </fieldset>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        {standalone ? (
+          <Button asChild variant="outline">
+            <Link
+              href={`/equipment/${equipmentId}/maintenance/${work.id}`}
+              prefetch={false}
+            >
+              {auth.cancelAction}
+            </Link>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting}
+            onClick={() => setOpen(false)}
+          >
+            {auth.cancelAction}
+          </Button>
+        )}
+        <Button
+          type="submit"
+          variant={action === "cancel" ? "destructive" : "default"}
+          disabled={isSubmitting || disabled}
+        >
+          {isSubmitting
+            ? auth.submitting
+            : confirmation
+              ? labels[action]
+              : t.equipmentSave}
+        </Button>
+      </div>
+    </form>
+  );
+  if (standalone) return form;
+
   return (
     <Dialog
       open={open}
@@ -333,99 +447,7 @@ function ActionDialog({
               ` · ${t.maintenanceReleaseHint}`}
           </DialogDescription>
         </DialogHeader>
-        <form
-          noValidate
-          onSubmit={handleSubmit(submit)}
-          className="flex flex-col gap-4"
-        >
-          <fieldset
-            disabled={isSubmitting || disabled}
-            className="flex min-w-0 flex-col gap-4"
-          >
-            {action === "edit" && (
-              <FieldSet>
-                <FieldLegend variant="label">{t.maintenanceKind}</FieldLegend>
-                <div className="flex flex-wrap gap-2">
-                  {(["SERVICE", "REPAIR"] as const).map((value) => (
-                    <Button
-                      key={value}
-                      type="button"
-                      variant={kind === value ? "default" : "outline"}
-                      aria-pressed={kind === value}
-                      disabled={running}
-                      onClick={() => setKind(value)}
-                      className="h-auto min-h-9 whitespace-normal"
-                    >
-                      {value === "SERVICE"
-                        ? t.maintenanceService
-                        : t.maintenanceRepair}
-                    </Button>
-                  ))}
-                </div>
-              </FieldSet>
-            )}
-            {fields.map((field) => (
-              <Field
-                key={field.name}
-                data-invalid={Boolean(errors[field.name])}
-              >
-                <FieldLabel htmlFor={`${id}-${field.name}`}>
-                  {field.label}
-                </FieldLabel>
-                <Input
-                  id={`${id}-${field.name}`}
-                  type={field.type ?? "text"}
-                  inputMode={field.name === "costRub" ? "decimal" : undefined}
-                  required={field.required}
-                  readOnly={field.readOnly}
-                  maxLength={field.maxLength}
-                  aria-invalid={Boolean(errors[field.name])}
-                  aria-describedby={
-                    errors[field.name] ? `${id}-${field.name}-error` : undefined
-                  }
-                  {...register(
-                    field.name,
-                    field.required ? { required: t.maintenanceInvalid } : {},
-                  )}
-                />
-                <FieldError id={`${id}-${field.name}-error`}>
-                  {errors[field.name]?.message}
-                </FieldError>
-              </Field>
-            ))}
-            {action === "reschedule" && (
-              <p className="text-muted-foreground text-xs">
-                {t.calendarPeriodZone} {timeZone}
-              </p>
-            )}
-          </fieldset>
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isSubmitting}
-              onClick={() => setOpen(false)}
-            >
-              {auth.cancelAction}
-            </Button>
-            <Button
-              type="submit"
-              variant={action === "cancel" ? "destructive" : "default"}
-              disabled={isSubmitting || disabled}
-            >
-              {isSubmitting
-                ? auth.submitting
-                : confirmation
-                  ? labels[action]
-                  : t.equipmentSave}
-            </Button>
-          </DialogFooter>
-        </form>
+        {form}
       </DialogContent>
     </Dialog>
   );
@@ -447,7 +469,7 @@ export function MaintenanceActions(context: Context) {
   ) {
     return null;
   }
-  const actions: Action[] = ["edit"];
+  const actions: Action[] = [];
   const canReschedule = work.status === "PLANNED" || work.timeZone === timeZone;
   if (canReschedule) actions.push("reschedule");
   if (work.status === "PLANNED" && !work.overdue) actions.push("start");
@@ -457,6 +479,14 @@ export function MaintenanceActions(context: Context) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <Link
+            href={`/equipment/${context.equipmentId}/maintenance/${work.id}/edit`}
+            prefetch={false}
+          >
+            {t.maintenanceEdit}
+          </Link>
+        </Button>
         {actions.map((action) => (
           <ActionDialog
             key={action}
@@ -473,5 +503,23 @@ export function MaintenanceActions(context: Context) {
         </p>
       )}
     </div>
+  );
+}
+
+export function MaintenanceEditForm(context: Context) {
+  const [saved, setSaved] = useState(false);
+  const ready = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  );
+  return (
+    <ActionDialog
+      {...context}
+      action="edit"
+      standalone
+      disabled={!ready || saved}
+      onSaved={() => setSaved(true)}
+    />
   );
 }

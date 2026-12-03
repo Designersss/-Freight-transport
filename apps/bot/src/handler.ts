@@ -836,7 +836,9 @@ export function createBotHandler(
       },
     );
     return [
-      labels[event.kind],
+      "maintenanceId" in event && event.maintenanceId
+        ? m.maintenanceMenu
+        : labels[event.kind],
       compact(name),
       `${format.format(new Date(event.startAt))} — ${format.format(new Date(event.endAt))}`,
       timeZone,
@@ -855,8 +857,17 @@ export function createBotHandler(
   ) {
     const m = messages[locale];
     const actions: Choice[] = [];
+    if ("maintenanceId" in event && event.maintenanceId) {
+      const workId = event.maintenanceId;
+      actions.push({
+        label: m.maintenanceMenu,
+        run: () =>
+          maintenanceDetails(actor, locale, event.equipmentId, workId, back),
+      });
+    }
     if (
       event.kind === "UNAVAILABILITY" &&
+      !event.maintenanceId &&
       Date.parse(event.endAt) > Date.now()
     ) {
       const current = await api.send(

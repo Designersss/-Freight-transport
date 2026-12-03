@@ -664,6 +664,20 @@ describe("Calendar reservation database constraints", () => {
     expect(
       await client.equipmentOccupancy.findUniqueOrThrow({ where: { id } }),
     ).toMatchObject({ releasedAt: null, maintenanceId: work.id });
+    expect(
+      await listCalendarEvents(client, ownerUserId, {
+        view: "equipment",
+        equipmentId: first.equipmentId,
+        startAt: period.start,
+        endAt: interval(25, 12, 14).end,
+        offset: 0,
+      }),
+    ).toMatchObject({
+      outcome: "found",
+      items: expect.arrayContaining([
+        expect.objectContaining({ id, maintenanceId: work.id }),
+      ]),
+    });
     await expect(
       client.$executeRaw`
         UPDATE equipment_maintenance SET status = 'COMPLETED'

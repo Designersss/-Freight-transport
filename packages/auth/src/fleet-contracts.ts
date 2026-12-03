@@ -306,6 +306,7 @@ const calendarEquipmentEvent = z.strictObject({
   ...calendarEventPeriod,
   timeZone: z.string(),
   reason: z.string().max(200).nullable(),
+  maintenanceId: id.optional(),
   equipmentId: id,
   equipment: z.strictObject({
     brand: z.string(),

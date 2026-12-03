@@ -113,8 +113,8 @@ export async function listCalendarEvents(
           return { outcome: "not-found" as const };
         }
       }
-      const readEquipmentEvents = () =>
-        tx.equipmentOccupancy.findMany({
+      const readEquipmentEvents = async () => {
+        const rows = await tx.equipmentOccupancy.findMany({
           where: {
             ...overlap,
             companyId: company.id,
@@ -127,6 +127,7 @@ export async function listCalendarEvents(
             endAt: true,
             timeZone: true,
             reason: true,
+            maintenanceId: true,
             equipmentId: true,
             equipment: {
               select: {
@@ -140,6 +141,11 @@ export async function listCalendarEvents(
           skip: input.offset,
           take: limit + 1,
         });
+        return rows.map(({ maintenanceId, ...event }) => ({
+          ...event,
+          ...(maintenanceId ? { maintenanceId } : {}),
+        }));
+      };
       if (input.view === "equipment") {
         return calendarPage(await readEquipmentEvents());
       }
