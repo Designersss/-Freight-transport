@@ -965,7 +965,10 @@ test.describe("Independent maintenance lifecycle", () => {
 test.describe("Independent order read screens", () => {
   test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.17") });
 
-  test("owner reads real order list and details", async ({ page, playwright }) => {
+  test("owner reads real order list and details", async ({
+    page,
+    playwright,
+  }) => {
     await registerCompanyOwner(page, playwright.request, "Synthetic orders");
     await checkOrderReads(page);
   });

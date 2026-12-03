@@ -8,10 +8,10 @@ import {
   DetailSection,
 } from "../../../../../components/cabinet/detail-page";
 import {
-  orderDate,
-  orderMoney,
   OrderReadError,
   OrderStatus,
+  orderDate,
+  orderMoney,
 } from "../../../../../components/cabinet/order-display";
 import { readWorkspaceOrder } from "../../../../../lib/order-access";
 import { readWorkspaceAccess } from "../../../../../lib/workspace-access";
@@ -65,7 +65,9 @@ export default async function Page({
             {order.region?.name ?? t.orderNotSpecified}
           </DetailField>
           <DetailField label={t.orderSchedule}>
-            {order.sharedSchedule ? t.orderSharedSchedule : t.orderSeparateSchedule}
+            {order.sharedSchedule
+              ? t.orderSharedSchedule
+              : t.orderSeparateSchedule}
           </DetailField>
           <DetailField label={t.orderCreated}>
             {orderDate(locale, order.createdAt, zone)}
@@ -112,10 +114,14 @@ export default async function Page({
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold [overflow-wrap:anywhere]">
                   {line.position + 1}.{" "}
-                  {locale === "ru" ? line.category.nameRu : line.category.nameEn}
+                  {locale === "ru"
+                    ? line.category.nameRu
+                    : line.category.nameEn}
                 </h3>
                 {!line.category.active && (
-                  <p className="text-muted-foreground">{t.orderInactiveCategory}</p>
+                  <p className="text-muted-foreground">
+                    {t.orderInactiveCategory}
+                  </p>
                 )}
               </div>
               <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -126,8 +132,12 @@ export default async function Page({
                   {orderDate(locale, line.endAt, line.timeZone)}
                 </DetailField>
                 <DetailField label={t.timeZone}>{line.timeZone}</DetailField>
-                <DetailField label={t.orderQuantity}>{line.quantity}</DetailField>
-                <DetailField label={t.orderTariff}>{tariffs[line.unit]}</DetailField>
+                <DetailField label={t.orderQuantity}>
+                  {line.quantity}
+                </DetailField>
+                <DetailField label={t.orderTariff}>
+                  {tariffs[line.unit]}
+                </DetailField>
                 <DetailField label={t.orderRate}>
                   {orderMoney(locale, line.rateRub)}
                 </DetailField>

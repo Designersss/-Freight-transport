@@ -5,7 +5,9 @@ import { expectAccessible, expectNoHorizontalOverflow } from "../tests/helpers";
 export async function checkOrderReads(page: Page) {
   const main = page.getByRole("main");
   await page.goto("/orders");
-  await expect(main.getByRole("heading", { name: "Заказы", exact: true })).toBeVisible();
+  await expect(
+    main.getByRole("heading", { name: "Заказы", exact: true }),
+  ).toBeVisible();
   await expect(main.getByText("Заказов пока нет.")).toBeVisible();
 
   const company = await page.request.get("/api/auth/company");
@@ -72,18 +74,28 @@ export async function checkOrderReads(page: Page) {
       },
     });
   expect((await save(id, true, "Synthetic order address")).status()).toBe(200);
-  expect((await save(randomUUID(), false, "Synthetic draft address")).status()).toBe(200);
+  expect(
+    (await save(randomUUID(), false, "Synthetic draft address")).status(),
+  ).toBe(200);
 
   await page.reload();
-  await expect(main.getByRole("link", { name: "Synthetic order address" })).toBeVisible();
+  await expect(
+    main.getByRole("link", { name: "Synthetic order address" }),
+  ).toBeVisible();
   await expect(main.getByText("Synthetic private contact")).toHaveCount(0);
   await main.getByRole("link", { name: "Черновики", exact: true }).click();
   await expect(page).toHaveURL("/orders?status=DRAFT");
-  await expect(main.getByRole("link", { name: "Synthetic draft address" })).toBeVisible();
-  await expect(main.getByRole("link", { name: "Synthetic order address" })).toHaveCount(0);
+  await expect(
+    main.getByRole("link", { name: "Synthetic draft address" }),
+  ).toBeVisible();
+  await expect(
+    main.getByRole("link", { name: "Synthetic order address" }),
+  ).toHaveCount(0);
   await main.getByRole("link", { name: "Поданные", exact: true }).click();
   await expect(page).toHaveURL("/orders?status=SUBMITTED");
-  const row = main.getByRole("row").filter({ hasText: "Synthetic order address" });
+  const row = main
+    .getByRole("row")
+    .filter({ hasText: "Synthetic order address" });
   await expect(row).toBeVisible();
   const amount = row.getByRole("cell").filter({ hasText: /16\s*008,00/ });
   await amount.scrollIntoViewIfNeeded();
@@ -91,7 +103,9 @@ export async function checkOrderReads(page: Page) {
   if (!box) throw new Error("Missing order amount cell");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page).toHaveURL(`/orders/${id}`);
-  await expect(main.getByRole("heading", { name: "Synthetic order address" })).toBeVisible();
+  await expect(
+    main.getByRole("heading", { name: "Synthetic order address" }),
+  ).toBeVisible();
   await expect(main.getByText("Synthetic private contact")).toBeVisible();
   await expect(main.getByText("Europe/Moscow", { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
@@ -103,11 +117,15 @@ export async function checkOrderReads(page: Page) {
   try {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.reload();
-    await expect(main.getByRole("heading", { name: "Synthetic order address" })).toBeVisible();
+    await expect(
+      main.getByRole("heading", { name: "Synthetic order address" }),
+    ).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await main.getByRole("link", { name: "Назад", exact: true }).click();
     await expect(page).toHaveURL("/orders");
-    await expect(main.getByRole("link", { name: "Synthetic order address" })).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: "Synthetic order address" }),
+    ).toBeVisible();
     await expectNoHorizontalOverflow(page);
   } finally {
     await page.setViewportSize(viewport);

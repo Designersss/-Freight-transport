@@ -13,7 +13,7 @@ import {
 import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
 import { DetailRelation } from "./detail-page";
-import { orderDate, orderMoney, OrderStatus } from "./order-display";
+import { OrderStatus, orderDate, orderMoney } from "./order-display";
 
 type Filter = "DRAFT" | "SUBMITTED" | undefined;
 
@@ -63,7 +63,11 @@ export function OrderList({
       </div>
       {page.items.length === 0 ? (
         <p className="movaro-workspace-empty text-muted-foreground">
-          {status ? t.orderFilterEmpty : dispatcher ? t.requestEmpty : t.orderEmpty}
+          {status
+            ? t.orderFilterEmpty
+            : dispatcher
+              ? t.requestEmpty
+              : t.orderEmpty}
         </p>
       ) : (
         <>

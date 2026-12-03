@@ -13,7 +13,10 @@ import {
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ offset?: string | string[]; status?: string | string[] }>;
+  searchParams: Promise<{
+    offset?: string | string[];
+    status?: string | string[];
+  }>;
 }) {
   const locale = await getLocale();
   if (!isLocale(locale)) notFound();
