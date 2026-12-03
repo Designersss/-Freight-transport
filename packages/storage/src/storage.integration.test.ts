@@ -1,7 +1,7 @@
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createProfilePhotoKey } from "./file-policy.js";
+import { createObjectKey, createProfilePhotoKey } from "./file-policy.js";
 import {
   InvalidProfilePhotoError,
   MAX_PROFILE_PHOTO_BYTES,
@@ -90,6 +90,31 @@ describe("SeaweedFS private S3", () => {
     await expect(storage.get(uploaded.key)).rejects.toMatchObject({
       $metadata: { httpStatusCode: 404 },
     });
+  }, 30000);
+
+  it("writes a reserved document key without replacing an existing object", async () => {
+    const key = createObjectKey();
+    try {
+      await expect(
+        storage.putReserved(key, Buffer.from("not a PDF"), "application/pdf"),
+      ).rejects.toThrow("signature");
+      const uploaded = await storage.putReserved(key, bytes, "application/pdf");
+      expect(uploaded).toEqual({
+        key,
+        size: bytes.byteLength,
+        contentType: "application/pdf",
+      });
+      await expect(
+        storage.putReserved(
+          key,
+          Buffer.from("%PDF-1.7 replacement"),
+          "application/pdf",
+        ),
+      ).rejects.toMatchObject({ $metadata: { httpStatusCode: 412 } });
+      expect(Buffer.from((await storage.get(key)).bytes)).toEqual(bytes);
+    } finally {
+      await storage.delete(key);
+    }
   }, 30000);
 
   it("stores and retrieves a private profile photo", async () => {

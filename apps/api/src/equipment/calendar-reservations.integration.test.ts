@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { fleetCommandInput, fleetCommandOutput } from "@freight/auth/contracts";
 import {
+  archiveCompanyDocument,
   assignCompanyDriver,
   changeCompanyMaintenance,
   changeMaintenanceRule,
@@ -10,17 +11,22 @@ import {
   createMaintenanceRule,
   type DatabaseClient,
   type DatabaseTransaction,
+  type DocumentSubject,
   endCompanyDriverMembership,
   findOwnedCalendarPairs,
+  listCompanyDocuments,
   listCalendarEvents,
   listOwnedMaintenance,
   listOwnedMaintenanceRules,
+  publishCompanyDocument,
+  readCompanyDocumentFile,
   readOwnedDriverAvailability,
   readOwnedEquipmentAvailability,
   readOwnedEquipmentMeters,
   readOwnedMaintenance,
   recordEquipmentMeter,
   releaseEquipmentUnavailability,
+  reserveCompanyDocument,
   scanMaintenanceReminders,
   setCompanyEquipmentStatus,
   setDriverCategoryRate,
@@ -156,7 +162,7 @@ describe("Calendar reservation database constraints", () => {
       const companyId = { in: companies };
       await client.driverBooking.deleteMany({ where: { companyId } });
       await client.equipmentOccupancy.deleteMany({ where: { companyId } });
-      const [rules, work, readings] = await Promise.all([
+      const [rules, work, readings, documents] = await Promise.all([
         client.equipmentMaintenanceRule.findMany({
           where: { companyId },
           select: { id: true },
@@ -169,9 +175,13 @@ describe("Calendar reservation database constraints", () => {
           where: { companyId },
           select: { id: true },
         }),
+        client.companyDocument.findMany({
+          where: { companyId },
+          select: { id: true },
+        }),
       ]);
       const aggregateId = {
-        in: [...rules, ...work, ...readings].map((row) => row.id),
+        in: [...rules, ...work, ...readings, ...documents].map((row) => row.id),
       };
       await client.eventPublication.deleteMany({
         where: { event: { aggregateId } },
@@ -352,6 +362,143 @@ describe("Calendar reservation database constraints", () => {
     expect(archived.readyAt).not.toBeNull();
     expect(archived.archivedAt).not.toBeNull();
     expect(archived.storageKey).toBe(document.key);
+  });
+
+  it("scopes document reads and publishes a replacement atomically", async () => {
+    const { ownerUserId: owner } = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const { ownerUserId: stranger } = await client.company.findUniqueOrThrow({
+      where: { id: second.companyId },
+      select: { ownerUserId: true },
+    });
+    const subject: DocumentSubject = {
+      kind: "equipment",
+      equipmentId: first.equipmentId,
+    };
+    const input = {
+      id: randomUUID(),
+      subject,
+      metadata: {
+        kind: "DOCUMENT" as const,
+        title: "Synthetic registration",
+        documentNumber: "TEST-123",
+        issuedOn: "2026-01-01",
+        expiresOn: "2027-01-01",
+      },
+      contentType: "application/pdf" as const,
+      byteSize: 100,
+    };
+    expect(await reserveCompanyDocument(client, stranger, input)).toEqual({
+      outcome: "not-found",
+    });
+    expect(await reserveCompanyDocument(client, driver, input)).toEqual({
+      outcome: "denied",
+    });
+    const pending = await reserveCompanyDocument(client, owner, input);
+    expect(pending.outcome).toBe("reserved");
+    if (pending.outcome !== "reserved") throw new Error("Missing reservation");
+    expect(await reserveCompanyDocument(client, owner, input)).toEqual({
+      outcome: "conflict",
+    });
+    expect(
+      await readCompanyDocumentFile(client, owner, pending.id),
+    ).toEqual({ outcome: "not-found" });
+
+    // A synthetic storage receipt isolates the DB lifecycle test.
+    const receipt = {
+      id: pending.id,
+      storageKey: pending.storageKey,
+      contentType: input.contentType,
+      byteSize: input.byteSize,
+    };
+    expect(
+      await publishCompanyDocument(client, owner, subject, {
+        ...receipt,
+        byteSize: 99,
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await publishCompanyDocument(client, owner, subject, receipt),
+    ).toEqual({ outcome: "saved", id: pending.id });
+    expect(
+      await readCompanyDocumentFile(client, stranger, pending.id),
+    ).toEqual({ outcome: "not-found" });
+    expect(await readCompanyDocumentFile(client, driver, pending.id)).toEqual({
+      outcome: "not-found",
+    });
+    const assigned = {
+      companyId: first.companyId,
+      equipmentId: first.equipmentId,
+      driverUserId: driver,
+    };
+    await client.equipmentDriver.create({ data: assigned });
+    try {
+      expect(
+        await readCompanyDocumentFile(client, driver, pending.id),
+      ).toMatchObject({ outcome: "found" });
+      const list = await listCompanyDocuments(
+        client,
+        driver,
+        first.companyId,
+        subject,
+      );
+      expect(list).toMatchObject({ outcome: "found" });
+      if (list.outcome !== "found") throw new Error("Missing document list");
+      const entry = list.items.find((row) => row.id === pending.id);
+      expect(entry).toMatchObject({ documentNumber: "TEST-123" });
+      expect(entry).not.toHaveProperty("storageKey");
+      expect(
+        await archiveCompanyDocument(client, driver, subject, pending.id),
+      ).toEqual({ outcome: "denied" });
+
+      const replacement = await reserveCompanyDocument(client, owner, {
+        ...input,
+        id: randomUUID(),
+      });
+      if (replacement.outcome !== "reserved") {
+        throw new Error("Missing replacement reservation");
+      }
+      expect(
+        await publishCompanyDocument(
+          client,
+          owner,
+          subject,
+          {
+            ...receipt,
+            id: replacement.id,
+            storageKey: replacement.storageKey,
+          },
+          pending.id,
+        ),
+      ).toEqual({ outcome: "saved", id: replacement.id });
+      expect(
+        await readCompanyDocumentFile(client, driver, pending.id),
+      ).toEqual({ outcome: "not-found" });
+      expect(
+        await readCompanyDocumentFile(client, owner, pending.id),
+      ).toMatchObject({
+        outcome: "found",
+        storageKey: pending.storageKey,
+        document: { archivedAt: expect.any(String) },
+      });
+      expect(
+        await readCompanyDocumentFile(client, driver, replacement.id),
+      ).toMatchObject({ outcome: "found" });
+      await client.equipmentDriver.updateMany({
+        where: assigned,
+        data: { endedAt: new Date() },
+      });
+      expect(
+        await readCompanyDocumentFile(client, driver, replacement.id),
+      ).toEqual({ outcome: "not-found" });
+      expect(
+        await archiveCompanyDocument(client, owner, subject, replacement.id),
+      ).toEqual({ outcome: "saved", id: replacement.id });
+    } finally {
+      await client.equipmentDriver.deleteMany({ where: assigned });
+    }
   });
 
   it("isolates maintenance records and reserves the same equipment calendar", async () => {

@@ -21,6 +21,15 @@ export {
 export { type CalendarReadInput, listCalendarEvents } from "./calendar-read.js";
 export { readOwnedCompany, updateOwnedCompany } from "./companies.js";
 export {
+  archiveCompanyDocument,
+  type DocumentSubject,
+  listCompanyDocuments,
+  publishCompanyDocument,
+  readCompanyDocumentFile,
+  type ReserveDocumentInput,
+  reserveCompanyDocument,
+} from "./company-documents.js";
+export {
   assignCompanyDriver,
   createCompanyEquipment,
   endCompanyDriverMembership,
