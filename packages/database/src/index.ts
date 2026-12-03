@@ -25,8 +25,8 @@ export {
   type DocumentSubject,
   listCompanyDocuments,
   publishCompanyDocument,
-  readCompanyDocumentFile,
   type ReserveDocumentInput,
+  readCompanyDocumentFile,
   reserveCompanyDocument,
 } from "./company-documents.js";
 export {

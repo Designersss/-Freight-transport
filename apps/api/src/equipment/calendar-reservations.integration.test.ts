@@ -14,8 +14,8 @@ import {
   type DocumentSubject,
   endCompanyDriverMembership,
   findOwnedCalendarPairs,
-  listCompanyDocuments,
   listCalendarEvents,
+  listCompanyDocuments,
   listOwnedMaintenance,
   listOwnedMaintenanceRules,
   publishCompanyDocument,
@@ -402,9 +402,9 @@ describe("Calendar reservation database constraints", () => {
     expect(await reserveCompanyDocument(client, owner, input)).toEqual({
       outcome: "conflict",
     });
-    expect(
-      await readCompanyDocumentFile(client, owner, pending.id),
-    ).toEqual({ outcome: "not-found" });
+    expect(await readCompanyDocumentFile(client, owner, pending.id)).toEqual({
+      outcome: "not-found",
+    });
 
     // A synthetic storage receipt isolates the DB lifecycle test.
     const receipt = {
@@ -422,9 +422,9 @@ describe("Calendar reservation database constraints", () => {
     expect(
       await publishCompanyDocument(client, owner, subject, receipt),
     ).toEqual({ outcome: "saved", id: pending.id });
-    expect(
-      await readCompanyDocumentFile(client, stranger, pending.id),
-    ).toEqual({ outcome: "not-found" });
+    expect(await readCompanyDocumentFile(client, stranger, pending.id)).toEqual(
+      { outcome: "not-found" },
+    );
     expect(await readCompanyDocumentFile(client, driver, pending.id)).toEqual({
       outcome: "not-found",
     });
@@ -473,9 +473,9 @@ describe("Calendar reservation database constraints", () => {
           pending.id,
         ),
       ).toEqual({ outcome: "saved", id: replacement.id });
-      expect(
-        await readCompanyDocumentFile(client, driver, pending.id),
-      ).toEqual({ outcome: "not-found" });
+      expect(await readCompanyDocumentFile(client, driver, pending.id)).toEqual(
+        { outcome: "not-found" },
+      );
       expect(
         await readCompanyDocumentFile(client, owner, pending.id),
       ).toMatchObject({

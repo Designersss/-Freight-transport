@@ -27,8 +27,7 @@ export type ReserveDocumentInput = {
   byteSize: number;
 };
 
-const uuid =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function validSubject(subject: DocumentSubject) {
   if (subject.kind === "driver") {
@@ -58,7 +57,9 @@ function dateOnly(value: string) {
 }
 
 function text(value: string, limit: number) {
-  return value.trim().length > 0 && value.length <= limit && !/\p{Cc}/u.test(value);
+  return (
+    value.trim().length > 0 && value.length <= limit && !/\p{Cc}/u.test(value)
+  );
 }
 
 function metadataFields(input: ReserveDocumentInput) {
