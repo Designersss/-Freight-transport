@@ -1794,7 +1794,10 @@ export function createBotHandler(
         actions.push({
           label: m.maintenanceStart,
           run: () =>
-            change({ action: "start", revision: work.revision }, m.maintenanceStart),
+            change(
+              { action: "start", revision: work.revision },
+              m.maintenanceStart,
+            ),
         });
       }
       if (work.status === "IN_PROGRESS") {
@@ -2238,7 +2241,10 @@ export function createBotHandler(
               ).href,
             },
           ]);
-          if (input.action === "my-company" && card.driver.status === "ACTIVE") {
+          if (
+            input.action === "my-company" &&
+            card.driver.status === "ACTIVE"
+          ) {
             for (const item of card.equipment) {
               if (item.status === "ARCHIVED") continue;
               links.push([
