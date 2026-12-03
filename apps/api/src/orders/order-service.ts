@@ -3,6 +3,7 @@ import {
   orderCommandAllowed,
 } from "@freight/auth/contracts";
 import {
+  changeServiceOrderNote,
   createServiceOrderDraft,
   createServiceOrderNote,
   type DatabaseClient,
@@ -105,6 +106,21 @@ export async function executeOrderCommand(
         orderId: command.id,
         requestId: command.requestId,
         body: command.body,
+      });
+    case "note-edit":
+      return changeServiceOrderNote(database, user, {
+        action: "edit",
+        orderId: command.id,
+        noteId: command.noteId,
+        revision: command.revision,
+        body: command.body,
+      });
+    case "note-delete":
+      return changeServiceOrderNote(database, user, {
+        action: "delete",
+        orderId: command.id,
+        noteId: command.noteId,
+        revision: command.revision,
       });
     case "categories":
       return listServiceOrderCategories(
