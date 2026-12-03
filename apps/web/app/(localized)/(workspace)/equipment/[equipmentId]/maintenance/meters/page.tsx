@@ -39,7 +39,8 @@ export default async function Page({
   if (access.kind === "anonymous") redirect("/login");
   const backHref = `/equipment/${encodeURIComponent(equipmentId)}/maintenance`;
   const href = `${backHref}/meters`;
-  const timeZone = session.kind === "allowed" ? session.profile.timeZone : "UTC";
+  const timeZone =
+    session.kind === "allowed" ? session.profile.timeZone : "UTC";
   const dates = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
