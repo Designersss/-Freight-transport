@@ -333,10 +333,7 @@ function ActionDialog({
           </FieldSet>
         )}
         {fields.map((field) => (
-          <Field
-            key={field.name}
-            data-invalid={Boolean(errors[field.name])}
-          >
+          <Field key={field.name} data-invalid={Boolean(errors[field.name])}>
             <FieldLabel htmlFor={`${id}-${field.name}`}>
               {field.label}
             </FieldLabel>

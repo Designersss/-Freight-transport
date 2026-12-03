@@ -131,7 +131,7 @@ async function resolveContext(
         },
         companyId: company.company.id,
         subtitle: work.data.work.title,
-        backHref: `${backHref}/maintenance`,
+        backHref: `${backHref}/maintenance/${work.data.work.id}`,
         canWrite: equipment.status !== "ARCHIVED",
       },
     };

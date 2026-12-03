@@ -296,11 +296,15 @@ export async function checkFleet(owner: Page, driver: Page) {
   await makePlanned("Плановое ТО");
   const planned = main.getByRole("listitem").filter({ hasText: "Плановое ТО" });
   await planned.getByRole("link", { name: "Плановое ТО", exact: true }).click();
-  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Плановое ТО");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+    "Плановое ТО",
+  );
   const workPath = new URL(owner.url()).pathname;
   expect(workPath).toMatch(/\/maintenance\/[0-9a-f-]{36}$/);
   await owner.reload();
-  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Плановое ТО");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+    "Плановое ТО",
+  );
   await main.getByRole("link", { name: "Редактировать" }).click();
   await expect(owner).toHaveURL(`${workPath}/edit`);
   await owner.reload();
@@ -316,7 +320,9 @@ export async function checkFleet(owner: Page, driver: Page) {
   const maintenanceEvent = main.getByRole("listitem").filter({
     hasText: "Плановое ТО — изменено",
   });
-  await expect(maintenanceEvent.getByRole("button", { name: "Снять недоступность" })).toHaveCount(0);
+  await expect(
+    maintenanceEvent.getByRole("button", { name: "Снять недоступность" }),
+  ).toHaveCount(0);
   await maintenanceEvent.getByRole("link", { name: "ТО и ремонт" }).click();
   await expect(owner).toHaveURL(workPath);
   await main.getByRole("link", { name: "Назад" }).click();

@@ -44,8 +44,7 @@ export function MaintenanceWorkDetails({
         )}
         {work.actualStartAt && (
           <DetailField label={t.maintenanceActualPeriod}>
-            {formatDate(work.actualStartAt)} –{" "}
-            {formatDate(work.actualEndAt)}
+            {formatDate(work.actualStartAt)} – {formatDate(work.actualEndAt)}
           </DetailField>
         )}
         <DetailField label={t.maintenanceCost}>
@@ -81,14 +80,14 @@ export function MaintenanceWorkDetails({
         </p>
       )}
       {canWrite && (
-          <MaintenanceActions
-            key={work.revision}
-            locale={locale}
-            equipmentId={equipmentId}
-            work={work}
-            timeZone={timeZone}
-          />
-        )}
+        <MaintenanceActions
+          key={work.revision}
+          locale={locale}
+          equipmentId={equipmentId}
+          work={work}
+          timeZone={timeZone}
+        />
+      )}
       {canWrite &&
         work.status === "COMPLETED" &&
         !work.meter &&
@@ -108,32 +107,30 @@ export function MaintenanceWorkDetails({
             />
           </div>
         )}
-      {canWrite &&
-        work.kind === "SERVICE" &&
-        work.status === "COMPLETED" && (
-          <div>
-            <Button asChild variant="outline">
-              <Link
-                href={`${href}/rules?maintenanceId=${encodeURIComponent(work.id)}`}
-                prefetch={false}
-              >
-                {t.rulesAdvance}
-              </Link>
-            </Button>
-          </div>
-        )}
+      {canWrite && work.kind === "SERVICE" && work.status === "COMPLETED" && (
+        <div>
+          <Button asChild variant="outline">
+            <Link
+              href={`${href}/rules?maintenanceId=${encodeURIComponent(work.id)}`}
+              prefetch={false}
+            >
+              {t.rulesAdvance}
+            </Link>
+          </Button>
+        </div>
+      )}
       {canReadFiles && (
-          <div>
-            <Button asChild variant="outline">
-              <Link
-                href={`/documents/maintenance/${work.id}?equipmentId=${encodeURIComponent(equipmentId)}`}
-                prefetch={false}
-              >
-                {t.documentsAttachments}
-              </Link>
-            </Button>
-          </div>
-        )}
+        <div>
+          <Button asChild variant="outline">
+            <Link
+              href={`/documents/maintenance/${work.id}?equipmentId=${encodeURIComponent(equipmentId)}`}
+              prefetch={false}
+            >
+              {t.documentsAttachments}
+            </Link>
+          </Button>
+        </div>
+      )}
     </>
   );
 }

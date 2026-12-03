@@ -515,6 +515,12 @@ describe("Telegram private chat handler", () => {
         registrationNumber: machine.registrationNumber,
       },
     };
+    const linkedEvent = {
+      ...event,
+      id: "00000000-0000-4000-8000-000000000003",
+      maintenanceId: requestId,
+      reason: "Synthetic maintenance",
+    };
     const { handle, sent, commands } = fixture(
       false,
       undefined,
@@ -538,7 +544,38 @@ describe("Telegram private chat handler", () => {
             },
           };
         if (command.input.action === "calendar-list")
-          return { outcome: "found", items: [event], hasMore: false };
+          return {
+            outcome: "found",
+            items: [event, linkedEvent],
+            hasMore: false,
+          };
+        if (command.input.action === "maintenance-read")
+          return {
+            outcome: "found",
+            work: {
+              id: requestId,
+              kind: "SERVICE",
+              status: "PLANNED",
+              revision: 0,
+              title: linkedEvent.reason,
+              description: null,
+              actualStartAt: null,
+              actualEndAt: null,
+              timeZone: event.timeZone,
+              cancelledAt: null,
+              cancellationReason: null,
+              costRub: null,
+              createdAt: event.startAt,
+              updatedAt: event.startAt,
+              reservation: {
+                startAt: event.startAt,
+                endAt: event.endAt,
+                releasedAt: null,
+              },
+              overdue: false,
+              meter: null,
+            },
+          };
         if (command.input.action === "unavailability-create")
           return { outcome: "saved", id: requestId };
         if (command.input.action === "unavailability-release")
@@ -629,6 +666,30 @@ describe("Telegram private chat handler", () => {
         },
       },
     ]);
+    await click(/^🛠 ТО и ремонт 123/);
+    const markup = sent.at(-1)?.markup;
+    if (!markup || !("inline_keyboard" in markup))
+      throw new Error("Expected maintenance event menu");
+    expect(
+      markup.inline_keyboard.flat().map((button) => button.text),
+    ).not.toContain("Снять недоступность");
+    await click("🛠 ТО и ремонт");
+    expect(commands).toContainEqual({
+      action: "fleet-maintenance",
+      actor,
+      input: {
+        action: "maintenance-read",
+        equipmentId: requestId,
+        id: requestId,
+      },
+    });
+    expect(
+      commands.filter(
+        (command) =>
+          command.action === "fleet-calendar" &&
+          command.input.action === "unavailability-release",
+      ),
+    ).toHaveLength(1);
   });
 
   it("creates maintenance once and links to private document pages", async () => {
