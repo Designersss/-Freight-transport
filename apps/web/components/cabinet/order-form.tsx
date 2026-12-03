@@ -24,7 +24,11 @@ import {
   FieldLabel,
   Input,
 } from "@freight/ui";
-import { Link, useRouter } from "@freight/ui/navigation";
+import {
+  GuardedLink,
+  useNavigationGuard,
+} from "@freight/ui/components/navigation-guard";
+import { useRouter } from "@freight/ui/navigation";
 import {
   useEffect,
   useEffectEvent,
@@ -157,6 +161,11 @@ export function OrderForm({
     () => false,
   );
   const busy = useRef(false);
+  const abandoned = useRef(false);
+  const pendingNavigation = useRef<(() => void) | null>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const registerGuard = useNavigationGuard()?.register;
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -257,8 +266,12 @@ export function OrderForm({
     attemptedDraftKey.current = null;
     setLastSavedKey(key);
     setAutoPaused(false);
-    if (!mounted.current) return;
-    if (!order && snapshotKey(form.getValues()) === key) {
+    if (!mounted.current || abandoned.current) return;
+    if (
+      !order &&
+      !pendingNavigation.current &&
+      snapshotKey(form.getValues()) === key
+    ) {
       setSaved(true);
       router.replace(`/orders/${id}/edit`, { locale });
     }
@@ -349,7 +362,8 @@ export function OrderForm({
     submit: boolean,
     automatic = false,
   ) {
-    if (busy.current || saved || !ready || checkCurrent) return;
+    if (busy.current || abandoned.current || saved || !ready || checkCurrent)
+      return;
     if (automatic && (autoPaused || form.formState.isSubmitting)) return;
     if (!automatic) form.clearErrors();
     setRecoveryOrderId(null);
@@ -421,7 +435,7 @@ export function OrderForm({
     setAutoPaused(true);
     try {
       const current = identity.current ?? (await resolveDraft());
-      if (!current) return;
+      if (!current || abandoned.current) return;
       attemptedDraftKey.current = submit ? null : key;
       const response =
         submit && parsed.success
@@ -476,7 +490,7 @@ export function OrderForm({
       attemptedDraftKey.current = null;
       setLastSavedKey(key);
       setAutoPaused(false);
-      if (!mounted.current) return;
+      if (!mounted.current || abandoned.current) return;
       setSaved(true);
       router.replace(`/orders/${result.id}`, { locale });
       router.refresh();
@@ -493,7 +507,12 @@ export function OrderForm({
     void save(form.getValues(), false, true);
   });
   const autoEnabled =
-    !disabled && !autoPending && !autoPaused && !checkCurrent && !confirmShared;
+    !disabled &&
+    !autoPending &&
+    !autoPaused &&
+    !checkCurrent &&
+    !confirmShared &&
+    !confirmLeave;
   useEffect(() => {
     if (!autoEnabled || !currentKey || !unsaved) return;
     const timer = setTimeout(() => {
@@ -502,15 +521,61 @@ export function OrderForm({
     return () => clearTimeout(timer);
   }, [autoEnabled, currentKey, unsaved]);
 
+  const guardActive =
+    ready &&
+    !saved &&
+    (unsaved || autoPending || checkCurrent || form.formState.isSubmitting);
   useEffect(() => {
-    if (!ready || saved || (!unsaved && !autoPending)) return;
+    if (!guardActive || !registerGuard) return;
+    return registerGuard((navigate) => {
+      if (abandoned.current || pendingNavigation.current) return;
+      pendingNavigation.current = navigate;
+      previousFocus.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setConfirmLeave(true);
+    });
+  }, [guardActive, registerGuard]);
+
+  function cancelLeave() {
+    pendingNavigation.current = null;
+    setConfirmLeave(false);
+    const current = identity.current;
+    if (
+      !order &&
+      current &&
+      current.revision > 0 &&
+      !busy.current &&
+      !checkCurrent &&
+      !autoPaused &&
+      currentKey !== null &&
+      currentKey === lastSavedKey
+    ) {
+      setSaved(true);
+      router.replace(`/orders/${current.id}/edit`, { locale });
+    }
+  }
+
+  function leave() {
+    const navigate = pendingNavigation.current;
+    if (!navigate) return;
+    abandoned.current = true;
+    pendingNavigation.current = null;
+    setSaved(true);
+    setConfirmLeave(false);
+    navigate();
+  }
+
+  useEffect(() => {
+    if (!guardActive) return;
     function warn(event: BeforeUnloadEvent) {
       event.preventDefault();
       event.returnValue = "";
     }
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [ready, saved, unsaved, autoPending]);
+  }, [guardActive]);
 
   return (
     <form
@@ -860,12 +925,41 @@ export function OrderForm({
         )}
         {checkCurrent && recoveryOrderId && (
           <Button asChild variant="outline">
-            <Link href={`/orders/${recoveryOrderId}`} prefetch={false}>
+            <GuardedLink href={`/orders/${recoveryOrderId}`} prefetch={false}>
               {t.orderOpenCurrent}
-            </Link>
+            </GuardedLink>
           </Button>
         )}
       </div>
+      <Dialog
+        open={confirmLeave}
+        onOpenChange={(open) => {
+          if (!open) cancelLeave();
+        }}
+      >
+        <DialogContent
+          closeLabel={messages[locale].common.close}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (!abandoned.current && previousFocus.current?.isConnected) {
+              previousFocus.current.focus();
+            }
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t.orderLeaveTitle}</DialogTitle>
+            <DialogDescription>{t.orderLeaveDescription}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={cancelLeave}>
+              {t.orderLeaveStay}
+            </Button>
+            <Button type="button" variant="destructive" onClick={leave}>
+              {t.orderLeaveConfirm}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={confirmShared} onOpenChange={setConfirmShared}>
         <DialogContent closeLabel={messages[locale].common.close}>
           <DialogHeader>
