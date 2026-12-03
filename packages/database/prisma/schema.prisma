@@ -723,6 +723,7 @@ model ServiceOrder {
   source          OrderSource
   status          OrderStatus @default(DRAFT)
   authorUserId    String      @map("author_user_id")
+  creationRequestId String    @default(uuid()) @map("creation_request_id") @db.Uuid
   companyId       String?     @map("company_id") @db.Uuid
   regionId        String?     @map("region_id") @db.Uuid
   address         String?     @db.VarChar(500)
@@ -740,6 +741,7 @@ model ServiceOrder {
   region          Region?     @relation(fields: [regionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_orders_region_fkey")
   lines           ServiceOrderLine[]
 
+  @@unique([authorUserId, creationRequestId], map: "service_orders_creation_request_uidx")
   @@index([authorUserId, status, createdAt, id], map: "service_orders_author_status_idx")
   @@index([companyId, status, createdAt, id], map: "service_orders_company_status_idx")
   @@index([source, status, regionId, createdAt, id], map: "service_orders_marketplace_idx")

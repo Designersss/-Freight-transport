@@ -265,6 +265,76 @@ function isConflict(error: unknown) {
   );
 }
 
+// The request ID is a retry key scoped to the author, not the order ID.
+// The profile/company lock serializes creation with other order mutations.
+export async function createServiceOrderDraft(
+  database: DatabaseClient,
+  actorUserId: string,
+  requestId: string,
+) {
+  if (!uuidPattern.test(requestId)) return { outcome: "invalid" as const };
+  const creationRequestId = requestId.toLowerCase();
+  try {
+    return await database.$transaction(
+      async (tx) => {
+        const profile = await tx.userProfile.findUnique({
+          where: { userId: actorUserId },
+          select: { role: true, status: true },
+        });
+        if (
+          profile?.status !== "ACTIVE" ||
+          (profile.role !== "COMPANY_OWNER" && profile.role !== "DISPATCHER")
+        ) {
+          return { outcome: "denied" as const };
+        }
+        const source =
+          profile.role === "COMPANY_OWNER" ? "COMPANY" : "MARKETPLACE";
+        const owned = await orderCompany(tx, actorUserId, source);
+        if (!owned) return { outcome: "denied" as const };
+        const scope = {
+          source,
+          authorUserId: actorUserId,
+          companyId: owned.companyId,
+          creationRequestId,
+        };
+        const select = {
+          id: true,
+          source: true,
+          revision: true,
+          status: true,
+        } satisfies Prisma.ServiceOrderSelect;
+        const existing = await tx.serviceOrder.findFirst({
+          where: scope,
+          select,
+        });
+        if (existing) return { outcome: "resolved" as const, ...existing };
+
+        const draft = await tx.serviceOrder.create({
+          data: { ...scope, id: randomUUID() },
+          select,
+        });
+        await appendOutboxEvent(tx, {
+          eventType: "order.draft.created.v1",
+          aggregateId: draft.id,
+          payload: {
+            source,
+            companyId: owned.companyId,
+            actorUserId,
+            revision: draft.revision,
+            status: draft.status,
+          },
+        });
+        await appendUserInvalidation(tx, actorUserId);
+        return { outcome: "resolved" as const, ...draft };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
+}
+
 export async function saveServiceOrder(
   database: DatabaseClient,
   actorUserId: string,

@@ -128,6 +128,7 @@ export {
   type ServiceOrderListInput,
 } from "./service-order-read.js";
 export {
+  createServiceOrderDraft,
   quoteServiceOrder,
   type SaveServiceOrderInput,
   type ServiceOrderPositionInput,

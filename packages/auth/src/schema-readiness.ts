@@ -56,6 +56,7 @@ export const authMigrations = [
   "20261203081500_document_cleanup",
   "20261203091000_document_expiry_reminders",
   "20261203141500_service_orders_foundation",
+  "20261203173000_service_order_draft_identity",
 ] as const;
 
 const columns = {
@@ -313,6 +314,7 @@ const columns = {
     "source",
     "status",
     "author_user_id",
+    "creation_request_id",
     "company_id",
     "region_id",
     "address",
@@ -423,6 +425,7 @@ const uniqueIndexes = [
   ["user_profiles", "user_profiles_photo_key_uidx"],
   ["companies", "companies_owner_user_uidx"],
   ["companies", "companies_id_owner_uidx"],
+  ["service_orders", "service_orders_creation_request_uidx"],
   ["service_order_lines", "service_order_lines_position_uidx"],
   ["company_equipment", "company_equipment_company_id_uidx"],
   ["equipment_maintenance", "equipment_maintenance_company_resource_uidx"],

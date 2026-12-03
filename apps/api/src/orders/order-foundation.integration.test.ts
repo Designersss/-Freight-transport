@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   createDatabaseClient,
+  createServiceOrderDraft,
   listServiceOrderCategories,
   listServiceOrders,
   readServiceOrder,
@@ -134,8 +135,8 @@ describe("Order database foundation", () => {
   ) {
     const id = randomUUID();
     await client.$executeRaw`
-      INSERT INTO service_orders (id, source, author_user_id, company_id)
-      VALUES (${id}::uuid, ${kind}::order_source, ${author}, ${company}::uuid)
+      INSERT INTO service_orders (id, source, author_user_id, company_id, creation_request_id)
+      VALUES (${id}::uuid, ${kind}::order_source, ${author}, ${company}::uuid, ${randomUUID()}::uuid)
     `;
     return id;
   }
@@ -268,6 +269,121 @@ describe("Order database foundation", () => {
       ],
     };
   }
+
+  it("issues a server order ID and resolves concurrent draft creation once", async () => {
+    const requestId = randomUUID();
+    const [first, second] = await Promise.all([
+      createServiceOrderDraft(client, owner, requestId),
+      createServiceOrderDraft(competitor, owner, requestId),
+    ]);
+    if (first.outcome !== "resolved") {
+      throw new Error("Missing created draft");
+    }
+    expect(first).toMatchObject({
+      outcome: "resolved",
+      source: "COMPANY",
+      revision: 0,
+      status: "DRAFT",
+    });
+    expect(first.id).not.toBe(requestId);
+    expect(second).toEqual(first);
+    expect(
+      await client.serviceOrder.count({
+        where: { authorUserId: owner, creationRequestId: requestId },
+      }),
+    ).toBe(1);
+    expect(
+      await readServiceOrder(client, owner, first.id),
+    ).toMatchObject({
+      outcome: "found",
+      order: {
+        id: first.id,
+        status: "DRAFT",
+        region: null,
+        address: null,
+        plannedTotalRub: null,
+        lineCount: 0,
+        lines: [],
+      },
+    });
+    expect(await readServiceOrder(client, dispatcher, first.id)).toEqual({
+      outcome: "not-found",
+    });
+    expect(
+      await client.outboxEvent.count({ where: { aggregateId: first.id } }),
+    ).toBe(1);
+    const market = await createServiceOrderDraft(client, dispatcher, requestId);
+    if (market.outcome !== "resolved") {
+      throw new Error("Missing dispatcher draft");
+    }
+    expect(market.id).not.toBe(first.id);
+    expect(market.source).toBe("MARKETPLACE");
+    expect(
+      await client.serviceOrder.findUniqueOrThrow({ where: { id: market.id } }),
+    ).toMatchObject({ companyId: null, authorUserId: dispatcher });
+
+    expect(
+      await saveServiceOrder(client, owner, {
+        ...orderInput(),
+        id: first.id,
+        revision: first.revision,
+        submit: true,
+      }),
+    ).toMatchObject({
+      outcome: "saved",
+      id: first.id,
+      revision: 1,
+      status: "SUBMITTED",
+      plannedTotalRub: "24000.00",
+    });
+    expect(
+      await createServiceOrderDraft(client, owner, requestId.toUpperCase()),
+    ).toEqual({ ...first, revision: 1, status: "SUBMITTED" });
+    expect(
+      await client.outboxEvent.count({ where: { aggregateId: first.id } }),
+    ).toBe(2);
+
+    await expect(
+      client.$executeRaw`
+        INSERT INTO service_orders (
+          id, source, author_user_id, company_id, creation_request_id
+        ) VALUES (
+          ${randomUUID()}::uuid, 'COMPANY', ${owner},
+          ${companyId}::uuid, ${requestId}::uuid
+        )
+      `,
+    ).rejects.toMatchObject(sqlError("23505"));
+  });
+
+  it("denies draft creation without a live eligible author and company", async () => {
+    const requestId = randomUUID();
+    const driver = await profile("DRIVER");
+    const noCompany = await profile("COMPANY_OWNER");
+    const inactive = await profile("DISPATCHER");
+    await client.userProfile.update({
+      where: { userId: inactive },
+      data: { status: "DEACTIVATED" },
+    });
+    const blockedOwner = await profile("COMPANY_OWNER");
+    await client.company.create({
+      data: {
+        ownerUserId: blockedOwner,
+        name: "Blocked company",
+        status: "BLOCKED",
+      },
+    });
+    for (const actor of [driver, noCompany, inactive, blockedOwner]) {
+      expect(await createServiceOrderDraft(client, actor, requestId)).toEqual({
+        outcome: "denied",
+      });
+    }
+    expect(await createServiceOrderDraft(client, owner, "invalid")).toEqual({
+      outcome: "invalid",
+    });
+    expect(
+      await client.serviceOrder.count({ where: { creationRequestId: requestId } }),
+    ).toBe(0);
+  });
 
   it("creates and submits a complete multi-category order with exact totals", async () => {
     const draft = { ...orderInput(), contactName: "Synthetic contact" };

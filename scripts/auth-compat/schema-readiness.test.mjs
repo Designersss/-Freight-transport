@@ -158,6 +158,14 @@ test("readiness rejects partial auth schema without changing liveness", async ()
         "ALTER INDEX readiness_missing_document_key RENAME TO company_documents_storage_key_uidx",
       ],
       [
+        "ALTER INDEX service_orders_creation_request_uidx RENAME TO readiness_missing_creation_request",
+        "ALTER INDEX readiness_missing_creation_request RENAME TO service_orders_creation_request_uidx",
+      ],
+      [
+        "ALTER TABLE service_orders RENAME COLUMN creation_request_id TO readiness_missing_creation_id",
+        "ALTER TABLE service_orders RENAME COLUMN readiness_missing_creation_id TO creation_request_id",
+      ],
+      [
         "ALTER TABLE service_orders RENAME CONSTRAINT service_orders_company_owner_fkey TO readiness_missing_order_owner",
         "ALTER TABLE service_orders RENAME CONSTRAINT readiness_missing_order_owner TO service_orders_company_owner_fkey",
       ],
