@@ -252,9 +252,7 @@ export async function checkOrderReads(page: Page) {
     await main
       .getByLabel("Адрес объекта", { exact: true })
       .fill("Order form intermediate");
-    await expect
-      .poll(() => upstreamStatus, { timeout: 15000 })
-      .toBe(200);
+    await expect.poll(() => upstreamStatus, { timeout: 15000 }).toBe(200);
     await main
       .getByLabel("Адрес объекта", { exact: true })
       .fill("Order form draft");
