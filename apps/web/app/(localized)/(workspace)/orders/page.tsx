@@ -1,5 +1,6 @@
 import { isLocale, messages } from "@freight/i18n";
-import { PageLayout } from "@freight/ui";
+import { Button, PageLayout } from "@freight/ui";
+import { Link } from "@freight/ui/navigation";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { OrderReadError } from "../../../../components/cabinet/order-display";
@@ -40,6 +41,11 @@ export default async function Page({
           <p className="-mt-2 text-muted-foreground">
             {dispatcher ? t.requestListDescription : t.orderListDescription}
           </p>
+          <Button asChild className="self-start">
+            <Link href="/orders/new" prefetch={false}>
+              {dispatcher ? t.requestCreate : t.orderCreate}
+            </Link>
+          </Button>
           <OrderList
             locale={locale}
             page={access.data}

@@ -1,5 +1,6 @@
 import { isLocale, messages } from "@freight/i18n";
-import { WorkspaceIcon } from "@freight/ui";
+import { Button, WorkspaceIcon } from "@freight/ui";
+import { Link } from "@freight/ui/navigation";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import {
@@ -58,6 +59,11 @@ export default async function Page({
       subtitle={title}
       emblem={<WorkspaceIcon name="requests" />}
       status={<OrderStatus locale={locale} order={order} />}
+      actions={order.status === "DRAFT" ? (
+        <Button asChild variant="outline">
+          <Link href={`/orders/${order.id}/edit`} prefetch={false}>{t.orderEdit}</Link>
+        </Button>
+      ) : null}
     >
       <DetailSection title={t.detailInformation}>
         <dl className="grid gap-3 sm:grid-cols-2">

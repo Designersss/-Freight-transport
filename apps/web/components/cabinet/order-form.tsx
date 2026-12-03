@@ -1,0 +1,382 @@
+"use client";
+
+import { orderSavedOutput } from "@freight/auth/contracts";
+import { type Locale, messages } from "@freight/i18n";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  FieldError,
+  FieldLabel,
+  Input,
+} from "@freight/ui";
+import { Link, useRouter } from "@freight/ui/navigation";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Controller,
+  type FieldPath,
+  type UseFormReturn,
+  useFieldArray,
+  useForm,
+} from "react-hook-form";
+import {
+  buildOrderInput,
+  newOrderPosition,
+  type OrderFormValues,
+  sameOrderPeriod,
+} from "../../lib/order-form-values";
+import { requestOrder } from "../../lib/order-request";
+import { RegionPicker } from "../auth/region-field";
+import { DetailSection } from "./detail-page";
+import { OrderCategoryPicker, useOrderCatalog } from "./order-catalog";
+import type { OrderDetail } from "./order-display";
+
+const subscribeHydration = () => () => undefined;
+const units = ["HOUR", "SHIFT", "DAY", "TRIP", "FIXED"] as const;
+
+function TextField({
+  form,
+  name,
+  label,
+  type,
+  maxLength,
+  inputMode,
+  required = false,
+}: {
+  form: UseFormReturn<OrderFormValues>;
+  name: FieldPath<OrderFormValues>;
+  label: string;
+  type?: "datetime-local";
+  maxLength?: number;
+  inputMode?: "numeric" | "decimal" | "tel";
+  required?: boolean;
+}) {
+  const id = useId();
+  const error = form.getFieldState(name, form.formState).error;
+  return (
+    <Field data-invalid={Boolean(error)}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        id={id}
+        type={type ?? "text"}
+        step={type === "datetime-local" ? "0.001" : undefined}
+        maxLength={maxLength}
+        inputMode={inputMode}
+        required={required}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-error` : undefined}
+        {...form.register(name)}
+      />
+      <FieldError id={`${id}-error`}>{error?.message}</FieldError>
+    </Field>
+  );
+}
+
+function PeriodFields({
+  form,
+  locale,
+  name,
+  timeZone,
+}: {
+  form: UseFormReturn<OrderFormValues>;
+  locale: Locale;
+  name: "period" | `lines.${number}.period`;
+  timeZone: string;
+}) {
+  const t = messages[locale].workspace;
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField form={form} name={`${name}.start`} label={t.orderStart} type="datetime-local" required />
+        <TextField form={form} name={`${name}.end`} label={t.orderEnd} type="datetime-local" required />
+      </div>
+      <p className="text-muted-foreground text-xs">
+        {messages[locale].auth.timeZone}: {timeZone}
+      </p>
+    </>
+  );
+}
+
+export function OrderForm({
+  locale,
+  source,
+  initial,
+  order,
+}: {
+  locale: Locale;
+  source: OrderDetail["source"];
+  initial: OrderFormValues;
+  order?: OrderDetail;
+}) {
+  const t = messages[locale].workspace;
+  const auth = messages[locale].auth;
+  const router = useRouter();
+  const id = useId();
+  const ready = useSyncExternalStore(subscribeHydration, () => true, () => false);
+  const busy = useRef(false);
+  const requestId = useRef<string | null>(order?.id ?? null);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+  const [checkCurrent, setCheckCurrent] = useState(false);
+  const [confirmShared, setConfirmShared] = useState(false);
+  const form = useForm<OrderFormValues>({ defaultValues: initial });
+  const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
+  const values = form.watch();
+  const regionId = values.regionIds[0] ?? "";
+  const catalog = useOrderCatalog(regionId);
+  const disabled = !ready || form.formState.isSubmitting || saved;
+  const tariffs = {
+    HOUR: t.orderHour,
+    SHIFT: t.orderShift,
+    DAY: t.orderDay,
+    TRIP: t.orderTrip,
+    FIXED: t.orderFixed,
+  };
+
+  function combine() {
+    const first = form.getValues("lines")[0]?.period;
+    if (first) form.setValue("period", { ...first }, { shouldDirty: true });
+    form.setValue("sharedSchedule", true, { shouldDirty: true });
+    setConfirmShared(false);
+  }
+
+  function toggleShared() {
+    const current = form.getValues();
+    if (current.sharedSchedule) {
+      current.lines.forEach((_, index) =>
+        form.setValue(`lines.${index}.period`, { ...current.period }, { shouldDirty: true }),
+      );
+      form.setValue("sharedSchedule", false, { shouldDirty: true });
+      return;
+    }
+    const first = current.lines[0]?.period;
+    if (first && current.lines.some((line) => !sameOrderPeriod(first, line.period))) {
+      setConfirmShared(true);
+    } else {
+      combine();
+    }
+  }
+
+  async function save(input: OrderFormValues, submit: boolean) {
+    if (busy.current || saved || !ready || checkCurrent) return;
+    form.clearErrors();
+    setError("");
+    requestId.current ??= crypto.randomUUID();
+    const parsed = buildOrderInput(input, {
+      id: requestId.current,
+      revision: order?.revision ?? null,
+      source,
+    }, submit);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const [key, index, field] = issue.path;
+        if (key === "address" || key === "contactName" || key === "contactPhone" || key === "contactComment") {
+          form.setError(key, { message: t.orderInvalid });
+        } else if (key === "regionId") {
+          form.setError("regionIds", { message: auth.invalidRegions });
+        } else if (key === "lines" && typeof index === "number") {
+          if (field === "quantity" || field === "categoryId") {
+            form.setError(`lines.${index}.${field}`, { message: t.orderInvalid });
+          } else if (field === "period") {
+            form.setError(input.sharedSchedule ? "period.end" : `lines.${index}.period.end`, { message: t.calendarInvalidLocalTime });
+          } else if (field === "tariff") {
+            form.setError(`lines.${index}.rateRub`, { message: t.orderInvalid });
+          }
+        }
+      }
+      setError(t.orderInvalid);
+      return;
+    }
+    if (!catalog.items || input.lines.some((line) => !catalog.items?.some((item) => item.id === line.categoryId))) {
+      setError(t.orderCategoryRequired);
+      return;
+    }
+    busy.current = true;
+    try {
+      const response = await requestOrder({ action: "save", input: parsed.data });
+      if (response.status === 401) {
+        setError(auth.cabinetDenied);
+        return;
+      }
+      if (!response.ok) {
+        const uncertain = response.status === 409 || response.status >= 500;
+        setCheckCurrent(uncertain);
+        setError(response.status === 409 ? t.orderConflict
+          : response.status === 403 ? t.orderDenied
+          : response.status === 404 ? t.orderMissing
+          : response.status === 429 ? auth.limited
+          : response.status === 400 || response.status === 413 ? t.orderInvalid
+          : t.orderSaveFailed);
+        return;
+      }
+      const result = orderSavedOutput.parse(await response.json());
+      if (result.id !== requestId.current ||
+          result.revision !== (order ? order.revision + 1 : 0) ||
+          result.status !== (submit ? "SUBMITTED" : "DRAFT")) {
+        throw new Error("Unexpected saved order");
+      }
+      setSaved(true);
+      router.replace(`/orders/${result.id}`, { locale });
+      router.refresh();
+    } catch {
+      setCheckCurrent(true);
+      setError(t.orderSaveFailed);
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  return (
+    <form noValidate onSubmit={form.handleSubmit((input) => save(input, false))} className="flex min-w-0 flex-col gap-6">
+      <fieldset disabled={disabled || checkCurrent} className="flex min-w-0 flex-col gap-6">
+        <DetailSection title={t.detailInformation}>
+          <Controller
+            control={form.control}
+            name="regionIds"
+            render={({ field }) => (
+              <RegionPicker
+                locale={locale}
+                disabled={disabled || checkCurrent}
+                access={{ type: "session" }}
+                label={t.orderRegion}
+                max={1}
+                value={field.value}
+                selectedItems={order?.region ? [order.region] : []}
+                onChange={(next) => {
+                  if (next[0] !== field.value[0]) {
+                    form.getValues("lines").forEach((_, index) =>
+                      form.setValue(`lines.${index}.categoryId`, "", { shouldDirty: true }),
+                    );
+                  }
+                  field.onChange(next);
+                  form.clearErrors("regionIds");
+                }}
+                onBlur={field.onBlur}
+                inputRef={field.ref}
+                error={form.formState.errors.regionIds?.message}
+              />
+            )}
+          />
+          <TextField form={form} name="address" label={t.orderAddress} maxLength={500} required />
+        </DetailSection>
+        {source === "COMPANY" && (
+          <DetailSection title={t.orderContact}>
+            <p className="text-muted-foreground text-xs">{t.orderContactOptional}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <TextField form={form} name="contactName" label={t.orderContactName} maxLength={200} />
+              <TextField form={form} name="contactPhone" label={t.orderContactPhone} maxLength={40} inputMode="tel" />
+            </div>
+            <TextField form={form} name="contactComment" label={t.orderContactComment} maxLength={1000} />
+          </DetailSection>
+        )}
+        <DetailSection title={t.orderSchedule}>
+          <Button type="button" variant={values.sharedSchedule ? "default" : "outline"} aria-pressed={values.sharedSchedule} onClick={toggleShared} className="self-start">
+            {values.sharedSchedule ? t.orderSharedSchedule : t.orderSeparateSchedule}
+          </Button>
+          {values.sharedSchedule && <PeriodFields form={form} locale={locale} name="period" timeZone={values.period.timeZone} />}
+        </DetailSection>
+        <DetailSection title={t.orderPositions}>
+          <div className="divide-y divide-border">
+            {fields.map((field, index) => {
+              const line = values.lines[index];
+              if (!line) return null;
+              const prefix = `lines.${index}` as const;
+              return (
+                <div key={field.id} className="flex min-w-0 flex-col gap-3 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold">{t.orderPosition} {index + 1}</h3>
+                    <Button type="button" variant="ghost" disabled={fields.length <= 1} onClick={() => remove(index)}>
+                      {t.orderRemovePosition}
+                    </Button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Controller
+                      control={form.control}
+                      name={`${prefix}.categoryId`}
+                      render={({ field: category, fieldState }) => (
+                        <OrderCategoryPicker
+                          locale={locale}
+                          id={`${id}-${field.id}-category`}
+                          regionId={regionId}
+                          catalog={catalog}
+                          value={category.value}
+                          onChange={category.onChange}
+                          onBlur={category.onBlur}
+                          inputRef={category.ref}
+                          disabled={disabled || checkCurrent}
+                          error={fieldState.error?.message}
+                        />
+                      )}
+                    />
+                    <TextField form={form} name={`${prefix}.quantity`} label={t.orderQuantity} inputMode="numeric" maxLength={4} required />
+                  </div>
+                  {!values.sharedSchedule && (
+                    <PeriodFields form={form} locale={locale} name={`${prefix}.period`} timeZone={line.period.timeZone} />
+                  )}
+                  <fieldset className="flex min-w-0 flex-col gap-2">
+                    <legend className="font-medium">{t.orderTariff}</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {units.map((unit) => (
+                        <Button key={unit} type="button" variant={line.unit === unit ? "default" : "outline"} aria-pressed={line.unit === unit} onClick={() => form.setValue(`${prefix}.unit`, unit, { shouldDirty: true })}>
+                          {tariffs[unit]}
+                        </Button>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <TextField form={form} name={`${prefix}.rateRub`} label={`${t.orderRate}, ${t.orderRub}`} inputMode="decimal" maxLength={13} required />
+                    {(line.unit === "HOUR" || line.unit === "SHIFT" || line.unit === "DAY") && (
+                      <TextField form={form} name={`${prefix}.minimumMinutes`} label={t.orderMinimumMinutes} inputMode="numeric" maxLength={6} required />
+                    )}
+                    {line.unit === "SHIFT" && (
+                      <TextField form={form} name={`${prefix}.shiftMinutes`} label={t.orderShiftMinutes} inputMode="numeric" maxLength={4} required />
+                    )}
+                    {line.unit === "TRIP" && (
+                      <TextField form={form} name={`${prefix}.tripsPerUnit`} label={t.orderTripsPerUnit} inputMode="numeric" maxLength={6} required />
+                    )}
+                    <TextField form={form} name={`${prefix}.deliveryRub`} label={`${t.orderDelivery}, ${t.orderRub}`} inputMode="decimal" maxLength={13} />
+                    <TextField form={form} name={`${prefix}.idleHourlyRub`} label={`${t.orderIdle}, ${t.orderRub}`} inputMode="decimal" maxLength={13} />
+                    <TextField form={form} name={`${prefix}.overtimeHourlyRub`} label={`${t.orderOvertime}, ${t.orderRub}`} inputMode="decimal" maxLength={13} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <Button type="button" variant="outline" className="self-start" disabled={fields.length >= 50} onClick={() => append(newOrderPosition(form.getValues("period")))}>
+            {t.orderAddPosition}
+          </Button>
+        </DetailSection>
+      </fieldset>
+      <p className="text-muted-foreground">{t.orderPlanOnSave}</p>
+      {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" disabled={disabled || checkCurrent} onClick={form.handleSubmit((input) => save(input, true))}>
+          {form.formState.isSubmitting ? auth.submitting : source === "COMPANY" ? t.orderSubmit : t.requestSubmit}
+        </Button>
+        <Button type="submit" variant="outline" disabled={disabled || checkCurrent}>{t.orderSaveDraft}</Button>
+        {checkCurrent && requestId.current && (
+          <Button asChild variant="outline"><Link href={`/orders/${requestId.current}`} prefetch={false}>{t.orderOpenCurrent}</Link></Button>
+        )}
+      </div>
+      <Dialog open={confirmShared} onOpenChange={setConfirmShared}>
+        <DialogContent closeLabel={messages[locale].common.close}>
+          <DialogHeader>
+            <DialogTitle>{t.orderSharedTitle}</DialogTitle>
+            <DialogDescription>{t.orderSharedWarning}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setConfirmShared(false)}>{auth.cancelAction}</Button>
+            <Button type="button" onClick={combine}>{t.orderUseShared}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </form>
+  );
+}
