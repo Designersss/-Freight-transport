@@ -1008,19 +1008,19 @@ describe("Order database foundation", () => {
     expect(await listServiceOrderHistory(client, owner, orderId, -1)).toEqual({
       outcome: "invalid",
     });
-    expect(
-      await listServiceOrderHistory(client, dispatcher, orderId),
-    ).toEqual({ outcome: "not-found" });
-    expect(
-      await listServiceOrderHistory(client, owner, randomUUID()),
-    ).toEqual({ outcome: "not-found" });
+    expect(await listServiceOrderHistory(client, dispatcher, orderId)).toEqual({
+      outcome: "not-found",
+    });
+    expect(await listServiceOrderHistory(client, owner, randomUUID())).toEqual({
+      outcome: "not-found",
+    });
     const otherOwner = await profile("COMPANY_OWNER");
     await client.company.create({
       data: { ownerUserId: otherOwner, name: "Other history company" },
     });
-    expect(
-      await listServiceOrderHistory(client, otherOwner, orderId),
-    ).toEqual({ outcome: "not-found" });
+    expect(await listServiceOrderHistory(client, otherOwner, orderId)).toEqual({
+      outcome: "not-found",
+    });
     const driver = await profile("DRIVER");
     expect(await listServiceOrderHistory(client, driver, orderId)).toEqual({
       outcome: "denied",
