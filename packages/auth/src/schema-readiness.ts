@@ -60,6 +60,7 @@ export const authMigrations = [
   "20261203175000_service_order_draft_snapshot",
   "20261203192000_service_order_history",
   "20261203224500_service_order_notes",
+  "20261203231000_service_order_note_lifecycle",
 ] as const;
 
 const columns = {
@@ -338,7 +339,10 @@ const columns = {
     "author_user_id",
     "request_id",
     "body",
+    "revision",
     "created_at",
+    "edited_at",
+    "deleted_at",
   ],
   service_order_history: [
     "order_id",
@@ -565,6 +569,7 @@ const constraints = [
   ["service_order_notes", "service_order_notes_order_fkey"],
   ["service_order_notes", "service_order_notes_author_fkey"],
   ["service_order_notes", "service_order_notes_body_check"],
+  ["service_order_notes", "service_order_notes_revision_check"],
   ["service_order_lines", "service_order_lines_order_fkey"],
   ["service_order_lines", "service_order_lines_category_fkey"],
   ["service_order_lines", "service_order_lines_quantity_check"],
