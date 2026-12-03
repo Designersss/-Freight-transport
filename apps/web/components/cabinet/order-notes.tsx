@@ -134,7 +134,8 @@ function NoteComposer({
         aria-describedby={`${fieldId}-hint`}
       />
       <p id={`${fieldId}-hint`} className="text-muted-foreground text-xs">
-        {t.orderNoteHint} <span className="tabular-nums">{body.length}/2000</span>
+        {t.orderNoteHint}{" "}
+        <span className="tabular-nums">{body.length}/2000</span>
       </p>
       {error && (
         <Alert variant="destructive">
