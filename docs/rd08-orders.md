@@ -772,3 +772,30 @@ GRAY, RED, AMBER, GREEN, BLUE, PURPLE; произвольные CSS не при�
 зависимостей, API или изменений существующих заказов. Источники:
 https://www.prisma.io/docs/orm/v6/prisma-schema/data-model/relations/one-to-many-relations
 https://www.postgresql.org/docs/17/ddl-constraints.html
+
+## RD-08.7.2 — управление справочником и назначением меток
+
+changeServiceOrderLabel: create/edit/delete; setServiceOrderLabel: явное
+assigned true/false, не toggle. Все записи сериализуются действующим
+lockOrderScope (профиль/компания), проверяют scope, используют транзакцию
+ReadCommitted; DB constraints остаются второй линией защиты. Создание
+нормализует NFC/trim, 48 UTF-16 единиц, запрещает controls/lone surrogates,
+цвет из палитры; точное имя case-sensitive. Повтор create с тем же именем
+и цветом возвращает существующую метку, другой цвет — conflict. Это
+идемпотентность по текущему естественному ключу, не журнал requestId:
+после rename/delete прежний create не следует повторять вслепую. Edit/delete
+сравнивают ожидаемые name/color с текущими под тем же lock; не отдельная
+revision и не обнаруживают ABA с возвратом к исходным значениям. Delete
+удаляет назначения и запись атомарно, не заказ. Assignment повторяется
+без дубля; противоположные намерения обрабатываются в порядке транзакций.
+Лимиты 100 меток на автора, 10 на заказ, превышение conflict. No-op не
+создаёт invalidation; реальные изменения создают только user invalidation
+без текста. Ревизия/статус/сумма заказа не меняются. listServiceOrderLabels
+читает справочник и assignedIds при необязательном orderId в RepeatableRead;
+чужой заказ  not-found, лишние записи сверх лимита — явная ошибка, не
+усечённая выдача. Интеграционные assertions: concurrent create/assign,
+foreign scope, edit conflict, repeated detach, delete links, order revision.
+Следующий срез: строгий HTTP контракт, проверки лимитов и нормализации,
+фильтрация и UI. Источники Prisma ORM v6:
+https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions
+https://www.prisma.io/docs/orm/v6/prisma-client/queries/crud
