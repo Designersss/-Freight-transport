@@ -537,3 +537,27 @@ Browser history и принудительное завершение прило�
 ограничениями, не подменяем history API. Это ревью блока черновиков,
 не завершение всего #9: история, метки, заметки, вложения, архив,
 дублирование, шаблоны, регулярность и Telegram остаются открытыми.
+
+## RD-08.5.1 — долговременная история заказов
+
+История не зависит от обработки/будущего retention технического outbox.
+Добавочная таблица service_order_history хранит orderId, revision, тип
+CREATED/UPDATED/SUBMITTED, доверенный actorUserId и время БД (UTC).
+PK (order_id, revision) исключает дубль и обеспечивает порядок записи
+истории. FK RESTRICT сохраняют ссылочную целостность заказа/автора;
+CHECK допускает CREATED только при revision=0, изменения и подачу
+при revision>0. Индекс по actor нужен для FK. Пока нет пользовательского
+endpoint или чтения чужой истории; права чтения добавляются следующим
+срезом по существующему author/company scope. Один helper пишет историю,
+прежний outbox и user invalidation в действующей транзакции. Форматы
+outbox не меняются, no-op/конфликт/неуспех не создают новую запись.
+Не копируем адреса, контакты, тарифы, весь snapshot или токены в историю.
+Каждая изменившаяся revision сохраняется; группировка autosave в UI
+будет решена отдельно, не удалением событий. Миграция добавочная, без
+переноса старых тестовых записей по greenfield AGENTS.md; реальный VPS
+не изменяем. Integration assertions проверяют конкурентное создание,
+порядок CREATED/UPDATED/SUBMITTED, отсутствие дубля no-op и контакта.
+Readiness дополнена таблицей/колонками/PK/FK/CHECK и негативными cases.
+Источники PostgreSQL 17 constraints и Prisma 6 compound IDs:
+https://www.postgresql.org/docs/17/ddl-constraints.html
+https://www.prisma.io/docs/orm/v6/prisma-client/special-fields-and-types/working-with-composite-ids-and-constraints
