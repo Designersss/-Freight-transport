@@ -136,10 +136,7 @@ export function MaintenanceRuleDialog({
     if (settingsForm) {
       const interval = values.interval.trim().replace(",", ".");
       const warning = values.warning.trim().replace(",", ".");
-      if (
-        dateUnit &&
-        (!/^\d+$/.test(interval) || !/^\d+$/.test(warning))
-      ) {
+      if (dateUnit && (!/^\d+$/.test(interval) || !/^\d+$/.test(warning))) {
         setError(t.maintenanceInvalid);
         return;
       }
@@ -301,7 +298,9 @@ export function MaintenanceRuleDialog({
                   required
                   maxLength={200}
                   aria-invalid={Boolean(errors.title)}
-                  aria-describedby={errors.title ? `${id}-title-error` : undefined}
+                  aria-describedby={
+                    errors.title ? `${id}-title-error` : undefined
+                  }
                   {...register("title", { required: t.maintenanceInvalid })}
                 />
                 <FieldError id={`${id}-title-error`}>
