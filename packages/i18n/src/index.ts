@@ -316,6 +316,11 @@ const ru = {
     orderAutosavePending: "Сохраняем черновик…",
     orderAutosaveSaved: "Все изменения сохранены",
     orderAutosavePaused: "Автосохранение приостановлено",
+    orderLeaveTitle: "Несохранённые изменения",
+    orderLeaveDescription:
+      "Сохранённые данные останутся в черновике. Несохранённые изменения могут быть потеряны.",
+    orderLeaveStay: "Остаться",
+    orderLeaveConfirm: "Выйти",
     orderSubmit: "Подать заказ",
     requestSubmit: "Подать заявку",
     orderAddPosition: "Добавить позицию",
@@ -1144,6 +1149,11 @@ const en: typeof ru = {
     orderAutosavePending: "Saving draft…",
     orderAutosaveSaved: "All changes saved",
     orderAutosavePaused: "Autosave paused",
+    orderLeaveTitle: "Unsaved changes",
+    orderLeaveDescription:
+      "Saved data will remain in the draft. Unsaved changes may be lost.",
+    orderLeaveStay: "Stay",
+    orderLeaveConfirm: "Leave",
     orderSubmit: "Submit order",
     requestSubmit: "Submit request",
     orderAddPosition: "Add position",
