@@ -221,6 +221,7 @@ model UserProfile {
 
   company     Company?
   driverMemberships CompanyDriver[]
+  authoredOrders ServiceOrder[]
 
   @@map("user_profiles")
 }
@@ -328,6 +329,7 @@ model Region {
   updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   localities  Locality[]
   companies   CompanyRegion[]
+  serviceOrders ServiceOrder[]
 
   @@unique([source, sourceId], map: "regions_source_uidx")
   @@index([countryCode, active, name], map: "regions_country_active_name_idx")
@@ -361,6 +363,7 @@ model EquipmentCategory {
 
   equipment CompanyEquipment[]
   driverRates DriverCategoryRate[]
+  orderLines ServiceOrderLine[]
 
   @@map("equipment_categories")
 }
@@ -385,7 +388,9 @@ model Company {
   drivers     CompanyDriver[]
   equipment   CompanyEquipment[]
   driverInvitations DriverInvitation[]
+  serviceOrders ServiceOrder[]
 
+  @@unique([id, ownerUserId], map: "companies_id_owner_uidx")
   @@index([status, name, id], map: "companies_status_name_idx")
   @@map("companies")
 }
@@ -686,4 +691,83 @@ model CompanyDocument {
   @@index([readyAt, cleanupAfter, id], map: "company_documents_pending_idx")
   @@index([archivedAt, expiresOn, id], map: "company_documents_expiry_idx")
   @@map("company_documents")
+}
+
+enum OrderSource {
+  MARKETPLACE
+  COMPANY
+
+  @@map("order_source")
+}
+
+enum OrderStatus {
+  DRAFT
+  SUBMITTED
+
+  @@map("order_status")
+}
+
+enum OrderTariffUnit {
+  HOUR
+  SHIFT
+  DAY
+  TRIP
+  FIXED
+
+  @@map("order_tariff_unit")
+}
+
+// companyId identifies the originating company, never a marketplace assignee.
+model ServiceOrder {
+  id              String      @id @default(uuid()) @db.Uuid
+  source          OrderSource
+  status          OrderStatus @default(DRAFT)
+  authorUserId    String      @map("author_user_id")
+  companyId       String?     @map("company_id") @db.Uuid
+  regionId        String?     @map("region_id") @db.Uuid
+  address         String?     @db.VarChar(500)
+  sharedSchedule  Boolean     @default(true) @map("shared_schedule")
+  contactName     String?     @map("contact_name") @db.VarChar(200)
+  contactPhone    String?     @map("contact_phone") @db.VarChar(40)
+  contactComment  String?     @map("contact_comment") @db.VarChar(1000)
+  revision        Int         @default(0)
+  plannedTotalRub Decimal?    @map("planned_total_rub") @db.Decimal(24, 2)
+  submittedAt     DateTime?   @map("submitted_at") @db.Timestamptz(6)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  author          UserProfile @relation(fields: [authorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_orders_author_fkey")
+  company         Company?    @relation(fields: [companyId, authorUserId], references: [id, ownerUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_orders_company_owner_fkey")
+  region          Region?     @relation(fields: [regionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_orders_region_fkey")
+  lines           ServiceOrderLine[]
+
+  @@index([authorUserId, status, createdAt, id], map: "service_orders_author_status_idx")
+  @@index([companyId, status, createdAt, id], map: "service_orders_company_status_idx")
+  @@index([source, status, regionId, createdAt, id], map: "service_orders_marketplace_idx")
+  @@map("service_orders")
+}
+
+model ServiceOrderLine {
+  id              String          @id @default(uuid()) @db.Uuid
+  orderId         String          @map("order_id") @db.Uuid
+  position        Int
+  categoryId      String          @map("category_id") @db.Uuid
+  quantity        Int
+  startAt         DateTime        @map("start_at") @db.Timestamptz(6)
+  endAt           DateTime        @map("end_at") @db.Timestamptz(6)
+  timeZone        String          @map("time_zone") @db.VarChar(100)
+  unit            OrderTariffUnit
+  rateRub         Decimal         @map("rate_rub") @db.Decimal(12, 2)
+  minimumMinutes  Int?            @map("minimum_minutes")
+  shiftMinutes    Int?            @map("shift_minutes")
+  tripsPerUnit    Int?            @map("trips_per_unit")
+  deliveryRub     Decimal         @default(0) @map("delivery_rub") @db.Decimal(12, 2)
+  idleHourlyRub   Decimal?        @map("idle_hourly_rub") @db.Decimal(12, 2)
+  overtimeHourlyRub Decimal?      @map("overtime_hourly_rub") @db.Decimal(12, 2)
+  plannedTotalRub Decimal         @map("planned_total_rub") @db.Decimal(24, 2)
+  order           ServiceOrder    @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_order_lines_order_fkey")
+  category        EquipmentCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_order_lines_category_fkey")
+
+  @@unique([orderId, position], map: "service_order_lines_position_uidx")
+  @@index([categoryId], map: "service_order_lines_category_idx")
+  @@map("service_order_lines")
 }
