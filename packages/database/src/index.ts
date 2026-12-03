@@ -50,8 +50,8 @@ export {
 export {
   claimDocumentCleanup,
   completeDocumentCleanup,
-  deferDocumentCleanup,
   type DocumentCleanupClaim,
+  deferDocumentCleanup,
 } from "./document-cleanup.js";
 export {
   type CalendarPlaceInput,
