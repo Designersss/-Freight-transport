@@ -130,6 +130,7 @@ export {
 export {
   listServiceOrderCategories,
   listServiceOrderHistory,
+  listServiceOrderLabels,
   listServiceOrderNotes,
   listServiceOrders,
   readServiceOrder,
@@ -137,6 +138,7 @@ export {
   type ServiceOrderListInput,
 } from "./service-order-read.js";
 export {
+  changeServiceOrderLabel,
   changeServiceOrderNote,
   createServiceOrderDraft,
   createServiceOrderNote,
@@ -145,6 +147,7 @@ export {
   type ServiceOrderPositionInput,
   saveServiceOrder,
   saveServiceOrderDraft,
+  setServiceOrderLabel,
 } from "./service-orders.js";
 export {
   appendUserInvalidation,
