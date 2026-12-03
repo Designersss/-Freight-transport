@@ -4,9 +4,12 @@ export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 const encodedLimit = Math.ceil(DOCUMENT_MAX_BYTES / 3) * 4;
 export const DOCUMENT_UPLOAD_BODY_LIMIT = encodedLimit + 16_384;
 
-const title = z.string().trim().min(1).max(200).refine(
-  (value) => !/\p{Cc}/u.test(value),
-);
+const title = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((value) => !/\p{Cc}/u.test(value));
 export const documentSubject = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("equipment"), equipmentId: z.uuid() }),
   z.strictObject({
@@ -24,9 +27,12 @@ export const documentMetadata = z.union([
   z.strictObject({
     kind: z.literal("DOCUMENT"),
     title,
-    documentNumber: z.string().trim().min(1).max(120).refine(
-      (value) => !/\p{Cc}/u.test(value),
-    ),
+    documentNumber: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .refine((value) => !/\p{Cc}/u.test(value)),
     issuedOn: z.iso.date(),
     expiresOn: z.iso.date().optional(),
   }),

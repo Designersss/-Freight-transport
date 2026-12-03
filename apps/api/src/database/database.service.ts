@@ -76,7 +76,13 @@ export class DatabaseService implements OnModuleDestroy {
     subject: DocumentSubject,
     offset: number,
   ) {
-    return listCompanyDocuments(this.client, actorUserId, companyId, subject, offset);
+    return listCompanyDocuments(
+      this.client,
+      actorUserId,
+      companyId,
+      subject,
+      offset,
+    );
   }
 
   readDocumentFile(actorUserId: string, id: string) {
@@ -89,7 +95,10 @@ export class DatabaseService implements OnModuleDestroy {
       const { expiresOn, ...rest } = metadata;
       return reserveCompanyDocument(this.client, ownerUserId, {
         ...input,
-        metadata: { ...rest, ...(expiresOn === undefined ? {} : { expiresOn }) },
+        metadata: {
+          ...rest,
+          ...(expiresOn === undefined ? {} : { expiresOn }),
+        },
       });
     }
     return reserveCompanyDocument(this.client, ownerUserId, {

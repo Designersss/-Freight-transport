@@ -281,14 +281,18 @@ export function addAuthPaths(document: OpenAPIObject): void {
         "Owner only. Canonical base64 of PDF/JPEG/PNG, decoded size at most 10 MiB. Stable document ID, optional replacement ID. A duplicate ID conflicts; after ambiguous failure inspect history before retrying. No public object URL.",
     }),
   );
-  const download = operation("downloadCompanyDocument", "Download private document", {
-    body: documentDownloadInput,
-    access: "public",
-    browser: true,
-    statuses: [400, 401, 403, 404, 405, 409, 429, 503],
-    description:
-      "Live authorized session and Web Origin required. Rechecks access after storage read. Returns an attachment, never a public object URL.",
-  });
+  const download = operation(
+    "downloadCompanyDocument",
+    "Download private document",
+    {
+      body: documentDownloadInput,
+      access: "public",
+      browser: true,
+      statuses: [400, 401, 403, 404, 405, 409, 429, 503],
+      description:
+        "Live authorized session and Web Origin required. Rechecks access after storage read. Returns an attachment, never a public object URL.",
+    },
+  );
   download.responses[200] = {
     description: "Private file attachment",
     headers: {

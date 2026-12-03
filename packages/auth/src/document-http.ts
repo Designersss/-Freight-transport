@@ -1,7 +1,4 @@
-import {
-  type PrivateStorage,
-  validateFile,
-} from "@freight/storage";
+import { type PrivateStorage, validateFile } from "@freight/storage";
 import type { Pool } from "pg";
 import { z } from "zod";
 import type { EmailAuth } from "./auth.js";
@@ -9,9 +6,9 @@ import { type AuthConfig, telegramEnabled } from "./config.js";
 import {
   DOCUMENT_MAX_BYTES,
   DOCUMENT_UPLOAD_BODY_LIMIT,
+  type DocumentDirectory,
   documentCommandInput,
   documentCommandOutput,
-  type DocumentDirectory,
   documentDownloadInput,
   documentOutput,
   documentSavedOutput,
@@ -27,9 +24,11 @@ const failure = z.strictObject({
 const reservation = z.strictObject({
   outcome: z.literal("reserved"),
   id: z.uuid(),
-  storageKey: z.string().regex(
-    /^files\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-  ),
+  storageKey: z
+    .string()
+    .regex(
+      /^files\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    ),
   expiresAt: z.iso.datetime(),
 });
 const file = z.strictObject({
@@ -200,14 +199,18 @@ export async function handleDocuments(
         "image/png": "png",
       }[stored.contentType];
       headers.set("content-type", stored.contentType);
-      headers.set("content-disposition", `attachment; filename="document.${suffix}"`);
+      headers.set(
+        "content-disposition",
+        `attachment; filename="document.${suffix}"`,
+      );
       headers.set("content-security-policy", "sandbox; default-src 'none'");
       return new Response(new Uint8Array(stored.bytes), { headers });
     }
 
     const parsed = documentUploadInput.safeParse(raw);
     if (!parsed.success) return fail(400, "INVALID_REQUEST");
-    const { id, subject, metadata, contentType, base64, replacesId } = parsed.data;
+    const { id, subject, metadata, contentType, base64, replacesId } =
+      parsed.data;
     const bytes = Buffer.from(base64, "base64");
     if (
       bytes.byteLength > DOCUMENT_MAX_BYTES ||
@@ -235,9 +238,16 @@ export async function handleDocuments(
     if (error) return error;
     const pending = reservation.parse(result);
     // Keep a generous margin relative to the storage adapter's 15s timeout.
-    if (pending.id !== id || Date.parse(pending.expiresAt) <= Date.now() + 30_000)
+    if (
+      pending.id !== id ||
+      Date.parse(pending.expiresAt) <= Date.now() + 30_000
+    )
       return fail(409, "FLEET_CONFLICT");
-    const stored = await storage.putReserved(pending.storageKey, bytes, contentType);
+    const stored = await storage.putReserved(
+      pending.storageKey,
+      bytes,
+      contentType,
+    );
     if (
       stored.key !== pending.storageKey ||
       stored.contentType !== contentType ||

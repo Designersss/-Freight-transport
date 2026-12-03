@@ -33,9 +33,9 @@ describe("Private document contract", () => {
       { readyAt: "2026-01-01T00:00:00Z" },
       { byteSize: 1 },
     ]) {
-      expect(documentUploadInput.safeParse({ ...upload, ...extra }).success).toBe(
-        false,
-      );
+      expect(
+        documentUploadInput.safeParse({ ...upload, ...extra }).success,
+      ).toBe(false);
     }
     expect(
       documentUploadInput.safeParse({
@@ -43,8 +43,9 @@ describe("Private document contract", () => {
         subject: { kind: "equipment", equipmentId: id, driverUserId: "driver" },
       }).success,
     ).toBe(false);
-    expect(documentDownloadInput.safeParse({ id, storageKey: "secret" }).success)
-      .toBe(false);
+    expect(
+      documentDownloadInput.safeParse({ id, storageKey: "secret" }).success,
+    ).toBe(false);
   });
 
   it("bounds the encoded payload, allowed types and list pagination", () => {

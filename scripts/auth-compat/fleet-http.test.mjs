@@ -277,27 +277,31 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     };
     assert.equal((await call("/documents", documents)).status, 401);
     assert.equal((await call("/documents", documents, dispatcher)).status, 403);
-    assert.equal(
-      (await call("/documents/upload", upload, driver)).status,
-      403,
-    );
+    assert.equal((await call("/documents/upload", upload, driver)).status, 403);
     assert.equal(
       (await call("/documents/upload", upload, foreign)).status,
       404,
     );
     assert.equal(
       (
-        await call("/documents/upload", {
-          ...upload,
-          id: invalidId,
-          base64: Buffer.from("not a PDF").toString("base64"),
-        }, owner)
+        await call(
+          "/documents/upload",
+          {
+            ...upload,
+            id: invalidId,
+            base64: Buffer.from("not a PDF").toString("base64"),
+          },
+          owner,
+        )
       ).status,
       400,
     );
     const uploaded = await call("/documents/upload", upload, owner);
     assert.equal(uploaded.status, 200);
-    assert.deepEqual(await uploaded.json(), { outcome: "saved", id: documentId });
+    assert.deepEqual(await uploaded.json(), {
+      outcome: "saved",
+      id: documentId,
+    });
     assert.equal((await call("/documents/upload", upload, owner)).status, 409);
     const listed = await call("/documents", documents, driver);
     assert.equal(listed.status, 200);
@@ -313,10 +317,17 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       (await call("/documents/download", { id: documentId }, foreign)).status,
       404,
     );
-    const downloaded = await call("/documents/download", { id: documentId }, driver);
+    const downloaded = await call(
+      "/documents/download",
+      { id: documentId },
+      driver,
+    );
     assert.equal(downloaded.status, 200);
     assert.equal(downloaded.headers.get("cache-control"), "private, no-store");
-    assert.equal(downloaded.headers.get("content-disposition"), 'attachment; filename="document.pdf"');
+    assert.equal(
+      downloaded.headers.get("content-disposition"),
+      'attachment; filename="document.pdf"',
+    );
     assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), bytes);
     const replaced = await call(
       "/documents/upload",
@@ -328,15 +339,25 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       (await call("/documents/download", { id: documentId }, driver)).status,
       404,
     );
-    const historical = await call("/documents/download", { id: documentId }, owner);
+    const historical = await call(
+      "/documents/download",
+      { id: documentId },
+      owner,
+    );
     assert.equal(historical.status, 200);
     assert.deepEqual(Buffer.from(await historical.arrayBuffer()), bytes);
     assert.equal(
-      (await call("/documents", {
-        action: "archive",
-        subject,
-        id: replacementId,
-      }, driver)).status,
+      (
+        await call(
+          "/documents",
+          {
+            action: "archive",
+            subject,
+            id: replacementId,
+          },
+          driver,
+        )
+      ).status,
       403,
     );
 
@@ -563,11 +584,17 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       404,
     );
     assert.equal(
-      (await call("/documents", {
-        action: "archive",
-        subject,
-        id: replacementId,
-      }, owner)).status,
+      (
+        await call(
+          "/documents",
+          {
+            action: "archive",
+            subject,
+            id: replacementId,
+          },
+          owner,
+        )
+      ).status,
       200,
     );
     assert.equal(

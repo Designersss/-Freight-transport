@@ -189,7 +189,8 @@ export async function forwardAuth(
       ),
     });
     const output = new Headers({
-      "cache-control": photo || documentDownload ? "private, no-store" : "no-store",
+      "cache-control":
+        photo || documentDownload ? "private, no-store" : "no-store",
       "referrer-policy": "no-referrer",
       "x-content-type-options": "nosniff",
     });
@@ -197,7 +198,9 @@ export async function forwardAuth(
     if (
       documentDownload &&
       result.ok &&
-      (type === "application/pdf" || type === "image/jpeg" || type === "image/png")
+      (type === "application/pdf" ||
+        type === "image/jpeg" ||
+        type === "image/png")
     ) {
       const suffix = {
         "application/pdf": "pdf",
@@ -205,7 +208,10 @@ export async function forwardAuth(
         "image/png": "png",
       }[type];
       output.set("content-type", type);
-      output.set("content-disposition", `attachment; filename="document.${suffix}"`);
+      output.set(
+        "content-disposition",
+        `attachment; filename="document.${suffix}"`,
+      );
       output.set("content-security-policy", "sandbox; default-src 'none'");
     } else if (
       type?.startsWith("application/json") ||
