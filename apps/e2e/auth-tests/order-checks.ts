@@ -171,7 +171,31 @@ export async function checkOrderReads(page: Page) {
     "Partial draft",
   );
 
-  await page.goto("/orders");
+  const partialEditUrl = page.url();
+  await main.getByLabel("Ставка, ₽", { exact: true }).fill("1002,");
+  await main.getByRole("link", { name: "Назад", exact: true }).click();
+  const leaveDialog = page.getByRole("dialog", {
+    name: "Несохранённые изменения",
+  });
+  await expect(leaveDialog).toBeVisible();
+  await leaveDialog.getByRole("button", { name: "Остаться" }).click();
+  await expect(page).toHaveURL(partialEditUrl);
+  await expect(main.getByLabel("Ставка, ₽", { exact: true })).toHaveValue(
+    "1002,",
+  );
+  await expect(autosaveStatus).toHaveText("Все изменения сохранены");
+  await main.getByRole("link", { name: "Назад", exact: true }).click();
+  await expect(page).toHaveURL(partialEditUrl.replace(/\/edit$/, ""));
+  await expect(leaveDialog).toHaveCount(0);
+  await main.getByRole("link", { name: "Назад", exact: true }).click();
+  await expect(page).toHaveURL("/orders");
+
+  await main.getByRole("link", { name: "Создать заказ", exact: true }).click();
+  await main.getByLabel("Адрес объекта", { exact: true }).fill("Leave draft");
+  await main.getByRole("link", { name: "Назад", exact: true }).click();
+  await expect(leaveDialog).toBeVisible();
+  await leaveDialog.getByRole("button", { name: "Выйти", exact: true }).click();
+  await expect(page).toHaveURL("/orders");
   await main.getByRole("link", { name: "Создать заказ", exact: true }).click();
   await expect(page).toHaveURL("/orders/new");
   await expect(
