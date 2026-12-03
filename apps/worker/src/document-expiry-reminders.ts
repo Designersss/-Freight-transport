@@ -29,7 +29,10 @@ export async function registerDocumentExpiryReminders(
       emitted += result.emitted;
       if (result.checked < BATCH_SIZE) break;
     }
-    logger.debug({ checked, emitted }, "Document expiry reminder scan completed");
+    logger.debug(
+      { checked, emitted },
+      "Document expiry reminder scan completed",
+    );
   });
   await boss.schedule(QUEUE, "* * * * *", {});
   await boss.send(QUEUE, {});

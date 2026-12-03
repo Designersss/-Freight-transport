@@ -75,9 +75,7 @@ export async function scanDocumentExpiryReminders(
       });
       await tx.companyDocument.update({
         where: { id: row.id },
-        data: row.expired
-          ? { expiryNotifiedAt: now }
-          : { expiryWarnedAt: now },
+        data: row.expired ? { expiryNotifiedAt: now } : { expiryWarnedAt: now },
       });
     }
     return { checked: rows.length, emitted: rows.length };
