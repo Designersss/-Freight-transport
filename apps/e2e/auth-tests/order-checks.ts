@@ -250,7 +250,9 @@ export async function checkOrderReads(page: Page) {
     },
   });
   expect(competing.status()).toBe(200);
-  await main.getByLabel("Адрес объекта", { exact: true }).fill("Stale local edit");
+  await main
+    .getByLabel("Адрес объекта", { exact: true })
+    .fill("Stale local edit");
   await expect(
     main.getByRole("button", { name: "Проверить сохранение" }),
   ).toBeVisible();
