@@ -12,7 +12,30 @@ export async function checkWorkspaceMobile(
     await expect(
       page.getByRole("navigation", { name: "Мобильная навигация" }),
     ).toBeVisible();
-    await expect(page.locator("#workspace-sidebar")).toBeHidden();
+    const sidebars = page.locator(".movaro-workspace-sidebar");
+    await expect
+      .poll(() =>
+        sidebars.evaluateAll((elements) => {
+          const ids = elements.map((element) => element.id);
+          return (
+            ids.length > 0 &&
+            new Set(ids).size === ids.length &&
+            elements.every((element) =>
+              Boolean(
+                element.id &&
+                  Array.from(element.querySelectorAll("button")).some(
+                    (button) =>
+                      button.getAttribute("aria-controls") === element.id,
+                  ),
+              ),
+            )
+          );
+        }),
+      )
+      .toBe(true);
+    await expect(page.locator(".movaro-workspace-sidebar:visible")).toHaveCount(
+      0,
+    );
     const dock = page.getByRole("navigation", { name: "Мобильная навигация" });
     if (mode === "admin") {
       await expect(dock).toHaveCSS("position", "sticky");

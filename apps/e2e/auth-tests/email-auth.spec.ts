@@ -196,7 +196,8 @@ test("real signup, email ownership, login and profile settings", async ({
   await expect(
     page.getByText("Водитель", { exact: true }).first(),
   ).toBeVisible();
-  const sidebar = page.locator("#workspace-sidebar");
+  const sidebar = page.locator(".movaro-workspace-sidebar:visible");
+  await expect(sidebar).toHaveCount(1);
   const collapse = sidebar.getByRole("button", { name: "Свернуть меню" });
   await expect(collapse).toHaveAttribute("aria-expanded", "true");
   await expect(
@@ -800,7 +801,7 @@ test.describe("Independent company owner", () => {
     ).toHaveCount(0);
     await expect(
       page
-        .locator("#workspace-sidebar")
+        .locator(".movaro-workspace-sidebar:visible")
         .getByRole("button", { name: "Меню аккаунта" }),
     ).toBeVisible();
     await page.reload();

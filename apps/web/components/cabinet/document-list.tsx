@@ -242,7 +242,7 @@ function DocumentMutation({
       open={open}
       onOpenChange={(value) => {
         if (busy.current) return;
-        if (value) resetForm();
+        if (value && !uncertain) resetForm();
         setOpen(value);
       }}
     >
@@ -384,17 +384,23 @@ function DocumentMutation({
             >
               {auth.cancelAction}
             </Button>
-            <Button
-              type="submit"
-              disabled={isSubmitting || saved || uncertain}
-              variant={action === "archive" ? "destructive" : "default"}
-            >
-              {isSubmitting
-                ? auth.submitting
-                : action === "archive"
-                  ? t.documentsArchive
-                  : t.equipmentSave}
-            </Button>
+            {uncertain ? (
+              <Button type="button" onClick={() => window.location.reload()}>
+                {t.documentsRefresh}
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                disabled={isSubmitting || saved}
+                variant={action === "archive" ? "destructive" : "default"}
+              >
+                {isSubmitting
+                  ? auth.submitting
+                  : action === "archive"
+                    ? t.documentsArchive
+                    : t.equipmentSave}
+              </Button>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>

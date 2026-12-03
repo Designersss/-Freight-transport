@@ -128,7 +128,30 @@ export async function checkFleet(owner: Page, driver: Page) {
   await documentForm
     .getByLabel("Файл", { exact: true })
     .setInputFiles(documentFile);
+  // Deliver the real upload to the server, then lose only its response.
+  // Recovery must not create another request or reset the uncertain state.
+  let uploadStatus = 0;
+  let uploadCount = 0;
+  await owner.route("**/api/auth/documents/upload", async (route) => {
+    uploadCount += 1;
+    const response = await route.fetch();
+    uploadStatus = response.status();
+    await route.abort("connectionreset");
+  });
   await documentForm.getByRole("button", { name: "Сохранить" }).click();
+  await expect(documentForm.getByRole("alert")).toBeVisible();
+  expect(uploadStatus).toBe(200);
+  expect(uploadCount).toBe(1);
+  await owner.unroute("**/api/auth/documents/upload");
+  await owner.keyboard.press("Escape");
+  await expect(documentForm).toHaveCount(0);
+  await main.getByRole("button", { name: "Добавить документ" }).click();
+  await expect(documentForm.getByRole("alert")).toBeVisible();
+  await expect(
+    documentForm.getByRole("button", { name: "Сохранить" }),
+  ).toHaveCount(0);
+  await documentForm.getByRole("button", { name: "Обновить список" }).click();
+  await expect(documentForm).toHaveCount(0);
   const documentRow = main
     .getByRole("listitem")
     .filter({ hasText: "Тестовый ПСМ" });
