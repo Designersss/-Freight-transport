@@ -113,6 +113,8 @@ describe("Order database foundation", () => {
       await client.userEventStream.deleteMany({
         where: { userId: { in: users } },
       });
+      await client.serviceOrderLabelLink.deleteMany({ where: authors });
+      await client.serviceOrderLabel.deleteMany({ where: authors });
       await client.serviceOrderNote.deleteMany({ where: { order: authors } });
       await client.serviceOrderHistory.deleteMany({
         where: { order: authors },
@@ -151,6 +153,66 @@ describe("Order database foundation", () => {
     `;
     return id;
   }
+
+  it("enforces author-scoped reusable labels at the database boundary", async () => {
+    const own = await insertOrder("COMPANY", owner, companyId);
+    const second = await insertOrder("COMPANY", owner, companyId);
+    const market = await insertOrder("MARKETPLACE", dispatcher, null);
+    const name = "Synthetic urgent";
+    const label = await client.serviceOrderLabel.create({
+      data: { authorUserId: owner, name, color: "RED" },
+    });
+    const foreign = await client.serviceOrderLabel.create({
+      data: { authorUserId: dispatcher, name, color: "BLUE" },
+    });
+    const another = await client.serviceOrderLabel.create({
+      data: { authorUserId: owner, name: "Synthetic important", color: "GREEN" },
+    });
+    async function link(orderId: string, labelId: string, authorId: string) {
+      return client.$executeRaw`
+        INSERT INTO service_order_label_links (order_id, label_id, author_user_id)
+        VALUES (${orderId}::uuid, ${labelId}::uuid, ${authorId})
+      `;
+    }
+    await link(own, label.id, owner);
+    await link(second, label.id, owner);
+    await link(own, another.id, owner);
+    expect(
+      await client.serviceOrderLabelLink.count({ where: { orderId: own } }),
+    ).toBe(2);
+    expect(
+      await client.serviceOrderLabelLink.count({ where: { labelId: label.id } }),
+    ).toBe(2);
+    await expect(link(own, label.id, owner)).rejects.toMatchObject(
+      sqlError("23505"),
+    );
+    await expect(link(own, foreign.id, owner)).rejects.toMatchObject(
+      sqlError("23503"),
+    );
+    await expect(link(market, label.id, owner)).rejects.toMatchObject(
+      sqlError("23503"),
+    );
+    await expect(link(own, foreign.id, dispatcher)).rejects.toMatchObject(
+      sqlError("23503"),
+    );
+    await expect(
+      client.$executeRaw`
+        INSERT INTO service_order_labels (id, author_user_id, name, color)
+        VALUES (${randomUUID()}::uuid, ${owner}, ${name}, 'RED')
+      `,
+    ).rejects.toMatchObject(sqlError("23505"));
+    for (const [invalidName, color] of [
+      [" ", "RED"],
+      ["Unlisted color", "ARBITRARY"],
+    ]) {
+      await expect(
+        client.$executeRaw`
+          INSERT INTO service_order_labels (id, author_user_id, name, color)
+          VALUES (${randomUUID()}::uuid, ${owner}, ${invalidName}, ${color})
+        `,
+      ).rejects.toMatchObject(sqlError("23514"));
+    }
+  });
 
   it("binds company orders to their author and separates marketplace drafts", async () => {
     const own = await insertOrder("COMPANY", owner, companyId);
