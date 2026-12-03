@@ -134,6 +134,44 @@ export async function checkOrderReads(page: Page) {
   await expect(
     history.getByRole("button", { name: "Показать ещё" }),
   ).toHaveCount(0);
+  const notes = main.getByRole("region", { name: "Внутренние заметки" });
+  await expect(notes.getByText("Заметок пока нет.")).toBeVisible();
+  const noteBody = notes.getByLabel("Текст заметки", { exact: true });
+  const noteText = "Synthetic internal note";
+  let noteStatus: number | undefined;
+  async function loseNoteResponse(route: Route) {
+    const body: unknown = route.request().postDataJSON();
+    if (
+      noteStatus === undefined &&
+      typeof body === "object" &&
+      body !== null &&
+      "action" in body &&
+      body.action === "note-create"
+    ) {
+      const response = await route.fetch();
+      noteStatus = response.status();
+      await route.abort("failed");
+      return;
+    }
+    await route.continue();
+  }
+  await page.route("**/api/auth/orders", loseNoteResponse);
+  try {
+    await noteBody.fill(noteText);
+    await notes.getByRole("button", { name: "Добавить заметку" }).click();
+    await expect(
+      notes.getByRole("button", { name: "Повторить отправку" }),
+    ).toBeVisible();
+    expect(noteStatus).toBe(200);
+    await expect(noteBody).toHaveValue(noteText);
+  } finally {
+    await page.unroute("**/api/auth/orders", loseNoteResponse);
+  }
+  await notes.getByRole("button", { name: "Повторить отправку" }).click();
+  await expect(noteBody).toHaveValue("");
+  await expect(notes.getByRole("listitem")).toHaveCount(1);
+  await expect(notes.getByRole("listitem")).toContainText(noteText);
+  await expect(history.getByRole("listitem")).toHaveCount(2);
   await expectNoHorizontalOverflow(page);
   await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
@@ -147,6 +185,8 @@ export async function checkOrderReads(page: Page) {
       main.getByRole("heading", { name: "Synthetic order address" }),
     ).toBeVisible();
     await expect(history.getByRole("listitem")).toHaveCount(2);
+    await expect(notes.getByRole("listitem")).toHaveCount(1);
+    await expect(notes.getByRole("listitem")).toContainText(noteText);
     await expectNoHorizontalOverflow(page);
     await main.getByRole("link", { name: "Назад", exact: true }).click();
     await expect(page).toHaveURL("/orders");
