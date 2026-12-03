@@ -223,6 +223,7 @@ model UserProfile {
   driverMemberships CompanyDriver[]
   authoredOrders ServiceOrder[]
   orderHistory ServiceOrderHistory[]
+  orderNotes ServiceOrderNote[]
 
   @@map("user_profiles")
 }
@@ -743,6 +744,7 @@ model ServiceOrder {
   region          Region?     @relation(fields: [regionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_orders_region_fkey")
   lines           ServiceOrderLine[]
   history         ServiceOrderHistory[]
+  notes           ServiceOrderNote[]
 
   @@unique([authorUserId, creationRequestId], map: "service_orders_creation_request_uidx")
   @@index([authorUserId, status, createdAt, id], map: "service_orders_author_status_idx")
@@ -763,6 +765,22 @@ model ServiceOrderHistory {
   @@id([orderId, revision], map: "service_order_history_pkey")
   @@index([actorUserId], map: "service_order_history_actor_idx")
   @@map("service_order_history")
+}
+
+model ServiceOrderNote {
+  id           String       @id @default(uuid()) @db.Uuid
+  orderId      String       @map("order_id") @db.Uuid
+  authorUserId String       @map("author_user_id")
+  requestId    String       @map("request_id") @db.Uuid
+  body         String       @db.VarChar(2000)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  order        ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_order_notes_order_fkey")
+  author       UserProfile  @relation(fields: [authorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_notes_author_fkey")
+
+  @@unique([orderId, authorUserId, requestId], map: "service_order_notes_request_uidx")
+  @@index([orderId, authorUserId, createdAt, id], map: "service_order_notes_page_idx")
+  @@index([authorUserId], map: "service_order_notes_author_idx")
+  @@map("service_order_notes")
 }
 
 model ServiceOrderLine {
