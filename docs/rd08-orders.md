@@ -665,3 +665,21 @@ note-create (id, requestId, body) использует write quota, notes — re
 не вручную; UI и изменение/удаление остаются открытыми.
 Источники Prisma 6 https://www.prisma.io/docs/orm/v6/prisma-client/queries/pagination
 и Zod 4.6 https://zod.dev/api.
+
+## RD-08.6.3 — заметки в карточке заказа
+
+Секция «Внутренние заметки» перед историей, DetailSection/Label/Textarea/
+Button/Alert, RU/EN, счётчик UTF-16, текст как plain text с переносами.
+Первая страница server-authorized параллельно с history; form (RHF/Zod)
+отделена от списка: refresh при изменении первой страницы сбрасывает
+pagination, не сбрасывая composer при сохранённом доступе. После подтверждённого
+note-create очищается поле и вызывается router.refresh. При неопределённом
+ответе сохраняем тот же requestId и неизменный текст, повтор без дубля;
+400 разрешает исправление текста, 401/403/404 скрывают приватный список и
+форму. Запросы отменяются при unmount; не записываем текст или ключ в storage.
+Пагинация валидирует границу и исключает повтор ID. Не сохраняем незаписанный
+текст при уходе с маршрута/перезагрузке/потере доступа, не реализуем edit/delete.
+E2E: real note-create с потерей ответа и replay, одна запись, неизменная
+история, сохранность после reload на 375px. Источники:
+https://react-hook-form.com/docs/useform/handlesubmit
+https://nextjs.org/docs/app/api-reference/functions/use-router
