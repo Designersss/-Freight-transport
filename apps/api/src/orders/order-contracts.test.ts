@@ -11,8 +11,8 @@ import {
   orderListOutput,
   orderNoteCreatedOutput,
   orderNoteDeletedOutput,
-  orderNoteUpdatedOutput,
   orderNotesOutput,
+  orderNoteUpdatedOutput,
   orderQuoteInput,
   orderQuoteOutput,
   orderReadOutput,
@@ -498,17 +498,17 @@ describe("Order command contract", () => {
         { noteId: "invalid" },
         { authorUserId: "foreign" },
       ]) {
-        expect(
-          orderCommandInput.safeParse({ ...raw, ...extra }).success,
-        ).toBe(false);
+        expect(orderCommandInput.safeParse({ ...raw, ...extra }).success).toBe(
+          false,
+        );
       }
     }
     expect(
       orderCommandInput.safeParse({ ...remove, body: "unexpected" }).success,
     ).toBe(false);
-    expect(
-      orderCommandInput.safeParse({ ...edit, body: " " }).success,
-    ).toBe(false);
+    expect(orderCommandInput.safeParse({ ...edit, body: " " }).success).toBe(
+      false,
+    );
     expect(
       orderNoteUpdatedOutput.parse({ outcome: "updated", id, revision: 1 }),
     ).toEqual({ outcome: "updated", id, revision: 1 });
