@@ -444,6 +444,52 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     assert.equal(detail.status, 200);
     assert.equal(detail.headers.get("cache-control"), "private, no-store");
     assert.equal((await detail.json()).order.contactPhone, "Synthetic contact");
+    const historyCommand = { action: "history", id: orderId };
+    assert.equal((await orders(historyCommand)).status, 401);
+    assert.equal((await orders(historyCommand, driver)).status, 403);
+    assert.equal((await orders(historyCommand, foreign)).status, 404);
+    assert.equal((await orders(historyCommand, dispatcher)).status, 404);
+    assert.equal(
+      (await orders({ ...historyCommand, beforeRevision: -1 }, owner)).status,
+      400,
+    );
+    const historyResponse = await orders(historyCommand, owner);
+    assert.equal(historyResponse.status, 200);
+    assert.equal(
+      historyResponse.headers.get("cache-control"),
+      "private, no-store",
+    );
+    const history = await historyResponse.json();
+    assert.equal(history.outcome, "found");
+    assert.equal(history.hasMore, false);
+    assert.equal(history.nextBeforeRevision, null);
+    assert.deepEqual(
+      history.items.map(({ revision, kind }) => [revision, kind]),
+      [
+        [3, "SUBMITTED"],
+        [2, "UPDATED"],
+        [1, "UPDATED"],
+        [0, "CREATED"],
+      ],
+    );
+    for (const item of history.items) {
+      assert.deepEqual(Object.keys(item).sort(), [
+        "actor",
+        "createdAt",
+        "kind",
+        "revision",
+      ]);
+      assert.deepEqual(Object.keys(item.actor).sort(), ["firstName", "lastName"]);
+    }
+    const older = await orders(
+      { ...historyCommand, beforeRevision: 1 },
+      owner,
+    );
+    assert.equal(older.status, 200);
+    assert.deepEqual((await older.json()).items.map(({ revision }) => revision), [
+      0,
+    ]);
+
     const orderPage = await orders(orderList, owner);
     assert.equal(orderPage.status, 200);
     const orderItems = (await orderPage.json()).items;
