@@ -683,3 +683,23 @@ E2E: real note-create с потерей ответа и replay, одна зап�
 история, сохранность после reload на 375px. Источники:
 https://react-hook-form.com/docs/useform/handlesubmit
 https://nextjs.org/docs/app/api-reference/functions/use-router
+
+## RD-08.6.4a — серверное изменение и удаление заметок
+
+Независимая revision (0 при создании), editedAt/deletedAt, дополнительная
+миграция, CHECK. Изменение только автором в действующем lockOrderScope,
+CAS updateMany по orderId/author/id/revision/deletedAt. No-op не увеличивает
+revision; чужая/неизвестная запись not-found, устаревшая revision conflict.
+Удаление очищает body, исключает строку из списка, сохраняет техническую
+метаинформацию для идемпотентности и действующих cursor IDs. Повтор удаления
+с той же исходной revision возвращает подтверждение без новой записи;
+повтор create после удаления не восстанавливает заметку. Повтор create
+после редактирования с отличающимся текстом возвращает conflict.
+Ревизия/статус заказа и журнал ревизий не меняются, user invalidation
+без текста. Отдельная миграция не переписывает предыдущую. Тесты: две
+конкурентные правки, no-op, stale delete, чужой scope, replay удаления,
+очистка body, исключение из списка и удалённый cursor. Wire contract
+пока прежний: revision/editedAt и команды edit/delete подключаются
+следующим срезом, затем UI с подтверждением удаления и conflict recovery.
+Источники Prisma 6 OCC: https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions
+PostgreSQL 17 CHECK: https://www.postgresql.org/docs/17/ddl-constraints.html
