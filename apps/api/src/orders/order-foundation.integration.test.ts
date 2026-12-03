@@ -292,9 +292,7 @@ describe("Order database foundation", () => {
         where: { authorUserId: owner, creationRequestId: requestId },
       }),
     ).toBe(1);
-    expect(
-      await readServiceOrder(client, owner, first.id),
-    ).toMatchObject({
+    expect(await readServiceOrder(client, owner, first.id)).toMatchObject({
       outcome: "found",
       order: {
         id: first.id,
@@ -381,7 +379,9 @@ describe("Order database foundation", () => {
       outcome: "invalid",
     });
     expect(
-      await client.serviceOrder.count({ where: { creationRequestId: requestId } }),
+      await client.serviceOrder.count({
+        where: { creationRequestId: requestId },
+      }),
     ).toBe(0);
   });
 
