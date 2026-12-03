@@ -360,11 +360,25 @@ export function OrderForm({
   async function save(
     input: OrderFormValues,
     submit: boolean,
-    automatic = false,
+    mode: "manual" | "automatic" | "retry" = "manual",
   ) {
-    if (busy.current || abandoned.current || saved || !ready || checkCurrent)
+    const automatic = mode !== "manual";
+    if (
+      busy.current ||
+      abandoned.current ||
+      saved ||
+      !ready ||
+      checkCurrent ||
+      pendingNavigation.current
+    ) {
       return;
-    if (automatic && (autoPaused || form.formState.isSubmitting)) return;
+    }
+    if (
+      automatic &&
+      (form.formState.isSubmitting || (autoPaused && mode !== "retry"))
+    ) {
+      return;
+    }
     if (!automatic) form.clearErrors();
     setRecoveryOrderId(null);
     setError("");
@@ -374,7 +388,10 @@ export function OrderForm({
       return;
     }
     const key = JSON.stringify(snapshot.data);
-    if (automatic && key === lastSavedKey) return;
+    if (automatic && key === lastSavedKey) {
+      if (mode === "retry") setAutoPaused(false);
+      return;
+    }
     // The creation key is used only for local validation until the server
     // returns the actual order ID. It is never sent as the order ID.
     requestId.current ??= crypto.randomUUID();
@@ -435,7 +452,7 @@ export function OrderForm({
     setAutoPaused(true);
     try {
       const current = identity.current ?? (await resolveDraft());
-      if (!current || abandoned.current) return;
+      if (!current || abandoned.current || !mounted.current) return;
       attemptedDraftKey.current = submit ? null : key;
       const response =
         submit && parsed.success
@@ -504,7 +521,7 @@ export function OrderForm({
   }
 
   const autosave = useEffectEvent(() => {
-    void save(form.getValues(), false, true);
+    void save(form.getValues(), false, "automatic");
   });
   const autoEnabled =
     !disabled &&
@@ -913,6 +930,16 @@ export function OrderForm({
         >
           {t.orderSaveDraft}
         </Button>
+        {autoPaused && !checkCurrent && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled || autoPending || currentKey === null}
+            onClick={() => void save(form.getValues(), false, "retry")}
+          >
+            {t.orderAutosaveRetry}
+          </Button>
+        )}
         {checkCurrent && !recoveryOrderId && (
           <Button
             type="button"
