@@ -383,6 +383,15 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       plannedTotalRub: null,
     });
     assert.equal((await orders(update, owner)).status, 409);
+    const unchanged = await orders({ ...update, revision: 1 }, owner);
+    assert.equal(unchanged.status, 200);
+    assert.deepEqual(await unchanged.json(), {
+      outcome: "saved",
+      id: orderId,
+      revision: 1,
+      status: "DRAFT",
+      plannedTotalRub: null,
+    });
     const restored = await orders(readDraft, owner);
     assert.equal(restored.status, 200);
     assert.equal(restored.headers.get("cache-control"), "private, no-store");
