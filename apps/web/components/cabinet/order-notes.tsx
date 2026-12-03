@@ -312,7 +312,7 @@ export function OrderNotes({
             onDenied={onDenied}
           />
           <NoteList
-            key={initial.data.items.map((item) => item.id).join(",")}
+            key={initial.data.items.map((item) => `${item.id}:${item.revision}`).join(",")}
             {...props}
             initial={initial.data}
             onDenied={onDenied}
