@@ -703,3 +703,19 @@ revision; чужая/неизвестная запись not-found, устаре
 следующим срезом, затем UI с подтверждением удаления и conflict recovery.
 Источники Prisma 6 OCC: https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions
 PostgreSQL 17 CHECK: https://www.postgresql.org/docs/17/ddl-constraints.html
+
+## RD-08.6.4b — HTTP контракт изменения заметок
+
+note-edit (id, noteId, revision, body), note-delete (id, noteId, revision)
+используют существующий POST /api/v1/auth/orders и write quota. Success
+updated/deleted: id заметки и revision; handler проверяет принадлежность
+ответа запросу и допустимое увеличение revision (edit no-op допустим,
+delete ровно +1). Stale 409, чужой scope 404, запрещённая роль 403.
+List и create возвращают revision и nullable editedAt, без deletedAt,
+requestId и authorUserId. При обновлении первой страницы списка ключ
+учитывает revision заметок; server read helper исключает новые writes.
+Расширены contract и real HTTP tests (revision, scope, edit, stale,
+delete replay, empty list). OpenAPI/Orval синхронизировать из штатной
+генерации CI. UI edit/delete и обработка конфликтов остаются открытыми.
+Источники Zod 4.6 https://zod.dev/api и Prisma 6
+https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions.
