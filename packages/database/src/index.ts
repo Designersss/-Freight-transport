@@ -129,6 +129,7 @@ export {
 } from "./service-order-draft.js";
 export {
   listServiceOrderCategories,
+  listServiceOrderHistory,
   listServiceOrders,
   readServiceOrder,
   readServiceOrderDraft,
