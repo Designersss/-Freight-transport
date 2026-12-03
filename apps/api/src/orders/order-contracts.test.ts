@@ -434,9 +434,9 @@ describe("Order command contract", () => {
       orderCommandInput.safeParse({ ...command, body: "Text\nLine" }).success,
     ).toBe(true);
     for (const body of [" ", "😀".repeat(1001), "\u0000", "\ud800"]) {
-      expect(
-        orderCommandInput.safeParse({ ...command, body }).success,
-      ).toBe(false);
+      expect(orderCommandInput.safeParse({ ...command, body }).success).toBe(
+        false,
+      );
     }
     expect(
       orderCommandInput.safeParse({
