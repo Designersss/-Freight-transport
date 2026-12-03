@@ -317,6 +317,186 @@ async function lockOrderScope(tx: DatabaseTransaction, actorUserId: string) {
   return owned ? { source, authorUserId: actorUserId, ...owned } : null;
 }
 
+const labelColors = new Set(["GRAY", "RED", "AMBER", "GREEN", "BLUE", "PURPLE"]);
+const labelSelect = { id: true, name: true, color: true } satisfies Prisma.ServiceOrderLabelSelect;
+const maxLabels = 100;
+const maxOrderLabels = 10;
+
+type LabelFields = { name: string; color: string };
+type LabelChange =
+  | ({ action: "create" } & LabelFields)
+  | ({ action: "edit"; labelId: string; expected: LabelFields } & LabelFields)
+  | { action: "delete"; labelId: string; expected: LabelFields };
+
+function normalizeLabel(fields: LabelFields) {
+  const name = fields.name.normalize("NFC").trim();
+  if (
+    !name ||
+    fields.name.length > 48 ||
+    name.length > 48 ||
+    /[\p{Cc}\p{Cs}]/u.test(fields.name) ||
+    !labelColors.has(fields.color)
+  ) {
+    return null;
+  }
+  return { name, color: fields.color };
+}
+
+// All catalog and assignment writes take the same actor scope lock.
+export async function changeServiceOrderLabel(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: LabelChange,
+) {
+  const fields = input.action === "delete" ? null : normalizeLabel(input);
+  const expected =
+    input.action === "create" ? null : normalizeLabel(input.expected);
+  if (
+    (input.action !== "delete" && !fields) ||
+    (input.action !== "create" &&
+      (!uuidPattern.test(input.labelId) || !expected))
+  ) {
+    return { outcome: "invalid" as const };
+  }
+  try {
+    return await database.$transaction(
+      async (tx) => {
+        if (!(await lockOrderScope(tx, actorUserId))) {
+          return { outcome: "denied" as const };
+        }
+        const scope = { authorUserId: actorUserId };
+        if (input.action === "create" && fields) {
+          const existing = await tx.serviceOrderLabel.findFirst({
+            where: { ...scope, name: fields.name },
+            select: labelSelect,
+          });
+          if (existing) {
+            return existing.color === fields.color
+              ? { outcome: "created" as const, label: existing }
+              : { outcome: "conflict" as const };
+          }
+          if ((await tx.serviceOrderLabel.count({ where: scope })) >= maxLabels) {
+            return { outcome: "conflict" as const };
+          }
+          const label = await tx.serviceOrderLabel.create({
+            data: { ...scope, ...fields },
+            select: labelSelect,
+          });
+          await appendUserInvalidation(tx, actorUserId);
+          return { outcome: "created" as const, label };
+        }
+        if (input.action === "create" || !expected) {
+          return { outcome: "invalid" as const };
+        }
+        const key = { ...scope, id: input.labelId };
+        const current = await tx.serviceOrderLabel.findFirst({
+          where: key,
+          select: labelSelect,
+        });
+        if (!current) return { outcome: "not-found" as const };
+        if (
+          current.name !== expected.name ||
+          current.color !== expected.color
+        ) {
+          return { outcome: "conflict" as const };
+        }
+        if (input.action === "delete") {
+          await tx.serviceOrderLabelLink.deleteMany({
+            where: { ...scope, labelId: current.id },
+          });
+          await tx.serviceOrderLabel.delete({
+            where: { id: current.id },
+          });
+          await appendUserInvalidation(tx, actorUserId);
+          return { outcome: "deleted" as const, id: current.id };
+        }
+        if (!fields) return { outcome: "invalid" as const };
+        if (current.name === fields.name && current.color === fields.color) {
+          return { outcome: "updated" as const, label: current };
+        }
+        const label = await tx.serviceOrderLabel.update({
+          where: { id: current.id },
+          data: fields,
+          select: labelSelect,
+        });
+        await appendUserInvalidation(tx, actorUserId);
+        return { outcome: "updated" as const, label };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
+}
+
+// Explicit desired membership, not a toggle. Neither operation changes
+// the draft revision, pricing or the marketplace payload.
+export async function setServiceOrderLabel(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: { orderId: string; labelId: string; assigned: boolean },
+) {
+  if (
+    !uuidPattern.test(input.orderId) ||
+    !uuidPattern.test(input.labelId) ||
+    typeof input.assigned !== "boolean"
+  ) {
+    return { outcome: "invalid" as const };
+  }
+  try {
+    return await database.$transaction(
+      async (tx) => {
+        const scope = await lockOrderScope(tx, actorUserId);
+        if (!scope) return { outcome: "denied" as const };
+        const order = await tx.serviceOrder.findFirst({
+          where: { ...scope, id: input.orderId },
+          select: { id: true },
+        });
+        const label = await tx.serviceOrderLabel.findFirst({
+          where: { id: input.labelId, authorUserId: actorUserId },
+          select: { id: true },
+        });
+        if (!order || !label) return { outcome: "not-found" as const };
+        const key = {
+          orderId: order.id,
+          labelId: label.id,
+          authorUserId: actorUserId,
+        };
+        if (input.assigned) {
+          const existing = await tx.serviceOrderLabelLink.findFirst({
+            where: key,
+            select: { labelId: true },
+          });
+          if (!existing) {
+            const count = await tx.serviceOrderLabelLink.count({
+              where: { orderId: order.id, authorUserId: actorUserId },
+            });
+            if (count >= maxOrderLabels) return { outcome: "conflict" as const };
+            await tx.serviceOrderLabelLink.create({ data: key });
+            await appendUserInvalidation(tx, actorUserId);
+          }
+        } else {
+          const removed = await tx.serviceOrderLabelLink.deleteMany({
+            where: key,
+          });
+          if (removed.count) await appendUserInvalidation(tx, actorUserId);
+        }
+        return {
+          outcome: "assigned" as const,
+          orderId: order.id,
+          labelId: label.id,
+          assigned: input.assigned,
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
+}
+
 function normalizeNoteBody(value: string) {
   const body = value.replace(/\r\n?/g, "\n").trim();
   return body.length > 0 &&
