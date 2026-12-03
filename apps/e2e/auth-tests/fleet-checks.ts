@@ -114,7 +114,9 @@ export async function checkFleet(owner: Page, driver: Page) {
   await expect(main.getByText("Документов пока нет.")).toBeVisible();
   await main.getByRole("button", { name: "Добавить документ" }).click();
   const documentForm = owner.getByRole("dialog", { name: "Добавить документ" });
-  await documentForm.getByLabel("Название", { exact: true }).fill("Тестовый ПСМ");
+  await documentForm
+    .getByLabel("Название", { exact: true })
+    .fill("Тестовый ПСМ");
   await documentForm.getByLabel("Номер документа").fill("TEST-PSM");
   await documentForm.getByLabel("Дата выдачи").fill("2020-01-01");
   await documentForm.getByLabel("Действует до").fill("2021-01-01");
@@ -123,10 +125,16 @@ export async function checkFleet(owner: Page, driver: Page) {
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.7\nSynthetic document\n%%EOF"),
   };
-  await documentForm.getByLabel("Файл", { exact: true }).setInputFiles(documentFile);
+  await documentForm
+    .getByLabel("Файл", { exact: true })
+    .setInputFiles(documentFile);
   await documentForm.getByRole("button", { name: "Сохранить" }).click();
-  const documentRow = main.getByRole("listitem").filter({ hasText: "Тестовый ПСМ" });
-  await expect(documentRow.getByText("Срок истёк", { exact: true })).toBeVisible();
+  const documentRow = main
+    .getByRole("listitem")
+    .filter({ hasText: "Тестовый ПСМ" });
+  await expect(
+    documentRow.getByText("Срок истёк", { exact: true }),
+  ).toBeVisible();
   await main.getByRole("link", { name: "Назад" }).click();
   await expect(owner).toHaveURL(`/equipment/${equipmentId}`);
   await main.getByRole("link", { name: "ТО и ремонт" }).click();
@@ -527,28 +535,48 @@ export async function checkFleet(owner: Page, driver: Page) {
     driverMain.getByText("850,50 ₽/ч", { exact: true }),
   ).toBeVisible();
   await driverMain.getByRole("link", { name: "JCB 3CX", exact: true }).click();
-  await expect(driverMain.getByText("Тестовый ПСМ", { exact: true })).toBeVisible();
-  await expect(driverMain.getByRole("button", { name: "Добавить документ" })).toHaveCount(0);
-  await expect(driverMain.getByRole("button", { name: "Заменить" })).toHaveCount(0);
+  await expect(
+    driverMain.getByText("Тестовый ПСМ", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    driverMain.getByRole("button", { name: "Добавить документ" }),
+  ).toHaveCount(0);
+  await expect(
+    driverMain.getByRole("button", { name: "Заменить" }),
+  ).toHaveCount(0);
   const downloaded = driver.waitForEvent("download");
-  await driverMain.getByRole("button", { name: "Скачать", exact: true }).click();
+  await driverMain
+    .getByRole("button", { name: "Скачать", exact: true })
+    .click();
   expect((await downloaded).suggestedFilename()).toBe("document.pdf");
 
   await owner.goto(`/documents/equipment/${equipmentId}`);
   await documentRow.getByRole("button", { name: "Заменить" }).click();
   const replacementForm = owner.getByRole("dialog", { name: "Заменить" });
-  await replacementForm.getByLabel("Название", { exact: true }).fill("Новый ПСМ");
+  await replacementForm
+    .getByLabel("Название", { exact: true })
+    .fill("Новый ПСМ");
   await replacementForm.getByLabel("Действует до").fill("");
-  await replacementForm.getByLabel("Файл", { exact: true }).setInputFiles(documentFile);
+  await replacementForm
+    .getByLabel("Файл", { exact: true })
+    .setInputFiles(documentFile);
   await replacementForm.getByRole("button", { name: "Сохранить" }).click();
-  await expect(documentRow.getByText("В архиве", { exact: true })).toBeVisible();
+  await expect(
+    documentRow.getByText("В архиве", { exact: true }),
+  ).toBeVisible();
   await expect(main.getByText("Новый ПСМ", { exact: true })).toBeVisible();
   await driver.reload();
-  await expect(driverMain.getByText("Новый ПСМ", { exact: true })).toBeVisible();
-  await expect(driverMain.getByText("Тестовый ПСМ", { exact: true })).toHaveCount(0);
+  await expect(
+    driverMain.getByText("Новый ПСМ", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    driverMain.getByText("Тестовый ПСМ", { exact: true }),
+  ).toHaveCount(0);
   await fleet(owner, { action: "driver-end", driverUserId });
   await driver.reload();
-  await expect(driverMain.getByText("Новый ПСМ", { exact: true })).toHaveCount(0);
+  await expect(driverMain.getByText("Новый ПСМ", { exact: true })).toHaveCount(
+    0,
+  );
   await owner.goto("/drivers?ended=1");
   await expect(main.getByRole("link", { name: "Иван Петров" })).toBeVisible();
 }

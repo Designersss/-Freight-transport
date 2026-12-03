@@ -46,10 +46,7 @@ type Values = {
 
 const subscribeHydration = () => () => undefined;
 
-function requestDocument(
-  path: "" | "/upload" | "/download",
-  body: unknown,
-) {
+function requestDocument(path: "" | "/upload" | "/download", body: unknown) {
   return fetch(`/api/auth/documents${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -275,10 +272,7 @@ function DocumentMutation({
             {hint}
           </DialogDescription>
         </DialogHeader>
-        <form
-          onSubmit={handleSubmit(submit)}
-          className="flex flex-col gap-4"
-        >
+        <form onSubmit={handleSubmit(submit)} className="flex flex-col gap-4">
           {action !== "archive" && (
             <fieldset
               disabled={isSubmitting || saved || uncertain}
@@ -349,7 +343,9 @@ function DocumentMutation({
                 </>
               )}
               <Field>
-                <FieldLabel htmlFor={`${id}-file`}>{t.documentsFile}</FieldLabel>
+                <FieldLabel htmlFor={`${id}-file`}>
+                  {t.documentsFile}
+                </FieldLabel>
                 <Input
                   id={`${id}-file`}
                   type="file"
@@ -362,7 +358,10 @@ function DocumentMutation({
                   aria-describedby={`${id}-file-hint`}
                   {...register("file")}
                 />
-                <p id={`${id}-file-hint`} className="text-muted-foreground text-xs">
+                <p
+                  id={`${id}-file-hint`}
+                  className="text-muted-foreground text-xs"
+                >
                   {t.documentsFileHint}
                 </p>
               </Field>
@@ -507,7 +506,11 @@ export function DocumentList({
     date.format(new Date(`${value}T00:00:00.000Z`));
   return (
     <DetailSection
-      title={subject.kind === "maintenance" ? t.documentsAttachments : t.documentsTitle}
+      title={
+        subject.kind === "maintenance"
+          ? t.documentsAttachments
+          : t.documentsTitle
+      }
       action={
         canWrite ? (
           <DocumentMutation

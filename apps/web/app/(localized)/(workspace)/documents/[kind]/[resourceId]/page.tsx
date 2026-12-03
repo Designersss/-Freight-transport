@@ -106,9 +106,9 @@ async function resolveContext(
   }
   if (kind !== "equipment" && kind !== "maintenance")
     return { kind: "missing" };
-  const id = z.uuid().safeParse(
-    kind === "maintenance" ? query.equipmentId : resourceId,
-  );
+  const id = z
+    .uuid()
+    .safeParse(kind === "maintenance" ? query.equipmentId : resourceId);
   if (!id.success) return { kind: "missing" };
   const company = await readWorkspaceCompany();
   if (company.kind !== "allowed") return { kind: company.kind };

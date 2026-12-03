@@ -96,20 +96,20 @@ export function DriverDetails({
           )}
           {mode === "owner" && !driver.endedAt && (
             <>
-            <Button asChild variant="secondary">
-              <Link href="/calendar" prefetch={false}>
-                <WorkspaceIcon name="calendar" />
-                {t.calendarOpen}
-              </Link>
-            </Button>
-            {canEdit && (
-              <div className="ml-auto">
-                <EndDriverMembership
-                  locale={locale}
-                  driverUserId={driver.driverUserId}
-                />
-              </div>
-            )}
+              <Button asChild variant="secondary">
+                <Link href="/calendar" prefetch={false}>
+                  <WorkspaceIcon name="calendar" />
+                  {t.calendarOpen}
+                </Link>
+              </Button>
+              {canEdit && (
+                <div className="ml-auto">
+                  <EndDriverMembership
+                    locale={locale}
+                    driverUserId={driver.driverUserId}
+                  />
+                </div>
+              )}
             </>
           )}
         </>
@@ -170,7 +170,8 @@ export function DriverDetails({
                 }
                 {...(mode === "owner"
                   ? { href: `/equipment/${item.id}` }
-                  : driver.company.status === "ACTIVE" && item.status !== "ARCHIVED"
+                  : driver.company.status === "ACTIVE" &&
+                      item.status !== "ARCHIVED"
                     ? {
                         href: `/documents/equipment/${item.id}?companyId=${encodeURIComponent(driver.company.id)}`,
                       }

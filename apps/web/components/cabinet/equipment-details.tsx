@@ -82,7 +82,10 @@ export function EquipmentDetails({
             </Link>
           </Button>
           <Button asChild variant="secondary">
-            <Link href={`/documents/equipment/${equipment.id}`} prefetch={false}>
+            <Link
+              href={`/documents/equipment/${equipment.id}`}
+              prefetch={false}
+            >
               {t.documentsTitle}
             </Link>
           </Button>
