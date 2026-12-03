@@ -437,6 +437,10 @@ save(revision:null) реализован в RD-08.4.3b.2: wire DTO приним�
 только целую revision, попытка неизвестного ID возвращает 404.
 HTTP fixtures теперь создают заявки через create-draft, сохранена
 проверка запрета чужой роли. Внутренний переходный create в DB
-ещё используется прежними integration fixtures и должен быть удалён
-до окончательной приёмки RD-08.4. Затем autosave, no-op и
-конкурентное восстановление.
+также удалён: saveServiceOrder требует числовую revision и существующий
+DRAFT, не может вставить заказ. Integration fixtures создают ID через
+createServiceOrderDraft, проверяют неизвестный ID и сохранность
+черновика при invalid-catalog. Удалён Prisma-only default(uuid())
+у creationRequestId (SQL default не существовал; миграция не нужна).
+Проверки повторов, гонок, событий, сумм и изоляции сохранены с новой
+последовательностью ревизий. Затем autosave, no-op и восстановление.

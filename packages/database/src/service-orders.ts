@@ -23,12 +23,12 @@ export interface ServiceOrderPositionInput {
   tariff: OrderTariff;
 }
 
-// Full, normalized positions only. Incomplete form autosave is a later slice.
+// Full, normalized positions only. Creation and incomplete editing are separate operations.
 // actorUserId comes from the authenticated server, never from this input.
 export interface SaveServiceOrderInput {
   id: string;
   source: "MARKETPLACE" | "COMPANY";
-  revision: number | null;
+  revision: number;
   submit: boolean;
   regionId: string;
   address: string;
@@ -162,8 +162,7 @@ function normalizeOrder(input: SaveServiceOrderInput) {
     !uuidPattern.test(input.id) ||
     !uuidPattern.test(input.regionId) ||
     (input.source !== "COMPANY" && input.source !== "MARKETPLACE") ||
-    (input.revision !== null &&
-      !integerInRange(input.revision, 0, 2_147_483_646)) ||
+    !integerInRange(input.revision, 0, 2_147_483_646) ||
     typeof input.submit !== "boolean" ||
     !address ||
     (input.contactName !== undefined && !contactName) ||
@@ -444,18 +443,13 @@ export async function saveServiceOrder(
         companyId,
       };
 
-      if (input.revision !== null) {
-        const existing = await tx.serviceOrder.findFirst({
-          where: scope,
-          select: { revision: true, status: true },
-        });
-        if (!existing) return { outcome: "not-found" as const };
-        if (
-          existing.status !== "DRAFT" ||
-          existing.revision !== input.revision
-        ) {
-          return { outcome: "conflict" as const };
-        }
+      const existing = await tx.serviceOrder.findFirst({
+        where: scope,
+        select: { revision: true, status: true },
+      });
+      if (!existing) return { outcome: "not-found" as const };
+      if (existing.status !== "DRAFT" || existing.revision !== input.revision) {
+        return { outcome: "conflict" as const };
       }
 
       const categoryIds = [
@@ -473,7 +467,7 @@ export async function saveServiceOrder(
       if (!clock) throw new Error("Database clock unavailable");
 
       const status = input.submit ? ("SUBMITTED" as const) : ("DRAFT" as const);
-      const revision = input.revision === null ? 0 : input.revision + 1;
+      const revision = input.revision + 1;
       const plannedTotalRub = input.submit ? normalized.totalRub : null;
       const data = {
         regionId: normalized.regionId,
@@ -489,28 +483,19 @@ export async function saveServiceOrder(
         submittedAt: input.submit ? clock.now : null,
       };
 
-      if (input.revision === null) {
-        // The stable order ID is the creation idempotency fence.
-        await tx.serviceOrder.create({
-          data: { ...scope, ...data, createdAt: clock.now },
-        });
-      } else {
-        const updated = await tx.serviceOrder.updateMany({
-          where: { ...scope, status: "DRAFT", revision: input.revision },
-          data,
-        });
-        if (updated.count !== 1) return { outcome: "conflict" as const };
-        await tx.serviceOrderLine.deleteMany({
-          where: { orderId: normalized.id },
-        });
-      }
+      const updated = await tx.serviceOrder.updateMany({
+        where: { ...scope, status: "DRAFT", revision: input.revision },
+        data,
+      });
+      if (updated.count !== 1) return { outcome: "conflict" as const };
+      await tx.serviceOrderLine.deleteMany({
+        where: { orderId: normalized.id },
+      });
       await tx.serviceOrderLine.createMany({ data: normalized.lines });
       await appendOutboxEvent(tx, {
         eventType: input.submit
           ? "order.submitted.v1"
-          : input.revision === null
-            ? "order.draft.created.v1"
-            : "order.draft.updated.v1",
+          : "order.draft.updated.v1",
         aggregateId: normalized.id,
         payload: {
           source: input.source,

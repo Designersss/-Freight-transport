@@ -251,7 +251,7 @@ describe("Order database foundation", () => {
     return {
       id: randomUUID(),
       source,
-      revision: null,
+      revision: 0,
       submit: false,
       regionId,
       address: "Synthetic address",
@@ -271,6 +271,17 @@ describe("Order database foundation", () => {
         },
       ],
     };
+  }
+
+  async function newOrderInput(
+    actor: string,
+    source: SaveServiceOrderInput["source"] = "COMPANY",
+  ): Promise<SaveServiceOrderInput> {
+    const draft = await createServiceOrderDraft(client, actor, randomUUID());
+    if (draft.outcome !== "resolved" || draft.source !== source) {
+      throw new Error("Missing test order identity");
+    }
+    return { ...orderInput(source), id: draft.id, revision: draft.revision };
   }
 
   it("issues a server order ID and resolves concurrent draft creation once", async () => {
@@ -568,11 +579,14 @@ describe("Order database foundation", () => {
   });
 
   it("creates and submits a complete multi-category order with exact totals", async () => {
-    const draft = { ...orderInput(), contactName: "Synthetic contact" };
+    const draft = {
+      ...(await newOrderInput(owner)),
+      contactName: "Synthetic contact",
+    };
     expect(await saveServiceOrder(client, owner, draft)).toEqual({
       outcome: "saved",
       id: draft.id,
-      revision: 0,
+      revision: 1,
       status: "DRAFT",
       plannedTotalRub: null,
     });
@@ -583,14 +597,14 @@ describe("Order database foundation", () => {
     if (!first || !second) throw new Error("Missing fixture positions");
     const submit = {
       ...draft,
-      revision: 0,
+      revision: 1,
       submit: true,
       lines: [{ ...first, quantity: 3 }, second],
     };
     expect(await saveServiceOrder(client, owner, submit)).toEqual({
       outcome: "saved",
       id: draft.id,
-      revision: 1,
+      revision: 2,
       status: "SUBMITTED",
       plannedTotalRub: "32000.00",
     });
@@ -605,7 +619,7 @@ describe("Order database foundation", () => {
       authorUserId: owner,
       companyId,
       status: "SUBMITTED",
-      revision: 1,
+      revision: 2,
       contactName: "Synthetic contact",
     });
     expect(saved.plannedTotalRub?.toFixed(2)).toBe("32000.00");
@@ -617,9 +631,10 @@ describe("Order database foundation", () => {
       where: { aggregateId: draft.id },
       select: { eventType: true, payload: true },
     });
-    expect(events).toHaveLength(2);
+    expect(events).toHaveLength(3);
     expect(events.map((event) => event.eventType).sort()).toEqual([
       "order.draft.created.v1",
+      "order.draft.updated.v1",
       "order.submitted.v1",
     ]);
     expect(JSON.stringify(events)).not.toContain("Synthetic contact");
@@ -629,8 +644,11 @@ describe("Order database foundation", () => {
   });
 
   it("denies role crossover, foreign edits and unavailable categories", async () => {
-    const draft = orderInput();
-    const market = { ...orderInput("MARKETPLACE"), submit: true };
+    const draft = await newOrderInput(owner);
+    const market = {
+      ...(await newOrderInput(dispatcher, "MARKETPLACE")),
+      submit: true,
+    };
     const driver = await profile("DRIVER");
     const otherOwner = await profile("COMPANY_OWNER");
     await client.company.create({
@@ -646,9 +664,17 @@ describe("Order database foundation", () => {
     expect(await saveServiceOrder(client, driver, market)).toEqual({
       outcome: "denied",
     });
-    expect(await saveServiceOrder(client, otherOwner, draft)).toEqual({
+    const otherDraft = await newOrderInput(otherOwner);
+    expect(await saveServiceOrder(client, otherOwner, otherDraft)).toEqual({
       outcome: "invalid-catalog",
     });
+    const unknownId = orderInput();
+    expect(await saveServiceOrder(client, owner, unknownId)).toEqual({
+      outcome: "not-found",
+    });
+    expect(await client.serviceOrder.count({ where: { id: unknownId.id } })).toBe(
+      0,
+    );
     expect(
       await saveServiceOrder(client, dispatcher, {
         ...market,
@@ -675,20 +701,23 @@ describe("Order database foundation", () => {
     const [first] = market.lines;
     if (!first) throw new Error("Missing fixture position");
     const missing = {
-      ...market,
-      id: randomUUID(),
+      ...(await newOrderInput(dispatcher, "MARKETPLACE")),
+      submit: true,
       lines: [{ ...first, categoryId: unavailableCategoryId }],
     };
     expect(await saveServiceOrder(client, dispatcher, missing)).toEqual({
       outcome: "invalid-catalog",
     });
-    expect(await client.serviceOrder.count({ where: { id: missing.id } })).toBe(
-      0,
-    );
+    expect(
+      await client.serviceOrder.findUniqueOrThrow({ where: { id: missing.id } }),
+    ).toMatchObject({ status: "DRAFT", revision: 0, plannedTotalRub: null });
+    expect(
+      await client.serviceOrderLine.count({ where: { orderId: missing.id } }),
+    ).toBe(0);
   });
 
   it("rejects divergent shared schedules and serializes concurrent revisions", async () => {
-    const draft = orderInput();
+    const draft = await newOrderInput(owner);
     const [first, second] = draft.lines;
     if (!first || !second) throw new Error("Missing fixture positions");
     const different = {
@@ -705,23 +734,23 @@ describe("Order database foundation", () => {
       outcome: "invalid",
     });
     const separate = { ...different, sharedSchedule: false };
-    const creates = await Promise.all([
+    const writes = await Promise.all([
       saveServiceOrder(client, owner, separate),
       saveServiceOrder(competitor, owner, separate),
     ]);
-    expect(creates.map((result) => result.outcome).sort()).toEqual([
+    expect(writes.map((result) => result.outcome).sort()).toEqual([
       "conflict",
       "saved",
     ]);
     const edits = await Promise.all([
       saveServiceOrder(client, owner, {
         ...separate,
-        revision: 0,
+        revision: 1,
         address: "First edit",
       }),
       saveServiceOrder(competitor, owner, {
         ...separate,
-        revision: 0,
+        revision: 1,
         address: "Second edit",
       }),
     ]);
@@ -733,19 +762,22 @@ describe("Order database foundation", () => {
       await client.serviceOrder.findUniqueOrThrow({
         where: { id: draft.id },
       }),
-    ).toMatchObject({ revision: 1, sharedSchedule: false });
+    ).toMatchObject({ revision: 2, sharedSchedule: false });
     expect(
       await client.outboxEvent.count({ where: { aggregateId: draft.id } }),
-    ).toBe(2);
+    ).toBe(3);
   });
 
   it("returns only authored orders and keeps private contacts out of summaries", async () => {
     const own = {
-      ...orderInput(),
+      ...(await newOrderInput(owner)),
       submit: true,
       contactPhone: "Synthetic phone",
     };
-    const market = { ...orderInput("MARKETPLACE"), submit: true };
+    const market = {
+      ...(await newOrderInput(dispatcher, "MARKETPLACE")),
+      submit: true,
+    };
     const anotherDispatcher = await profile("DISPATCHER");
     const anotherOwner = await profile("COMPANY_OWNER");
     await client.company.create({
@@ -833,6 +865,7 @@ describe("Order database foundation", () => {
         id,
         source: "MARKETPLACE",
         authorUserId: actor,
+        creationRequestId: randomUUID(),
         createdAt: new Date("2030-01-01T00:00:00Z"),
       })),
     });
@@ -912,9 +945,10 @@ describe("Order database foundation", () => {
         items: [{ id: categoryId }],
         hasMore: false,
       });
-      expect(
-        await saveServiceOrder(client, dispatcher, orderInput("MARKETPLACE")),
-      ).toEqual({ outcome: "invalid-catalog" });
+      const draft = await newOrderInput(dispatcher, "MARKETPLACE");
+      expect(await saveServiceOrder(client, dispatcher, draft)).toEqual({
+        outcome: "invalid-catalog",
+      });
     } finally {
       await client.equipmentCategory.update({
         where: { id: secondCategoryId },
