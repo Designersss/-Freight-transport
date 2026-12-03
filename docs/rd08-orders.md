@@ -738,3 +738,14 @@ reload и неизменной историей на 375px. Conflict browser sce
 Источники: https://www.radix-ui.com/primitives/docs/components/dialog,
 https://www.radix-ui.com/primitives/docs/components/popover,
 https://react-hook-form.com/docs/useform/handlesubmit.
+
+## RD-08.6.5 — восстановление после конфликта создания
+
+Повтор note-create с тем же requestId после edit/delete может вернуть 409.
+Composer теперь явно блокирует повтор устаревшей команды, сохраняет текст
+для копирования, предлагает сброс отправки и refresh. Сброс очищает поле
+и requestId только по явному действию пользователя; не создаёт новую
+заметку автоматически. Прочие неопределённые ответы сохраняют retry key.
+Функциональная проверка этого сценария и browser conflict edit остаются
+открытыми до quality CI. Внешний refresh с изменением первой страницы
+может закрыть открытый диалог; не считать сохранность правки подтверждённой.
