@@ -9,6 +9,8 @@ import { handleOwnedCompany } from "./company-http.js";
 import { type AuthConfig, parseAuthConfig, telegramEnabled } from "./config.js";
 import { authBodies as bodies } from "./contracts.js";
 import { handleDeactivation } from "./deactivation-http.js";
+import type { DocumentDirectory } from "./document-contracts.js";
+import { handleDocuments } from "./document-http.js";
 import { handleEmailChange } from "./email-change-http.js";
 import type { EquipmentDirectory } from "./equipment-directory.js";
 import { handleEquipmentDirectory } from "./equipment-http.js";
@@ -44,6 +46,7 @@ export {
 } from "@freight/storage";
 export type { CompanyDirectory } from "./company-directory.js";
 export { type AuthConfig, parseAuthConfig } from "./config.js";
+export type { DocumentDirectory } from "./document-contracts.js";
 export type { EquipmentDirectory } from "./equipment-directory.js";
 export type { FleetDirectory } from "./fleet-contracts.js";
 export type { GeographyReader } from "./geography-reader.js";
@@ -70,6 +73,7 @@ export function createAuthHttpRuntime(
   equipment?: EquipmentDirectory,
   company?: CompanyDirectory,
   fleet?: FleetDirectory,
+  documents?: DocumentDirectory,
 ): AuthHttpRuntime {
   const pool = new Pool({
     connectionString: databaseUrl,
@@ -145,6 +149,27 @@ export function createAuthHttpRuntime(
         return fleet
           ? handleFleet(request, config, auth, pool, fleet)
           : failure(503, "AUTH_REQUEST_FAILED");
+      if (
+        path === "/documents" ||
+        path === "/documents/upload" ||
+        path === "/documents/download"
+      ) {
+        return documents && storage
+          ? handleDocuments(
+              request,
+              config,
+              auth,
+              pool,
+              documents,
+              storage,
+              path === "/documents/upload"
+                ? "upload"
+                : path === "/documents/download"
+                  ? "download"
+                  : "command",
+            )
+          : failure(503, "AUTH_REQUEST_FAILED");
+      }
       if (path === "/account/deactivate")
         return handleDeactivation(request, config, auth, pool);
       const requiredRole = cabinetRole(path);

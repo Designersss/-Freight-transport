@@ -1,6 +1,7 @@
 import type { fleetCalendarListOutput } from "@freight/auth/contracts";
 import { isLocale, type Locale, messages } from "@freight/i18n";
-import { Alert, AlertDescription, PageLayout } from "@freight/ui";
+import { Alert, AlertDescription, Button, PageLayout } from "@freight/ui";
+import { Link } from "@freight/ui/navigation";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import type { z } from "zod";
@@ -71,7 +72,9 @@ function EventRow({
           className="orvano-calendar-kind w-fit max-w-full rounded-md px-2 py-1 text-xs font-medium"
           data-event-kind={event.kind}
         >
-          {eventLabel(event.kind, locale)}
+          {"maintenanceId" in event && event.maintenanceId
+            ? messages[locale].workspace.maintenanceTitle
+            : eventLabel(event.kind, locale)}
         </p>
         {"reason" in event && event.reason && (
           <p className="break-words text-muted-foreground">{event.reason}</p>
@@ -88,8 +91,19 @@ function EventRow({
           </time>
         </p>
         <p className="text-muted-foreground text-xs">{timeZone}</p>
+        {"maintenanceId" in event && event.maintenanceId ? (
+          <Button asChild variant="outline">
+            <Link
+              href={`/equipment/${event.equipmentId}/maintenance/${event.maintenanceId}`}
+              prefetch={false}
+            >
+              {messages[locale].workspace.maintenanceTitle}
+            </Link>
+          </Button>
+        ) : null}
         {canManage &&
           event.kind === "UNAVAILABILITY" &&
+          !event.maintenanceId &&
           Date.parse(event.endAt) > Date.now() && (
             <ReleaseUnavailability
               locale={locale}
@@ -221,7 +235,7 @@ export default async function Page({
                   timeZone={timeZone}
                   events={events.map((event) => ({
                     id: eventKey(event),
-                    title: `${eventLabel(event.kind, locale)} · ${eventName(event)}`,
+                    title: `${"maintenanceId" in event && event.maintenanceId ? t.maintenanceTitle : eventLabel(event.kind, locale)} · ${eventName(event)}`,
                     start: event.startAt,
                     end: event.endAt,
                     kind: event.kind,

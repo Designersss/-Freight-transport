@@ -833,6 +833,36 @@ test("Cabinet read is limited to the active linked Telegram identity", async () 
       ).result,
       null,
     );
+    const maintenance = {
+      action: "fleet-maintenance",
+      actor,
+      input: {
+        action: "maintenance-list",
+        equipmentId: companyId,
+        offset: 0,
+      },
+    };
+    assert.equal((await send(maintenance)).result, null);
+    assert.deepEqual(
+      await send(
+        {
+          ...maintenance,
+          input: { ...maintenance.input, companyId },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
+    assert.deepEqual(
+      await send(
+        {
+          ...maintenance,
+          input: { ...maintenance.input, action: "maintenance-rule-list" },
+        },
+        400,
+      ),
+      { code: "INVALID_REQUEST" },
+    );
     const mutation = {
       action: "fleet-mutation",
       actor,

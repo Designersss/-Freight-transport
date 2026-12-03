@@ -10,7 +10,7 @@ import {
   Settings,
   UserRound,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { Button } from "./components/button";
 import {
   Dialog,
@@ -67,6 +67,7 @@ export function WorkspaceShell({
   sessionEnded = false,
   mobileApp = false,
 }: WorkspaceShellProps) {
+  const sidebarId = useId();
   const t = messages[locale].workspace;
   const auth = messages[locale].auth;
   const [collapsed, setCollapsed] = useState(initialCollapsed);
@@ -235,10 +236,10 @@ export function WorkspaceShell({
           <aside
             className="movaro-workspace-sidebar"
             data-hints-dismissed={hintsDismissed}
-            id="workspace-sidebar"
+            id={sidebarId}
           >
             <Button
-              aria-controls="workspace-sidebar"
+              aria-controls={sidebarId}
               aria-expanded={!collapsed}
               aria-label={collapsed ? t.expand : t.collapse}
               className="movaro-workspace-toggle"

@@ -51,6 +51,7 @@ function parseInstant(
 export function parseCalendarInterval(
   input: CalendarIntervalInput,
   rejectAmbiguous = false,
+  fixedStartAt?: Date,
 ) {
   if (
     input.timeZone.length > 100 ||
@@ -76,8 +77,20 @@ export function parseCalendarInterval(
     if (error instanceof RangeError) return null;
     throw error;
   }
-  const startAt = parseInstant(input.startAt, formatter, rejectAmbiguous);
+  // A stored start already identifies one instant, even in a repeated hour.
+  const startAt = parseInstant(
+    input.startAt,
+    formatter,
+    rejectAmbiguous && fixedStartAt === undefined,
+  );
   const endAt = parseInstant(input.endAt, formatter, rejectAmbiguous);
-  if (!startAt || !endAt || startAt >= endAt) return null;
+  if (
+    !startAt ||
+    !endAt ||
+    startAt >= endAt ||
+    (fixedStartAt !== undefined && +startAt !== +fixedStartAt)
+  ) {
+    return null;
+  }
   return { startAt, endAt, timeZone: input.timeZone };
 }

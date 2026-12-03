@@ -61,6 +61,40 @@ describe("Calendar local time", () => {
     ).not.toBeNull();
   });
 
+  it("permits only the stored occurrence of a repeated hour when extending work", () => {
+    const first = "2026-10-25T02:30:00.123+02:00";
+    const second = "2026-10-25T02:30:00.123+01:00";
+    const period = {
+      startAt: first,
+      endAt: "2026-10-25T04:30:00+01:00",
+      timeZone: "Europe/Amsterdam",
+    };
+    for (const [startAt, other] of [
+      [first, second],
+      [second, first],
+    ] as const) {
+      const fixed = new Date(startAt);
+      expect(
+        parseCalendarInterval({ ...period, startAt }, true, fixed),
+      ).toEqual({
+        startAt: fixed,
+        endAt: new Date(period.endAt),
+        timeZone: period.timeZone,
+      });
+      expect(
+        parseCalendarInterval({ ...period, startAt: other }, true, fixed),
+      ).toBeNull();
+      expect(parseCalendarInterval({ ...period, startAt }, true)).toBeNull();
+    }
+    expect(
+      parseCalendarInterval(
+        { ...period, endAt: second },
+        true,
+        new Date(first),
+      ),
+    ).toBeNull();
+  });
+
   it("rejects wrong offsets, invalid dates and empty or reversed intervals", () => {
     const valid = {
       startAt: "2030-01-04T08:00:00+03:00",

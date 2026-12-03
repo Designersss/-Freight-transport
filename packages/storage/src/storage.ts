@@ -68,10 +68,23 @@ export class PrivateStorage {
     return { key, contentType, size: bytes.byteLength };
   }
 
+  // Only for a newly reserved, server-generated document key.
+  async putReserved(
+    key: string,
+    bytes: Uint8Array,
+    contentType: string,
+  ): Promise<{ key: string; contentType: AllowedContentType; size: number }> {
+    assertObjectKey(key);
+    validateFile(contentType, bytes);
+    await this.write(key, bytes, contentType, true);
+    return { key, contentType, size: bytes.byteLength };
+  }
+
   private async write(
     key: string,
     bytes: Uint8Array,
     contentType: AllowedContentType,
+    createOnly = false,
   ): Promise<void> {
     await this.client.send(
       new PutObjectCommand({
@@ -80,6 +93,7 @@ export class PrivateStorage {
         Body: bytes,
         ContentType: contentType,
         ContentLength: bytes.byteLength,
+        ...(createOnly ? { IfNoneMatch: "*" } : {}),
       }),
       { abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
     );

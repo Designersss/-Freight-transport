@@ -92,6 +92,32 @@ describe("Auth OpenAPI contract", () => {
     expect(operation?.responses[429]).toBeDefined();
   });
 
+  it("documents private document operations without exposing storage keys", () => {
+    const { paths } = document();
+    const commands = paths["/api/v1/auth/documents"]?.post;
+    const upload = paths["/api/v1/auth/documents/upload"]?.post;
+    const download = paths["/api/v1/auth/documents/download"]?.post;
+    for (const route of [commands, upload, download]) {
+      expect(route?.security).toEqual([
+        { publicSession: [] },
+        { publicSecureSession: [] },
+      ]);
+      expect(route?.responses[403]).toBeDefined();
+      expect(route?.responses[429]).toBeDefined();
+      expect(JSON.stringify(route)).not.toContain("storageKey");
+    }
+    expect(upload?.tags).toEqual(["AuthBrowser"]);
+    expect(upload?.responses[413]).toBeDefined();
+    expect(download?.tags).toEqual(["AuthBrowser"]);
+    expect(download?.responses[200]).toMatchObject({
+      content: {
+        "application/pdf": { schema: { type: "string", format: "binary" } },
+        "image/jpeg": { schema: { type: "string", format: "binary" } },
+        "image/png": { schema: { type: "string", format: "binary" } },
+      },
+    });
+  });
+
   it("publishes only public DTOs and separates admin and browser operations", () => {
     const { paths } = document();
     const complete = paths["/api/v1/auth/registration/email/complete"]?.post;

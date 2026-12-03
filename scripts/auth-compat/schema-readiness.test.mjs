@@ -138,6 +138,26 @@ test("readiness rejects partial auth schema without changing liveness", async ()
         "ALTER TABLE equipment_occupancies RENAME CONSTRAINT readiness_missing_equipment_exclusion TO equipment_occupancies_no_overlap",
       ],
       [
+        "ALTER TABLE equipment_occupancies RENAME CONSTRAINT equipment_occupancies_maintenance_fkey TO readiness_missing_maintenance_fk",
+        "ALTER TABLE equipment_occupancies RENAME CONSTRAINT readiness_missing_maintenance_fk TO equipment_occupancies_maintenance_fkey",
+      ],
+      [
+        "ALTER TABLE equipment_maintenance RENAME CONSTRAINT equipment_maintenance_state_check TO readiness_missing_maintenance_state",
+        "ALTER TABLE equipment_maintenance RENAME CONSTRAINT readiness_missing_maintenance_state TO equipment_maintenance_state_check",
+      ],
+      [
+        "ALTER TABLE company_documents RENAME CONSTRAINT company_documents_subject_check TO readiness_missing_document_subject",
+        "ALTER TABLE company_documents RENAME CONSTRAINT readiness_missing_document_subject TO company_documents_subject_check",
+      ],
+      [
+        "ALTER TABLE company_documents RENAME CONSTRAINT company_documents_maintenance_fkey TO readiness_missing_document_work",
+        "ALTER TABLE company_documents RENAME CONSTRAINT readiness_missing_document_work TO company_documents_maintenance_fkey",
+      ],
+      [
+        "ALTER INDEX company_documents_storage_key_uidx RENAME TO readiness_missing_document_key",
+        "ALTER INDEX readiness_missing_document_key RENAME TO company_documents_storage_key_uidx",
+      ],
+      [
         "ALTER TABLE driver_bookings RENAME CONSTRAINT driver_bookings_no_overlap TO readiness_missing_driver_exclusion",
         "ALTER TABLE driver_bookings RENAME CONSTRAINT readiness_missing_driver_exclusion TO driver_bookings_no_overlap",
       ],

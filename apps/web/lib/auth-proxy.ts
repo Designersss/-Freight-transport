@@ -1,5 +1,6 @@
 import "server-only";
 
+import { DOCUMENT_UPLOAD_BODY_LIMIT } from "@freight/auth/contracts";
 import {
   forwardTrustedProxyIp,
   protectedStagingConfigured,
@@ -27,6 +28,9 @@ const paths = new Set([
   "equipment-categories/search",
   "company",
   "fleet",
+  "documents",
+  "documents/upload",
+  "documents/download",
 ]);
 const maxBody = 16_384;
 const maxPhotoBody = 2 * 1024 * 1024;
@@ -77,6 +81,8 @@ export async function forwardAuth(
 ): Promise<Response> {
   const method = request.method;
   const photo = path === "profile/photo";
+  const documentUpload = path === "documents/upload";
+  const documentDownload = path === "documents/download";
   const allowed = photo
     ? ["GET", "POST", "DELETE"].includes(method)
     : method === "POST"
@@ -159,7 +165,11 @@ export async function forwardAuth(
       try {
         const bytes = await boundedBody(
           request,
-          photo ? maxPhotoBody : maxBody,
+          photo
+            ? maxPhotoBody
+            : documentUpload
+              ? DOCUMENT_UPLOAD_BODY_LIMIT
+              : maxBody,
         );
         body = photo ? new Uint8Array(bytes) : bytes.toString("utf8");
       } catch {
@@ -174,20 +184,41 @@ export async function forwardAuth(
       ...(body === undefined ? {} : { body }),
       redirect: "error",
       cache: "no-store",
-      signal: AbortSignal.timeout(photo ? 45_000 : 25_000),
+      signal: AbortSignal.timeout(
+        photo || documentUpload || documentDownload ? 45_000 : 25_000,
+      ),
     });
     const output = new Headers({
-      "cache-control": photo ? "private, no-store" : "no-store",
+      "cache-control":
+        photo || documentDownload ? "private, no-store" : "no-store",
       "referrer-policy": "no-referrer",
       "x-content-type-options": "nosniff",
     });
     const type = result.headers.get("content-type");
     if (
+      documentDownload &&
+      result.ok &&
+      (type === "application/pdf" ||
+        type === "image/jpeg" ||
+        type === "image/png")
+    ) {
+      const suffix = {
+        "application/pdf": "pdf",
+        "image/jpeg": "jpg",
+        "image/png": "png",
+      }[type];
+      output.set("content-type", type);
+      output.set(
+        "content-disposition",
+        `attachment; filename="document.${suffix}"`,
+      );
+      output.set("content-security-policy", "sandbox; default-src 'none'");
+    } else if (
       type?.startsWith("application/json") ||
       (photo && result.ok && type === "image/jpeg")
-    )
+    ) {
       output.set("content-type", type);
-    else return authFailure(502);
+    } else return authFailure(502);
     for (const cookie of result.headers.getSetCookie())
       output.append("set-cookie", cookie);
     const retry = result.headers.get("retry-after");

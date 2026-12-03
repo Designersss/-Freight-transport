@@ -1,15 +1,18 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   birthDateInput,
   companyNameInput,
   type equipmentCategoryOutput,
   equipmentCategoryPage,
+  type FleetCommand,
   fleetCalendarListOutput,
   fleetCommandInput,
   fleetDriverListOutput,
   fleetEquipmentListOutput,
   fleetInvitationJoinedOutput,
   fleetInvitationListOutput,
+  fleetMaintenanceListOutput,
+  fleetMaintenanceReadOutput,
   fleetMyCompaniesOutput,
   fleetUnavailabilityCreatedOutput,
   geographySearchOutput,
@@ -37,6 +40,13 @@ import {
 } from "./calendar.js";
 import type { BotConfig } from "./config.js";
 import type { BotInternalApi } from "./internal-api.js";
+import {
+  type MaintenanceKind,
+  type MaintenanceMode,
+  maintenanceSaved,
+  parseMaintenanceMessage,
+  parseMaintenancePeriod,
+} from "./maintenance.js";
 import { messages, roleLabel } from "./messages.js";
 import {
   accountStateResult,
@@ -827,7 +837,9 @@ export function createBotHandler(
       },
     );
     return [
-      labels[event.kind],
+      "maintenanceId" in event && event.maintenanceId
+        ? m.maintenanceMenu
+        : labels[event.kind],
       compact(name),
       `${format.format(new Date(event.startAt))} — ${format.format(new Date(event.endAt))}`,
       timeZone,
@@ -846,8 +858,17 @@ export function createBotHandler(
   ) {
     const m = messages[locale];
     const actions: Choice[] = [];
+    if ("maintenanceId" in event && event.maintenanceId) {
+      const workId = event.maintenanceId;
+      actions.push({
+        label: m.maintenanceMenu,
+        run: () =>
+          maintenanceDetails(actor, locale, event.equipmentId, workId, back),
+      });
+    }
     if (
       event.kind === "UNAVAILABILITY" &&
+      !event.maintenanceId &&
       Date.parse(event.endAt) > Date.now()
     ) {
       const current = await api.send(
@@ -1549,6 +1570,455 @@ export function createBotHandler(
     );
   }
 
+  type MaintenanceWork = z.infer<typeof fleetMaintenanceReadOutput>["work"];
+  type MaintenanceChange = Extract<
+    FleetCommand,
+    { action: "maintenance-change" }
+  >;
+
+  function maintenanceStatus(work: MaintenanceWork, locale: Locale) {
+    const m = messages[locale];
+    return work.overdue
+      ? m.maintenanceOverdue
+      : {
+          PLANNED: m.maintenancePlanned,
+          IN_PROGRESS: m.maintenanceInProgress,
+          COMPLETED: m.maintenanceCompleted,
+          CANCELLED: m.maintenanceCancelled,
+        }[work.status];
+  }
+
+  function maintenanceText(work: MaintenanceWork, locale: Locale) {
+    const m = messages[locale];
+    const format = new Intl.DateTimeFormat(
+      locale === "ru" ? "ru-RU" : "en-GB",
+      {
+        dateStyle: "short",
+        timeStyle: "short",
+        timeZone: work.timeZone,
+      },
+    );
+    const instant = (value: string | null) =>
+      value ? format.format(new Date(value)) : "—";
+    return [
+      compact(work.title, 200),
+      work.kind === "SERVICE" ? m.maintenanceService : m.maintenanceRepair,
+      maintenanceStatus(work, locale),
+      work.timeZone,
+      ...(work.reservation
+        ? [
+            `${m.maintenancePlannedPeriod}: ${instant(work.reservation.startAt)} — ${instant(work.reservation.endAt)}`,
+          ]
+        : []),
+      ...(work.actualStartAt || work.actualEndAt
+        ? [
+            `${m.maintenanceActualPeriod}: ${instant(work.actualStartAt)} — ${instant(work.actualEndAt)}`,
+          ]
+        : []),
+      ...(work.costRub !== null
+        ? [`${m.maintenanceCost}: ${work.costRub} ₽`]
+        : []),
+      ...(work.description ? [compact(work.description, 400)] : []),
+      ...(work.cancellationReason
+        ? [compact(work.cancellationReason, 200)]
+        : []),
+    ].join("\n");
+  }
+
+  async function confirmMaintenance(
+    actor: Actor,
+    locale: Locale,
+    input: Extract<
+      FleetCommand,
+      { action: "maintenance-create" | "maintenance-change" }
+    >,
+    description: string,
+    back: () => Promise<void>,
+  ) {
+    const m = messages[locale];
+    await buttons(actor, description, [
+      {
+        label: m.fleetConfirm,
+        run: async () => {
+          const result = await api.send(
+            { action: "fleet-maintenance", actor, input },
+            maintenanceSaved.nullable(),
+          );
+          await say(actor, result ? m.fleetSaved : m.maintenanceFailed);
+          await back();
+        },
+      },
+      { label: m.back, run: back },
+    ]);
+  }
+
+  async function maintenanceCreate(
+    actor: Actor,
+    locale: Locale,
+    equipmentId: string,
+    back: () => Promise<void>,
+    kind?: MaintenanceKind,
+    mode?: MaintenanceMode,
+  ): Promise<void> {
+    const m = messages[locale];
+    if (!kind) {
+      await buttons(actor, m.maintenanceChooseKind, [
+        {
+          label: m.maintenanceService,
+          run: () =>
+            maintenanceCreate(actor, locale, equipmentId, back, "SERVICE"),
+        },
+        {
+          label: m.maintenanceRepair,
+          run: () =>
+            maintenanceCreate(actor, locale, equipmentId, back, "REPAIR"),
+        },
+        { label: m.back, run: back },
+      ]);
+      return;
+    }
+    const chooseKind = () =>
+      maintenanceCreate(actor, locale, equipmentId, back);
+    if (!mode) {
+      await buttons(actor, m.maintenanceChooseMode, [
+        {
+          label: m.maintenancePlan,
+          run: () =>
+            maintenanceCreate(
+              actor,
+              locale,
+              equipmentId,
+              back,
+              kind,
+              "planned",
+            ),
+        },
+        {
+          label: m.maintenanceHistorical,
+          run: () =>
+            maintenanceCreate(
+              actor,
+              locale,
+              equipmentId,
+              back,
+              kind,
+              "historical",
+            ),
+        },
+        { label: m.back, run: chooseKind },
+      ]);
+      return;
+    }
+    const account = await readCabinet(actor);
+    if (account?.role !== "COMPANY_OWNER") {
+      await back();
+      return;
+    }
+    const chooseMode = () =>
+      maintenanceCreate(actor, locale, equipmentId, back, kind);
+    await askText(
+      actor,
+      `${m.calendarZone} ${account.timeZone}\n\n${m.maintenanceInput}`,
+      chooseMode,
+      async (value) => {
+        const input = parseMaintenanceMessage(
+          equipmentId,
+          randomUUID(),
+          kind,
+          mode,
+          value,
+          account.timeZone,
+        );
+        if (!input) {
+          await say(actor, m.invalid);
+          await maintenanceCreate(actor, locale, equipmentId, back, kind, mode);
+          return;
+        }
+        await confirmMaintenance(
+          actor,
+          locale,
+          input,
+          [
+            m.maintenanceConfirm,
+            kind === "SERVICE" ? m.maintenanceService : m.maintenanceRepair,
+            mode === "planned" ? m.maintenancePlan : m.maintenanceHistorical,
+            input.input.title,
+            input.input.startAt,
+            input.input.endAt,
+            input.input.timeZone,
+            ...(input.input.costRub !== undefined
+              ? [`${input.input.costRub} ₽`]
+              : []),
+          ].join("\n"),
+          back,
+        );
+      },
+      locale,
+      m.maintenanceAdd,
+    );
+  }
+
+  async function maintenanceDetails(
+    actor: Actor,
+    locale: Locale,
+    equipmentId: string,
+    id: string,
+    back: () => Promise<void>,
+  ): Promise<void> {
+    const m = messages[locale];
+    const result = await api.send(
+      {
+        action: "fleet-maintenance",
+        actor,
+        input: { action: "maintenance-read", equipmentId, id },
+      },
+      fleetMaintenanceReadOutput.nullable(),
+    );
+    if (!result) {
+      await buttons(actor, m.unavailable, [{ label: m.back, run: back }]);
+      return;
+    }
+    const work = result.work;
+    const equipment = await api.send(
+      {
+        action: "fleet-card",
+        actor,
+        input: { action: "equipment-read", equipmentId, offset: 0 },
+      },
+      telegramEquipmentCardOutput.nullable(),
+    );
+    const refresh = () =>
+      maintenanceDetails(actor, locale, equipmentId, id, back);
+    const actions: Choice[] = [];
+    const change = (mutation: MaintenanceChange["mutation"], label: string) =>
+      confirmMaintenance(
+        actor,
+        locale,
+        { action: "maintenance-change", equipmentId, id, mutation },
+        `${label}?\n\n${maintenanceText(work, locale)}`,
+        refresh,
+      );
+    if (
+      equipment?.equipment.companyStatus === "ACTIVE" &&
+      equipment.equipment.status !== "ARCHIVED"
+    ) {
+      if (work.status === "PLANNED") {
+        actions.push({
+          label: m.maintenanceStart,
+          run: () =>
+            change(
+              { action: "start", revision: work.revision },
+              m.maintenanceStart,
+            ),
+        });
+      }
+      if (work.status === "IN_PROGRESS") {
+        actions.push({
+          label: m.maintenanceComplete,
+          run: () =>
+            change(
+              { action: "complete", revision: work.revision },
+              m.maintenanceComplete,
+            ),
+        });
+      }
+      if (work.status === "PLANNED" || work.status === "IN_PROGRESS") {
+        const fixedStartAt =
+          work.status === "IN_PROGRESS" ? work.reservation?.startAt : undefined;
+        if (work.reservation) {
+          actions.push({
+            label: m.maintenanceReschedule,
+            run: () =>
+              askText(
+                actor,
+                `${work.timeZone}\n\n${fixedStartAt ? m.maintenanceEndInput : m.maintenancePeriodInput}`,
+                refresh,
+                async (value) => {
+                  const period = parseMaintenancePeriod(
+                    equipmentId,
+                    value,
+                    work.timeZone,
+                    fixedStartAt,
+                  );
+                  if (!period) {
+                    await say(actor, m.invalid);
+                    await refresh();
+                    return;
+                  }
+                  await confirmMaintenance(
+                    actor,
+                    locale,
+                    {
+                      action: "maintenance-change",
+                      equipmentId,
+                      id,
+                      mutation: {
+                        action: "reschedule",
+                        revision: work.revision,
+                        period,
+                      },
+                    },
+                    `${m.maintenanceConfirm}\n\n${compact(work.title)}\n${period.startAt}\n${period.endAt}\n${period.timeZone}`,
+                    refresh,
+                  );
+                },
+                locale,
+                m.maintenanceReschedule,
+              ),
+          });
+        }
+        actions.push({
+          label: m.maintenanceCancel,
+          run: () =>
+            askText(
+              actor,
+              m.maintenanceCancelReason,
+              refresh,
+              async (value) => {
+                const parsed = fleetCommandInput.safeParse({
+                  action: "maintenance-change",
+                  equipmentId,
+                  id,
+                  mutation: {
+                    action: "cancel",
+                    revision: work.revision,
+                    reason: value.trim(),
+                  },
+                });
+                if (
+                  !parsed.success ||
+                  parsed.data.action !== "maintenance-change"
+                ) {
+                  await say(actor, m.invalid);
+                  await refresh();
+                  return;
+                }
+                await confirmMaintenance(
+                  actor,
+                  locale,
+                  parsed.data,
+                  `${m.maintenanceCancel}?\n\n${compact(work.title)}\n${compact(value, 200)}`,
+                  refresh,
+                );
+              },
+              locale,
+              m.maintenanceCancel,
+            ),
+        });
+      }
+    }
+    await buttons(
+      actor,
+      maintenanceText(work, locale),
+      [...actions, { label: m.back, run: back }],
+      [
+        [
+          {
+            text: m.maintenanceAttachments,
+            url: new URL(
+              `/documents/maintenance/${id}?equipmentId=${encodeURIComponent(equipmentId)}`,
+              config.AUTH_WEB_ORIGIN,
+            ).href,
+          },
+        ],
+        [
+          {
+            text: m.maintenanceWeb,
+            url: new URL(
+              `/equipment/${equipmentId}/maintenance`,
+              config.AUTH_WEB_ORIGIN,
+            ).href,
+          },
+        ],
+      ],
+    );
+  }
+
+  async function maintenanceList(
+    actor: Actor,
+    locale: Locale,
+    equipmentId: string,
+    back: () => Promise<void>,
+    offset = 0,
+  ): Promise<void> {
+    const m = messages[locale];
+    const page = await api.send(
+      {
+        action: "fleet-maintenance",
+        actor,
+        input: { action: "maintenance-list", equipmentId, offset },
+      },
+      fleetMaintenanceListOutput.nullable(),
+    );
+    const refresh = () =>
+      maintenanceList(actor, locale, equipmentId, back, offset);
+    const actions: Choice[] = [];
+    if (page) {
+      for (const work of page.items) {
+        actions.push({
+          label: `${compact(work.title, 48)} · ${maintenanceStatus(work, locale)}`,
+          run: () =>
+            maintenanceDetails(actor, locale, equipmentId, work.id, refresh),
+        });
+      }
+      const equipment = await api.send(
+        {
+          action: "fleet-card",
+          actor,
+          input: { action: "equipment-read", equipmentId, offset: 0 },
+        },
+        telegramEquipmentCardOutput.nullable(),
+      );
+      if (
+        equipment?.equipment.companyStatus === "ACTIVE" &&
+        equipment.equipment.status !== "ARCHIVED"
+      ) {
+        actions.push({
+          label: m.maintenanceAdd,
+          run: () => maintenanceCreate(actor, locale, equipmentId, refresh),
+        });
+      }
+      if (offset > 0) {
+        actions.push({
+          label: m.previousRegions,
+          run: () =>
+            maintenanceList(actor, locale, equipmentId, back, offset - 10),
+        });
+      }
+      if (page.hasMore && offset < 10000) {
+        actions.push({
+          label: m.nextRegions,
+          run: () =>
+            maintenanceList(actor, locale, equipmentId, back, offset + 10),
+        });
+      }
+    }
+    await buttons(
+      actor,
+      [
+        m.maintenanceMenu,
+        "",
+        page
+          ? page.items.length
+            ? m.fleetChoose
+            : m.fleetEmpty
+          : m.unavailable,
+      ].join("\n"),
+      [...actions, { label: m.back, run: back }],
+      [
+        [
+          {
+            text: m.maintenanceWeb,
+            url: new URL(
+              `/equipment/${equipmentId}/maintenance`,
+              config.AUTH_WEB_ORIGIN,
+            ).href,
+          },
+        ],
+      ],
+    );
+  }
+
   async function fleetCard(
     actor: Actor,
     locale: Locale,
@@ -1566,6 +2036,7 @@ export function createBotHandler(
       compact(locale === "ru" ? item.nameRu : item.nameEn);
     const lines: string[] = [];
     const actions: Choice[] = [];
+    const links: InlineMarkup["inline_keyboard"] = [];
     const refresh = () => fleetCard(actor, locale, input, back);
     const offset = input.offset ?? 0;
     let hasMore = false;
@@ -1601,6 +2072,21 @@ export function createBotHandler(
               refresh,
             ),
         });
+        if (item.companyStatus === "ACTIVE") {
+          actions.push({
+            label: m.maintenanceMenu,
+            run: () => maintenanceList(actor, locale, item.id, refresh),
+          });
+          links.push([
+            {
+              text: m.documentsWeb,
+              url: new URL(
+                `/documents/equipment/${item.id}`,
+                config.AUTH_WEB_ORIGIN,
+              ).href,
+            },
+          ]);
+        }
         if (item.companyStatus === "BLOCKED") lines.push(m.companyUnavailable);
         if (item.companyStatus === "ACTIVE" && item.status !== "ARCHIVED") {
           actions.push({
@@ -1751,6 +2237,41 @@ export function createBotHandler(
               ),
           });
         }
+        if (
+          card.company.status === "ACTIVE" &&
+          (input.action === "driver-read" || !card.endedAt)
+        ) {
+          const query =
+            input.action === "my-company"
+              ? `?companyId=${encodeURIComponent(card.company.id)}`
+              : "";
+          links.push([
+            {
+              text: m.documentsWeb,
+              url: new URL(
+                `/documents/driver/${encodeURIComponent(card.driverUserId)}${query}`,
+                config.AUTH_WEB_ORIGIN,
+              ).href,
+            },
+          ]);
+          if (
+            input.action === "my-company" &&
+            card.driver.status === "ACTIVE"
+          ) {
+            for (const item of card.equipment) {
+              if (item.status === "ARCHIVED") continue;
+              links.push([
+                {
+                  text: `${m.documentsWeb}: ${compact(equipmentName(item), 35)}`,
+                  url: new URL(
+                    `/documents/equipment/${item.id}${query}`,
+                    config.AUTH_WEB_ORIGIN,
+                  ).href,
+                },
+              ]);
+            }
+          }
+        }
         if (card.company.status === "BLOCKED") lines.push(m.companyUnavailable);
         if (
           input.action === "driver-read" &&
@@ -1847,7 +2368,10 @@ export function createBotHandler(
         ...(lines.length ? lines : [m.unavailable]),
       ].join("\n"),
       [...actions, { label: m.back, run: back }],
-      [[{ text: m.website, url: new URL(path, config.AUTH_WEB_ORIGIN).href }]],
+      [
+        ...links,
+        [{ text: m.website, url: new URL(path, config.AUTH_WEB_ORIGIN).href }],
+      ],
     );
   }
 

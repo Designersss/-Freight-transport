@@ -73,6 +73,23 @@ export function EquipmentDetails({
             />
           )}
           <Button asChild variant="secondary">
+            <Link
+              href={`/equipment/${equipment.id}/maintenance`}
+              prefetch={false}
+            >
+              <WorkspaceIcon name="requests" />
+              {t.maintenanceTitle}
+            </Link>
+          </Button>
+          <Button asChild variant="secondary">
+            <Link
+              href={`/documents/equipment/${equipment.id}`}
+              prefetch={false}
+            >
+              {t.documentsTitle}
+            </Link>
+          </Button>
+          <Button asChild variant="secondary">
             <Link href="/calendar" prefetch={false}>
               <WorkspaceIcon name="calendar" />
               {t.calendarOpen}

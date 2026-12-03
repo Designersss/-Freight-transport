@@ -51,7 +51,13 @@ function fixture(
   fleetResponse?: (
     command: Extract<
       TelegramBotCommand,
-      { action: "fleet-list" | "fleet-card" | "fleet-calendar" }
+      {
+        action:
+          | "fleet-list"
+          | "fleet-card"
+          | "fleet-calendar"
+          | "fleet-maintenance";
+      }
     >,
   ) => unknown,
 ) {
@@ -148,7 +154,8 @@ function fixture(
         fleetResponse &&
         (command.action === "fleet-list" ||
           command.action === "fleet-card" ||
-          command.action === "fleet-calendar")
+          command.action === "fleet-calendar" ||
+          command.action === "fleet-maintenance")
       ) {
         return schema.parse(fleetResponse(command));
       }
@@ -508,6 +515,13 @@ describe("Telegram private chat handler", () => {
         registrationNumber: machine.registrationNumber,
       },
     };
+    const linkedEvent = {
+      ...event,
+      id: "00000000-0000-4000-8000-000000000003",
+      maintenanceId: requestId,
+      startAt: "2030-01-15T05:00:12.345Z",
+      reason: "Synthetic maintenance",
+    };
     const { handle, sent, commands } = fixture(
       false,
       undefined,
@@ -531,7 +545,40 @@ describe("Telegram private chat handler", () => {
             },
           };
         if (command.input.action === "calendar-list")
-          return { outcome: "found", items: [event], hasMore: false };
+          return {
+            outcome: "found",
+            items: [event, linkedEvent],
+            hasMore: false,
+          };
+        if (command.input.action === "maintenance-read")
+          return {
+            outcome: "found",
+            work: {
+              id: requestId,
+              kind: "SERVICE",
+              status: "IN_PROGRESS",
+              revision: 0,
+              title: linkedEvent.reason,
+              description: null,
+              actualStartAt: linkedEvent.startAt,
+              actualEndAt: null,
+              timeZone: event.timeZone,
+              cancelledAt: null,
+              cancellationReason: null,
+              costRub: null,
+              createdAt: event.startAt,
+              updatedAt: event.startAt,
+              reservation: {
+                startAt: linkedEvent.startAt,
+                endAt: event.endAt,
+                releasedAt: null,
+              },
+              overdue: false,
+              meter: null,
+            },
+          };
+        if (command.input.action === "maintenance-change")
+          return { outcome: "saved", id: requestId, revision: 1 };
         if (command.input.action === "unavailability-create")
           return { outcome: "saved", id: requestId };
         if (command.input.action === "unavailability-release")
@@ -619,6 +666,204 @@ describe("Telegram private chat handler", () => {
           action: "unavailability-release",
           equipmentId: requestId,
           id: requestId,
+        },
+      },
+    ]);
+    await click(/^🛠 ТО и ремонт 123/);
+    const markup = sent.at(-1)?.markup;
+    if (!markup || !("inline_keyboard" in markup))
+      throw new Error("Expected maintenance event menu");
+    expect(
+      markup.inline_keyboard.flat().map((button) => button.text),
+    ).not.toContain("Снять недоступность");
+    await click("🛠 ТО и ремонт");
+    expect(commands).toContainEqual({
+      action: "fleet-maintenance",
+      actor,
+      input: {
+        action: "maintenance-read",
+        equipmentId: requestId,
+        id: requestId,
+      },
+    });
+    expect(
+      commands.filter(
+        (command) =>
+          command.action === "fleet-calendar" &&
+          command.input.action === "unavailability-release",
+      ),
+    ).toHaveLength(1);
+    await click("Изменить интервал");
+    const endPrompt = sent.at(-1);
+    if (!endPrompt) throw new Error("Expected end input");
+    await handle({
+      update_id: updateId++,
+      message: {
+        ...message(),
+        text: "2030-01-15 17:00",
+        reply_to_message: { message_id: endPrompt.id },
+      },
+    });
+    const changes = () =>
+      commands.filter(
+        (command) =>
+          command.action === "fleet-maintenance" &&
+          command.input.action === "maintenance-change",
+      );
+    expect(changes()).toHaveLength(0);
+    const extension = callback("Подтвердить");
+    await handle({ update_id: updateId++, callback_query: extension });
+    await handle({ update_id: updateId++, callback_query: extension });
+    expect(changes()).toEqual([
+      {
+        action: "fleet-maintenance",
+        actor,
+        input: {
+          action: "maintenance-change",
+          equipmentId: requestId,
+          id: requestId,
+          mutation: {
+            action: "reschedule",
+            revision: 0,
+            period: {
+              startAt: "2030-01-15T08:00:12.345+03:00",
+              endAt: "2030-01-15T17:00:00.000+03:00",
+              timeZone: "Europe/Moscow",
+            },
+          },
+        },
+      },
+    ]);
+  });
+
+  it("creates maintenance once and links to private document pages", async () => {
+    const machine = {
+      id: requestId,
+      brand: "JCB",
+      model: "3CX",
+      registrationNumber: "123",
+      status: "ACTIVE",
+      category: {
+        id: requestId,
+        nameRu: "Экскаватор",
+        nameEn: "Excavator",
+        active: true,
+      },
+    };
+    const { handle, sent, commands } = fixture(
+      false,
+      undefined,
+      true,
+      "COMPANY_OWNER",
+      (command) => {
+        if (command.action === "fleet-list") {
+          return {
+            outcome: "found",
+            companyStatus: "ACTIVE",
+            items: [machine],
+            hasMore: false,
+          };
+        }
+        if (command.action === "fleet-card") {
+          return {
+            outcome: "found",
+            equipment: {
+              ...machine,
+              companyStatus: "ACTIVE",
+              drivers: { items: [], hasMore: false },
+            },
+          };
+        }
+        if (command.action === "fleet-maintenance") {
+          if (command.input.action === "maintenance-list")
+            return { outcome: "found", items: [], hasMore: false };
+          if (command.input.action === "maintenance-create")
+            return {
+              outcome: "saved",
+              id: command.input.input.id,
+              revision: 0,
+            };
+        }
+        throw new Error("Unexpected command");
+      },
+    );
+    let updateId = 1;
+    function callback(label: string) {
+      const screen = sent.at(-1);
+      const markup = screen?.markup;
+      if (!screen || !markup || !("inline_keyboard" in markup))
+        throw new Error("Expected menu");
+      const button = markup.inline_keyboard
+        .flat()
+        .find((b) => b.text === label);
+      if (!button || !("callback_data" in button))
+        throw new Error("Expected callback");
+      return {
+        id: "maintenance",
+        from: user,
+        message: { ...message(), message_id: screen.id },
+        data: button.callback_data,
+      };
+    }
+    const click = (label: string) =>
+      handle({ update_id: updateId++, callback_query: callback(label) });
+    await handle({
+      update_id: updateId++,
+      message: { ...message(), text: "/start" },
+    });
+    await click("Спецтехника");
+    await click("123 · JCB 3CX");
+    expect(sent.at(-1)?.markup).toMatchObject({
+      inline_keyboard: expect.arrayContaining([
+        [
+          {
+            text: "📄 Документы на сайте",
+            url: `https://movaro.test/documents/equipment/${requestId}`,
+          },
+        ],
+      ]),
+    });
+    await click("🛠 ТО и ремонт");
+    await click("Добавить работу");
+    await click("Техническое обслуживание");
+    await click("Запланировать");
+    const prompt = sent.at(-1);
+    if (!prompt) throw new Error("Expected input");
+    await handle({
+      update_id: updateId++,
+      message: {
+        ...message(),
+        text: "Замена масла\n2030-01-15 08:00\n2030-01-15 16:00\n1500,50",
+        reply_to_message: { message_id: prompt.id },
+      },
+    });
+    const mutations = () =>
+      commands.filter(
+        (command) =>
+          command.action === "fleet-maintenance" &&
+          command.input.action === "maintenance-create",
+      );
+    expect(mutations()).toHaveLength(0);
+    const confirmation = callback("Подтвердить");
+    await handle({ update_id: updateId++, callback_query: confirmation });
+    await handle({ update_id: updateId++, callback_query: confirmation });
+    expect(mutations()).toEqual([
+      {
+        action: "fleet-maintenance",
+        actor,
+        input: {
+          action: "maintenance-create",
+          equipmentId: requestId,
+          input: {
+            id: expect.any(String),
+            kind: "SERVICE",
+            mode: "planned",
+            title: "Замена масла",
+            startAt: "2030-01-15T08:00:00.000+03:00",
+            endAt: "2030-01-15T16:00:00.000+03:00",
+            timeZone: "Europe/Moscow",
+            costRub: "1500.50",
+          },
         },
       },
     ]);

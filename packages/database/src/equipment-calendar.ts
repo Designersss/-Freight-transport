@@ -5,6 +5,7 @@ import {
   parseCalendarInterval,
 } from "./calendar-interval.js";
 import { lockOwnedCompany } from "./company-access.js";
+import { overdueMaintenanceOccupancy } from "./equipment-maintenance.js";
 import type { DatabaseClient } from "./index.js";
 
 const uuidPattern =
@@ -63,7 +64,11 @@ export async function readOwnedEquipmentAvailability(
         };
       }
       const occupied = await tx.equipmentOccupancy.findFirst({
-        where: { companyId: company.id, equipmentId, ...overlap(period) },
+        where: {
+          companyId: company.id,
+          equipmentId,
+          OR: [overlap(period), overdueMaintenanceOccupancy(new Date())],
+        },
         select: { id: true },
       });
       return {
@@ -150,6 +155,7 @@ export async function releaseEquipmentUnavailability(
         companyId: company.id,
         equipmentId,
         kind: "UNAVAILABILITY",
+        maintenanceId: null,
       },
       select: { releasedAt: true, endAt: true },
     });
@@ -160,7 +166,7 @@ export async function releaseEquipmentUnavailability(
       UPDATE equipment_occupancies SET released_at = clock_timestamp()
       WHERE id = ${id}::uuid AND company_id = ${company.id}::uuid
         AND equipment_id = ${equipmentId}::uuid AND kind = 'UNAVAILABILITY'
-        AND released_at IS NULL
+        AND released_at IS NULL AND maintenance_id IS NULL
     `;
     return { outcome: "saved" as const };
   });

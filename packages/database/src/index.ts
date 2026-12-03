@@ -21,6 +21,15 @@ export {
 export { type CalendarReadInput, listCalendarEvents } from "./calendar-read.js";
 export { readOwnedCompany, updateOwnedCompany } from "./companies.js";
 export {
+  archiveCompanyDocument,
+  type DocumentSubject,
+  listCompanyDocuments,
+  publishCompanyDocument,
+  type ReserveDocumentInput,
+  readCompanyDocumentFile,
+  reserveCompanyDocument,
+} from "./company-documents.js";
+export {
   assignCompanyDriver,
   createCompanyEquipment,
   endCompanyDriverMembership,
@@ -38,6 +47,13 @@ export {
   readOwnedDriver,
   readOwnedEquipment,
 } from "./company-fleet-read.js";
+export {
+  claimDocumentCleanup,
+  completeDocumentCleanup,
+  type DocumentCleanupClaim,
+  deferDocumentCleanup,
+} from "./document-cleanup.js";
+export { scanDocumentExpiryReminders } from "./document-expiry-reminders.js";
 export {
   type CalendarPlaceInput,
   findOwnedCalendarPairs,
@@ -59,7 +75,35 @@ export {
   renameEquipmentCategory,
   setEquipmentCategoryActive,
 } from "./equipment-categories.js";
+export {
+  type CreateMaintenanceInput,
+  changeCompanyMaintenance,
+  createCompanyMaintenance,
+  type MaintenanceAction,
+} from "./equipment-maintenance.js";
+export {
+  type RecordEquipmentMeterInput,
+  readOwnedEquipmentMeters,
+  recordEquipmentMeter,
+} from "./equipment-meters.js";
 export { searchActiveLocalities, searchActiveRegions } from "./geography.js";
+export {
+  listOwnedMaintenance,
+  readOwnedMaintenance,
+} from "./maintenance-read.js";
+export {
+  evaluateMaintenanceReminder,
+  type MaintenanceReminderInput,
+} from "./maintenance-reminder.js";
+export { scanMaintenanceReminders } from "./maintenance-reminder-scan.js";
+export {
+  type CreateMaintenanceRuleInput,
+  changeMaintenanceRule,
+  createMaintenanceRule,
+  listOwnedMaintenanceRules,
+  type MaintenanceRuleAction,
+  nextMaintenanceDate,
+} from "./maintenance-rules.js";
 export { appendOutboxEvent, relayOutboxBatch } from "./outbox.js";
 export {
   claimProfilePhotoCleanup,

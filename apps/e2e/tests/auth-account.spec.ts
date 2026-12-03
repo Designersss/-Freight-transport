@@ -46,6 +46,7 @@ test("email change requires a code from each inbox", async ({ page }) => {
   await page.getByRole("button", { name: "Confirm code" }).click();
   await expect(page.getByRole("status")).toContainText("Email changed.");
   await expectNoHorizontalOverflow(page);
+  await expect(page).toHaveTitle("Orvano");
   await expectAccessible(page);
   await page.getByRole("link", { name: "Back to sign in" }).click();
   await expect(page).toHaveURL(/\/login$/);

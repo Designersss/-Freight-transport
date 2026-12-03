@@ -1,11 +1,21 @@
-import type { FleetActor, FleetCommand } from "@freight/auth/contracts";
+import type {
+  DocumentReservationInput,
+  DocumentSubject,
+  FleetActor,
+  FleetCommand,
+} from "@freight/auth/contracts";
 import {
+  archiveCompanyDocument,
   createDatabaseClient,
   createEquipmentCategory,
   type DatabaseClient,
+  listCompanyDocuments,
   listEquipmentCategories,
+  publishCompanyDocument,
+  readCompanyDocumentFile,
   readOwnedCompany,
   renameEquipmentCategory,
+  reserveCompanyDocument,
   searchActiveLocalities,
   searchActiveRegions,
   setEquipmentCategoryActive,
@@ -58,6 +68,67 @@ export class DatabaseService implements OnModuleDestroy {
 
   executeFleet(actor: FleetActor, command: FleetCommand) {
     return executeFleetCommand(this.client, actor, command);
+  }
+
+  listDocuments(
+    actorUserId: string,
+    companyId: string,
+    subject: DocumentSubject,
+    offset: number,
+  ) {
+    return listCompanyDocuments(
+      this.client,
+      actorUserId,
+      companyId,
+      subject,
+      offset,
+    );
+  }
+
+  readDocumentFile(actorUserId: string, id: string) {
+    return readCompanyDocumentFile(this.client, actorUserId, id);
+  }
+
+  reserveDocument(ownerUserId: string, input: DocumentReservationInput) {
+    const { metadata } = input;
+    if (metadata.kind === "DOCUMENT") {
+      const { expiresOn, ...rest } = metadata;
+      return reserveCompanyDocument(this.client, ownerUserId, {
+        ...input,
+        metadata: {
+          ...rest,
+          ...(expiresOn === undefined ? {} : { expiresOn }),
+        },
+      });
+    }
+    return reserveCompanyDocument(this.client, ownerUserId, {
+      ...input,
+      metadata,
+    });
+  }
+
+  publishDocument(
+    ownerUserId: string,
+    subject: DocumentSubject,
+    stored: {
+      id: string;
+      storageKey: string;
+      contentType: string;
+      byteSize: number;
+    },
+    replacesId?: string,
+  ) {
+    return publishCompanyDocument(
+      this.client,
+      ownerUserId,
+      subject,
+      stored,
+      replacesId,
+    );
+  }
+
+  archiveDocument(ownerUserId: string, subject: DocumentSubject, id: string) {
+    return archiveCompanyDocument(this.client, ownerUserId, subject, id);
   }
 
   async checkReadiness(): Promise<void> {

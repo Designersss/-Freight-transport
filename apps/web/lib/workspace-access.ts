@@ -1,6 +1,9 @@
 import "server-only";
 
 import {
+  type DocumentSubject,
+  documentCommandInput,
+  documentCommandOutput,
   type FleetCalendarCommand,
   fleetCalendarListOutput,
   fleetCommandInput,
@@ -9,6 +12,10 @@ import {
   fleetEquipmentListOutput,
   fleetEquipmentReadOutput,
   fleetInvitationListOutput,
+  fleetMaintenanceListOutput,
+  fleetMaintenanceMetersOutput,
+  fleetMaintenanceReadOutput,
+  fleetMaintenanceRulesOutput,
   fleetMyCompaniesOutput,
   ownedCompany,
 } from "@freight/auth/contracts";
@@ -105,6 +112,42 @@ async function readFleetResource<T extends z.ZodType>(
   }
 }
 
+export async function readWorkspaceDocuments(
+  companyId: string,
+  subject: DocumentSubject,
+  offset: number,
+): Promise<
+  FleetReadAccess<
+    Extract<z.infer<typeof documentCommandOutput>, { outcome: "found" }>
+  >
+> {
+  const access = await readWorkspaceAccess();
+  if (access.kind !== "allowed") return { kind: access.kind };
+  if (access.profile.role === "DISPATCHER") return { kind: "denied" };
+  const input = documentCommandInput.safeParse({
+    action: "list",
+    companyId,
+    subject,
+    offset,
+  });
+  if (!input.success || input.data.action !== "list")
+    return { kind: "missing" };
+  try {
+    const response = await readCabinetResource("documents", input.data);
+    if (response.status === 401) return { kind: "anonymous" };
+    if (response.status === 403) return { kind: "denied" };
+    if (response.status === 404) return { kind: "missing" };
+    if (response.status === 429) return { kind: "limited" };
+    if (!response.ok) return { kind: "unavailable" };
+    const data = documentCommandOutput.parse(await response.json());
+    return data.outcome === "found"
+      ? { kind: "allowed", data }
+      : { kind: "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
 export async function readWorkspaceCalendar(
   command: Extract<FleetCalendarCommand, { action: "calendar-list" }>,
 ) {
@@ -127,6 +170,41 @@ export function readWorkspaceEquipment(equipmentId: string, offset = 0) {
   return readFleetResource(
     { action: "equipment-read", equipmentId, offset },
     fleetEquipmentReadOutput,
+    "COMPANY_OWNER",
+  );
+}
+
+export function readWorkspaceMaintenance(equipmentId: string, offset: number) {
+  return readFleetResource(
+    { action: "maintenance-list", equipmentId, offset },
+    fleetMaintenanceListOutput,
+    "COMPANY_OWNER",
+  );
+}
+
+export function readWorkspaceMeters(equipmentId: string, offset: number) {
+  return readFleetResource(
+    { action: "maintenance-meters", equipmentId, offset },
+    fleetMaintenanceMetersOutput,
+    "COMPANY_OWNER",
+  );
+}
+
+export function readWorkspaceMaintenanceWork(equipmentId: string, id: string) {
+  return readFleetResource(
+    { action: "maintenance-read", equipmentId, id },
+    fleetMaintenanceReadOutput,
+    "COMPANY_OWNER",
+  );
+}
+
+export function readWorkspaceMaintenanceRules(
+  equipmentId: string,
+  offset: number,
+) {
+  return readFleetResource(
+    { action: "maintenance-rule-list", equipmentId, offset },
+    fleetMaintenanceRulesOutput,
     "COMPANY_OWNER",
   );
 }

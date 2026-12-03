@@ -79,24 +79,40 @@ export function DriverDetails({
         />
       }
       actions={
-        mode === "owner" && !driver.endedAt ? (
-          <>
+        <>
+          {driver.company.status === "ACTIVE" && (
             <Button asChild variant="secondary">
-              <Link href="/calendar" prefetch={false}>
-                <WorkspaceIcon name="calendar" />
-                {t.calendarOpen}
+              <Link
+                href={
+                  mode === "owner"
+                    ? `/documents/driver/${encodeURIComponent(driver.driverUserId)}`
+                    : `/documents/driver/${encodeURIComponent(driver.driverUserId)}?companyId=${encodeURIComponent(driver.company.id)}`
+                }
+                prefetch={false}
+              >
+                {t.documentsTitle}
               </Link>
             </Button>
-            {canEdit && (
-              <div className="ml-auto">
-                <EndDriverMembership
-                  locale={locale}
-                  driverUserId={driver.driverUserId}
-                />
-              </div>
-            )}
-          </>
-        ) : null
+          )}
+          {mode === "owner" && !driver.endedAt && (
+            <>
+              <Button asChild variant="secondary">
+                <Link href="/calendar" prefetch={false}>
+                  <WorkspaceIcon name="calendar" />
+                  {t.calendarOpen}
+                </Link>
+              </Button>
+              {canEdit && (
+                <div className="ml-auto">
+                  <EndDriverMembership
+                    locale={locale}
+                    driverUserId={driver.driverUserId}
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </>
       }
     >
       {driver.company.status === "BLOCKED" && (
@@ -152,7 +168,14 @@ export function DriverDetails({
                     )}
                   </>
                 }
-                {...(mode === "owner" ? { href: `/equipment/${item.id}` } : {})}
+                {...(mode === "owner"
+                  ? { href: `/equipment/${item.id}` }
+                  : driver.company.status === "ACTIVE" &&
+                      item.status !== "ARCHIVED"
+                    ? {
+                        href: `/documents/equipment/${item.id}?companyId=${encodeURIComponent(driver.company.id)}`,
+                      }
+                    : {})}
                 status={
                   <DetailStatus
                     label={equipmentStatus[item.status]}

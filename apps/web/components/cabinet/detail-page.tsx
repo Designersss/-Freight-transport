@@ -14,7 +14,7 @@ export function DetailPage({
   children,
 }: {
   locale: Locale;
-  backHref: string;
+  backHref?: string;
   title: string;
   subtitle?: string;
   emblem?: ReactNode;
@@ -26,16 +26,27 @@ export function DetailPage({
     <main id="main-content" tabIndex={-1} className="movaro-main">
       <div className="flex min-w-0 flex-col gap-4">
         <div>
-          <Button
-            asChild
-            variant="ghost"
-            className="px-0 text-muted-foreground"
-          >
-            <Link href={backHref} prefetch={false}>
+          {backHref ? (
+            <Button
+              asChild
+              variant="ghost"
+              className="px-0 text-muted-foreground"
+            >
+              <Link href={backHref} prefetch={false}>
+                <WorkspaceIcon name="back" />
+                {messages[locale].workspace.workspaceBack}
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              disabled
+              variant="ghost"
+              className="px-0 text-muted-foreground"
+            >
               <WorkspaceIcon name="back" />
               {messages[locale].workspace.workspaceBack}
-            </Link>
-          </Button>
+            </Button>
+          )}
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           {emblem && (
