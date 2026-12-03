@@ -53,6 +53,7 @@ export {
   type DocumentCleanupClaim,
   deferDocumentCleanup,
 } from "./document-cleanup.js";
+export { scanDocumentExpiryReminders } from "./document-expiry-reminders.js";
 export {
   type CalendarPlaceInput,
   findOwnedCalendarPairs,

@@ -5,6 +5,7 @@ import { PgBoss } from "pg-boss";
 import { pino } from "pino";
 import type { WorkerConfig } from "./config.js";
 import { registerDocumentCleanup } from "./document-cleanup.js";
+import { registerDocumentExpiryReminders } from "./document-expiry-reminders.js";
 import { registerMaintenanceReminders } from "./maintenance-reminders.js";
 import { registerProfilePhotoCleanup } from "./profile-photo-cleanup.js";
 import { registerProfilePhotoScan } from "./profile-photo-scan.js";
@@ -55,7 +56,7 @@ export async function startWorker(
       select: { id: true, nextCheckAt: true },
     });
     await database.companyDocument.findFirst({
-      select: { id: true, cleanupAfter: true },
+      select: { id: true, cleanupAfter: true, expiryNotifiedAt: true },
     });
     await database.profilePhotoCleanup.findFirst({ select: { key: true } });
     await database.profilePhotoScan.findUniqueOrThrow({ where: { id: 1 } });
@@ -96,6 +97,7 @@ export async function startWorker(
     await registerMaintenanceReminders(boss, database, logger);
     await registerTelegramCleanup(boss, telegramCleanup, logger);
     await registerDocumentCleanup(boss, database, storage, logger);
+    await registerDocumentExpiryReminders(boss, database, logger);
     await registerProfilePhotoCleanup(boss, database, storage, logger);
     if (config.PROFILE_PHOTO_SCAN_ENABLED) {
       await registerProfilePhotoScan(boss, database, storage, logger);

@@ -675,6 +675,8 @@ model CompanyDocument {
   cleanupAfter   DateTime              @default(dbgenerated("(now() + '00:10:00'::interval)")) @map("cleanup_after") @db.Timestamptz(6)
   cleanupAttempts Int                  @default(0) @map("cleanup_attempts")
   cleanupCompletedAt DateTime?         @map("cleanup_completed_at") @db.Timestamptz(6)
+  expiryWarnedAt DateTime?             @map("expiry_warned_at") @db.Timestamptz(6)
+  expiryNotifiedAt DateTime?           @map("expiry_notified_at") @db.Timestamptz(6)
   equipment      CompanyEquipment?    @relation(fields: [companyId, equipmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict, map: "company_documents_equipment_fkey")
   membership     CompanyDriver?       @relation(fields: [companyId, driverUserId], references: [companyId, driverUserId], onDelete: Restrict, onUpdate: Restrict, map: "company_documents_membership_fkey")
   maintenance    EquipmentMaintenance? @relation(fields: [companyId, equipmentId, maintenanceId], references: [companyId, equipmentId, id], onDelete: Restrict, onUpdate: Restrict, map: "company_documents_maintenance_fkey")

@@ -30,6 +30,7 @@ import {
   recordEquipmentMeter,
   releaseEquipmentUnavailability,
   reserveCompanyDocument,
+  scanDocumentExpiryReminders,
   scanMaintenanceReminders,
   setCompanyEquipmentStatus,
   setDriverCategoryRate,
@@ -1260,6 +1261,115 @@ describe("Calendar reservation database constraints", () => {
         revision: 2,
       }),
     ).toMatchObject({ outcome: "saved", revision: 3 });
+  });
+
+  it("emits document expiry events once and ignores inactive documents", async () => {
+    const { ownerUserId } = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const [clock] = await client.$queryRaw<{ now: Date }[]>`
+      SELECT clock_timestamp() AS now
+    `;
+    if (!clock) throw new Error("Missing database clock");
+    const now = clock.now;
+    const day = (offset: number) => {
+      const date = new Date(now);
+      date.setUTCHours(0, 0, 0, 0);
+      date.setUTCDate(date.getUTCDate() + offset);
+      return date;
+    };
+    async function document(
+      expiresOn: Date | null,
+      state: "ready" | "pending" | "archived" = "ready",
+    ) {
+      return client.companyDocument.create({
+        data: {
+          ...first,
+          kind: "DOCUMENT",
+          title: "Synthetic expiry document",
+          documentNumber: "TEST-EXPIRY",
+          issuedOn: day(-365),
+          expiresOn,
+          timeZone: "UTC",
+          storageKey: `files/${randomUUID()}`,
+          contentType: "application/pdf",
+          byteSize: 100,
+          createdAt: new Date(+now - 60_000),
+          readyAt: state === "pending" ? null : new Date(+now - 30_000),
+          archivedAt: state === "archived" ? new Date(+now - 1000) : null,
+        },
+        select: { id: true },
+      });
+    }
+    const upcoming = await document(day(6));
+    const today = await document(day(0));
+    const expired = await document(day(-1));
+    const distant = await document(day(30));
+    const perpetual = await document(null);
+    const pending = await document(day(-1), "pending");
+    const archived = await document(day(-1), "archived");
+    const ids = [
+      upcoming.id,
+      today.id,
+      expired.id,
+      distant.id,
+      perpetual.id,
+      pending.id,
+      archived.id,
+    ];
+    const tick = async () => {
+      await Promise.all([
+        scanDocumentExpiryReminders(client, 100),
+        scanDocumentExpiryReminders(competitor, 100),
+      ]);
+    };
+    const events = () =>
+      client.outboxEvent.findMany({
+        where: { aggregateId: { in: ids } },
+        select: { aggregateId: true, eventType: true, payload: true },
+      });
+    const event = (id: string, type: string) => ({
+      aggregateId: id,
+      eventType: type,
+      payload: { companyId: first.companyId, recipientUserId: ownerUserId },
+    });
+    await tick();
+    await tick();
+    expect(await events()).toEqual(
+      expect.arrayContaining([
+        event(upcoming.id, "document.expiry.upcoming.v1"),
+        event(today.id, "document.expiry.upcoming.v1"),
+        event(expired.id, "document.expiry.expired.v1"),
+      ]),
+    );
+    expect(await events()).toHaveLength(3);
+    const warned = await client.companyDocument.findUniqueOrThrow({
+      where: { id: today.id },
+    });
+    expect(warned.expiryWarnedAt).toBeInstanceOf(Date);
+    expect(warned.expiryNotifiedAt).toBeNull();
+
+    // Advance only the synthetic fixture's date to exercise the transition
+    // without waiting for midnight or exposing a production clock override.
+    await client.companyDocument.update({
+      where: { id: today.id },
+      data: { expiresOn: day(-1) },
+    });
+    await tick();
+    await tick();
+    expect(await events()).toHaveLength(4);
+    expect(await events()).toContainEqual(
+      event(today.id, "document.expiry.expired.v1"),
+    );
+    expect(
+      await client.companyDocument.findUniqueOrThrow({
+        where: { id: today.id },
+      }),
+    ).toMatchObject({
+      expiryWarnedAt: expect.any(Date),
+      expiryNotifiedAt: expect.any(Date),
+    });
   });
 
   it("emits at most one reminder of each type per maintenance cycle", async () => {
