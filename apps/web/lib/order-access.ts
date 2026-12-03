@@ -7,6 +7,7 @@ import {
   orderDraftReadOutput,
   orderHistoryOutput,
   orderListOutput,
+  orderNotesOutput,
   orderReadOutput,
 } from "@freight/auth/contracts";
 import type { z } from "zod";
@@ -20,7 +21,7 @@ type ReadAccess<T> =
 async function readOrderResource<T extends z.ZodType>(
   command: Exclude<
     OrderCommand,
-    { action: "save" | "save-draft" | "create-draft" }
+    { action: "save" | "save-draft" | "create-draft" | "note-create" }
   >,
   output: T,
 ): Promise<ReadAccess<z.infer<T>>> {
@@ -63,4 +64,8 @@ export function readWorkspaceOrderDraft(id: string) {
 
 export function readWorkspaceOrderHistory(id: string) {
   return readOrderResource({ action: "history", id }, orderHistoryOutput);
+}
+
+export function readWorkspaceOrderNotes(id: string) {
+  return readOrderResource({ action: "notes", id }, orderNotesOutput);
 }
