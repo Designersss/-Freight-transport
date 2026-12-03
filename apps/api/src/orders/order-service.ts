@@ -6,6 +6,7 @@ import {
   createServiceOrderDraft,
   type DatabaseClient,
   listServiceOrderCategories,
+  listServiceOrderHistory,
   listServiceOrders,
   type OrderTariff,
   quoteServiceOrder,
@@ -83,6 +84,13 @@ export async function executeOrderCommand(
       });
     case "read":
       return readServiceOrder(database, user, command.id);
+    case "history":
+      return listServiceOrderHistory(
+        database,
+        user,
+        command.id,
+        command.beforeRevision,
+      );
     case "categories":
       return listServiceOrderCategories(
         database,
