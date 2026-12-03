@@ -3,7 +3,7 @@
 import {
   orderCommandInput,
   orderNoteDeletedOutput,
-  orderNotesOutput,
+  type orderNotesOutput,
   orderNoteUpdatedOutput,
 } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
