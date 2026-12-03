@@ -1,0 +1,204 @@
+import { z } from "zod";
+
+const id = z.uuid();
+const offset = z.number().int().min(0).max(10_000);
+const source = z.enum(["COMPANY", "MARKETPLACE"]);
+const status = z.enum(["DRAFT", "SUBMITTED"]);
+const revision = z.number().int().min(0).max(2_147_483_646);
+const savedRevision = z.number().int().min(0).max(2_147_483_647);
+const decimal = z
+  .string()
+  .regex(/^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$/)
+  .refine((value) => value === value.trim());
+const total = z.string().regex(/^(?:0|[1-9][0-9]{0,21})\.[0-9]{2}$/);
+const field = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine((value) => !!value.trim() && !/\p{Cc}/u.test(value));
+const timeZone = z
+  .string()
+  .max(100)
+  .regex(/^[A-Za-z][A-Za-z0-9_+/-]*$/);
+const period = z.strictObject({
+  startAt: z.iso.datetime({ offset: true, precision: 3 }),
+  endAt: z.iso.datetime({ offset: true, precision: 3 }),
+  timeZone,
+});
+const minimumMinutes = z.number().int().min(0).max(527040);
+const shiftMinutes = z.number().int().min(1).max(1440);
+const tripsPerUnit = z.number().int().min(1).max(100000);
+const quantity = z.number().int().min(1).max(1000);
+const amounts = {
+  rateRub: decimal,
+  deliveryRub: decimal.optional(),
+  idleHourlyRub: decimal.optional(),
+  overtimeHourlyRub: decimal.optional(),
+};
+
+export const orderTariffInput = z.discriminatedUnion("unit", [
+  z.strictObject({
+    unit: z.literal("HOUR"),
+    ...amounts,
+    minimumMinutes: minimumMinutes.optional(),
+  }),
+  z.strictObject({
+    unit: z.literal("DAY"),
+    ...amounts,
+    minimumMinutes: minimumMinutes.optional(),
+  }),
+  z.strictObject({
+    unit: z.literal("SHIFT"),
+    ...amounts,
+    minimumMinutes: minimumMinutes.optional(),
+    shiftMinutes: shiftMinutes.optional(),
+  }),
+  z.strictObject({ unit: z.literal("TRIP"), ...amounts, tripsPerUnit }),
+  z.strictObject({ unit: z.literal("FIXED"), ...amounts }),
+]);
+
+const position = z.strictObject({
+  categoryId: id,
+  quantity,
+  period,
+  tariff: orderTariffInput,
+});
+const saveFields = {
+  id,
+  revision: revision.nullable(),
+  submit: z.boolean(),
+  regionId: id,
+  address: field(500),
+  sharedSchedule: z.boolean(),
+  lines: z.array(position).min(1).max(50),
+};
+
+// Marketplace contact fields are not part of this contract.
+export const orderSaveInput = z.discriminatedUnion("source", [
+  z.strictObject({
+    source: z.literal("COMPANY"),
+    ...saveFields,
+    contactName: field(200).optional(),
+    contactPhone: field(40).optional(),
+    contactComment: field(1000).optional(),
+  }),
+  z.strictObject({ source: z.literal("MARKETPLACE"), ...saveFields }),
+]);
+
+export const orderCommandInput = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("list"),
+    offset,
+    status: status.optional(),
+  }),
+  z.strictObject({ action: z.literal("read"), id }),
+  z.strictObject({ action: z.literal("categories"), regionId: id, offset }),
+  z.strictObject({ action: z.literal("save"), input: orderSaveInput }),
+]);
+
+export type OrderCommand = z.infer<typeof orderCommandInput>;
+
+export function orderCommandAllowed(
+  actor: { role: string },
+  command: OrderCommand,
+) {
+  if (actor.role !== "COMPANY_OWNER" && actor.role !== "DISPATCHER") {
+    return false;
+  }
+  return (
+    command.action !== "save" ||
+    command.input.source ===
+      (actor.role === "COMPANY_OWNER" ? "COMPANY" : "MARKETPLACE")
+  );
+}
+
+export function orderCommandWrites(command: OrderCommand) {
+  return command.action === "save";
+}
+
+const date = z.iso.datetime();
+const category = z.strictObject({
+  id,
+  nameRu: z.string(),
+  nameEn: z.string(),
+  active: z.boolean(),
+});
+const summary = z.strictObject({
+  id,
+  source,
+  status,
+  revision: savedRevision,
+  region: z
+    .strictObject({ id, name: z.string(), active: z.boolean() })
+    .nullable(),
+  address: z.string().nullable(),
+  plannedTotalRub: total.nullable(),
+  submittedAt: date.nullable(),
+  createdAt: date,
+  updatedAt: date,
+  lineCount: z.number().int().min(0).max(50),
+});
+const line = z.strictObject({
+  id,
+  position: z.number().int().min(0).max(49),
+  category,
+  quantity,
+  startAt: date,
+  endAt: date,
+  timeZone,
+  unit: z.enum(["HOUR", "DAY", "SHIFT", "TRIP", "FIXED"]),
+  rateRub: decimal,
+  minimumMinutes: minimumMinutes.nullable(),
+  shiftMinutes: shiftMinutes.nullable(),
+  tripsPerUnit: tripsPerUnit.nullable(),
+  deliveryRub: decimal,
+  idleHourlyRub: decimal.nullable(),
+  overtimeHourlyRub: decimal.nullable(),
+  plannedTotalRub: total,
+});
+const page = <T extends z.ZodType>(item: T) =>
+  z.strictObject({
+    outcome: z.literal("found"),
+    items: z.array(item).max(50),
+    hasMore: z.boolean(),
+  });
+
+export const orderListOutput = page(summary);
+export const orderCategoriesOutput = page(category);
+export const orderReadOutput = z.strictObject({
+  outcome: z.literal("found"),
+  order: summary.extend({
+    sharedSchedule: z.boolean(),
+    contactName: z.string().nullable(),
+    contactPhone: z.string().nullable(),
+    contactComment: z.string().nullable(),
+    lines: z.array(line).max(50),
+  }),
+});
+export const orderSavedOutput = z.strictObject({
+  outcome: z.literal("saved"),
+  id,
+  revision: savedRevision,
+  status,
+  plannedTotalRub: total.nullable(),
+});
+export const orderCommandOutput = z.union([
+  orderListOutput,
+  orderCategoriesOutput,
+  orderReadOutput,
+  orderSavedOutput,
+]);
+
+export type OrderFailure =
+  | "invalid"
+  | "invalid-catalog"
+  | "denied"
+  | "not-found"
+  | "conflict";
+
+export interface OrderDirectory {
+  executeOrder(
+    actor: { userId: string; role: string },
+    command: OrderCommand,
+  ): Promise<unknown>;
+}

@@ -1,0 +1,193 @@
+import {
+  orderCommandAllowed,
+  orderCommandInput,
+  orderCommandOutput,
+  orderCommandWrites,
+  orderListOutput,
+  orderReadOutput,
+  orderSaveInput,
+  orderSavedOutput,
+  orderTariffInput,
+} from "@freight/auth/contracts";
+import { describe, expect, it } from "vitest";
+import { openApiSchema } from "../openapi/zod-schema.js";
+
+const id = "e78abed1-e5ec-4ec3-a15a-d80a0db8d3dd";
+const line = {
+  categoryId: id,
+  quantity: 2,
+  period: {
+    startAt: "2030-01-15T08:00:00.000+03:00",
+    endAt: "2030-01-15T16:00:00.000+03:00",
+    timeZone: "Europe/Moscow",
+  },
+  tariff: { unit: "HOUR", rateRub: "1000.50" },
+};
+const order = {
+  id,
+  source: "COMPANY",
+  revision: null,
+  submit: false,
+  regionId: id,
+  address: "Synthetic address",
+  sharedSchedule: true,
+  lines: [line],
+};
+const summary = {
+  id,
+  source: "COMPANY",
+  status: "SUBMITTED",
+  revision: 1,
+  region: { id, name: "Synthetic region", active: true },
+  address: "Synthetic address",
+  plannedTotalRub: "16008.00",
+  submittedAt: "2030-01-01T10:00:00.000Z",
+  createdAt: "2030-01-01T09:00:00.000Z",
+  updatedAt: "2030-01-01T10:00:00.000Z",
+};
+
+describe("Order command contract", () => {
+  it("classifies reads and restricts writes by the authenticated role", () => {
+    for (const raw of [
+      { action: "list", offset: 0 },
+      { action: "read", id },
+      { action: "categories", regionId: id, offset: 0 },
+    ]) {
+      const command = orderCommandInput.parse(raw);
+      expect(orderCommandWrites(command)).toBe(false);
+      for (const role of ["COMPANY_OWNER", "DISPATCHER"]) {
+        expect(orderCommandAllowed({ role }, command)).toBe(true);
+      }
+      for (const role of ["DRIVER", "PLATFORM_ADMIN"]) {
+        expect(orderCommandAllowed({ role }, command)).toBe(false);
+      }
+    }
+    const company = orderCommandInput.parse({ action: "save", input: order });
+    const market = orderCommandInput.parse({
+      action: "save",
+      input: { ...order, source: "MARKETPLACE" },
+    });
+    expect(orderCommandWrites(company)).toBe(true);
+    expect(orderCommandWrites(market)).toBe(true);
+    expect(orderCommandAllowed({ role: "COMPANY_OWNER" }, company)).toBe(true);
+    expect(orderCommandAllowed({ role: "COMPANY_OWNER" }, market)).toBe(false);
+    expect(orderCommandAllowed({ role: "DISPATCHER" }, market)).toBe(true);
+    expect(orderCommandAllowed({ role: "DISPATCHER" }, company)).toBe(false);
+    expect(orderCommandAllowed({ role: "DRIVER" }, company)).toBe(false);
+  });
+
+  it("rejects tenant, calculated values, status and contact injection", () => {
+    expect(
+      orderSaveInput.safeParse({ ...order, contactPhone: "+7 000 000" })
+        .success,
+    ).toBe(true);
+    for (const extra of [
+      { companyId: id },
+      { authorUserId: "other" },
+      { plannedTotalRub: "1.00" },
+      { status: "SUBMITTED" },
+      { source: "MARKETPLACE", contactName: "Private contact" },
+    ]) {
+      expect(orderSaveInput.safeParse({ ...order, ...extra }).success).toBe(
+        false,
+      );
+    }
+    expect(
+      orderSaveInput.safeParse({
+        ...order,
+        lines: [{ ...line, durationMs: 1 }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("validates all tariff variants without coercing money or mixing fields", () => {
+    for (const tariff of [
+      { unit: "HOUR", rateRub: "0", minimumMinutes: 60 },
+      { unit: "DAY", rateRub: "10000" },
+      { unit: "SHIFT", rateRub: "8000", shiftMinutes: 480 },
+      { unit: "TRIP", rateRub: "100.25", tripsPerUnit: 3 },
+      { unit: "FIXED", rateRub: "123.45", deliveryRub: "2.00" },
+    ]) {
+      expect(orderTariffInput.safeParse(tariff).success).toBe(true);
+    }
+    for (const tariff of [
+      { unit: "HOUR", rateRub: 100 },
+      { unit: "HOUR", rateRub: "1e2" },
+      { unit: "HOUR", rateRub: "-1" },
+      { unit: "HOUR", rateRub: "1\n" },
+      { unit: "FIXED", rateRub: "1", minimumMinutes: 60 },
+      { unit: "SHIFT", rateRub: "1", shiftMinutes: 0 },
+      { unit: "TRIP", rateRub: "1" },
+      { unit: "TRIP", rateRub: "1", tripsPerUnit: 100001 },
+    ]) {
+      expect(orderTariffInput.safeParse(tariff).success).toBe(false);
+    }
+  });
+
+  it("bounds requests, revisions and page offsets", () => {
+    for (const invalid of [
+      { revision: -1 },
+      { revision: 2_147_483_647 },
+      { lines: [] },
+      { lines: Array.from({ length: 51 }, () => line) },
+      { lines: [{ ...line, quantity: 1001 }] },
+      { address: " " },
+      { address: "line\nbreak" },
+    ]) {
+      expect(orderSaveInput.safeParse({ ...order, ...invalid }).success).toBe(
+        false,
+      );
+    }
+    expect(
+      orderCommandInput.safeParse({ action: "list", offset: 10001 }).success,
+    ).toBe(false);
+    expect(
+      orderCommandInput.safeParse({ action: "read", id: "invalid" }).success,
+    ).toBe(false);
+  });
+
+  it("limits response fields and preserves exact monetary strings", () => {
+    const page = { outcome: "found", items: [summary], hasMore: false };
+    expect(orderListOutput.parse(page)).toEqual(page);
+    expect(
+      orderListOutput.safeParse({
+        ...page,
+        items: [{ ...summary, contactPhone: "Private" }],
+      }).success,
+    ).toBe(false);
+    const detail = {
+      outcome: "found",
+      order: {
+        ...summary,
+        sharedSchedule: true,
+        contactName: null,
+        contactPhone: null,
+        contactComment: null,
+        lines: [],
+      },
+    };
+    expect(orderReadOutput.parse(detail)).toEqual(detail);
+    expect(
+      orderReadOutput.safeParse({
+        ...detail,
+        order: { ...detail.order, companyId: id },
+      }).success,
+    ).toBe(false);
+    const saved = {
+      outcome: "saved",
+      id,
+      revision: 1,
+      status: "SUBMITTED",
+      plannedTotalRub: "9999999999990000.00",
+    };
+    expect(orderSavedOutput.parse(saved)).toEqual(saved);
+    expect(
+      orderSavedOutput.safeParse({ ...saved, plannedTotalRub: 16008 }).success,
+    ).toBe(false);
+  });
+
+  it("converts both wire schemas with the existing OpenAPI adapter", () => {
+    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(4);
+    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(4);
+  });
+});
