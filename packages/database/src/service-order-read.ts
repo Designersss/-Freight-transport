@@ -200,6 +200,76 @@ export async function readServiceOrder(
   );
 }
 
+// A revision boundary is stable even if new events appear between requests.
+export async function listServiceOrderHistory(
+  database: DatabaseClient,
+  actorUserId: string,
+  orderId: string,
+  beforeRevision?: number,
+) {
+  if (
+    !uuidPattern.test(orderId) ||
+    (beforeRevision !== undefined &&
+      (!Number.isInteger(beforeRevision) ||
+        beforeRevision < 0 ||
+        beforeRevision > 2_147_483_647))
+  ) {
+    return { outcome: "invalid" as const };
+  }
+  return database.$transaction(
+    async (tx) => {
+      const scope = await readScope(tx, actorUserId);
+      if (!scope) return { outcome: "denied" as const };
+      const order = await tx.serviceOrder.findFirst({
+        where: { ...scope, id: orderId },
+        select: { id: true },
+      });
+      if (!order) return { outcome: "not-found" as const };
+      const history = await tx.serviceOrderHistory.findMany({
+        where: {
+          orderId: order.id,
+          ...(beforeRevision === undefined
+            ? {}
+            : { revision: { lt: beforeRevision } }),
+        },
+        select: {
+          revision: true,
+          kind: true,
+          createdAt: true,
+          actor: { select: { firstName: true, lastName: true } },
+        },
+        orderBy: { revision: "desc" },
+        take: pageSize + 1,
+      });
+      const result = page(
+        history.map(({ revision, kind, createdAt, actor }) => {
+          if (
+            kind !== "CREATED" &&
+            kind !== "UPDATED" &&
+            kind !== "SUBMITTED"
+          ) {
+            throw new Error("Unsupported order history action");
+          }
+          return {
+            revision,
+            kind,
+            createdAt: createdAt.toISOString(),
+            actor,
+          };
+        }),
+      );
+      return {
+        outcome: "found" as const,
+        ...result,
+        nextBeforeRevision: result.hasMore
+          ? (result.items.at(-1)?.revision ?? null)
+          : null,
+      };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+}
+
 // Raw editing data is returned only by this author-scoped draft read.
 export async function readServiceOrderDraft(
   database: DatabaseClient,
