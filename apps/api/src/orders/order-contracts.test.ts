@@ -10,6 +10,8 @@ import {
   orderHistoryOutput,
   orderListOutput,
   orderNoteCreatedOutput,
+  orderNoteDeletedOutput,
+  orderNoteUpdatedOutput,
   orderNotesOutput,
   orderQuoteInput,
   orderQuoteOutput,
@@ -448,7 +450,9 @@ describe("Order command contract", () => {
     const note = {
       id,
       body: "Private",
+      revision: 0,
       createdAt: "2030-01-01T10:00:00.000Z",
+      editedAt: null,
       author: { firstName: "Synthetic", lastName: "Author" },
     };
     expect(orderNoteCreatedOutput.parse({ outcome: "created", note })).toEqual({
@@ -467,13 +471,65 @@ describe("Order command contract", () => {
       { ...result, nextBeforeId: id },
       { ...result, hasMore: true, nextBeforeId: id },
       { ...result, items: [{ ...note, requestId: id }] },
+      { ...result, items: [{ ...note, revision: 1 }] },
+      { ...result, items: [{ ...note, editedAt: note.createdAt }] },
     ]) {
       expect(orderNotesOutput.safeParse(invalid).success).toBe(false);
     }
   });
 
+  it("requires a note revision and classifies changes as writes", () => {
+    const target = { id, noteId: id, revision: 0 };
+    const edit = { ...target, action: "note-edit", body: "Changed" };
+    const remove = { ...target, action: "note-delete" };
+    for (const raw of [edit, remove]) {
+      const command = orderCommandInput.parse(raw);
+      expect(orderCommandWrites(command)).toBe(true);
+      expect(orderCommandAllowed({ role: "COMPANY_OWNER" }, command)).toBe(
+        true,
+      );
+      expect(orderCommandAllowed({ role: "DISPATCHER" }, command)).toBe(true);
+      expect(orderCommandAllowed({ role: "DRIVER" }, command)).toBe(false);
+      for (const extra of [
+        { revision: -1 },
+        { revision: 2_147_483_647 },
+        { revision: 1.5 },
+        { revision: undefined },
+        { noteId: "invalid" },
+        { authorUserId: "foreign" },
+      ]) {
+        expect(
+          orderCommandInput.safeParse({ ...raw, ...extra }).success,
+        ).toBe(false);
+      }
+    }
+    expect(
+      orderCommandInput.safeParse({ ...remove, body: "unexpected" }).success,
+    ).toBe(false);
+    expect(
+      orderCommandInput.safeParse({ ...edit, body: " " }).success,
+    ).toBe(false);
+    expect(
+      orderNoteUpdatedOutput.parse({ outcome: "updated", id, revision: 1 }),
+    ).toEqual({ outcome: "updated", id, revision: 1 });
+    expect(
+      orderNoteDeletedOutput.parse({ outcome: "deleted", id, revision: 1 }),
+    ).toEqual({ outcome: "deleted", id, revision: 1 });
+    expect(
+      orderNoteDeletedOutput.safeParse({
+        outcome: "deleted",
+        id,
+        revision: 0,
+      }).success,
+    ).toBe(false);
+    expect(
+      orderNoteUpdatedOutput.safeParse({ outcome: "deleted", id, revision: 1 })
+        .success,
+    ).toBe(false);
+  });
+
   it("converts both wire schemas with the existing OpenAPI adapter", () => {
-    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(11);
-    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(10);
+    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(13);
+    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(12);
   });
 });
