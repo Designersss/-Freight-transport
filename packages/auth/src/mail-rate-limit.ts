@@ -271,7 +271,11 @@ function reserveBusinessRequest(
   return reserveBuckets(
     pool,
     [
-      { key: `${scope}:${action}:global`, seconds: 60, max: write ? 200 : 1200 },
+      {
+        key: `${scope}:${action}:global`,
+        seconds: 60,
+        max: write ? 200 : 1200,
+      },
       {
         key: `${scope}:${action}:user:${digest}`,
         seconds: 60,

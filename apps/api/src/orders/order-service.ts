@@ -49,7 +49,11 @@ function toTariff(tariff: TariffInput): OrderTariff {
           : { shiftMinutes: tariff.shiftMinutes }),
       };
     case "TRIP":
-      return { ...amounts, unit: tariff.unit, tripsPerUnit: tariff.tripsPerUnit };
+      return {
+        ...amounts,
+        unit: tariff.unit,
+        tripsPerUnit: tariff.tripsPerUnit,
+      };
     case "FIXED":
       return { ...amounts, unit: tariff.unit };
   }

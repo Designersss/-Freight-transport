@@ -1,4 +1,7 @@
-export async function boundedJson(request: Request, limit: number): Promise<unknown> {
+export async function boundedJson(
+  request: Request,
+  limit: number,
+): Promise<unknown> {
   const reader = request.body?.getReader();
   if (!reader) return null;
   let size = 0;
