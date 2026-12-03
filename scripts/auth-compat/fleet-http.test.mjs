@@ -610,6 +610,59 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       nextBeforeId: null,
     });
 
+    assert.equal(note.note.revision, 0);
+    assert.equal(note.note.editedAt, null);
+    const editNote = {
+      action: "note-edit",
+      id: longIdentity.id,
+      noteId: note.note.id,
+      revision: 0,
+      body: "Edited private note",
+    };
+    assert.equal((await orders(editNote, driver)).status, 403);
+    assert.equal((await orders(editNote, owner)).status, 404);
+    const editedNote = await orders(editNote, dispatcher);
+    assert.equal(editedNote.status, 200);
+    assert.deepEqual(await editedNote.json(), {
+      outcome: "updated",
+      id: note.note.id,
+      revision: 1,
+    });
+    assert.equal((await orders(editNote, dispatcher)).status, 409);
+    const editedNotes = await orders(notesCommand, dispatcher);
+    assert.equal(editedNotes.status, 200);
+    const editedPage = await editedNotes.json();
+    assert.equal(editedPage.items.length, 1);
+    assert.equal(editedPage.items[0].body, editNote.body);
+    assert.equal(editedPage.items[0].revision, 1);
+    assert.ok(editedPage.items[0].editedAt);
+    const deleteNote = {
+      action: "note-delete",
+      id: longIdentity.id,
+      noteId: note.note.id,
+      revision: 1,
+    };
+    assert.equal((await orders(deleteNote, owner)).status, 404);
+    const removed = await orders(deleteNote, dispatcher);
+    assert.equal(removed.status, 200);
+    const removedResult = await removed.json();
+    assert.deepEqual(removedResult, {
+      outcome: "deleted",
+      id: note.note.id,
+      revision: 2,
+    });
+    const removedReplay = await orders(deleteNote, dispatcher);
+    assert.equal(removedReplay.status, 200);
+    assert.deepEqual(await removedReplay.json(), removedResult);
+    const emptyNotes = await orders(notesCommand, dispatcher);
+    assert.equal(emptyNotes.status, 200);
+    assert.deepEqual(await emptyNotes.json(), {
+      outcome: "found",
+      items: [],
+      hasMore: false,
+      nextBeforeId: null,
+    });
+
     const assign = { action: "driver-assign", driverUserId };
     assert.equal(
       (await fleet({ ...assign, equipmentId: secondEquipmentId }, owner))
