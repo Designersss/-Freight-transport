@@ -3,6 +3,7 @@ import {
   createDatabaseClient,
   createServiceOrderDraft,
   listServiceOrderCategories,
+  listServiceOrderHistory,
   listServiceOrders,
   type OrderDraftSnapshot,
   readServiceOrder,
@@ -941,6 +942,98 @@ describe("Order database foundation", () => {
     });
     expect(await listServiceOrderCategories(client, actor, regionId)).toEqual({
       outcome: "denied",
+    });
+  });
+
+  it("paginates private order history by stable revision boundaries", async () => {
+    const draft = await newOrderInput(owner);
+    const orderId = draft.id;
+    await client.$transaction([
+      client.serviceOrderHistory.createMany({
+        data: Array.from({ length: 50 }, (_, index) => ({
+          orderId,
+          revision: index + 1,
+          kind: "UPDATED",
+          actorUserId: owner,
+        })),
+      }),
+      client.serviceOrder.update({
+        where: { id: orderId },
+        data: { revision: 50 },
+      }),
+    ]);
+    const first = await listServiceOrderHistory(client, owner, orderId);
+    if (first.outcome !== "found" || first.nextBeforeRevision === null) {
+      throw new Error("Missing first history page");
+    }
+    expect(first.hasMore).toBe(true);
+    expect(first.items.map(({ revision }) => revision)).toEqual(
+      Array.from({ length: 50 }, (_, index) => 50 - index),
+    );
+    expect(first.nextBeforeRevision).toBe(1);
+    expect(first.items[0]).toMatchObject({
+      kind: "UPDATED",
+      actor: { firstName: "Synthetic", lastName: "Author" },
+    });
+    expect(JSON.stringify(first)).not.toContain(owner);
+    expect(JSON.stringify(first)).not.toContain("actorUserId");
+    expect(
+      await saveServiceOrderDraft(competitor, owner, {
+        id: orderId,
+        revision: 50,
+        snapshot: incompleteSnapshot(),
+      }),
+    ).toMatchObject({ outcome: "saved", revision: 51 });
+    const second = await listServiceOrderHistory(
+      client,
+      owner,
+      orderId,
+      first.nextBeforeRevision,
+    );
+    expect(second).toMatchObject({
+      outcome: "found",
+      items: [{ revision: 0, kind: "CREATED" }],
+      hasMore: false,
+      nextBeforeRevision: null,
+    });
+    const latest = await listServiceOrderHistory(client, owner, orderId);
+    if (latest.outcome !== "found") throw new Error("Missing latest history");
+    expect(latest.items[0]?.revision).toBe(51);
+    expect(await listServiceOrderHistory(client, owner, orderId, 0)).toEqual({
+      outcome: "found",
+      items: [],
+      hasMore: false,
+      nextBeforeRevision: null,
+    });
+    expect(await listServiceOrderHistory(client, owner, orderId, -1)).toEqual({
+      outcome: "invalid",
+    });
+    expect(
+      await listServiceOrderHistory(client, dispatcher, orderId),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await listServiceOrderHistory(client, owner, randomUUID()),
+    ).toEqual({ outcome: "not-found" });
+    const otherOwner = await profile("COMPANY_OWNER");
+    await client.company.create({
+      data: { ownerUserId: otherOwner, name: "Other history company" },
+    });
+    expect(
+      await listServiceOrderHistory(client, otherOwner, orderId),
+    ).toEqual({ outcome: "not-found" });
+    const driver = await profile("DRIVER");
+    expect(await listServiceOrderHistory(client, driver, orderId)).toEqual({
+      outcome: "denied",
+    });
+    const market = await newOrderInput(dispatcher, "MARKETPLACE");
+    expect(
+      await listServiceOrderHistory(client, dispatcher, market.id),
+    ).toMatchObject({
+      outcome: "found",
+      items: [{ revision: 0, kind: "CREATED" }],
+    });
+    expect(await listServiceOrderHistory(client, owner, market.id)).toEqual({
+      outcome: "not-found",
     });
   });
 
