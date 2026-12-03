@@ -7,6 +7,7 @@ import {
   orderDraftReadOutput,
   orderDraftSavedOutput,
   orderDraftSnapshot,
+  orderHistoryOutput,
   orderListOutput,
   orderQuoteInput,
   orderQuoteOutput,
@@ -90,6 +91,8 @@ describe("Order command contract", () => {
       { action: "list", offset: 0 },
       { action: "read", id },
       { action: "read-draft", id },
+      { action: "history", id },
+      { action: "history", id, beforeRevision: 0 },
       { action: "categories", regionId: id, offset: 0 },
       { action: "quote", input: { sharedSchedule: true, lines: [line] } },
     ]) {
@@ -361,8 +364,64 @@ describe("Order command contract", () => {
     ).toBe(false);
   });
 
+  it("validates private history commands and bounded revision pages", () => {
+    const command = { action: "history", id };
+    for (const extra of [
+      { beforeRevision: -1 },
+      { beforeRevision: 2_147_483_648 },
+      { beforeRevision: 1.5 },
+      { beforeRevision: "1" },
+      { beforeRevision: null },
+      { offset: 0 },
+      { companyId: id },
+      { actorUserId: "other" },
+    ]) {
+      expect(orderCommandInput.safeParse({ ...command, ...extra }).success).toBe(
+        false,
+      );
+    }
+    const actor = { firstName: "Synthetic", lastName: "Author" };
+    const event = {
+      revision: 1,
+      kind: "UPDATED",
+      createdAt: "2030-01-01T10:00:00.000Z",
+      actor,
+    };
+    const result = {
+      outcome: "found",
+      items: [event],
+      hasMore: false,
+      nextBeforeRevision: null,
+    };
+    expect(orderHistoryOutput.parse(result)).toEqual(result);
+    const items = Array.from({ length: 50 }, (_, index) => ({
+      ...event,
+      revision: 50 - index,
+    }));
+    expect(
+      orderHistoryOutput.safeParse({
+        ...result,
+        items,
+        hasMore: true,
+        nextBeforeRevision: 1,
+      }).success,
+    ).toBe(true);
+    for (const invalid of [
+      { ...result, items: [...items, event] },
+      { ...result, items: [event, event] },
+      { ...result, items: [{ ...event, kind: "CREATED" }] },
+      { ...result, items: [{ ...event, actorUserId: "private" }] },
+      { ...result, items: [{ ...event, actor: { ...actor, email: "private" } }] },
+      { ...result, hasMore: true, nextBeforeRevision: 1 },
+      { ...result, nextBeforeRevision: 1 },
+      { ...result, items, hasMore: true, nextBeforeRevision: 2 },
+    ]) {
+      expect(orderHistoryOutput.safeParse(invalid).success).toBe(false);
+    }
+  });
+
   it("converts both wire schemas with the existing OpenAPI adapter", () => {
-    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(8);
-    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(7);
+    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(9);
+    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(8);
   });
 });
