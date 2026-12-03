@@ -5,6 +5,7 @@ import {
   createServiceOrderNote,
   listServiceOrderCategories,
   listServiceOrderHistory,
+  listServiceOrderNotes,
   listServiceOrders,
   type OrderDraftSnapshot,
   readServiceOrder,
@@ -1000,6 +1001,21 @@ describe("Order database foundation", () => {
     expect(await createServiceOrderNote(client, foreign, input)).toEqual({
       outcome: "not-found",
     });
+    expect(await listServiceOrderNotes(client, owner, draft.id)).toEqual({
+      outcome: "found",
+      items: [first.note],
+      hasMore: false,
+      nextBeforeId: null,
+    });
+    expect(await listServiceOrderNotes(client, foreign, draft.id)).toEqual({
+      outcome: "not-found",
+    });
+    expect(await listServiceOrderNotes(client, dispatcher, draft.id)).toEqual({
+      outcome: "not-found",
+    });
+    expect(await listServiceOrderNotes(client, driver, draft.id)).toEqual({
+      outcome: "denied",
+    });
     const events = await client.outboxEvent.findMany({
       where: { aggregateId: draft.id },
     });
@@ -1015,6 +1031,50 @@ describe("Order database foundation", () => {
           ${randomUUID()}::uuid, ' ')
       `,
     ).rejects.toMatchObject(sqlError("23514"));
+  });
+
+  it("paginates notes sharing a timestamp without duplication", async () => {
+    const draft = await newOrderInput(owner);
+    const createdAt = new Date("2020-01-01T00:00:00.000Z");
+    const notes = Array.from({ length: 51 }, () => ({
+      id: randomUUID(),
+      orderId: draft.id,
+      authorUserId: owner,
+      requestId: randomUUID(),
+      body: "Private fixture",
+      createdAt,
+    }));
+    await client.serviceOrderNote.createMany({ data: notes });
+    const ids = notes.map((note) => note.id).sort().reverse();
+    const first = await listServiceOrderNotes(client, owner, draft.id);
+    if (first.outcome !== "found" || !first.nextBeforeId) {
+      throw new Error("Missing notes cursor");
+    }
+    expect(first.hasMore).toBe(true);
+    expect(first.items.map((note) => note.id)).toEqual(ids.slice(0, 50));
+    expect(
+      await createServiceOrderNote(competitor, owner, {
+        orderId: draft.id,
+        requestId: randomUUID(),
+        body: "Newer note",
+      }),
+    ).toMatchObject({ outcome: "created" });
+    const older = await listServiceOrderNotes(
+      client,
+      owner,
+      draft.id,
+      first.nextBeforeId,
+    );
+    expect(older).toMatchObject({
+      outcome: "found",
+      items: [{ id: ids[50] }],
+      hasMore: false,
+      nextBeforeId: null,
+    });
+    const other = await newOrderInput(owner);
+    expect(
+      await listServiceOrderNotes(client, owner, other.id, first.nextBeforeId),
+    ).toEqual({ outcome: "not-found" });
   });
 
   it("paginates private order history by stable revision boundaries", async () => {
