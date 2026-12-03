@@ -94,7 +94,12 @@ export async function executeOrderCommand(
         command.beforeRevision,
       );
     case "notes":
-      return listServiceOrderNotes(database, user, command.id, command.beforeId);
+      return listServiceOrderNotes(
+        database,
+        user,
+        command.id,
+        command.beforeId,
+      );
     case "note-create":
       return createServiceOrderNote(database, user, {
         orderId: command.id,
