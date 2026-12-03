@@ -44,6 +44,7 @@ const summary = {
   submittedAt: "2030-01-01T10:00:00.000Z",
   createdAt: "2030-01-01T09:00:00.000Z",
   updatedAt: "2030-01-01T10:00:00.000Z",
+  lineCount: 1,
 };
 
 describe("Order command contract", () => {
@@ -163,7 +164,31 @@ describe("Order command contract", () => {
         contactName: null,
         contactPhone: null,
         contactComment: null,
-        lines: [],
+        lines: [
+          {
+            id,
+            position: 0,
+            category: {
+              id,
+              nameRu: "Synthetic category RU",
+              nameEn: "Synthetic category EN",
+              active: true,
+            },
+            quantity: 2,
+            startAt: "2030-01-15T05:00:00.000Z",
+            endAt: "2030-01-15T13:00:00.000Z",
+            timeZone: "Europe/Moscow",
+            unit: "HOUR",
+            rateRub: "1000.50",
+            minimumMinutes: 0,
+            shiftMinutes: null,
+            tripsPerUnit: null,
+            deliveryRub: "0.00",
+            idleHourlyRub: null,
+            overtimeHourlyRub: null,
+            plannedTotalRub: "16008.00",
+          },
+        ],
       },
     };
     expect(orderReadOutput.parse(detail)).toEqual(detail);
