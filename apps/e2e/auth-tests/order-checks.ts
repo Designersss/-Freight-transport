@@ -196,7 +196,9 @@ export async function checkOrderReads(page: Page) {
     await text.fill("Edited internal note");
     await edit.getByRole("button", { name: "Сохранить", exact: true }).click();
     await expect(edit).toHaveCount(0);
-    await expect(notes.getByRole("listitem")).toContainText("Edited internal note");
+    await expect(notes.getByRole("listitem")).toContainText(
+      "Edited internal note",
+    );
     await expect(notes.getByRole("listitem")).toContainText("Изменено");
     await actions.click();
     await page.getByRole("button", { name: "Удалить заметку" }).click();
