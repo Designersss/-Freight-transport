@@ -174,6 +174,7 @@ function NoteList({
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const active = useRef<AbortController | null>(null);
+  const listFocus = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
@@ -183,7 +184,10 @@ function NoteList({
   }, []);
 
   async function load(reset = false) {
-    if (active.current) return;
+    if (active.current) {
+      if (!reset) return;
+      active.current.abort();
+    }
     const beforeId = reset ? undefined : page?.nextBeforeId;
     if (!reset && page && !beforeId) return;
     if (reset) setPage(null);
@@ -216,18 +220,18 @@ function NoteList({
       }
       const next = orderNotesOutput.parse(await response.json());
       if (controller.signal.aborted) return;
-      const previous = beforeId ? page?.items ?? [] : [];
+      const previous = beforeId ? (page?.items ?? []) : [];
       const last = previous.at(-1);
       const seen = new Set(previous.map((item) => item.id));
       if (
         beforeId &&
         (!last ||
-        next.items.some(
-          (item) =>
-            seen.has(item.id) ||
-            item.createdAt > last.createdAt ||
-            (item.createdAt === last.createdAt && item.id >= last.id),
-        ))
+          next.items.some(
+            (item) =>
+              seen.has(item.id) ||
+              item.createdAt > last.createdAt ||
+              (item.createdAt === last.createdAt && item.id >= last.id),
+          ))
       ) {
         throw new Error("Unexpected notes page");
       }
@@ -244,7 +248,7 @@ function NoteList({
   }
 
   return (
-    <>
+    <div ref={listFocus} tabIndex={-1} className="flex min-w-0 flex-col gap-3">
       {page?.items.length === 0 && (
         <p className="text-muted-foreground">{t.orderNotesEmpty}</p>
       )}
@@ -270,6 +274,7 @@ function NoteList({
                     disabled={pending}
                     onReload={() => void load(true)}
                     onDenied={onDenied}
+                    restoreListFocus={() => listFocus.current?.focus()}
                   />
                 </div>
               </div>
@@ -311,7 +316,7 @@ function NoteList({
       <p role="status" className="sr-only">
         {pending ? t.orderNotesLoading : announcement}
       </p>
-    </>
+    </div>
   );
 }
 
