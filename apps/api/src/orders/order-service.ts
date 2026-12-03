@@ -7,12 +7,18 @@ import {
   listServiceOrderCategories,
   listServiceOrders,
   type OrderTariff,
+  quoteServiceOrder,
   readServiceOrder,
   saveServiceOrder,
 } from "@freight/database";
 
 type SaveInput = Extract<OrderCommand, { action: "save" }>["input"];
-type TariffInput = SaveInput["lines"][number]["tariff"];
+type PositionInput = SaveInput["lines"][number];
+type TariffInput = PositionInput["tariff"];
+
+function toPosition({ categoryId, quantity, period, tariff }: PositionInput) {
+  return { categoryId, quantity, period, tariff: toTariff(tariff) };
+}
 
 function toTariff(tariff: TariffInput): OrderTariff {
   const amounts = {
@@ -81,6 +87,11 @@ export async function executeOrderCommand(
         command.regionId,
         command.offset,
       );
+    case "quote":
+      return quoteServiceOrder({
+        sharedSchedule: command.input.sharedSchedule,
+        lines: command.input.lines.map(toPosition),
+      });
     case "save": {
       const input = command.input;
       const contacts =
@@ -106,12 +117,7 @@ export async function executeOrderCommand(
         address: input.address,
         sharedSchedule: input.sharedSchedule,
         ...contacts,
-        lines: input.lines.map(({ categoryId, quantity, period, tariff }) => ({
-          categoryId,
-          quantity,
-          period,
-          tariff: toTariff(tariff),
-        })),
+        lines: input.lines.map(toPosition),
       });
     }
   }

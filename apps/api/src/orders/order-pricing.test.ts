@@ -2,6 +2,7 @@ import {
   calculateOrderPlan,
   type OrderPlanLine,
   type OrderTariff,
+  quoteServiceOrder,
 } from "@freight/database";
 import { describe, expect, it } from "vitest";
 
@@ -22,6 +23,65 @@ function expectPlan(
     totalRub,
   });
 }
+
+describe("Order quote", () => {
+  const position = {
+    categoryId: "e78abed1-e5ec-4ec3-a15a-d80a0db8d3dd",
+    quantity: 2,
+    period: {
+      startAt: "2030-01-15T08:00:00.000+03:00",
+      endAt: "2030-01-15T16:00:00.000+03:00",
+      timeZone: "Europe/Moscow",
+    },
+    tariff: { unit: "HOUR", rateRub: "1000.50" } as const,
+  };
+
+  it("calculates from validated schedule instants and rates", () => {
+    expect(
+      quoteServiceOrder({ sharedSchedule: true, lines: [position] }),
+    ).toEqual({
+      outcome: "calculated",
+      lineTotalsRub: ["16008.00"],
+      totalRub: "16008.00",
+    });
+    const second = {
+      ...position,
+      quantity: 1,
+      tariff: { unit: "SHIFT", rateRub: "8000" } as const,
+      period: { ...position.period, endAt: "2030-01-15T17:00:00.000+03:00" },
+    };
+    expect(
+      quoteServiceOrder({ sharedSchedule: false, lines: [position, second] }),
+    ).toEqual({
+      outcome: "calculated",
+      lineTotalsRub: ["16008.00", "9000.00"],
+      totalRub: "25008.00",
+    });
+    expect(
+      quoteServiceOrder({ sharedSchedule: true, lines: [position, second] }),
+    ).toEqual({ outcome: "invalid" });
+  });
+
+  it("rejects incorrect offsets and out-of-range quantities", () => {
+    const invalid = [
+      { ...position, quantity: 1001 },
+      { ...position, period: { ...position.period, timeZone: "UTC" } },
+      {
+        ...position,
+        period: {
+          startAt: "2030-10-27T02:30:00.000+02:00",
+          endAt: "2030-10-27T04:30:00.000+01:00",
+          timeZone: "Europe/Amsterdam",
+        },
+      },
+    ];
+    for (const line of invalid) {
+      expect(quoteServiceOrder({ sharedSchedule: true, lines: [line] })).toEqual(
+        { outcome: "invalid" },
+      );
+    }
+  });
+});
 
 describe("Order plan pricing", () => {
   it("calculates hourly, shift and daily prices proportionally", () => {

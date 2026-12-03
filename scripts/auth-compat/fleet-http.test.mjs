@@ -288,6 +288,28 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
         },
       ],
     };
+    const quote = {
+      action: "quote",
+      input: { sharedSchedule: true, lines: orderInput.lines },
+    };
+    assert.equal((await orders(quote)).status, 401);
+    assert.equal((await orders(quote, driver)).status, 403);
+    for (const actor of [owner, dispatcher]) {
+      const result = await orders(quote, actor);
+      assert.equal(result.status, 200);
+      assert.deepEqual(await result.json(), {
+        outcome: "calculated",
+        lineTotalsRub: ["16008.00"],
+        totalRub: "16008.00",
+      });
+    }
+    const beforeSave = await orders(orderList, owner);
+    assert.equal(beforeSave.status, 200);
+    assert.deepEqual(await beforeSave.json(), {
+      outcome: "found",
+      items: [],
+      hasMore: false,
+    });
     const save = { action: "save", input: orderInput };
     assert.equal((await orders(save, dispatcher)).status, 403);
     const draft = await orders(save, owner);

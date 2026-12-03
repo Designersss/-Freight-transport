@@ -13,6 +13,7 @@ import {
   orderCommandInput,
   orderCommandWrites,
   orderListOutput,
+  orderQuoteOutput,
   orderReadOutput,
   orderSavedOutput,
 } from "./order-contracts.js";
@@ -37,6 +38,8 @@ function successOutput(command: OrderCommand, result: unknown) {
       return orderReadOutput.parse(result);
     case "categories":
       return orderCategoriesOutput.parse(result);
+    case "quote":
+      return orderQuoteOutput.parse(result);
     case "save":
       return orderSavedOutput.parse(result);
   }

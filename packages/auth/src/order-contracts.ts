@@ -65,6 +65,11 @@ const position = z.strictObject({
   period,
   tariff: orderTariffInput,
 });
+export const orderQuoteInput = z.strictObject({
+  sharedSchedule: z.boolean(),
+  lines: z.array(position).min(1).max(50),
+});
+
 const saveFields = {
   id,
   revision: revision.nullable(),
@@ -95,6 +100,7 @@ export const orderCommandInput = z.discriminatedUnion("action", [
   }),
   z.strictObject({ action: z.literal("read"), id }),
   z.strictObject({ action: z.literal("categories"), regionId: id, offset }),
+  z.strictObject({ action: z.literal("quote"), input: orderQuoteInput }),
   z.strictObject({ action: z.literal("save"), input: orderSaveInput }),
 ]);
 
@@ -184,11 +190,17 @@ export const orderSavedOutput = z.strictObject({
   status,
   plannedTotalRub: total.nullable(),
 });
+export const orderQuoteOutput = z.strictObject({
+  outcome: z.literal("calculated"),
+  lineTotalsRub: z.array(total).min(1).max(50),
+  totalRub: total,
+});
 export const orderCommandOutput = z.union([
   orderListOutput,
   orderCategoriesOutput,
   orderReadOutput,
   orderSavedOutput,
+  orderQuoteOutput,
 ]);
 
 export type OrderFailure =

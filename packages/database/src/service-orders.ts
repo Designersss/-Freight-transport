@@ -107,38 +107,16 @@ function normalizePosition(line: ServiceOrderPositionInput, position: number) {
   };
 }
 
-function normalizeOrder(input: SaveServiceOrderInput) {
-  const address = cleanText(input.address, 500);
-  const contactName =
-    input.contactName === undefined ? null : cleanText(input.contactName, 200);
-  const contactPhone =
-    input.contactPhone === undefined ? null : cleanText(input.contactPhone, 40);
-  const contactComment =
-    input.contactComment === undefined
-      ? null
-      : cleanText(input.contactComment, 1000);
+function normalizePositions(
+  input: Pick<SaveServiceOrderInput, "sharedSchedule" | "lines">,
+) {
   if (
-    !uuidPattern.test(input.id) ||
-    !uuidPattern.test(input.regionId) ||
-    (input.source !== "COMPANY" && input.source !== "MARKETPLACE") ||
-    (input.revision !== null &&
-      !integerInRange(input.revision, 0, 2_147_483_646)) ||
-    typeof input.submit !== "boolean" ||
     typeof input.sharedSchedule !== "boolean" ||
-    !address ||
-    (input.contactName !== undefined && !contactName) ||
-    (input.contactPhone !== undefined && !contactPhone) ||
-    (input.contactComment !== undefined && !contactComment) ||
-    (input.source === "MARKETPLACE" &&
-      (contactName !== null ||
-        contactPhone !== null ||
-        contactComment !== null)) ||
     input.lines.length < 1 ||
     input.lines.length > 50
   ) {
     return null;
   }
-
   const positions = [];
   for (const [index, line] of input.lines.entries()) {
     const position = normalizePosition(line, index);
@@ -158,6 +136,49 @@ function normalizeOrder(input: SaveServiceOrderInput) {
 
   const plan = calculateOrderPlan(positions.map((position) => position.plan));
   if (plan.outcome !== "calculated") return null;
+  return { positions, plan };
+}
+
+// Pure quote: no catalog lookup, persistence, event or reservation.
+export function quoteServiceOrder(
+  input: Pick<SaveServiceOrderInput, "sharedSchedule" | "lines">,
+) {
+  const normalized = normalizePositions(input);
+  return normalized?.plan ?? { outcome: "invalid" as const };
+}
+
+function normalizeOrder(input: SaveServiceOrderInput) {
+  const address = cleanText(input.address, 500);
+  const contactName =
+    input.contactName === undefined ? null : cleanText(input.contactName, 200);
+  const contactPhone =
+    input.contactPhone === undefined ? null : cleanText(input.contactPhone, 40);
+  const contactComment =
+    input.contactComment === undefined
+      ? null
+      : cleanText(input.contactComment, 1000);
+  if (
+    !uuidPattern.test(input.id) ||
+    !uuidPattern.test(input.regionId) ||
+    (input.source !== "COMPANY" && input.source !== "MARKETPLACE") ||
+    (input.revision !== null &&
+      !integerInRange(input.revision, 0, 2_147_483_646)) ||
+    typeof input.submit !== "boolean" ||
+    !address ||
+    (input.contactName !== undefined && !contactName) ||
+    (input.contactPhone !== undefined && !contactPhone) ||
+    (input.contactComment !== undefined && !contactComment) ||
+    (input.source === "MARKETPLACE" &&
+      (contactName !== null ||
+        contactPhone !== null ||
+        contactComment !== null))
+  ) {
+    return null;
+  }
+
+  const normalized = normalizePositions(input);
+  if (!normalized) return null;
+  const { positions, plan } = normalized;
   const id = input.id.toLowerCase();
   const lines = positions.map(({ row }, index) => {
     const plannedTotalRub = plan.lineTotalsRub[index];

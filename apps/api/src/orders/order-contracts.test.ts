@@ -4,6 +4,8 @@ import {
   orderCommandOutput,
   orderCommandWrites,
   orderListOutput,
+  orderQuoteInput,
+  orderQuoteOutput,
   orderReadOutput,
   orderSavedOutput,
   orderSaveInput,
@@ -53,6 +55,7 @@ describe("Order command contract", () => {
       { action: "list", offset: 0 },
       { action: "read", id },
       { action: "categories", regionId: id, offset: 0 },
+      { action: "quote", input: { sharedSchedule: true, lines: [line] } },
     ]) {
       const command = orderCommandInput.parse(raw);
       expect(orderCommandWrites(command)).toBe(false);
@@ -211,8 +214,31 @@ describe("Order command contract", () => {
     ).toBe(false);
   });
 
+  it("accepts only pricing inputs and exact quote outputs", () => {
+    const input = { sharedSchedule: true, lines: [line] };
+    expect(orderQuoteInput.safeParse(input).success).toBe(true);
+    for (const extra of [
+      { id },
+      { contactPhone: "Private" },
+      { plannedTotalRub: "1.00" },
+    ]) {
+      expect(orderQuoteInput.safeParse({ ...input, ...extra }).success).toBe(
+        false,
+      );
+    }
+    const result = {
+      outcome: "calculated",
+      lineTotalsRub: ["16008.00"],
+      totalRub: "16008.00",
+    };
+    expect(orderQuoteOutput.parse(result)).toEqual(result);
+    expect(
+      orderQuoteOutput.safeParse({ ...result, totalRub: 16008 }).success,
+    ).toBe(false);
+  });
+
   it("converts both wire schemas with the existing OpenAPI adapter", () => {
-    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(4);
-    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(4);
+    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(5);
+    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(5);
   });
 });

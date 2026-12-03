@@ -267,7 +267,7 @@ export function addAuthPaths(document: OpenAPIObject): void {
       access: "public",
       statuses: [400, 401, 403, 404, 405, 409, 413, 429, 503],
       description:
-        "Live owner or dispatcher session and configured Web Origin required. List/read are author-scoped. Categories reflect active fleet in the selected scope, not availability. Save creates or replaces a complete draft or submits it; stable ID and revision conflicts return 409. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.",
+        "Live owner or dispatcher session and configured Web Origin required. List/read are author-scoped. Categories reflect active fleet in the selected scope, not availability. Save creates or replaces a complete draft or submits it; stable ID and revision conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.",
     }),
   );
   add(
