@@ -137,6 +137,19 @@ export const orderSaveInput = z.discriminatedUnion("source", [
   z.strictObject({ source: z.literal("MARKETPLACE"), ...saveFields }),
 ]);
 
+const noteBody = z
+  .string()
+  .min(1)
+  .max(2000)
+  .refine((value) => {
+    const normalized = value.replace(/\r\n?/g, "\n").trim();
+    return (
+      value.length <= 2000 &&
+      normalized.length > 0 &&
+      !/[\p{Cc}\p{Cs}]/u.test(normalized.replace(/[\n\t]/g, ""))
+    );
+  });
+
 export const orderCommandInput = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("list"),
@@ -148,6 +161,17 @@ export const orderCommandInput = z.discriminatedUnion("action", [
     action: z.literal("history"),
     id,
     beforeRevision: savedRevision.optional(),
+  }),
+  z.strictObject({
+    action: z.literal("notes"),
+    id,
+    beforeId: id.optional(),
+  }),
+  z.strictObject({
+    action: z.literal("note-create"),
+    id,
+    requestId: id,
+    body: noteBody,
   }),
   z.strictObject({ action: z.literal("categories"), regionId: id, offset }),
   z.strictObject({ action: z.literal("quote"), input: orderQuoteInput }),
@@ -182,6 +206,7 @@ export function orderCommandWrites(command: OrderCommand) {
   return (
     command.action === "save" ||
     command.action === "create-draft" ||
+    command.action === "note-create" ||
     command.action === "save-draft"
   );
 }
@@ -261,6 +286,37 @@ export const orderHistoryOutput = page(
           nextBeforeRevision === items.at(-1)?.revision
       : nextBeforeRevision === null;
   });
+const note = z.strictObject({
+  id,
+  body: noteBody,
+  createdAt: z.iso.datetime({ precision: 3 }),
+  author: z.strictObject({ firstName: z.string(), lastName: z.string() }),
+});
+export const orderNotesOutput = page(note)
+  .extend({ nextBeforeId: id.nullable() })
+  .refine(({ items, hasMore, nextBeforeId }) => {
+    if (
+      new Set(items.map((item) => item.id)).size !== items.length ||
+      items.some((item, index) => {
+        const previous = items[index - 1];
+        return (
+          previous !== undefined &&
+          (previous.createdAt < item.createdAt ||
+            (previous.createdAt === item.createdAt && previous.id <= item.id))
+        );
+      })
+    ) {
+      return false;
+    }
+    return hasMore
+      ? items.length === 50 && nextBeforeId === items.at(-1)?.id
+      : nextBeforeId === null;
+  });
+export const orderNoteCreatedOutput = z.strictObject({
+  outcome: z.literal("created"),
+  note,
+});
+
 export const orderReadOutput = z.strictObject({
   outcome: z.literal("found"),
   order: summary.extend({
@@ -314,6 +370,8 @@ export const orderCommandOutput = z.union([
   orderListOutput,
   orderCategoriesOutput,
   orderHistoryOutput,
+  orderNotesOutput,
+  orderNoteCreatedOutput,
   orderReadOutput,
   orderSavedOutput,
   orderQuoteOutput,
