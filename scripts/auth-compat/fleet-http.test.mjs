@@ -528,6 +528,52 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     );
     assert.equal((await orders(orderList, foreign)).status, 200);
 
+    // Seed a long journal only in the isolated compatibility database.
+    // Avoid exceeding real per-user write quotas while testing HTTP paging.
+    const longDraft = await orders(
+      { action: "create-draft", requestId: randomUUID() },
+      dispatcher,
+    );
+    assert.equal(longDraft.status, 200);
+    const longIdentity = await longDraft.json();
+    const seeded = await pool.query(
+      `WITH changed AS (
+         UPDATE service_orders SET revision = 50
+         WHERE id = $1::uuid AND status = 'DRAFT' AND revision = 0
+         RETURNING id, author_user_id
+       )
+       INSERT INTO service_order_history
+         (order_id, revision, kind, actor_user_id)
+       SELECT changed.id, revisions.revision, 'UPDATED', changed.author_user_id
+       FROM changed CROSS JOIN generate_series(1, 50) AS revisions(revision)`,
+      [longIdentity.id],
+    );
+    assert.equal(seeded.rowCount, 50);
+    const longHistory = { action: "history", id: longIdentity.id };
+    const recent = await orders(longHistory, dispatcher);
+    assert.equal(recent.status, 200);
+    const recentPage = await recent.json();
+    assert.equal(recentPage.hasMore, true);
+    assert.equal(recentPage.nextBeforeRevision, 1);
+    assert.deepEqual(
+      recentPage.items.map(({ revision }) => revision),
+      Array.from({ length: 50 }, (_, index) => 50 - index),
+    );
+    const nextCommand = {
+      ...longHistory,
+      beforeRevision: recentPage.nextBeforeRevision,
+    };
+    assert.equal((await orders(nextCommand, owner)).status, 404);
+    const last = await orders(nextCommand, dispatcher);
+    assert.equal(last.status, 200);
+    const lastPage = await last.json();
+    assert.equal(lastPage.hasMore, false);
+    assert.equal(lastPage.nextBeforeRevision, null);
+    assert.deepEqual(
+      lastPage.items.map(({ revision, kind }) => [revision, kind]),
+      [[0, "CREATED"]],
+    );
+
     const assign = { action: "driver-assign", driverUserId };
     assert.equal(
       (await fleet({ ...assign, equipmentId: secondEquipmentId }, owner))
