@@ -648,3 +648,20 @@ replay, изоляцию, невалидный текст и неизменно�
 Источники PostgreSQL 17 constraints и Prisma 6 compound unique:
 https://www.postgresql.org/docs/17/ddl-constraints.html
 https://www.prisma.io/docs/orm/v6/prisma-client/special-fields-and-types/working-with-composite-ids-and-constraints
+
+## RD-08.6.2 — чтение и HTTP-команды заметок
+
+notes (id, необязательный beforeId) повторно проверяет readScope и заказ
+в RepeatableRead, затем ограничивает заметки orderId/authorUserId. Курсор
+разрешается в той же области; неизвестный/чужой ID возвращает not-found.
+Порядок createdAt DESC/id DESC, 50 записей и nextBeforeId (null в конце).
+Граница по паре полей, не offset; одинаковые timestamps не теряют записи.
+note-create (id, requestId, body) использует write quota, notes — read quota;
+обе команды используют существующий POST /api/v1/auth/orders и Web proxy,
+проверки сессии, origin, роли, private no-store. Strict Zod input/output,
+лимит сырого текста 2000 UTF-16, отбрасываем также lone surrogates;
+контракт не содержит tenant/author ID или requestId в ответе. Unit,
+реальные DB/HTTP tests расширены. Генерация OpenAPI/Orval штатным CI,
+не вручную; UI и изменение/удаление остаются открытыми.
+Источники Prisma 6 https://www.prisma.io/docs/orm/v6/prisma-client/queries/pagination
+и Zod 4.6 https://zod.dev/api.
