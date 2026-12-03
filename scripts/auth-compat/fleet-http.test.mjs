@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import pg from "pg";
 import { DatabaseService } from "../../apps/api/dist/database/database.service.js";
@@ -7,6 +7,7 @@ import { issueRegistrationEmailProof } from "../../packages/auth/dist/registrati
 import {
   createAuthHttpRuntime,
   parseAuthConfig,
+  parseStorageConfig,
 } from "../../packages/auth/dist/runtime.js";
 import { handleTelegramBotCommand } from "../../packages/auth/dist/telegram-bot-internal.js";
 import { finishTelegramBotLink } from "../../packages/auth/dist/telegram-bot-link.js";
@@ -17,6 +18,7 @@ import {
   prepareTelegramBotApproval,
   startTelegramBotRequest,
 } from "../../packages/auth/dist/telegram-bot-requests.js";
+import { PrivateStorage } from "../../packages/storage/dist/index.js";
 
 const origin = "http://127.0.0.1:4000";
 const webOrigin = "http://127.0.0.1:3000";
@@ -39,11 +41,17 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     SMTP_SECURITY: "local",
     SMTP_FROM: "auth@movaro.test",
   });
+  const storageConfig = parseStorageConfig(process.env);
+  assert.equal(new URL(storageConfig.S3_ENDPOINT).hostname, "127.0.0.1");
+  const storage = new PrivateStorage(storageConfig);
+  const documentIds = [randomUUID(), randomUUID(), randomUUID()];
+  const [documentId, replacementId, invalidId] = documentIds;
   const database = new DatabaseService(databaseUrl);
   const runtime = createAuthHttpRuntime(
     config,
     databaseUrl,
-    undefined,
+    storageConfig,
+    database,
     database,
     database,
     database,
@@ -247,6 +255,91 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
         .status,
       200,
     );
+    const subject = { kind: "equipment", equipmentId: firstEquipmentId };
+    const documents = {
+      action: "list",
+      companyId: membership.companyId,
+      subject,
+      offset: 0,
+    };
+    const bytes = Buffer.from("%PDF-1.7\nSynthetic attachment\n%%EOF");
+    const upload = {
+      id: documentId,
+      subject,
+      metadata: {
+        kind: "DOCUMENT",
+        title: "Synthetic registration",
+        documentNumber: "TEST-1",
+        issuedOn: "2026-01-01",
+      },
+      contentType: "application/pdf",
+      base64: bytes.toString("base64"),
+    };
+    assert.equal((await call("/documents", documents)).status, 401);
+    assert.equal((await call("/documents", documents, dispatcher)).status, 403);
+    assert.equal(
+      (await call("/documents/upload", upload, driver)).status,
+      403,
+    );
+    assert.equal(
+      (await call("/documents/upload", upload, foreign)).status,
+      404,
+    );
+    assert.equal(
+      (
+        await call("/documents/upload", {
+          ...upload,
+          id: invalidId,
+          base64: Buffer.from("not a PDF").toString("base64"),
+        }, owner)
+      ).status,
+      400,
+    );
+    const uploaded = await call("/documents/upload", upload, owner);
+    assert.equal(uploaded.status, 200);
+    assert.deepEqual(await uploaded.json(), { outcome: "saved", id: documentId });
+    assert.equal((await call("/documents/upload", upload, owner)).status, 409);
+    const listed = await call("/documents", documents, driver);
+    assert.equal(listed.status, 200);
+    const listedBody = await listed.json();
+    assert.equal(listedBody.items.length, 1);
+    assert.equal(listedBody.items[0].id, documentId);
+    assert.ok(!JSON.stringify(listedBody).includes("storageKey"));
+    assert.deepEqual(
+      (await (await call("/documents", documents, foreign)).json()).items,
+      [],
+    );
+    assert.equal(
+      (await call("/documents/download", { id: documentId }, foreign)).status,
+      404,
+    );
+    const downloaded = await call("/documents/download", { id: documentId }, driver);
+    assert.equal(downloaded.status, 200);
+    assert.equal(downloaded.headers.get("cache-control"), "private, no-store");
+    assert.equal(downloaded.headers.get("content-disposition"), 'attachment; filename="document.pdf"');
+    assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), bytes);
+    const replaced = await call(
+      "/documents/upload",
+      { ...upload, id: replacementId, replacesId: documentId },
+      owner,
+    );
+    assert.equal(replaced.status, 200);
+    assert.equal(
+      (await call("/documents/download", { id: documentId }, driver)).status,
+      404,
+    );
+    const historical = await call("/documents/download", { id: documentId }, owner);
+    assert.equal(historical.status, 200);
+    assert.deepEqual(Buffer.from(await historical.arrayBuffer()), bytes);
+    assert.equal(
+      (await call("/documents", {
+        action: "archive",
+        subject,
+        id: replacementId,
+      }, driver)).status,
+      403,
+    );
+
     const rate = { action: "driver-rate", driverUserId, categoryId };
     assert.equal(
       (await fleet({ ...rate, hourlyRate: "800.25" }, owner)).status,
@@ -466,6 +559,18 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     const end = await fleet({ action: "driver-end", driverUserId }, owner);
     assert.equal(end.status, 200);
     assert.equal(
+      (await call("/documents/download", { id: replacementId }, driver)).status,
+      404,
+    );
+    assert.equal(
+      (await call("/documents", {
+        action: "archive",
+        subject,
+        id: replacementId,
+      }, owner)).status,
+      200,
+    );
+    assert.equal(
       (
         await fleet(
           { action: "my-company", companyId: membership.companyId },
@@ -488,10 +593,22 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       secondCard,
     );
   } finally {
-    await Promise.all([
-      runtime.close(),
-      pool.end(),
-      database.onModuleDestroy(),
-    ]);
+    try {
+      // Only remove this test's server-generated keys from the local bucket.
+      const objects = await pool.query(
+        "SELECT storage_key FROM company_documents WHERE id = ANY($1::uuid[])",
+        [documentIds],
+      );
+      for (const object of objects.rows) {
+        await storage.delete(object.storage_key);
+      }
+    } finally {
+      storage.close();
+      await Promise.all([
+        runtime.close(),
+        pool.end(),
+        database.onModuleDestroy(),
+      ]);
+    }
   }
 });

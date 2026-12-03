@@ -4,6 +4,11 @@ import {
   authBodies,
   companySettingsInput,
   deactivateAccountInput,
+  documentCommandInput,
+  documentCommandOutput,
+  documentDownloadInput,
+  documentSavedOutput,
+  documentUploadInput,
   draftRegionIdsInput,
   emailChangeInput,
   emailChangeResponse,
@@ -251,6 +256,52 @@ export function addAuthPaths(document: OpenAPIObject): void {
         "Requires a live public session and configured Web Origin. Owner commands are scoped to the owner's company. Drivers can accept invitations and read their own memberships and calendar. Calendar list uses UTC instants, at most 62 days and 50 events per page; foreign driver bookings expose only busy intervals. Unavailability writes require owner access and explicit timezone/offset; overlaps return 409. Dispatchers are denied. Maintenance, meter history and recurring rule commands require owner access; lists are bounded to 50 records per page, writes use stable IDs or revisions and conflicts return 409. Reads do not mutate business data. Invitation token returned only on creation; do not retry create commands automatically.",
     }),
   );
+  add(
+    "/documents",
+    "post",
+    operation("executeDocumentCommand", "List or archive company documents", {
+      body: documentCommandInput,
+      output: documentCommandOutput,
+      access: "public",
+      statuses: [400, 401, 403, 404, 405, 409, 429, 503],
+      description:
+        "Live owner or driver session and Web Origin required. Lists expose only authorized metadata, at most 50 records; archiving requires the owner. No storage keys or pending uploads are exposed.",
+    }),
+  );
+  add(
+    "/documents/upload",
+    "post",
+    operation("uploadCompanyDocument", "Upload or replace a private document", {
+      body: documentUploadInput,
+      output: documentSavedOutput,
+      access: "public",
+      browser: true,
+      statuses: [400, 401, 403, 404, 405, 409, 413, 429, 503],
+      description:
+        "Owner only. Canonical base64 of PDF/JPEG/PNG, decoded size at most 10 MiB. Stable document ID, optional replacement ID. A duplicate ID conflicts; after ambiguous failure inspect history before retrying. No public object URL.",
+    }),
+  );
+  const download = operation("downloadCompanyDocument", "Download private document", {
+    body: documentDownloadInput,
+    access: "public",
+    browser: true,
+    statuses: [400, 401, 403, 404, 405, 409, 429, 503],
+    description:
+      "Live authorized session and Web Origin required. Rechecks access after storage read. Returns an attachment, never a public object URL.",
+  });
+  download.responses[200] = {
+    description: "Private file attachment",
+    headers: {
+      "Content-Disposition": { schema: { type: "string" } },
+      "Cache-Control": { schema: { type: "string" } },
+    },
+    content: {
+      "application/pdf": { schema: binary },
+      "image/jpeg": { schema: binary },
+      "image/png": { schema: binary },
+    },
+  };
+  add("/documents/download", "post", download);
   add(
     "/equipment-categories/search",
     "post",

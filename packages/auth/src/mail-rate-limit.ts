@@ -263,6 +263,33 @@ export function reserveCompanyRequest(
   );
 }
 
+export function reserveDocumentRequest(
+  pool: Pool,
+  secret: string,
+  userId: string,
+  operation: "command" | "upload" | "download",
+): Promise<number | null> {
+  const digest = createHmac("sha256", secret).update(userId).digest("hex");
+  const budgets = {
+    command: { global: 300, user: 30 },
+    upload: { global: 30, user: 4 },
+    download: { global: 100, user: 10 },
+  };
+  const budget = budgets[operation];
+  return reserveBuckets(
+    pool,
+    [
+      { key: `document:${operation}:global`, seconds: 60, max: budget.global },
+      {
+        key: `document:${operation}:user:${digest}`,
+        seconds: 60,
+        max: budget.user,
+      },
+    ],
+    "document",
+  );
+}
+
 async function reserveBuckets(
   pool: Pool,
   buckets: Bucket[],
@@ -276,7 +303,8 @@ async function reserveBuckets(
     | "geography"
     | "equipment-admin"
     | "equipment-public"
-    | "company",
+    | "company"
+    | "document",
 ): Promise<number | null> {
   const client = await pool.connect();
   try {
@@ -307,7 +335,7 @@ async function reserveBuckets(
     }
     // Global buckets serialize admitted requests, and expired state is bounded.
     await client.query(
-      "DELETE FROM auth_mail_rate_limits WHERE expires_at <= now() AND CASE WHEN key LIKE 'username:%' THEN 'username' WHEN key LIKE 'photo:%' THEN 'photo' WHEN key LIKE 'telegram:%' THEN 'telegram' WHEN key LIKE 'email-change:%' THEN 'email-change' WHEN key LIKE 'registration:%' THEN 'registration' WHEN key LIKE 'geography:%' THEN 'geography' WHEN key LIKE 'equipment-admin:%' THEN 'equipment-admin' WHEN key LIKE 'equipment-public:%' THEN 'equipment-public' WHEN key LIKE 'company:%' THEN 'company' ELSE 'mail' END = $1",
+      "DELETE FROM auth_mail_rate_limits WHERE expires_at <= now() AND CASE WHEN key LIKE 'username:%' THEN 'username' WHEN key LIKE 'photo:%' THEN 'photo' WHEN key LIKE 'telegram:%' THEN 'telegram' WHEN key LIKE 'email-change:%' THEN 'email-change' WHEN key LIKE 'registration:%' THEN 'registration' WHEN key LIKE 'geography:%' THEN 'geography' WHEN key LIKE 'equipment-admin:%' THEN 'equipment-admin' WHEN key LIKE 'equipment-public:%' THEN 'equipment-public' WHEN key LIKE 'company:%' THEN 'company' WHEN key LIKE 'document:%' THEN 'document' ELSE 'mail' END = $1",
       [scope],
     );
     await client.query("COMMIT");

@@ -403,6 +403,19 @@ export const ownedCompany = z.strictObject({
 });
 
 export {
+  DOCUMENT_MAX_BYTES,
+  DOCUMENT_UPLOAD_BODY_LIMIT,
+  documentCommandInput,
+  documentCommandOutput,
+  type DocumentDirectory,
+  documentDownloadInput,
+  documentOutput,
+  type DocumentReservationInput,
+  documentSavedOutput,
+  type DocumentSubject,
+  documentUploadInput,
+} from "./document-contracts.js";
+export {
   type FleetActor,
   type FleetCalendarCommand,
   type FleetCommand,
