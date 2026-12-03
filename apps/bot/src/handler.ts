@@ -2,9 +2,9 @@ import { randomBytes, randomUUID } from "node:crypto";
 import {
   birthDateInput,
   companyNameInput,
-  type FleetCommand,
   type equipmentCategoryOutput,
   equipmentCategoryPage,
+  type FleetCommand,
   fleetCalendarListOutput,
   fleetCommandInput,
   fleetDriverListOutput,
@@ -1559,7 +1559,10 @@ export function createBotHandler(
   }
 
   type MaintenanceWork = z.infer<typeof fleetMaintenanceReadOutput>["work"];
-  type MaintenanceChange = Extract<FleetCommand, { action: "maintenance-change" }>;
+  type MaintenanceChange = Extract<
+    FleetCommand,
+    { action: "maintenance-change" }
+  >;
 
   function maintenanceStatus(work: MaintenanceWork, locale: Locale) {
     const m = messages[locale];
@@ -1575,11 +1578,14 @@ export function createBotHandler(
 
   function maintenanceText(work: MaintenanceWork, locale: Locale) {
     const m = messages[locale];
-    const format = new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "en-GB", {
-      dateStyle: "short",
-      timeStyle: "short",
-      timeZone: work.timeZone,
-    });
+    const format = new Intl.DateTimeFormat(
+      locale === "ru" ? "ru-RU" : "en-GB",
+      {
+        dateStyle: "short",
+        timeStyle: "short",
+        timeZone: work.timeZone,
+      },
+    );
     const instant = (value: string | null) =>
       value ? format.format(new Date(value)) : "—";
     return [
@@ -1597,16 +1603,23 @@ export function createBotHandler(
             `${m.maintenanceActualPeriod}: ${instant(work.actualStartAt)} — ${instant(work.actualEndAt)}`,
           ]
         : []),
-      ...(work.costRub !== null ? [`${m.maintenanceCost}: ${work.costRub} ₽`] : []),
+      ...(work.costRub !== null
+        ? [`${m.maintenanceCost}: ${work.costRub} ₽`]
+        : []),
       ...(work.description ? [compact(work.description, 400)] : []),
-      ...(work.cancellationReason ? [compact(work.cancellationReason, 200)] : []),
+      ...(work.cancellationReason
+        ? [compact(work.cancellationReason, 200)]
+        : []),
     ].join("\n");
   }
 
   async function confirmMaintenance(
     actor: Actor,
     locale: Locale,
-    input: Extract<FleetCommand, { action: "maintenance-create" | "maintenance-change" }>,
+    input: Extract<
+      FleetCommand,
+      { action: "maintenance-create" | "maintenance-change" }
+    >,
     description: string,
     back: () => Promise<void>,
   ) {
@@ -1638,17 +1651,48 @@ export function createBotHandler(
     const m = messages[locale];
     if (!kind) {
       await buttons(actor, m.maintenanceChooseKind, [
-        { label: m.maintenanceService, run: () => maintenanceCreate(actor, locale, equipmentId, back, "SERVICE") },
-        { label: m.maintenanceRepair, run: () => maintenanceCreate(actor, locale, equipmentId, back, "REPAIR") },
+        {
+          label: m.maintenanceService,
+          run: () =>
+            maintenanceCreate(actor, locale, equipmentId, back, "SERVICE"),
+        },
+        {
+          label: m.maintenanceRepair,
+          run: () =>
+            maintenanceCreate(actor, locale, equipmentId, back, "REPAIR"),
+        },
         { label: m.back, run: back },
       ]);
       return;
     }
-    const chooseKind = () => maintenanceCreate(actor, locale, equipmentId, back);
+    const chooseKind = () =>
+      maintenanceCreate(actor, locale, equipmentId, back);
     if (!mode) {
       await buttons(actor, m.maintenanceChooseMode, [
-        { label: m.maintenancePlan, run: () => maintenanceCreate(actor, locale, equipmentId, back, kind, "planned") },
-        { label: m.maintenanceHistorical, run: () => maintenanceCreate(actor, locale, equipmentId, back, kind, "historical") },
+        {
+          label: m.maintenancePlan,
+          run: () =>
+            maintenanceCreate(
+              actor,
+              locale,
+              equipmentId,
+              back,
+              kind,
+              "planned",
+            ),
+        },
+        {
+          label: m.maintenanceHistorical,
+          run: () =>
+            maintenanceCreate(
+              actor,
+              locale,
+              equipmentId,
+              back,
+              kind,
+              "historical",
+            ),
+        },
         { label: m.back, run: chooseKind },
       ]);
       return;
@@ -1658,13 +1702,21 @@ export function createBotHandler(
       await back();
       return;
     }
-    const chooseMode = () => maintenanceCreate(actor, locale, equipmentId, back, kind);
+    const chooseMode = () =>
+      maintenanceCreate(actor, locale, equipmentId, back, kind);
     await askText(
       actor,
       `${m.calendarZone} ${account.timeZone}\n\n${m.maintenanceInput}`,
       chooseMode,
       async (value) => {
-        const input = parseMaintenanceMessage(equipmentId, randomUUID(), kind, mode, value, account.timeZone);
+        const input = parseMaintenanceMessage(
+          equipmentId,
+          randomUUID(),
+          kind,
+          mode,
+          value,
+          account.timeZone,
+        );
         if (!input) {
           await say(actor, m.invalid);
           await maintenanceCreate(actor, locale, equipmentId, back, kind, mode);
@@ -1682,7 +1734,9 @@ export function createBotHandler(
             input.input.startAt,
             input.input.endAt,
             input.input.timeZone,
-            ...(input.input.costRub !== undefined ? [`${input.input.costRub} ₽`] : []),
+            ...(input.input.costRub !== undefined
+              ? [`${input.input.costRub} ₽`]
+              : []),
           ].join("\n"),
           back,
         );
@@ -1701,7 +1755,11 @@ export function createBotHandler(
   ): Promise<void> {
     const m = messages[locale];
     const result = await api.send(
-      { action: "fleet-maintenance", actor, input: { action: "maintenance-read", equipmentId, id } },
+      {
+        action: "fleet-maintenance",
+        actor,
+        input: { action: "maintenance-read", equipmentId, id },
+      },
       fleetMaintenanceReadOutput.nullable(),
     );
     if (!result) {
@@ -1710,10 +1768,15 @@ export function createBotHandler(
     }
     const work = result.work;
     const equipment = await api.send(
-      { action: "fleet-card", actor, input: { action: "equipment-read", equipmentId, offset: 0 } },
+      {
+        action: "fleet-card",
+        actor,
+        input: { action: "equipment-read", equipmentId, offset: 0 },
+      },
       telegramEquipmentCardOutput.nullable(),
     );
-    const refresh = () => maintenanceDetails(actor, locale, equipmentId, id, back);
+    const refresh = () =>
+      maintenanceDetails(actor, locale, equipmentId, id, back);
     const actions: Choice[] = [];
     const change = (mutation: MaintenanceChange["mutation"], label: string) =>
       confirmMaintenance(
@@ -1723,83 +1786,108 @@ export function createBotHandler(
         `${label}?\n\n${maintenanceText(work, locale)}`,
         refresh,
       );
-    if (equipment?.equipment.companyStatus === "ACTIVE" && equipment.equipment.status !== "ARCHIVED") {
+    if (
+      equipment?.equipment.companyStatus === "ACTIVE" &&
+      equipment.equipment.status !== "ARCHIVED"
+    ) {
       if (work.status === "PLANNED") {
         actions.push({
           label: m.maintenanceStart,
-          run: () => change({ action: "start", revision: work.revision }, m.maintenanceStart),
+          run: () =>
+            change({ action: "start", revision: work.revision }, m.maintenanceStart),
         });
       }
       if (work.status === "IN_PROGRESS") {
         actions.push({
           label: m.maintenanceComplete,
-          run: () => change({ action: "complete", revision: work.revision }, m.maintenanceComplete),
+          run: () =>
+            change(
+              { action: "complete", revision: work.revision },
+              m.maintenanceComplete,
+            ),
         });
       }
       if (work.status === "PLANNED" || work.status === "IN_PROGRESS") {
         actions.push({
           label: m.maintenanceReschedule,
-          run: () => askText(
-            actor,
-            `${work.timeZone}\n\n${m.maintenancePeriodInput}`,
-            refresh,
-            async (value) => {
-              const period = parseDowntimeMessage(equipmentId, value, work.timeZone);
-              if (!period || period.reason !== undefined) {
-                await say(actor, m.invalid);
-                await refresh();
-                return;
-              }
-              await confirmMaintenance(
-                actor,
-                locale,
-                {
+          run: () =>
+            askText(
+              actor,
+              `${work.timeZone}\n\n${m.maintenancePeriodInput}`,
+              refresh,
+              async (value) => {
+                const period = parseDowntimeMessage(
+                  equipmentId,
+                  value,
+                  work.timeZone,
+                );
+                if (!period || period.reason !== undefined) {
+                  await say(actor, m.invalid);
+                  await refresh();
+                  return;
+                }
+                await confirmMaintenance(
+                  actor,
+                  locale,
+                  {
+                    action: "maintenance-change",
+                    equipmentId,
+                    id,
+                    mutation: {
+                      action: "reschedule",
+                      revision: work.revision,
+                      period: {
+                        startAt: period.startAt,
+                        endAt: period.endAt,
+                        timeZone: period.timeZone,
+                      },
+                    },
+                  },
+                  `${m.maintenanceConfirm}\n\n${compact(work.title)}\n${period.startAt}\n${period.endAt}\n${period.timeZone}`,
+                  refresh,
+                );
+              },
+              locale,
+              m.maintenanceReschedule,
+            ),
+        });
+        actions.push({
+          label: m.maintenanceCancel,
+          run: () =>
+            askText(
+              actor,
+              m.maintenanceCancelReason,
+              refresh,
+              async (value) => {
+                const parsed = fleetCommandInput.safeParse({
                   action: "maintenance-change",
                   equipmentId,
                   id,
                   mutation: {
-                    action: "reschedule",
+                    action: "cancel",
                     revision: work.revision,
-                    period: { startAt: period.startAt, endAt: period.endAt, timeZone: period.timeZone },
+                    reason: value.trim(),
                   },
-                },
-                `${m.maintenanceConfirm}\n\n${compact(work.title)}\n${period.startAt}\n${period.endAt}\n${period.timeZone}`,
-                refresh,
-              );
-            },
-            locale,
-            m.maintenanceReschedule,
-          ),
-        });
-        actions.push({
-          label: m.maintenanceCancel,
-          run: () => askText(
-            actor,
-            m.maintenanceCancelReason,
-            refresh,
-            async (value) => {
-              const parsed = fleetCommandInput.safeParse({
-                action: "maintenance-change",
-                equipmentId,
-                id,
-                mutation: { action: "cancel", revision: work.revision, reason: value.trim() },
-              });
-              if (!parsed.success || parsed.data.action !== "maintenance-change") {
-                await say(actor, m.invalid);
-                await refresh();
-                return;
-              }
-              await confirmMaintenance(
-                actor,
-                locale,
-                parsed.data,
-                `${m.maintenanceCancel}?\n\n${compact(work.title)}\n${compact(value, 200)}`,
-                refresh,
-              );
-            },
-            locale,
-            m.maintenanceCancel,
-          ),
+                });
+                if (
+                  !parsed.success ||
+                  parsed.data.action !== "maintenance-change"
+                ) {
+                  await say(actor, m.invalid);
+                  await refresh();
+                  return;
+                }
+                await confirmMaintenance(
+                  actor,
+                  locale,
+                  parsed.data,
+                  `${m.maintenanceCancel}?\n\n${compact(work.title)}\n${compact(value, 200)}`,
+                  refresh,
+                );
+              },
+              locale,
+              m.maintenanceCancel,
+            ),
         });
       }
     }
@@ -1808,8 +1896,24 @@ export function createBotHandler(
       maintenanceText(work, locale),
       [...actions, { label: m.back, run: back }],
       [
-        [{ text: m.maintenanceAttachments, url: new URL(`/documents/maintenance/${id}?equipmentId=${encodeURIComponent(equipmentId)}`, config.AUTH_WEB_ORIGIN).href }],
-        [{ text: m.maintenanceWeb, url: new URL(`/equipment/${equipmentId}/maintenance`, config.AUTH_WEB_ORIGIN).href }],
+        [
+          {
+            text: m.maintenanceAttachments,
+            url: new URL(
+              `/documents/maintenance/${id}?equipmentId=${encodeURIComponent(equipmentId)}`,
+              config.AUTH_WEB_ORIGIN,
+            ).href,
+          },
+        ],
+        [
+          {
+            text: m.maintenanceWeb,
+            url: new URL(
+              `/equipment/${equipmentId}/maintenance`,
+              config.AUTH_WEB_ORIGIN,
+            ).href,
+          },
+        ],
       ],
     );
   }
@@ -1823,33 +1927,79 @@ export function createBotHandler(
   ): Promise<void> {
     const m = messages[locale];
     const page = await api.send(
-      { action: "fleet-maintenance", actor, input: { action: "maintenance-list", equipmentId, offset } },
+      {
+        action: "fleet-maintenance",
+        actor,
+        input: { action: "maintenance-list", equipmentId, offset },
+      },
       fleetMaintenanceListOutput.nullable(),
     );
-    const refresh = () => maintenanceList(actor, locale, equipmentId, back, offset);
+    const refresh = () =>
+      maintenanceList(actor, locale, equipmentId, back, offset);
     const actions: Choice[] = [];
     if (page) {
       for (const work of page.items) {
         actions.push({
           label: `${compact(work.title, 48)} · ${maintenanceStatus(work, locale)}`,
-          run: () => maintenanceDetails(actor, locale, equipmentId, work.id, refresh),
+          run: () =>
+            maintenanceDetails(actor, locale, equipmentId, work.id, refresh),
         });
       }
       const equipment = await api.send(
-        { action: "fleet-card", actor, input: { action: "equipment-read", equipmentId, offset: 0 } },
+        {
+          action: "fleet-card",
+          actor,
+          input: { action: "equipment-read", equipmentId, offset: 0 },
+        },
         telegramEquipmentCardOutput.nullable(),
       );
-      if (equipment?.equipment.companyStatus === "ACTIVE" && equipment.equipment.status !== "ARCHIVED") {
-        actions.push({ label: m.maintenanceAdd, run: () => maintenanceCreate(actor, locale, equipmentId, refresh) });
+      if (
+        equipment?.equipment.companyStatus === "ACTIVE" &&
+        equipment.equipment.status !== "ARCHIVED"
+      ) {
+        actions.push({
+          label: m.maintenanceAdd,
+          run: () => maintenanceCreate(actor, locale, equipmentId, refresh),
+        });
       }
-      if (offset > 0) actions.push({ label: m.previousRegions, run: () => maintenanceList(actor, locale, equipmentId, back, offset - 10) });
-      if (page.hasMore && offset < 10000) actions.push({ label: m.nextRegions, run: () => maintenanceList(actor, locale, equipmentId, back, offset + 10) });
+      if (offset > 0) {
+        actions.push({
+          label: m.previousRegions,
+          run: () =>
+            maintenanceList(actor, locale, equipmentId, back, offset - 10),
+        });
+      }
+      if (page.hasMore && offset < 10000) {
+        actions.push({
+          label: m.nextRegions,
+          run: () =>
+            maintenanceList(actor, locale, equipmentId, back, offset + 10),
+        });
+      }
     }
     await buttons(
       actor,
-      [m.maintenanceMenu, "", page ? page.items.length ? m.fleetChoose : m.fleetEmpty : m.unavailable].join("\n"),
+      [
+        m.maintenanceMenu,
+        "",
+        page
+          ? page.items.length
+            ? m.fleetChoose
+            : m.fleetEmpty
+          : m.unavailable,
+      ].join("\n"),
       [...actions, { label: m.back, run: back }],
-      [[{ text: m.maintenanceWeb, url: new URL(`/equipment/${equipmentId}/maintenance`, config.AUTH_WEB_ORIGIN).href }]],
+      [
+        [
+          {
+            text: m.maintenanceWeb,
+            url: new URL(
+              `/equipment/${equipmentId}/maintenance`,
+              config.AUTH_WEB_ORIGIN,
+            ).href,
+          },
+        ],
+      ],
     );
   }
 
@@ -1911,7 +2061,15 @@ export function createBotHandler(
             label: m.maintenanceMenu,
             run: () => maintenanceList(actor, locale, item.id, refresh),
           });
-          links.push([{ text: m.documentsWeb, url: new URL(`/documents/equipment/${item.id}`, config.AUTH_WEB_ORIGIN).href }]);
+          links.push([
+            {
+              text: m.documentsWeb,
+              url: new URL(
+                `/documents/equipment/${item.id}`,
+                config.AUTH_WEB_ORIGIN,
+              ).href,
+            },
+          ]);
         }
         if (item.companyStatus === "BLOCKED") lines.push(m.companyUnavailable);
         if (item.companyStatus === "ACTIVE" && item.status !== "ARCHIVED") {
@@ -2063,13 +2221,35 @@ export function createBotHandler(
               ),
           });
         }
-        if (card.company.status === "ACTIVE" && (input.action === "driver-read" || !card.endedAt)) {
-          const query = input.action === "my-company" ? `?companyId=${encodeURIComponent(card.company.id)}` : "";
-          links.push([{ text: m.documentsWeb, url: new URL(`/documents/driver/${encodeURIComponent(card.driverUserId)}${query}`, config.AUTH_WEB_ORIGIN).href }]);
+        if (
+          card.company.status === "ACTIVE" &&
+          (input.action === "driver-read" || !card.endedAt)
+        ) {
+          const query =
+            input.action === "my-company"
+              ? `?companyId=${encodeURIComponent(card.company.id)}`
+              : "";
+          links.push([
+            {
+              text: m.documentsWeb,
+              url: new URL(
+                `/documents/driver/${encodeURIComponent(card.driverUserId)}${query}`,
+                config.AUTH_WEB_ORIGIN,
+              ).href,
+            },
+          ]);
           if (input.action === "my-company" && card.driver.status === "ACTIVE") {
             for (const item of card.equipment) {
               if (item.status === "ARCHIVED") continue;
-              links.push([{ text: `${m.documentsWeb}: ${compact(equipmentName(item), 35)}`, url: new URL(`/documents/equipment/${item.id}${query}`, config.AUTH_WEB_ORIGIN).href }]);
+              links.push([
+                {
+                  text: `${m.documentsWeb}: ${compact(equipmentName(item), 35)}`,
+                  url: new URL(
+                    `/documents/equipment/${item.id}${query}`,
+                    config.AUTH_WEB_ORIGIN,
+                  ).href,
+                },
+              ]);
             }
           }
         }
@@ -2169,7 +2349,10 @@ export function createBotHandler(
         ...(lines.length ? lines : [m.unavailable]),
       ].join("\n"),
       [...actions, { label: m.back, run: back }],
-      [...links, [{ text: m.website, url: new URL(path, config.AUTH_WEB_ORIGIN).href }]],
+      [
+        ...links,
+        [{ text: m.website, url: new URL(path, config.AUTH_WEB_ORIGIN).href }],
+      ],
     );
   }
 

@@ -38,7 +38,14 @@ describe("Telegram maintenance input", () => {
       "Repair\n2030-01-15 08:00\n2030-01-15 16:00\n1.001",
     ]) {
       expect(
-        parseMaintenanceMessage(id, id, "REPAIR", "planned", value, "Europe/Stockholm"),
+        parseMaintenanceMessage(
+          id,
+          id,
+          "REPAIR",
+          "planned",
+          value,
+          "Europe/Stockholm",
+        ),
       ).toBeNull();
     }
   });

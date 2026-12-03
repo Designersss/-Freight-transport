@@ -1,7 +1,4 @@
-import {
-  type FleetCommand,
-  fleetCommandInput,
-} from "@freight/auth/contracts";
+import { type FleetCommand, fleetCommandInput } from "@freight/auth/contracts";
 import { z } from "zod";
 import { parseDowntimeMessage } from "./calendar.js";
 

@@ -51,7 +51,13 @@ function fixture(
   fleetResponse?: (
     command: Extract<
       TelegramBotCommand,
-      { action: "fleet-list" | "fleet-card" | "fleet-calendar" | "fleet-maintenance" }
+      {
+        action:
+          | "fleet-list"
+          | "fleet-card"
+          | "fleet-calendar"
+          | "fleet-maintenance";
+      }
     >,
   ) => unknown,
 ) {
@@ -646,17 +652,32 @@ describe("Telegram private chat handler", () => {
       "COMPANY_OWNER",
       (command) => {
         if (command.action === "fleet-list") {
-          return { outcome: "found", companyStatus: "ACTIVE", items: [machine], hasMore: false };
+          return {
+            outcome: "found",
+            companyStatus: "ACTIVE",
+            items: [machine],
+            hasMore: false,
+          };
         }
         if (command.action === "fleet-card") {
           return {
             outcome: "found",
-            equipment: { ...machine, companyStatus: "ACTIVE", drivers: { items: [], hasMore: false } },
+            equipment: {
+              ...machine,
+              companyStatus: "ACTIVE",
+              drivers: { items: [], hasMore: false },
+            },
           };
         }
         if (command.action === "fleet-maintenance") {
-          if (command.input.action === "maintenance-list") return { outcome: "found", items: [], hasMore: false };
-          if (command.input.action === "maintenance-create") return { outcome: "saved", id: command.input.input.id, revision: 0 };
+          if (command.input.action === "maintenance-list")
+            return { outcome: "found", items: [], hasMore: false };
+          if (command.input.action === "maintenance-create")
+            return {
+              outcome: "saved",
+              id: command.input.input.id,
+              revision: 0,
+            };
         }
         throw new Error("Unexpected command");
       },
@@ -667,7 +688,9 @@ describe("Telegram private chat handler", () => {
       const markup = screen?.markup;
       if (!screen || !markup || !("inline_keyboard" in markup))
         throw new Error("Expected menu");
-      const button = markup.inline_keyboard.flat().find((b) => b.text === label);
+      const button = markup.inline_keyboard
+        .flat()
+        .find((b) => b.text === label);
       if (!button || !("callback_data" in button))
         throw new Error("Expected callback");
       return {
@@ -679,12 +702,20 @@ describe("Telegram private chat handler", () => {
     }
     const click = (label: string) =>
       handle({ update_id: updateId++, callback_query: callback(label) });
-    await handle({ update_id: updateId++, message: { ...message(), text: "/start" } });
+    await handle({
+      update_id: updateId++,
+      message: { ...message(), text: "/start" },
+    });
     await click("Спецтехника");
     await click("123 · JCB 3CX");
     expect(sent.at(-1)?.markup).toMatchObject({
       inline_keyboard: expect.arrayContaining([
-        [{ text: "📄 Документы на сайте", url: `https://movaro.test/documents/equipment/${requestId}` }],
+        [
+          {
+            text: "📄 Документы на сайте",
+            url: `https://movaro.test/documents/equipment/${requestId}`,
+          },
+        ],
       ]),
     });
     await click("🛠 ТО и ремонт");
@@ -702,8 +733,10 @@ describe("Telegram private chat handler", () => {
       },
     });
     const mutations = () =>
-      commands.filter((command) =>
-        command.action === "fleet-maintenance" && command.input.action === "maintenance-create",
+      commands.filter(
+        (command) =>
+          command.action === "fleet-maintenance" &&
+          command.input.action === "maintenance-create",
       );
     expect(mutations()).toHaveLength(0);
     const confirmation = callback("Подтвердить");
