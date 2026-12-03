@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   createDatabaseClient,
   createServiceOrderDraft,
+  createServiceOrderNote,
   listServiceOrderCategories,
   listServiceOrderHistory,
   listServiceOrders,
@@ -110,6 +111,7 @@ describe("Order database foundation", () => {
       await client.userEventStream.deleteMany({
         where: { userId: { in: users } },
       });
+      await client.serviceOrderNote.deleteMany({ where: { order: authors } });
       await client.serviceOrderHistory.deleteMany({
         where: { order: authors },
       });
@@ -943,6 +945,76 @@ describe("Order database foundation", () => {
     expect(await listServiceOrderCategories(client, actor, regionId)).toEqual({
       outcome: "denied",
     });
+  });
+
+  it("creates private notes without changing the order revision", async () => {
+    const draft = await newOrderInput(owner);
+    const input = {
+      orderId: draft.id,
+      requestId: randomUUID(),
+      body: "  Synthetic private note\r\nSecond line  ",
+    };
+    const [first, replay] = await Promise.all([
+      createServiceOrderNote(client, owner, input),
+      createServiceOrderNote(competitor, owner, input),
+    ]);
+    if (first.outcome !== "created") throw new Error("Missing private note");
+    expect(first.note).toMatchObject({
+      body: "Synthetic private note\nSecond line",
+      author: { firstName: "Synthetic", lastName: "Author" },
+    });
+    expect(replay).toEqual(first);
+    expect(
+      await client.serviceOrderNote.count({ where: { orderId: draft.id } }),
+    ).toBe(1);
+    expect(await readServiceOrder(client, owner, draft.id)).toMatchObject({
+      outcome: "found",
+      order: { revision: 0 },
+    });
+    expect(
+      await createServiceOrderNote(client, owner, {
+        ...input,
+        body: "Different note",
+      }),
+    ).toEqual({ outcome: "conflict" });
+    for (const body of [" ", "x".repeat(2001), "invalid\u0007text"]) {
+      expect(
+        await createServiceOrderNote(client, owner, {
+          ...input,
+          requestId: randomUUID(),
+          body,
+        }),
+      ).toEqual({ outcome: "invalid" });
+    }
+    const driver = await profile("DRIVER");
+    expect(await createServiceOrderNote(client, driver, input)).toEqual({
+      outcome: "denied",
+    });
+    expect(await createServiceOrderNote(client, dispatcher, input)).toEqual({
+      outcome: "not-found",
+    });
+    const foreign = await profile("COMPANY_OWNER");
+    await client.company.create({
+      data: { ownerUserId: foreign, name: "Foreign notes company" },
+    });
+    expect(await createServiceOrderNote(client, foreign, input)).toEqual({
+      outcome: "not-found",
+    });
+    const events = await client.outboxEvent.findMany({
+      where: { aggregateId: draft.id },
+    });
+    expect(JSON.stringify(events)).not.toContain("Synthetic private note");
+    expect(
+      await client.serviceOrderHistory.count({ where: { orderId: draft.id } }),
+    ).toBe(1);
+    await expect(
+      client.$executeRaw`
+        INSERT INTO service_order_notes
+          (id, order_id, author_user_id, request_id, body)
+        VALUES (${randomUUID()}::uuid, ${draft.id}::uuid, ${owner},
+          ${randomUUID()}::uuid, ' ')
+      `,
+    ).rejects.toMatchObject(sqlError("23514"));
   });
 
   it("paginates private order history by stable revision boundaries", async () => {
