@@ -53,6 +53,7 @@ export const authMigrations = [
   "20261202164000_equipment_maintenance_foundation",
   "20261202182000_maintenance_rules",
   "20261203080000_company_documents",
+  "20261203081500_document_cleanup",
 ] as const;
 
 const columns = {
@@ -299,6 +300,9 @@ const columns = {
     "created_at",
     "ready_at",
     "archived_at",
+    "cleanup_after",
+    "cleanup_attempts",
+    "cleanup_completed_at",
   ],
   equipment_meter_readings: [
     "id",
@@ -476,6 +480,7 @@ const constraints = [
   ["company_documents", "company_documents_metadata_check"],
   ["company_documents", "company_documents_file_check"],
   ["company_documents", "company_documents_state_check"],
+  ["company_documents", "company_documents_cleanup_check"],
   ["driver_bookings", "driver_bookings_membership_fkey"],
   ["driver_bookings", "driver_bookings_interval_check"],
   ["driver_bookings", "driver_bookings_timezone_check"],

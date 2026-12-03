@@ -672,13 +672,16 @@ model CompanyDocument {
   createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   readyAt        DateTime?             @map("ready_at") @db.Timestamptz(6)
   archivedAt     DateTime?             @map("archived_at") @db.Timestamptz(6)
+  cleanupAfter   DateTime              @default(dbgenerated("(now() + '00:10:00'::interval)")) @map("cleanup_after") @db.Timestamptz(6)
+  cleanupAttempts Int                  @default(0) @map("cleanup_attempts")
+  cleanupCompletedAt DateTime?         @map("cleanup_completed_at") @db.Timestamptz(6)
   equipment      CompanyEquipment?    @relation(fields: [companyId, equipmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict, map: "company_documents_equipment_fkey")
   membership     CompanyDriver?       @relation(fields: [companyId, driverUserId], references: [companyId, driverUserId], onDelete: Restrict, onUpdate: Restrict, map: "company_documents_membership_fkey")
   maintenance    EquipmentMaintenance? @relation(fields: [companyId, equipmentId, maintenanceId], references: [companyId, equipmentId, id], onDelete: Restrict, onUpdate: Restrict, map: "company_documents_maintenance_fkey")
 
   @@index([companyId, equipmentId, maintenanceId, createdAt], map: "company_documents_equipment_idx")
   @@index([companyId, driverUserId, createdAt], map: "company_documents_membership_idx")
-  @@index([readyAt, createdAt, id], map: "company_documents_pending_idx")
+  @@index([readyAt, cleanupAfter, id], map: "company_documents_pending_idx")
   @@index([archivedAt, expiresOn, id], map: "company_documents_expiry_idx")
   @@map("company_documents")
 }

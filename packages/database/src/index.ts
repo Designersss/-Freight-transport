@@ -48,6 +48,12 @@ export {
   readOwnedEquipment,
 } from "./company-fleet-read.js";
 export {
+  claimDocumentCleanup,
+  completeDocumentCleanup,
+  deferDocumentCleanup,
+  type DocumentCleanupClaim,
+} from "./document-cleanup.js";
+export {
   type CalendarPlaceInput,
   findOwnedCalendarPairs,
   readOwnedDriverAvailability,

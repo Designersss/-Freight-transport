@@ -5,12 +5,15 @@ import {
   assignCompanyDriver,
   changeCompanyMaintenance,
   changeMaintenanceRule,
+  claimDocumentCleanup,
+  completeDocumentCleanup,
   createCompanyMaintenance,
   createDatabaseClient,
   createEquipmentUnavailability,
   createMaintenanceRule,
   type DatabaseClient,
   type DatabaseTransaction,
+  deferDocumentCleanup,
   type DocumentSubject,
   endCompanyDriverMembership,
   findOwnedCalendarPairs,
@@ -499,6 +502,110 @@ describe("Calendar reservation database constraints", () => {
     } finally {
       await client.equipmentDriver.deleteMany({ where: assigned });
     }
+  });
+
+  it("fences expired document reservations and retries cleanup safely", async () => {
+    const { ownerUserId: owner } = await client.company.findUniqueOrThrow({
+      where: { id: first.companyId },
+      select: { ownerUserId: true },
+    });
+    const subject: DocumentSubject = {
+      kind: "equipment",
+      equipmentId: first.equipmentId,
+    };
+    const input = {
+      id: randomUUID(),
+      subject,
+      metadata: { kind: "PHOTO" as const, title: "Synthetic expired upload" },
+      contentType: "image/png" as const,
+      byteSize: 100,
+    };
+    const expired = await reserveCompanyDocument(client, owner, input);
+    if (expired.outcome !== "reserved") throw new Error("Missing reservation");
+    const fresh = await reserveCompanyDocument(client, owner, {
+      ...input,
+      id: randomUUID(),
+    });
+    if (fresh.outcome !== "reserved") throw new Error("Missing reservation");
+    const ready = await reserveCompanyDocument(client, owner, {
+      ...input,
+      id: randomUUID(),
+    });
+    if (ready.outcome !== "reserved") throw new Error("Missing reservation");
+    const receipt = {
+      contentType: input.contentType,
+      byteSize: input.byteSize,
+    };
+    expect(
+      await publishCompanyDocument(
+        client,
+        owner,
+        subject,
+        { ...receipt, id: ready.id, storageKey: ready.storageKey },
+        randomUUID(),
+      ),
+    ).toEqual({ outcome: "conflict" });
+    expect(await readCompanyDocumentFile(client, owner, ready.id)).toEqual({
+      outcome: "not-found",
+    });
+    expect(
+      await publishCompanyDocument(client, owner, subject, {
+        ...receipt,
+        id: ready.id,
+        storageKey: ready.storageKey,
+      }),
+    ).toEqual({ outcome: "saved", id: ready.id });
+
+    await client.$executeRaw`
+      UPDATE company_documents
+      SET created_at = clock_timestamp() - interval '20 minutes',
+          cleanup_after = clock_timestamp() - interval '10 minutes'
+      WHERE id IN (${expired.id}::uuid, ${ready.id}::uuid)
+    `;
+    const expiredReceipt = {
+      ...receipt,
+      id: expired.id,
+      storageKey: expired.storageKey,
+    };
+    expect(
+      await publishCompanyDocument(client, owner, subject, expiredReceipt),
+    ).toEqual({ outcome: "conflict" });
+    const claims = (
+      await Promise.all([
+        claimDocumentCleanup(client, 20),
+        claimDocumentCleanup(competitor, 20),
+      ])
+    ).flat();
+    expect(claims.filter((claim) => claim.id === expired.id)).toHaveLength(1);
+    expect(claims.some((claim) => claim.id === fresh.id)).toBe(false);
+    expect(claims.some((claim) => claim.id === ready.id)).toBe(false);
+    const claim = claims.find((entry) => entry.id === expired.id);
+    if (!claim) throw new Error("Missing expired claim");
+
+    expect(await deferDocumentCleanup(client, claim)).toBe(true);
+    await client.$executeRaw`
+      UPDATE company_documents SET cleanup_after = clock_timestamp()
+      WHERE id = ${expired.id}::uuid
+    `;
+    const next = (await claimDocumentCleanup(client, 20)).find(
+      (entry) => entry.id === expired.id,
+    );
+    if (!next) throw new Error("Missing retry claim");
+    expect(next.attempts).toBe(claim.attempts + 1);
+    expect(await completeDocumentCleanup(client, claim)).toBe(false);
+    expect(await completeDocumentCleanup(client, next)).toBe(true);
+    const tombstone = await client.companyDocument.findUniqueOrThrow({
+      where: { id: expired.id },
+    });
+    expect(tombstone.cleanupCompletedAt).toBeInstanceOf(Date);
+    expect(tombstone.readyAt).toBeNull();
+    expect(tombstone.storageKey).toBe(expired.storageKey);
+    expect(
+      await publishCompanyDocument(client, owner, subject, expiredReceipt),
+    ).toEqual({ outcome: "conflict" });
+    expect(await reserveCompanyDocument(client, owner, input)).toEqual({
+      outcome: "conflict",
+    });
   });
 
   it("isolates maintenance records and reserves the same equipment calendar", async () => {

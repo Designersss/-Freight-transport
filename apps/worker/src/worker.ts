@@ -4,6 +4,7 @@ import { PrivateStorage, type StorageConfig } from "@freight/storage";
 import { PgBoss } from "pg-boss";
 import { pino } from "pino";
 import type { WorkerConfig } from "./config.js";
+import { registerDocumentCleanup } from "./document-cleanup.js";
 import { registerMaintenanceReminders } from "./maintenance-reminders.js";
 import { registerProfilePhotoCleanup } from "./profile-photo-cleanup.js";
 import { registerProfilePhotoScan } from "./profile-photo-scan.js";
@@ -53,6 +54,9 @@ export async function startWorker(
     await database.equipmentMaintenanceRule.findFirst({
       select: { id: true, nextCheckAt: true },
     });
+    await database.companyDocument.findFirst({
+      select: { id: true, cleanupAfter: true },
+    });
     await database.profilePhotoCleanup.findFirst({ select: { key: true } });
     await database.profilePhotoScan.findUniqueOrThrow({ where: { id: 1 } });
     await database.registrationEmailProof.findFirst({
@@ -91,6 +95,7 @@ export async function startWorker(
     await registerRegistrationProofCleanup(boss, database, logger);
     await registerMaintenanceReminders(boss, database, logger);
     await registerTelegramCleanup(boss, telegramCleanup, logger);
+    await registerDocumentCleanup(boss, database, storage, logger);
     await registerProfilePhotoCleanup(boss, database, storage, logger);
     if (config.PROFILE_PHOTO_SCAN_ENABLED) {
       await registerProfilePhotoScan(boss, database, storage, logger);

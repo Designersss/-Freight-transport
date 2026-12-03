@@ -317,9 +317,14 @@ export async function reserveCompanyDocument(
           contentType: input.contentType,
           byteSize: input.byteSize,
         },
-        select: { id: true, storageKey: true },
+        select: { id: true, storageKey: true, cleanupAfter: true },
       });
-      return { outcome: "reserved" as const, ...row };
+      return {
+        outcome: "reserved" as const,
+        id: row.id,
+        storageKey: row.storageKey,
+        expiresAt: row.cleanupAfter.toISOString(),
+      };
     });
   } catch (error) {
     if (conflict(error)) return { outcome: "conflict" as const };
@@ -370,18 +375,29 @@ export async function publishCompanyDocument(
       select: { id: true, kind: true },
     });
     if (!pending) return { outcome: "conflict" as const };
-    if (replacesId) {
-      const replaced = await tx.companyDocument.findFirst({
-        where: {
-          ...where,
-          id: replacesId,
-          kind: pending.kind,
-          readyAt: { not: null },
-          archivedAt: null,
-        },
-        select: { id: true },
-      });
-      if (!replaced) return { outcome: "conflict" as const };
+    const replaced = replacesId
+      ? await tx.companyDocument.findFirst({
+          where: {
+            ...where,
+            id: replacesId,
+            kind: pending.kind,
+            readyAt: { not: null },
+            archivedAt: null,
+          },
+          select: { id: true },
+        })
+      : null;
+    if (replacesId && !replaced) return { outcome: "conflict" as const };
+    // Compete with cleanup on the same row. The DB clock is authoritative.
+    const published = await tx.$executeRaw`
+      UPDATE company_documents
+      SET ready_at = clock_timestamp()
+      WHERE id = ${pending.id}::uuid AND ready_at IS NULL
+        AND cleanup_attempts = 0 AND cleanup_after > clock_timestamp()
+        AND created_at + interval '10 minutes' > clock_timestamp()
+    `;
+    if (published !== 1) return { outcome: "conflict" as const };
+    if (replaced) {
       await tx.companyDocument.update({
         where: { id: replaced.id },
         data: { archivedAt: new Date() },
@@ -392,10 +408,6 @@ export async function publishCompanyDocument(
         payload: { companyId: company.id, actorUserId: ownerUserId },
       });
     }
-    await tx.companyDocument.update({
-      where: { id: pending.id },
-      data: { readyAt: new Date() },
-    });
     await appendOutboxEvent(tx, {
       eventType: "document.created.v1",
       aggregateId: pending.id,
