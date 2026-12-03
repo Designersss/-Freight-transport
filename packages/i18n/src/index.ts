@@ -349,6 +349,17 @@ const ru = {
     maintenanceCancellationReason: "Причина отмены",
     maintenanceNotRecorded: "Не указано",
     maintenanceCreate: "Добавить работу",
+    maintenanceEdit: "Редактировать",
+    maintenanceReschedule: "Перенести сроки",
+    maintenanceStart: "Начать работу",
+    maintenanceComplete: "Завершить работу",
+    maintenanceCancel: "Отменить работу",
+    maintenanceStartHint: "Техника будет недоступна с момента начала работы.",
+    maintenanceReleaseHint: "Резерв будет снят, запись останется в истории.",
+    maintenanceChangeConflict:
+      "Расписание или запись изменились. Обновите страницу и повторите.",
+    maintenanceZoneConflict:
+      "Для переноса начатой работы восстановите её часовой пояс в настройках.",
     maintenanceKind: "Вид работы",
     maintenanceMode: "Тип записи",
     maintenanceModePlanned: "Запланировать",
@@ -973,6 +984,19 @@ const en: typeof ru = {
     maintenanceCancellationReason: "Cancellation reason",
     maintenanceNotRecorded: "Not recorded",
     maintenanceCreate: "Add work",
+    maintenanceEdit: "Edit",
+    maintenanceReschedule: "Reschedule",
+    maintenanceStart: "Start work",
+    maintenanceComplete: "Complete work",
+    maintenanceCancel: "Cancel work",
+    maintenanceStartHint:
+      "Equipment will be unavailable from the moment work starts.",
+    maintenanceReleaseHint:
+      "The reservation will be released and the record will remain in history.",
+    maintenanceChangeConflict:
+      "The schedule or record changed. Refresh the page and retry.",
+    maintenanceZoneConflict:
+      "Restore the work time zone in settings to reschedule work in progress.",
     maintenanceKind: "Work type",
     maintenanceMode: "Record type",
     maintenanceModePlanned: "Schedule",

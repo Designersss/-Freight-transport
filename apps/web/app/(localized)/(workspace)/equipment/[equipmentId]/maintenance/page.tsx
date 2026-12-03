@@ -9,8 +9,10 @@ import {
   DetailSection,
   DetailStatus,
 } from "../../../../../../components/cabinet/detail-page";
+import { MaintenanceActions } from "../../../../../../components/cabinet/maintenance-actions";
 import {
   readFleetPageOffset,
+  readWorkspaceAccess,
   readWorkspaceEquipment,
   readWorkspaceMaintenance,
 } from "../../../../../../lib/workspace-access";
@@ -27,6 +29,7 @@ export default async function Page({
   const t = messages[locale].workspace;
   const { equipmentId } = await params;
   const offset = readFleetPageOffset((await searchParams).offset);
+  const session = await readWorkspaceAccess();
   const equipment = await readWorkspaceEquipment(equipmentId);
   if (equipment.kind === "anonymous") redirect("/login");
   const access =
@@ -137,6 +140,18 @@ export default async function Page({
                         {work.description}
                       </p>
                     )}
+                    {session.kind === "allowed" &&
+                      equipment.kind === "allowed" &&
+                      equipment.data.equipment.companyStatus === "ACTIVE" &&
+                      equipment.data.equipment.status !== "ARCHIVED" && (
+                        <MaintenanceActions
+                          key={work.revision}
+                          locale={locale}
+                          equipmentId={equipmentId}
+                          work={work}
+                          timeZone={session.profile.timeZone}
+                        />
+                      )}
                   </li>
                 );
               })}

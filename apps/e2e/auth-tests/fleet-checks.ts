@@ -128,6 +128,58 @@ export async function checkFleet(owner: Page, driver: Page) {
   await expect(owner).toHaveURL(`/equipment/${equipmentId}/maintenance`);
   await expect(main.getByText("Тестовое обслуживание")).toBeVisible();
   await expect(main.getByText("Завершено", { exact: true })).toBeVisible();
+  const completed = main.getByRole("listitem").filter({
+    hasText: "Тестовое обслуживание",
+  });
+  await expect(completed.getByRole("button")).toHaveCount(0);
+
+  const local = (days: number, hour: string) =>
+    `${new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)}T${hour}`;
+  const start = local(2, "08:00");
+  const end = local(2, "16:00");
+  const laterEnd = local(3, "16:00");
+  const makePlanned = async (title: string) => {
+    await main.getByRole("link", { name: "Добавить работу" }).click();
+    await main.getByLabel("Название работы").fill(title);
+    await main.getByLabel("Начало", { exact: true }).fill(start);
+    await main.getByLabel("Окончание", { exact: true }).fill(end);
+    await main.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await expect(owner).toHaveURL(`/equipment/${equipmentId}/maintenance`);
+  };
+  await makePlanned("Плановое ТО");
+  const planned = main.getByRole("listitem").filter({ hasText: "Плановое ТО" });
+  await planned.getByRole("button", { name: "Редактировать" }).click();
+  const edit = owner.getByRole("dialog", { name: "Редактировать" });
+  await edit.getByLabel("Название работы").fill("Плановое ТО — изменено");
+  await edit.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(planned.getByText("Плановое ТО — изменено")).toBeVisible();
+  await planned.getByRole("button", { name: "Перенести сроки" }).click();
+  const move = owner.getByRole("dialog", { name: "Перенести сроки" });
+  await move.getByLabel("Окончание", { exact: true }).fill(laterEnd);
+  await move.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(move).toHaveCount(0);
+  await planned.getByRole("button", { name: "Начать работу" }).click();
+  await owner
+    .getByRole("dialog", { name: "Начать работу" })
+    .getByRole("button", { name: "Начать работу", exact: true })
+    .click();
+  await expect(planned.getByText("В работе", { exact: true })).toBeVisible();
+  await planned.getByRole("button", { name: "Завершить работу" }).click();
+  const finish = owner.getByRole("dialog", { name: "Завершить работу" });
+  await finish.getByLabel("Стоимость, ₽").fill("2100");
+  await finish.getByRole("button", { name: "Завершить работу" }).click();
+  await expect(planned.getByText("Завершено", { exact: true })).toBeVisible();
+  await expect(planned.getByRole("button")).toHaveCount(0);
+
+  await makePlanned("ТО к отмене");
+  const cancelled = main.getByRole("listitem").filter({ hasText: "ТО к отмене" });
+  await cancelled.getByRole("button", { name: "Отменить работу" }).click();
+  const cancel = owner.getByRole("dialog", { name: "Отменить работу" });
+  await cancel.getByLabel("Причина отмены").fill("Изменение графика");
+  await cancel.getByRole("button", { name: "Отменить работу" }).click();
+  await expect(cancelled.getByText("Отменено", { exact: true })).toBeVisible();
+  await expect(cancelled.getByText("Изменение графика")).toBeVisible();
+  await expect(cancelled.getByRole("button")).toHaveCount(0);
   await main.getByRole("link", { name: "Назад" }).click();
   await expect(owner).toHaveURL(`/equipment/${equipmentId}`);
 
