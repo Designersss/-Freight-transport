@@ -130,6 +130,7 @@ export {
 export {
   listServiceOrderCategories,
   listServiceOrderHistory,
+  listServiceOrderNotes,
   listServiceOrders,
   readServiceOrder,
   readServiceOrderDraft,
