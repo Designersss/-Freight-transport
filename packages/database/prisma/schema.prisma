@@ -773,7 +773,10 @@ model ServiceOrderNote {
   authorUserId String       @map("author_user_id")
   requestId    String       @map("request_id") @db.Uuid
   body         String       @db.VarChar(2000)
+  revision     Int          @default(0)
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  editedAt     DateTime?    @map("edited_at") @db.Timestamptz(3)
+  deletedAt    DateTime?    @map("deleted_at") @db.Timestamptz(3)
   order        ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_order_notes_order_fkey")
   author       UserProfile  @relation(fields: [authorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_notes_author_fkey")
 
