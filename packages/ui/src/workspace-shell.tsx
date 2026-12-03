@@ -18,13 +18,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "./components/dialog";
+import { GuardedLink as Link } from "./components/navigation-guard";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/popover";
 import {
   WorkspaceIcon,
   type WorkspaceIconName,
 } from "./components/workspace-icon";
 import { Header } from "./header";
-import { Link, usePathname } from "./navigation";
+import { usePathname } from "./navigation";
 import type { Theme } from "./theme";
 import { workspaceSidebarCookie } from "./workspace-preferences";
 
