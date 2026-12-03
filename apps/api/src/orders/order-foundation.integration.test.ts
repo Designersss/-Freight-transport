@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  changeServiceOrderNote,
   createDatabaseClient,
   createServiceOrderDraft,
   createServiceOrderNote,
@@ -1033,6 +1034,83 @@ describe("Order database foundation", () => {
     ).rejects.toMatchObject(sqlError("23514"));
   });
 
+  it("edits and deletes only the current private note revision", async () => {
+    const draft = await newOrderInput(owner);
+    const input = {
+      orderId: draft.id,
+      requestId: randomUUID(),
+      body: "Original private note",
+    };
+    const created = await createServiceOrderNote(client, owner, input);
+    if (created.outcome !== "created") throw new Error("Missing note");
+    const target = { orderId: draft.id, noteId: created.note.id, revision: 0 };
+    const edit = { ...target, action: "edit" as const, body: "First edit" };
+    expect(await changeServiceOrderNote(client, dispatcher, edit)).toEqual({
+      outcome: "not-found",
+    });
+    const [first, second] = await Promise.all([
+      changeServiceOrderNote(client, owner, edit),
+      changeServiceOrderNote(competitor, owner, {
+        ...edit,
+        body: "Second edit",
+      }),
+    ]);
+    expect([first.outcome, second.outcome].sort()).toEqual([
+      "conflict",
+      "updated",
+    ]);
+    const current = await client.serviceOrderNote.findUniqueOrThrow({
+      where: { id: target.noteId },
+    });
+    expect(current.revision).toBe(1);
+    expect(current.editedAt).not.toBeNull();
+    expect(["First edit", "Second edit"]).toContain(current.body);
+    expect(
+      await changeServiceOrderNote(client, owner, {
+        ...edit,
+        revision: 1,
+        body: current.body,
+      }),
+    ).toEqual({ outcome: "updated", id: target.noteId, revision: 1 });
+    const remove = { ...target, action: "delete" as const, revision: 1 };
+    expect(
+      await changeServiceOrderNote(client, owner, { ...remove, revision: 0 }),
+    ).toEqual({ outcome: "conflict" });
+    expect(await changeServiceOrderNote(client, dispatcher, remove)).toEqual({
+      outcome: "not-found",
+    });
+    const deleted = await changeServiceOrderNote(client, owner, remove);
+    expect(deleted).toEqual({
+      outcome: "deleted",
+      id: target.noteId,
+      revision: 2,
+    });
+    expect(await changeServiceOrderNote(competitor, owner, remove)).toEqual(
+      deleted,
+    );
+    expect(
+      await client.serviceOrderNote.findUniqueOrThrow({
+        where: { id: target.noteId },
+      }),
+    ).toMatchObject({ body: "", revision: 2, deletedAt: expect.any(Date) });
+    expect(await listServiceOrderNotes(client, owner, draft.id)).toEqual({
+      outcome: "found",
+      items: [],
+      hasMore: false,
+      nextBeforeId: null,
+    });
+    expect(await createServiceOrderNote(client, owner, input)).toEqual({
+      outcome: "conflict",
+    });
+    expect(await readServiceOrder(client, owner, draft.id)).toMatchObject({
+      outcome: "found",
+      order: { revision: 0 },
+    });
+    expect(
+      await client.serviceOrderHistory.count({ where: { orderId: draft.id } }),
+    ).toBe(1);
+  });
+
   it("paginates notes sharing a timestamp without duplication", async () => {
     const draft = await newOrderInput(owner);
     const createdAt = new Date("2020-01-01T00:00:00.000Z");
@@ -1062,6 +1140,14 @@ describe("Order database foundation", () => {
         body: "Newer note",
       }),
     ).toMatchObject({ outcome: "created" });
+    expect(
+      await changeServiceOrderNote(client, owner, {
+        orderId: draft.id,
+        noteId: first.nextBeforeId,
+        revision: 0,
+        action: "delete",
+      }),
+    ).toMatchObject({ outcome: "deleted" });
     const older = await listServiceOrderNotes(
       client,
       owner,
