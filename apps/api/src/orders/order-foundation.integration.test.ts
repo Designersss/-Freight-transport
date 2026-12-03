@@ -109,6 +109,7 @@ describe("Order database foundation", () => {
       await client.userEventStream.deleteMany({
         where: { userId: { in: users } },
       });
+      await client.serviceOrderHistory.deleteMany({ where: { order: authors } });
       await client.serviceOrderLine.deleteMany({ where: { order: authors } });
       await client.serviceOrder.deleteMany({ where: authors });
       await client.companyEquipment.deleteMany({
@@ -324,6 +325,9 @@ describe("Order database foundation", () => {
     expect(
       await client.outboxEvent.count({ where: { aggregateId: first.id } }),
     ).toBe(1);
+    expect(
+      await client.serviceOrderHistory.count({ where: { orderId: first.id } }),
+    ).toBe(1);
     const market = await createServiceOrderDraft(client, dispatcher, requestId);
     if (market.outcome !== "resolved") {
       throw new Error("Missing dispatcher draft");
@@ -497,6 +501,16 @@ describe("Order database foundation", () => {
     });
     expect(events).toHaveLength(2);
     expect(JSON.stringify(events)).not.toContain(snapshot.contactName);
+    const history = await client.serviceOrderHistory.findMany({
+      where: { orderId: draft.id },
+      orderBy: { revision: "asc" },
+    });
+    expect(history).toHaveLength(2);
+    expect(history).toMatchObject([
+      { revision: 0, kind: "CREATED", actorUserId: owner },
+      { revision: 1, kind: "UPDATED", actorUserId: owner },
+    ]);
+    expect(JSON.stringify(history)).not.toContain(snapshot.contactName);
 
     expect(
       await saveServiceOrder(client, owner, {
@@ -514,6 +528,16 @@ describe("Order database foundation", () => {
     expect(await readServiceOrderDraft(client, owner, draft.id)).toEqual({
       outcome: "conflict",
     });
+    expect(
+      await client.serviceOrderHistory.findMany({
+        where: { orderId: draft.id },
+        orderBy: { revision: "asc" },
+      }),
+    ).toMatchObject([
+      { revision: 0, kind: "CREATED", actorUserId: owner },
+      { revision: 1, kind: "UPDATED", actorUserId: owner },
+      { revision: 2, kind: "SUBMITTED", actorUserId: owner },
+    ]);
     expect(
       await saveServiceOrderDraft(client, owner, {
         ...update,
