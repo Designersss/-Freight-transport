@@ -317,6 +317,71 @@ async function lockOrderScope(tx: DatabaseTransaction, actorUserId: string) {
   return owned ? { source, authorUserId: actorUserId, ...owned } : null;
 }
 
+// Notes are private to the author in the current order scope. They do not
+// mutate the order revision or publish the note body to the event stream.
+export async function createServiceOrderNote(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: { orderId: string; requestId: string; body: string },
+) {
+  const body = input.body.replace(/\r\n?/g, "\n").trim();
+  if (
+    !uuidPattern.test(input.orderId) ||
+    !uuidPattern.test(input.requestId) ||
+    body.length === 0 ||
+    body.length > 2000 ||
+    /\p{Cc}/u.test(body.replace(/[\n\t]/g, ""))
+  ) {
+    return { outcome: "invalid" as const };
+  }
+  try {
+    return await database.$transaction(
+      async (tx) => {
+        const scope = await lockOrderScope(tx, actorUserId);
+        if (!scope) return { outcome: "denied" as const };
+        const order = await tx.serviceOrder.findFirst({
+          where: { ...scope, id: input.orderId },
+          select: { id: true },
+        });
+        if (!order) return { outcome: "not-found" as const };
+        const key = {
+          orderId: order.id,
+          authorUserId: actorUserId,
+          requestId: input.requestId.toLowerCase(),
+        };
+        const select = {
+          id: true,
+          body: true,
+          createdAt: true,
+          author: { select: { firstName: true, lastName: true } },
+        } satisfies Prisma.ServiceOrderNoteSelect;
+        const existing = await tx.serviceOrderNote.findUnique({
+          where: { orderId_authorUserId_requestId: key },
+          select,
+        });
+        if (existing && existing.body !== body) {
+          return { outcome: "conflict" as const };
+        }
+        const note =
+          existing ??
+          (await tx.serviceOrderNote.create({
+            data: { ...key, body },
+            select,
+          }));
+        if (!existing) await appendUserInvalidation(tx, actorUserId);
+        return {
+          outcome: "created" as const,
+          note: { ...note, createdAt: note.createdAt.toISOString() },
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
+}
+
 // The request ID is a retry key scoped to the author, not the order ID.
 // The profile/company lock serializes creation with other order mutations.
 export async function createServiceOrderDraft(
