@@ -411,6 +411,9 @@ const ru = {
     orderNoteConflict:
       "Заметка уже изменилась или была удалена. Скопируйте нужный текст и обновите список.",
     orderNoteRefresh: "Обновить заметки",
+    orderNoteCreateConflict:
+      "Заметка уже была изменена или удалена. Скопируйте нужный текст и сбросьте отправку.",
+    orderNoteDiscard: "Сбросить отправку и обновить",
     orderNoteChangeUncertain:
       "Не удалось подтвердить действие. Повторите запрос или обновите список.",
     orderSubmittedAt: "Подан",
@@ -1283,6 +1286,9 @@ const en: typeof ru = {
     orderNoteConflict:
       "The note was changed or deleted. Copy any text you need and refresh the list.",
     orderNoteRefresh: "Refresh notes",
+    orderNoteCreateConflict:
+      "The note was changed or deleted. Copy any text you need and reset submission.",
+    orderNoteDiscard: "Reset submission and refresh",
     orderNoteChangeUncertain:
       "The action could not be confirmed. Retry the request or refresh the list.",
     orderSubmittedAt: "Submitted",
