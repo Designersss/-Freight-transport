@@ -172,7 +172,9 @@ export async function checkFleet(owner: Page, driver: Page) {
   await expect(planned.getByRole("button")).toHaveCount(0);
 
   await makePlanned("ТО к отмене");
-  const cancelled = main.getByRole("listitem").filter({ hasText: "ТО к отмене" });
+  const cancelled = main
+    .getByRole("listitem")
+    .filter({ hasText: "ТО к отмене" });
   await cancelled.getByRole("button", { name: "Отменить работу" }).click();
   const cancel = owner.getByRole("dialog", { name: "Отменить работу" });
   await cancel.getByLabel("Причина отмены").fill("Изменение графика");

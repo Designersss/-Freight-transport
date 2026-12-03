@@ -72,13 +72,11 @@ function periodValue(value: string, original: string, timeZone: string) {
     return calendarLocalInstant(value, timeZone);
   }
   // An early start can contain seconds and milliseconds; do not round it.
-  return Temporal.Instant.from(original)
-    .toZonedDateTimeISO(timeZone)
-    .toString({
-      timeZoneName: "never",
-      calendarName: "never",
-      fractionalSecondDigits: 3,
-    });
+  return Temporal.Instant.from(original).toZonedDateTimeISO(timeZone).toString({
+    timeZoneName: "never",
+    calendarName: "never",
+    fractionalSecondDigits: 3,
+  });
 }
 
 type FormField = {
@@ -118,7 +116,8 @@ function ActionDialog({
     complete: t.maintenanceComplete,
     cancel: t.maintenanceCancel,
   };
-  const confirmation = action === "start" || action === "complete" || action === "cancel";
+  const confirmation =
+    action === "start" || action === "complete" || action === "cancel";
   const reservation = work.reservation;
   const running = work.status === "IN_PROGRESS";
   const {
@@ -159,7 +158,11 @@ function ActionDialog({
         break;
       case "reschedule": {
         if (!reservation) return;
-        const startAt = periodValue(values.start, reservation.startAt, timeZone);
+        const startAt = periodValue(
+          values.start,
+          reservation.startAt,
+          timeZone,
+        );
         const endAt = periodValue(values.end, reservation.endAt, timeZone);
         if (!startAt || !endAt) {
           setError(t.calendarInvalidLocalTime);
@@ -249,19 +252,46 @@ function ActionDialog({
   const fields: FormField[] =
     action === "edit"
       ? [
-          { name: "title", label: t.maintenanceWorkTitle, maxLength: 200, required: true },
-          { name: "description", label: t.maintenanceDescription, maxLength: 2000 },
+          {
+            name: "title",
+            label: t.maintenanceWorkTitle,
+            maxLength: 200,
+            required: true,
+          },
+          {
+            name: "description",
+            label: t.maintenanceDescription,
+            maxLength: 2000,
+          },
           costField,
         ]
       : action === "reschedule"
         ? [
-            { name: "start", label: t.calendarStart, type: "datetime-local", required: true, readOnly: running },
-            { name: "end", label: t.calendarEnd, type: "datetime-local", required: true },
+            {
+              name: "start",
+              label: t.calendarStart,
+              type: "datetime-local",
+              required: true,
+              readOnly: running,
+            },
+            {
+              name: "end",
+              label: t.calendarEnd,
+              type: "datetime-local",
+              required: true,
+            },
           ]
         : action === "complete"
           ? [costField]
           : action === "cancel"
-            ? [{ name: "reason", label: t.maintenanceCancellationReason, maxLength: 200, required: true }]
+            ? [
+                {
+                  name: "reason",
+                  label: t.maintenanceCancellationReason,
+                  maxLength: 200,
+                  required: true,
+                },
+              ]
             : [];
 
   return (
@@ -335,7 +365,10 @@ function ActionDialog({
               </FieldSet>
             )}
             {fields.map((field) => (
-              <Field key={field.name} data-invalid={Boolean(errors[field.name])}>
+              <Field
+                key={field.name}
+                data-invalid={Boolean(errors[field.name])}
+              >
                 <FieldLabel htmlFor={`${id}-${field.name}`}>
                   {field.label}
                 </FieldLabel>
@@ -415,8 +448,7 @@ export function MaintenanceActions(context: Context) {
     return null;
   }
   const actions: Action[] = ["edit"];
-  const canReschedule =
-    work.status === "PLANNED" || work.timeZone === timeZone;
+  const canReschedule = work.status === "PLANNED" || work.timeZone === timeZone;
   if (canReschedule) actions.push("reschedule");
   if (work.status === "PLANNED" && !work.overdue) actions.push("start");
   if (work.status === "IN_PROGRESS") actions.push("complete");
