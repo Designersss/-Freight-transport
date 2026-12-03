@@ -456,9 +456,7 @@ export function OrderForm({
                         <Button
                           key={unit}
                           type="button"
-                          variant={
-                            line.unit === unit ? "default" : "outline"
-                          }
+                          variant={line.unit === unit ? "default" : "outline"}
                           aria-pressed={line.unit === unit}
                           onClick={() =>
                             form.setValue(`${prefix}.unit`, unit, {
