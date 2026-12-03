@@ -1506,9 +1506,8 @@ export type ExecuteOrderCommandBody = {
   /**
      * @minimum 0
      * @maximum 2147483646
-     * @nullable
      */
-  revision: number | null;
+  revision: number;
   submit: boolean;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   regionId: string;
@@ -1628,9 +1627,8 @@ export type ExecuteOrderCommandBody = {
   /**
      * @minimum 0
      * @maximum 2147483646
-     * @nullable
      */
-  revision: number | null;
+  revision: number;
   submit: boolean;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   regionId: string;
@@ -4347,7 +4345,7 @@ export const getExecuteOrderCommandUrl = () => {
 }
 
 /**
- * Live owner or dispatcher session and configured Web Origin required. List/read/read-draft are author-scoped. Create-draft resolves a server-generated ID from an author-scoped requestId, replay returns current revision and status. Save-draft replaces a bounded version-1 editing snapshot on a matching draft revision, with no business reservations or calculated totals. Read-draft returns the private snapshot only for a draft. Categories reflect active fleet in the selected scope, not availability. Save creates or replaces a complete draft or submits it; stable ID and revision conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.
+ * Live owner or dispatcher session and configured Web Origin required. List/read/read-draft are author-scoped. Create-draft resolves a server-generated ID from an author-scoped requestId, replay returns current revision and status. Save-draft replaces a bounded version-1 editing snapshot on a matching draft revision, with no business reservations or calculated totals. Read-draft returns the private snapshot only for a draft. Categories reflect active fleet in the selected scope, not availability. Save replaces a complete existing draft or submits it; server-issued ID and numeric revision required, conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.
  * @summary Manage own service orders
  */
 export const executeOrderCommand = async (executeOrderCommandBody: ExecuteOrderCommandBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<executeOrderCommandResponse> => {
