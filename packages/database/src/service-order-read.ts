@@ -1,6 +1,7 @@
 import { Prisma } from "../generated/client/index.js";
 import type { DatabaseClient, DatabaseTransaction } from "./index.js";
 import { orderCatalogFilter } from "./service-order-catalog.js";
+import { validOrderDraftSnapshot } from "./service-order-draft.js";
 
 const pageSize = 50;
 const uuidPattern =
@@ -193,6 +194,48 @@ export async function readServiceOrder(
           contactComment: order.contactComment,
           lines: order.lines.map(serializeLine),
         },
+      };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+}
+
+// Raw editing data is returned only by this author-scoped draft read.
+export async function readServiceOrderDraft(
+  database: DatabaseClient,
+  actorUserId: string,
+  orderId: string,
+) {
+  if (!uuidPattern.test(orderId)) return { outcome: "invalid" as const };
+  return database.$transaction(
+    async (tx) => {
+      const scope = await readScope(tx, actorUserId);
+      if (!scope) return { outcome: "denied" as const };
+      const order = await tx.serviceOrder.findFirst({
+        where: { ...scope, id: orderId },
+        select: {
+          id: true,
+          source: true,
+          status: true,
+          revision: true,
+          draftPayload: true,
+        },
+      });
+      if (!order) return { outcome: "not-found" as const };
+      if (order.status !== "DRAFT") return { outcome: "conflict" as const };
+      const snapshot = order.draftPayload;
+      if (
+        snapshot !== null &&
+        !validOrderDraftSnapshot(snapshot, order.source)
+      ) {
+        throw new Error("Invalid stored order draft");
+      }
+      return {
+        outcome: "found" as const,
+        id: order.id,
+        source: order.source,
+        revision: order.revision,
+        snapshot,
       };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },

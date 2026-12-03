@@ -122,9 +122,16 @@ export {
 } from "./profile-photo-scan.js";
 export { deleteExpiredRegistrationProofs } from "./registration-proof-cleanup.js";
 export {
+  type OrderDraftPeriod,
+  type OrderDraftPosition,
+  type OrderDraftSnapshot,
+  validOrderDraftSnapshot,
+} from "./service-order-draft.js";
+export {
   listServiceOrderCategories,
   listServiceOrders,
   readServiceOrder,
+  readServiceOrderDraft,
   type ServiceOrderListInput,
 } from "./service-order-read.js";
 export {
@@ -133,6 +140,7 @@ export {
   type SaveServiceOrderInput,
   type ServiceOrderPositionInput,
   saveServiceOrder,
+  saveServiceOrderDraft,
 } from "./service-orders.js";
 export {
   appendUserInvalidation,

@@ -13,6 +13,7 @@ import {
 } from "./order-pricing.js";
 import { appendOutboxEvent } from "./outbox.js";
 import { orderCatalogFilter } from "./service-order-catalog.js";
+import { validOrderDraftSnapshot } from "./service-order-draft.js";
 import { appendUserInvalidation } from "./user-events.js";
 
 export interface ServiceOrderPositionInput {
@@ -265,6 +266,23 @@ function isConflict(error: unknown) {
   );
 }
 
+async function lockOrderScope(tx: DatabaseTransaction, actorUserId: string) {
+  const profile = await tx.userProfile.findUnique({
+    where: { userId: actorUserId },
+    select: { role: true, status: true },
+  });
+  if (
+    profile?.status !== "ACTIVE" ||
+    (profile.role !== "COMPANY_OWNER" && profile.role !== "DISPATCHER")
+  ) {
+    return null;
+  }
+  const source: SaveServiceOrderInput["source"] =
+    profile.role === "COMPANY_OWNER" ? "COMPANY" : "MARKETPLACE";
+  const owned = await orderCompany(tx, actorUserId, source);
+  return owned ? { source, authorUserId: actorUserId, ...owned } : null;
+}
+
 // The request ID is a retry key scoped to the author, not the order ID.
 // The profile/company lock serializes creation with other order mutations.
 export async function createServiceOrderDraft(
@@ -277,26 +295,9 @@ export async function createServiceOrderDraft(
   try {
     return await database.$transaction(
       async (tx) => {
-        const profile = await tx.userProfile.findUnique({
-          where: { userId: actorUserId },
-          select: { role: true, status: true },
-        });
-        if (
-          profile?.status !== "ACTIVE" ||
-          (profile.role !== "COMPANY_OWNER" && profile.role !== "DISPATCHER")
-        ) {
-          return { outcome: "denied" as const };
-        }
-        const source: SaveServiceOrderInput["source"] =
-          profile.role === "COMPANY_OWNER" ? "COMPANY" : "MARKETPLACE";
-        const owned = await orderCompany(tx, actorUserId, source);
+        const owned = await lockOrderScope(tx, actorUserId);
         if (!owned) return { outcome: "denied" as const };
-        const scope = {
-          source,
-          authorUserId: actorUserId,
-          companyId: owned.companyId,
-          creationRequestId,
-        };
+        const scope = { ...owned, creationRequestId };
         const select = {
           id: true,
           source: true,
@@ -317,7 +318,7 @@ export async function createServiceOrderDraft(
           eventType: "order.draft.created.v1",
           aggregateId: draft.id,
           payload: {
-            source,
+            source: owned.source,
             companyId: owned.companyId,
             actorUserId,
             revision: draft.revision,
@@ -326,6 +327,93 @@ export async function createServiceOrderDraft(
         });
         await appendUserInvalidation(tx, actorUserId);
         return { outcome: "resolved" as const, ...draft };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
+}
+
+export async function saveServiceOrderDraft(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: { id: string; revision: number; snapshot: unknown },
+) {
+  if (
+    !uuidPattern.test(input.id) ||
+    !integerInRange(input.revision, 0, 2_147_483_646)
+  ) {
+    return { outcome: "invalid" as const };
+  }
+  try {
+    return await database.$transaction(
+      async (tx) => {
+        const owned = await lockOrderScope(tx, actorUserId);
+        if (!owned) return { outcome: "denied" as const };
+        if (!validOrderDraftSnapshot(input.snapshot, owned.source)) {
+          return { outcome: "invalid" as const };
+        }
+        const snapshot = input.snapshot;
+        const scope = { ...owned, id: input.id.toLowerCase() };
+        const existing = await tx.serviceOrder.findFirst({
+          where: scope,
+          select: { revision: true, status: true },
+        });
+        if (!existing) return { outcome: "not-found" as const };
+        if (
+          existing.status !== "DRAFT" ||
+          existing.revision !== input.revision
+        ) {
+          return { outcome: "conflict" as const };
+        }
+
+        // A summary may reference a real region, but unfinished selection
+        // is preserved in the snapshot even if the catalog changes.
+        const selectedRegion = snapshot.regionIds[0];
+        const region = selectedRegion
+          ? await tx.region.findFirst({
+              where: { id: selectedRegion, countryCode: "RU" },
+              select: { id: true },
+            })
+          : null;
+        const revision = input.revision + 1;
+        const updated = await tx.serviceOrder.updateMany({
+          where: { ...scope, status: "DRAFT", revision: input.revision },
+          data: {
+            draftPayload: snapshot,
+            address: snapshot.address.trim() || null,
+            regionId: region?.id ?? null,
+            sharedSchedule: snapshot.sharedSchedule,
+            contactName: null,
+            contactPhone: null,
+            contactComment: null,
+            revision,
+          },
+        });
+        if (updated.count !== 1) return { outcome: "conflict" as const };
+        // Do not leave a previous validated position set next to new raw input.
+        await tx.serviceOrderLine.deleteMany({ where: { orderId: scope.id } });
+        await appendOutboxEvent(tx, {
+          eventType: "order.draft.updated.v1",
+          aggregateId: scope.id,
+          payload: {
+            source: owned.source,
+            companyId: owned.companyId,
+            actorUserId,
+            revision,
+            status: "DRAFT",
+          },
+        });
+        await appendUserInvalidation(tx, actorUserId);
+        return {
+          outcome: "saved" as const,
+          id: scope.id,
+          revision,
+          status: "DRAFT" as const,
+          plannedTotalRub: null,
+        };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
@@ -396,6 +484,7 @@ export async function saveServiceOrder(
         status,
         revision,
         plannedTotalRub,
+        draftPayload: Prisma.DbNull,
         submittedAt: input.submit ? clock.now : null,
       };
 

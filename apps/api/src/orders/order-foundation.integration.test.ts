@@ -4,9 +4,12 @@ import {
   createServiceOrderDraft,
   listServiceOrderCategories,
   listServiceOrders,
+  type OrderDraftSnapshot,
   readServiceOrder,
+  readServiceOrderDraft,
   type SaveServiceOrderInput,
   saveServiceOrder,
+  saveServiceOrderDraft,
 } from "@freight/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseApiConfig } from "../config/api-config.js";
@@ -383,6 +386,185 @@ describe("Order database foundation", () => {
         where: { creationRequestId: requestId },
       }),
     ).toBe(0);
+  });
+
+  function incompleteSnapshot(): OrderDraftSnapshot {
+    const period = {
+      start: "2030-01-15T08:00",
+      end: "",
+      timeZone: "Europe/Moscow",
+    };
+    return {
+      version: 1,
+      regionIds: [],
+      address: "Unfinished work site",
+      contactName: "Synthetic draft contact",
+      contactPhone: "",
+      contactComment: "",
+      sharedSchedule: true,
+      period,
+      lines: [
+        {
+          categoryId,
+          quantity: "",
+          period,
+          unit: "HOUR",
+          rateRub: "1000,",
+          deliveryRub: "",
+          idleHourlyRub: "",
+          overtimeHourlyRub: "",
+          minimumMinutes: "0",
+          shiftMinutes: "480",
+          tripsPerUnit: "1",
+        },
+      ],
+    };
+  }
+
+  it("retains incomplete input privately and replaces it on full submission", async () => {
+    const draft = await createServiceOrderDraft(client, owner, randomUUID());
+    if (draft.outcome !== "resolved") throw new Error("Missing draft");
+    const snapshot = incompleteSnapshot();
+    const update = { id: draft.id, revision: 0, snapshot };
+    expect(await saveServiceOrderDraft(client, dispatcher, update)).toEqual({
+      outcome: "not-found",
+    });
+    expect(await saveServiceOrderDraft(client, owner, update)).toEqual({
+      outcome: "saved",
+      id: draft.id,
+      revision: 1,
+      status: "DRAFT",
+      plannedTotalRub: null,
+    });
+    expect(await saveServiceOrderDraft(client, owner, update)).toEqual({
+      outcome: "conflict",
+    });
+    expect(await readServiceOrderDraft(competitor, owner, draft.id)).toEqual({
+      outcome: "found",
+      id: draft.id,
+      source: "COMPANY",
+      revision: 1,
+      snapshot,
+    });
+    expect(await readServiceOrderDraft(client, dispatcher, draft.id)).toEqual({
+      outcome: "not-found",
+    });
+    const detail = await readServiceOrder(client, owner, draft.id);
+    expect(detail).toMatchObject({
+      outcome: "found",
+      order: {
+        address: snapshot.address,
+        region: null,
+        lineCount: 0,
+        lines: [],
+        contactName: null,
+        plannedTotalRub: null,
+      },
+    });
+    expect(JSON.stringify(detail)).not.toContain(snapshot.contactName);
+    const list = await listServiceOrders(client, owner, { status: "DRAFT" });
+    expect(JSON.stringify(list)).not.toContain(snapshot.contactName);
+    expect(
+      await client.serviceOrderLine.count({ where: { orderId: draft.id } }),
+    ).toBe(0);
+    const events = await client.outboxEvent.findMany({
+      where: { aggregateId: draft.id },
+    });
+    expect(events).toHaveLength(2);
+    expect(JSON.stringify(events)).not.toContain(snapshot.contactName);
+
+    expect(
+      await saveServiceOrder(client, owner, {
+        ...orderInput(),
+        id: draft.id,
+        revision: 1,
+        submit: true,
+      }),
+    ).toMatchObject({
+      outcome: "saved",
+      revision: 2,
+      status: "SUBMITTED",
+      plannedTotalRub: "24000.00",
+    });
+    expect(await readServiceOrderDraft(client, owner, draft.id)).toEqual({
+      outcome: "conflict",
+    });
+    expect(
+      await saveServiceOrderDraft(client, owner, {
+        ...update,
+        revision: 2,
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await client.serviceOrder.findUniqueOrThrow({ where: { id: draft.id } }),
+    ).toMatchObject({ draftPayload: null });
+    await expect(
+      client.$executeRaw`
+        UPDATE service_orders SET draft_payload = ${JSON.stringify(snapshot)}::jsonb
+        WHERE id = ${draft.id}::uuid
+      `,
+    ).rejects.toMatchObject(sqlError("23514"));
+  });
+
+  it("rejects malformed or foreign draft snapshots and competing revisions", async () => {
+    const market = await createServiceOrderDraft(
+      client,
+      dispatcher,
+      randomUUID(),
+    );
+    if (market.outcome !== "resolved") throw new Error("Missing draft");
+    const snapshot = incompleteSnapshot();
+    const clean = { ...snapshot, contactName: "" };
+    for (const invalid of [
+      snapshot,
+      { ...clean, companyId },
+      { ...clean, version: 2 },
+      { ...clean, address: "x".repeat(501) },
+      { ...clean, address: "bad\u0000text" },
+      { ...clean, regionIds: [regionId, randomUUID()] },
+      { ...clean, lines: Array(51).fill(clean.lines[0]) },
+    ]) {
+      expect(
+        await saveServiceOrderDraft(client, dispatcher, {
+          id: market.id,
+          revision: 0,
+          snapshot: invalid,
+        }),
+      ).toEqual({ outcome: "invalid" });
+    }
+    await expect(
+      client.$executeRaw`
+        UPDATE service_orders SET draft_payload = ${JSON.stringify(snapshot)}::jsonb
+        WHERE id = ${market.id}::uuid
+      `,
+    ).rejects.toMatchObject(sqlError("23514"));
+    const results = await Promise.all([
+      saveServiceOrderDraft(client, dispatcher, {
+        id: market.id,
+        revision: 0,
+        snapshot: { ...clean, address: "First partial edit" },
+      }),
+      saveServiceOrderDraft(competitor, dispatcher, {
+        id: market.id,
+        revision: 0,
+        snapshot: { ...clean, address: "Second partial edit" },
+      }),
+    ]);
+    expect(results.map(({ outcome }) => outcome).sort()).toEqual([
+      "conflict",
+      "saved",
+    ]);
+    const result = await readServiceOrderDraft(client, dispatcher, market.id);
+    expect(result).toMatchObject({ outcome: "found", revision: 1 });
+    if (result.outcome !== "found" || !result.snapshot) {
+      throw new Error("Missing partial snapshot");
+    }
+    expect(["First partial edit", "Second partial edit"]).toContain(
+      result.snapshot.address,
+    );
+    expect(
+      await client.outboxEvent.count({ where: { aggregateId: market.id } }),
+    ).toBe(2);
   });
 
   it("creates and submits a complete multi-category order with exact totals", async () => {

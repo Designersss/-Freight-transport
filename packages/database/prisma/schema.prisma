@@ -724,6 +724,7 @@ model ServiceOrder {
   status          OrderStatus @default(DRAFT)
   authorUserId    String      @map("author_user_id")
   creationRequestId String    @default(uuid()) @map("creation_request_id") @db.Uuid
+  draftPayload    Json?       @map("draft_payload") @db.JsonB
   companyId       String?     @map("company_id") @db.Uuid
   regionId        String?     @map("region_id") @db.Uuid
   address         String?     @db.VarChar(500)

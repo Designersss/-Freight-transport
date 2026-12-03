@@ -57,6 +57,7 @@ export const authMigrations = [
   "20261203091000_document_expiry_reminders",
   "20261203141500_service_orders_foundation",
   "20261203173000_service_order_draft_identity",
+  "20261203175000_service_order_draft_snapshot",
 ] as const;
 
 const columns = {
@@ -315,6 +316,7 @@ const columns = {
     "status",
     "author_user_id",
     "creation_request_id",
+    "draft_payload",
     "company_id",
     "region_id",
     "address",
@@ -536,6 +538,7 @@ const constraints = [
   ["service_orders", "service_orders_state_check"],
   ["service_orders", "service_orders_metadata_check"],
   ["service_orders", "service_orders_amount_check"],
+  ["service_orders", "service_orders_draft_payload_check"],
   ["service_order_lines", "service_order_lines_order_fkey"],
   ["service_order_lines", "service_order_lines_category_fkey"],
   ["service_order_lines", "service_order_lines_quantity_check"],
