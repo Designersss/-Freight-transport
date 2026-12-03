@@ -317,6 +317,15 @@ async function lockOrderScope(tx: DatabaseTransaction, actorUserId: string) {
   return owned ? { source, authorUserId: actorUserId, ...owned } : null;
 }
 
+function normalizeNoteBody(value: string) {
+  const body = value.replace(/\r\n?/g, "\n").trim();
+  return body.length > 0 &&
+    value.length <= 2000 &&
+    !/[\p{Cc}\p{Cs}]/u.test(body.replace(/[\n\t]/g, ""))
+    ? body
+    : null;
+}
+
 // Notes are private to the author in the current order scope. They do not
 // mutate the order revision or publish the note body to the event stream.
 export async function createServiceOrderNote(
@@ -324,13 +333,11 @@ export async function createServiceOrderNote(
   actorUserId: string,
   input: { orderId: string; requestId: string; body: string },
 ) {
-  const body = input.body.replace(/\r\n?/g, "\n").trim();
+  const body = normalizeNoteBody(input.body);
   if (
     !uuidPattern.test(input.orderId) ||
     !uuidPattern.test(input.requestId) ||
-    body.length === 0 ||
-    input.body.length > 2000 ||
-    /[\p{Cc}\p{Cs}]/u.test(body.replace(/[\n\t]/g, ""))
+    body === null
   ) {
     return { outcome: "invalid" as const };
   }
@@ -372,6 +379,96 @@ export async function createServiceOrderNote(
         return {
           outcome: "created" as const,
           note: { ...note, createdAt: note.createdAt.toISOString() },
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
+}
+
+type NoteChange = {
+  orderId: string;
+  noteId: string;
+  revision: number;
+} & ({ action: "edit"; body: string } | { action: "delete" });
+
+// Note revisions are independent from draft revisions. Deleted rows retain
+// only the metadata needed to reject stale creation retries and page cursors.
+export async function changeServiceOrderNote(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: NoteChange,
+) {
+  if (
+    !uuidPattern.test(input.orderId) ||
+    !uuidPattern.test(input.noteId) ||
+    !integerInRange(input.revision, 0, 2_147_483_646)
+  ) {
+    return { outcome: "invalid" as const };
+  }
+  const body =
+    input.action === "edit" ? normalizeNoteBody(input.body) : "";
+  if (body === null) return { outcome: "invalid" as const };
+  try {
+    return await database.$transaction(
+      async (tx) => {
+        const scope = await lockOrderScope(tx, actorUserId);
+        if (!scope) return { outcome: "denied" as const };
+        const order = await tx.serviceOrder.findFirst({
+          where: { ...scope, id: input.orderId },
+          select: { id: true },
+        });
+        if (!order) return { outcome: "not-found" as const };
+        const key = {
+          id: input.noteId,
+          orderId: order.id,
+          authorUserId: actorUserId,
+        };
+        const note = await tx.serviceOrderNote.findFirst({
+          where: key,
+          select: { id: true, body: true, revision: true, deletedAt: true },
+        });
+        if (!note) return { outcome: "not-found" as const };
+        if (note.deletedAt) {
+          return input.action === "delete" &&
+            note.revision === input.revision + 1
+            ? {
+                outcome: "deleted" as const,
+                id: note.id,
+                revision: note.revision,
+              }
+            : { outcome: "conflict" as const };
+        }
+        if (note.revision !== input.revision) {
+          return { outcome: "conflict" as const };
+        }
+        if (input.action === "edit" && body === note.body) {
+          return {
+            outcome: "updated" as const,
+            id: note.id,
+            revision: note.revision,
+          };
+        }
+        const now = new Date();
+        const changed = await tx.serviceOrderNote.updateMany({
+          where: { ...key, revision: input.revision, deletedAt: null },
+          data: {
+            body,
+            revision: { increment: 1 },
+            ...(input.action === "edit"
+              ? { editedAt: now }
+              : { deletedAt: now }),
+          },
+        });
+        if (changed.count !== 1) return { outcome: "conflict" as const };
+        await appendUserInvalidation(tx, actorUserId);
+        return {
+          outcome: input.action === "edit" ? "updated" as const : "deleted" as const,
+          id: note.id,
+          revision: note.revision + 1,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
