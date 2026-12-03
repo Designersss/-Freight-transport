@@ -1,4 +1,8 @@
-import { type orderReadOutput, orderSaveInput } from "@freight/auth/contracts";
+import {
+  orderQuoteInput,
+  type orderReadOutput,
+  orderSaveInput,
+} from "@freight/auth/contracts";
 import { Temporal } from "temporal-polyfill";
 import type { z } from "zod";
 
@@ -183,17 +187,28 @@ function tariff(line: PositionValues) {
   }
 }
 
-export function buildOrderInput(
-  values: OrderFormValues,
-  identity: { id: string; source: Order["source"]; revision: number | null },
-  submit: boolean,
-) {
-  const lines = values.lines.map((line) => ({
+function orderPositions(values: OrderFormValues) {
+  return values.lines.map((line) => ({
     categoryId: line.categoryId,
     quantity: integer(line.quantity),
     period: periodInput(values.sharedSchedule ? values.period : line.period),
     tariff: tariff(line),
   }));
+}
+
+export function buildOrderQuote(values: OrderFormValues) {
+  return orderQuoteInput.safeParse({
+    sharedSchedule: values.sharedSchedule,
+    lines: orderPositions(values),
+  });
+}
+
+export function buildOrderInput(
+  values: OrderFormValues,
+  identity: { id: string; source: Order["source"]; revision: number | null },
+  submit: boolean,
+) {
+  const lines = orderPositions(values);
   const contacts =
     identity.source === "COMPANY"
       ? {

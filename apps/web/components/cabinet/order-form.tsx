@@ -1,6 +1,6 @@
 "use client";
 
-import { orderSavedOutput } from "@freight/auth/contracts";
+import { orderReadOutput, orderSavedOutput } from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
 import {
   Alert,
@@ -33,10 +33,11 @@ import {
   sameOrderPeriod,
 } from "../../lib/order-form-values";
 import { requestOrder } from "../../lib/order-request";
+import { useOrderQuote } from "../../lib/use-order-quote";
 import { RegionPicker } from "../auth/region-field";
 import { DetailSection } from "./detail-page";
 import { OrderCategoryPicker, useOrderCatalog } from "./order-catalog";
-import type { OrderDetail } from "./order-display";
+import { type OrderDetail, orderMoney } from "./order-display";
 
 const subscribeHydration = () => () => undefined;
 const units = ["HOUR", "SHIFT", "DAY", "TRIP", "FIXED"] as const;
@@ -141,6 +142,8 @@ export function OrderForm({
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [checkCurrent, setCheckCurrent] = useState(false);
+  const [checkingCurrent, setCheckingCurrent] = useState(false);
+  const [currentFound, setCurrentFound] = useState(false);
   const [confirmShared, setConfirmShared] = useState(false);
   const form = useForm<OrderFormValues>({ defaultValues: initial });
   const { fields, append, remove } = useFieldArray({
@@ -151,6 +154,10 @@ export function OrderForm({
   const regionId = values.regionIds[0] ?? "";
   const catalog = useOrderCatalog(regionId);
   const disabled = !ready || form.formState.isSubmitting || saved;
+  const { state: quote, retry: retryQuote } = useOrderQuote(
+    values,
+    ready && !saved,
+  );
   const tariffs = {
     HOUR: t.orderHour,
     SHIFT: t.orderShift,
@@ -190,9 +197,57 @@ export function OrderForm({
     }
   }
 
+  async function recoverSave() {
+    const currentId = requestId.current;
+    if (busy.current || !currentId || !checkCurrent) return;
+    busy.current = true;
+    setCheckingCurrent(true);
+    try {
+      const response = await requestOrder({ action: "read", id: currentId });
+      if (response.status === 404 && !order) {
+        setCheckCurrent(false);
+        setError(t.orderRecoveryRetry);
+        return;
+      }
+      if (!response.ok) {
+        setError(
+          response.status === 401
+            ? auth.cabinetDenied
+            : response.status === 403
+              ? t.orderDenied
+              : response.status === 429
+                ? auth.limited
+                : t.orderRecoveryFailed,
+        );
+        return;
+      }
+      const result = orderReadOutput.parse(await response.json()).order;
+      if (result.id !== currentId || result.source !== source) {
+        throw new Error("Unexpected recovered order");
+      }
+      if (
+        order &&
+        result.status === "DRAFT" &&
+        result.revision === order.revision
+      ) {
+        setCheckCurrent(false);
+        setError(t.orderRecoveryRetry);
+      } else {
+        setCurrentFound(true);
+        setError(t.orderRecoveryFound);
+      }
+    } catch {
+      setError(t.orderRecoveryFailed);
+    } finally {
+      busy.current = false;
+      setCheckingCurrent(false);
+    }
+  }
+
   async function save(input: OrderFormValues, submit: boolean) {
     if (busy.current || saved || !ready || checkCurrent) return;
     form.clearErrors();
+    setCurrentFound(false);
     setError("");
     requestId.current ??= crypto.randomUUID();
     const parsed = buildOrderInput(
@@ -532,6 +587,12 @@ export function OrderForm({
                       maxLength={13}
                     />
                   </div>
+                  {quote.kind === "calculated" && (
+                    <p className="font-medium tabular-nums">
+                      {t.orderLineTotal}:{" "}
+                      {orderMoney(locale, quote.quote.lineTotalsRub[index] ?? null)}
+                    </p>
+                  )}
                 </div>
               );
             })}
@@ -547,7 +608,39 @@ export function OrderForm({
           </Button>
         </DetailSection>
       </fieldset>
-      <p className="text-muted-foreground">{t.orderPlanOnSave}</p>
+      <DetailSection title={t.orderPlanTotal}>
+        <div role="status" className="flex flex-col gap-2">
+          {quote.kind === "calculated" ? (
+            <p className="font-semibold text-xl tabular-nums">
+              {orderMoney(locale, quote.quote.totalRub)}
+            </p>
+          ) : (
+            <p className="text-muted-foreground">
+              {quote.kind === "pending"
+                ? t.orderQuotePending
+                : quote.kind === "invalid"
+                  ? t.orderInvalid
+                  : quote.kind === "limited"
+                    ? auth.limited
+                    : quote.kind === "unavailable"
+                      ? t.orderQuoteFailed
+                      : t.orderQuoteIncomplete}
+            </p>
+          )}
+          {(quote.kind === "unavailable" || quote.kind === "limited") && (
+            <Button
+              type="button"
+              variant="outline"
+              className="self-start"
+              disabled={disabled}
+              onClick={retryQuote}
+            >
+              {t.orderQuoteRetry}
+            </Button>
+          )}
+        </div>
+        <p className="text-muted-foreground text-xs">{t.orderPlanOnSave}</p>
+      </DetailSection>
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -572,7 +665,17 @@ export function OrderForm({
         >
           {t.orderSaveDraft}
         </Button>
-        {checkCurrent && requestId.current && (
+        {checkCurrent && !currentFound && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={checkingCurrent}
+            onClick={recoverSave}
+          >
+            {checkingCurrent ? t.orderRecoveryChecking : t.orderRecoveryCheck}
+          </Button>
+        )}
+        {checkCurrent && currentFound && requestId.current && (
           <Button asChild variant="outline">
             <Link href={`/orders/${requestId.current}`} prefetch={false}>
               {t.orderOpenCurrent}

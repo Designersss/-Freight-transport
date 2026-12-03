@@ -292,6 +292,19 @@ const ru = {
     exchange: "Биржа заявок",
     requests: "Мои заявки",
     orders: "Заказы",
+    orderQuotePending: "Рассчитываем стоимость…",
+    orderQuoteIncomplete:
+      "Укажите категории, график, количество и тарифы всех позиций.",
+    orderQuoteFailed: "Не удалось рассчитать стоимость.",
+    orderQuoteRetry: "Повторить расчёт",
+    orderRecoveryCheck: "Проверить сохранение",
+    orderRecoveryChecking: "Проверяем сохранение…",
+    orderRecoveryRetry:
+      "Можно повторить сохранение с тем же идентификатором и версией. Данные формы сохранены.",
+    orderRecoveryFound:
+      "Найдена актуальная версия заказа. Откройте её перед дальнейшими изменениями.",
+    orderRecoveryFailed:
+      "Не удалось проверить сохранение. Повторите проверку, не создавая новый заказ.",
     orderCreate: "Создать заказ",
     requestCreate: "Создать заявку",
     orderEdit: "Редактировать",
@@ -1100,6 +1113,19 @@ const en: typeof ru = {
     exchange: "Request exchange",
     requests: "My requests",
     orders: "Orders",
+    orderQuotePending: "Calculating cost…",
+    orderQuoteIncomplete:
+      "Complete the categories, schedule, quantities and tariffs for all positions.",
+    orderQuoteFailed: "Unable to calculate the cost.",
+    orderQuoteRetry: "Retry calculation",
+    orderRecoveryCheck: "Check save result",
+    orderRecoveryChecking: "Checking save result…",
+    orderRecoveryRetry:
+      "You can retry with the same identifier and revision. Your form values are retained.",
+    orderRecoveryFound:
+      "A current order version was found. Open it before making further changes.",
+    orderRecoveryFailed:
+      "Unable to check the save result. Retry the check without creating another order.",
     orderCreate: "Create order",
     requestCreate: "Create request",
     orderEdit: "Edit",

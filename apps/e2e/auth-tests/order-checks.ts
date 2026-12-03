@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import { expectAccessible, expectNoHorizontalOverflow } from "../tests/helpers";
 
 export async function checkOrderReads(page: Page) {
@@ -177,10 +177,52 @@ export async function checkOrderReads(page: Page) {
   await main.getByLabel("Окончание", { exact: true }).fill("2030-01-15T16:00");
   await main.getByLabel("Ставка, ₽", { exact: true }).fill("1000,50");
   await main.getByLabel("Количество техники", { exact: true }).fill("2");
-  await main
-    .getByRole("button", { name: "Сохранить черновик", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+  const plan = main.getByRole("status");
+  await expect(plan.filter({ hasText: /16\s*008,00/ })).toBeVisible();
+  await main.getByLabel("Ставка, ₽", { exact: true }).fill("0");
+  await expect(plan.filter({ hasText: /0,00/ })).toBeVisible();
+  await main.getByLabel("Ставка, ₽", { exact: true }).fill("1000,50");
+  await expect(plan.filter({ hasText: /16\s*008,00/ })).toBeVisible();
+
+  let upstreamStatus: number | undefined;
+  async function loseSaveResponse(route: Route) {
+    const body: unknown = route.request().postDataJSON();
+    if (
+      upstreamStatus === undefined &&
+      typeof body === "object" &&
+      body !== null &&
+      "action" in body &&
+      body.action === "save"
+    ) {
+      const response = await route.fetch();
+      upstreamStatus = response.status();
+      await route.abort("failed");
+      return;
+    }
+    await route.continue();
+  }
+  await page.route("**/api/auth/orders", loseSaveResponse);
+  try {
+    await main
+      .getByRole("button", { name: "Сохранить черновик", exact: true })
+      .click();
+    const check = main.getByRole("button", {
+      name: "Проверить сохранение",
+      exact: true,
+    });
+    await expect(check).toBeVisible();
+    expect(upstreamStatus).toBe(200);
+    await expect(main.getByLabel("Ставка, ₽", { exact: true })).toHaveValue(
+      "1000,50",
+    );
+    await check.click();
+    await main
+      .getByRole("link", { name: "Открыть актуальную карточку", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+  } finally {
+    await page.unroute("**/api/auth/orders", loseSaveResponse);
+  }
   await expect(
     main.getByRole("heading", { name: "Order form draft" }),
   ).toBeVisible();
@@ -221,6 +263,7 @@ export async function checkOrderReads(page: Page) {
     .getByRole("button", { name: "Заменить графики", exact: true })
     .click();
   await expect(ends).toHaveCount(1);
+  await expect(plan.filter({ hasText: /24\s*008,00/ })).toBeVisible();
   await main.getByRole("button", { name: "Подать заказ", exact: true }).click();
   await expect(page).toHaveURL(formOrderUrl);
   await expect(
