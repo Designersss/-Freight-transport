@@ -1,0 +1,58 @@
+import { isLocale, messages } from "@freight/i18n";
+import { PageLayout } from "@freight/ui";
+import { notFound, redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
+import { OrderReadError } from "../../../../components/cabinet/order-display";
+import { OrderList } from "../../../../components/cabinet/order-list";
+import { readWorkspaceOrders } from "../../../../lib/order-access";
+import {
+  readFleetPageOffset,
+  readWorkspaceAccess,
+} from "../../../../lib/workspace-access";
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ offset?: string | string[]; status?: string | string[] }>;
+}) {
+  const locale = await getLocale();
+  if (!isLocale(locale)) notFound();
+  const t = messages[locale].workspace;
+  const session = await readWorkspaceAccess();
+  if (session.kind === "anonymous") redirect("/login");
+  const dispatcher =
+    session.kind === "allowed" && session.profile.role === "DISPATCHER";
+  const query = await searchParams;
+  const status =
+    query.status === "DRAFT" || query.status === "SUBMITTED"
+      ? query.status
+      : undefined;
+  const offset = readFleetPageOffset(query.offset);
+  const access = await readWorkspaceOrders(offset, status);
+  if (access.kind === "anonymous") redirect("/login");
+  return (
+    <PageLayout title={dispatcher ? t.requests : t.orders}>
+      {access.kind === "allowed" && session.kind === "allowed" ? (
+        <div className="flex min-w-0 flex-col gap-6">
+          <p className="-mt-2 text-muted-foreground">
+            {dispatcher ? t.requestListDescription : t.orderListDescription}
+          </p>
+          <OrderList
+            locale={locale}
+            page={access.data}
+            offset={offset}
+            status={status}
+            dispatcher={dispatcher}
+            timeZone={session.profile.timeZone}
+          />
+        </div>
+      ) : (
+        <OrderReadError
+          locale={locale}
+          kind={access.kind === "allowed" ? "unavailable" : access.kind}
+          href="/orders"
+        />
+      )}
+    </PageLayout>
+  );
+}

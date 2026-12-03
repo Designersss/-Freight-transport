@@ -3,7 +3,11 @@ import "server-only";
 import {
   type documentCommandInput,
   type FleetCommand,
+  fleetCommandInput,
   fleetCommandWrites,
+  type OrderCommand,
+  orderCommandInput,
+  orderCommandWrites,
   publicProfile,
 } from "@freight/auth/contracts";
 import { forwardTrustedProxyIp } from "@freight/auth/proxy-ip";
@@ -26,13 +30,19 @@ type DocumentListCommand = Extract<
 
 export async function readCabinetResource(
   path: string,
-  command?: FleetCommand | DocumentListCommand,
+  command?: FleetCommand | DocumentListCommand | OrderCommand,
 ) {
   if (command) {
-    const allowed =
-      command.action === "list"
-        ? path === "documents"
-        : path === "fleet" && !fleetCommandWrites(command);
+    let allowed = false;
+    if (path === "orders") {
+      const parsed = orderCommandInput.safeParse(command);
+      allowed = parsed.success && !orderCommandWrites(parsed.data);
+    } else if (path === "documents") {
+      allowed = command.action === "list" && "subject" in command;
+    } else if (path === "fleet") {
+      const parsed = fleetCommandInput.safeParse(command);
+      allowed = parsed.success && !fleetCommandWrites(parsed.data);
+    }
     if (!allowed) return new Response(null, { status: 400 });
   }
   const incoming = await headers();

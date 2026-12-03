@@ -13,6 +13,7 @@ import {
   checkMaintenanceLifecycle,
 } from "./fleet-checks";
 import { ingressHeaders } from "./ingress-headers";
+import { checkOrderReads } from "./order-checks";
 import { checkWorkspaceMobile } from "./workspace-mobile";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.10") });
@@ -958,5 +959,14 @@ test.describe("Independent maintenance lifecycle", () => {
   }) => {
     await registerCompanyOwner(page, playwright.request, "Synthetic lifecycle");
     await checkMaintenanceLifecycle(page);
+  });
+});
+
+test.describe("Independent order read screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.17") });
+
+  test("owner reads real order list and details", async ({ page, playwright }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic orders");
+    await checkOrderReads(page);
   });
 });
