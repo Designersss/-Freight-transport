@@ -5,8 +5,8 @@ import {
   orderCommandWrites,
   orderListOutput,
   orderReadOutput,
-  orderSaveInput,
   orderSavedOutput,
+  orderSaveInput,
   orderTariffInput,
 } from "@freight/auth/contracts";
 import { describe, expect, it } from "vitest";
