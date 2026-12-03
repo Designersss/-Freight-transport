@@ -153,17 +153,19 @@ export async function checkOrderReads(page: Page) {
   await main.getByRole("link", { name: "Создать заказ", exact: true }).click();
   await main.getByLabel("Адрес объекта", { exact: true }).fill("Partial draft");
   await main.getByLabel("Ставка, ₽", { exact: true }).fill("1000,");
-  await main
-    .getByRole("button", { name: "Сохранить черновик", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
-  await main.getByRole("link", { name: "Редактировать", exact: true }).click();
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}\/edit$/);
+  const autosaveStatus = main.getByRole("status", {
+    name: "Автосохранение",
+  });
+  await expect(autosaveStatus).toHaveText("Все изменения сохранены");
   await expect(main.getByLabel("Ставка, ₽", { exact: true })).toHaveValue(
     "1000,",
   );
+  await main.getByLabel("Ставка, ₽", { exact: true }).fill("1001,");
+  await expect(autosaveStatus).toHaveText("Все изменения сохранены");
   await page.reload();
   await expect(main.getByLabel("Ставка, ₽", { exact: true })).toHaveValue(
-    "1000,",
+    "1001,",
   );
   await expect(main.getByLabel("Адрес объекта", { exact: true })).toHaveValue(
     "Partial draft",
@@ -177,7 +179,9 @@ export async function checkOrderReads(page: Page) {
   ).toBeVisible();
   await main
     .getByLabel("Адрес объекта", { exact: true })
-    .fill("Order form draft");
+    .fill("Order form initial draft");
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}\/edit$/);
+  await expect(autosaveStatus).toHaveText("Все изменения сохранены");
   await main.getByRole("button", { name: "Регион", exact: true }).click();
   await page.getByRole("textbox", { name: "Поиск региона" }).fill("Москва");
   await page.getByRole("button", { name: "Москва", exact: true }).click();
@@ -239,8 +243,8 @@ export async function checkOrderReads(page: Page) {
   await page.route("**/api/auth/orders", loseSaveResponse);
   try {
     await main
-      .getByRole("button", { name: "Сохранить черновик", exact: true })
-      .click();
+      .getByLabel("Адрес объекта", { exact: true })
+      .fill("Order form draft");
     const check = main.getByRole("button", {
       name: "Проверить сохранение",
       exact: true,
