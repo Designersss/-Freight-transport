@@ -287,7 +287,7 @@ export async function createServiceOrderDraft(
         ) {
           return { outcome: "denied" as const };
         }
-        const source =
+        const source: SaveServiceOrderInput["source"] =
           profile.role === "COMPANY_OWNER" ? "COMPANY" : "MARKETPLACE";
         const owned = await orderCompany(tx, actorUserId, source);
         if (!owned) return { outcome: "denied" as const };
