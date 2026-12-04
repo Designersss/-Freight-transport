@@ -578,6 +578,7 @@ describe("Order command contract", () => {
       { action: "label-create", name: "Bad\nName", color: "RED" },
       { action: "label-create", name: "Urgent", color: "ORANGE" },
       { action: "label-create", name: "x".repeat(49), color: "RED" },
+      { action: "label-create", name: `${"😀".repeat(24)} `, color: "RED" },
       { action: "label-set", id, labelId: "invalid", assigned: true },
       {
         action: "label-delete",
