@@ -2347,6 +2347,192 @@ export type ExecuteOrderCommand503 = {
   nextChangeAt?: string;
 };
 
+export type ExecuteOrderAttachmentCommandBody = {
+  action: 'list';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  orderId: string;
+} | {
+  action: 'remove';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  orderId: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+};
+
+export type ExecuteOrderAttachmentCommand200 = {
+  outcome: 'found';
+  /** @maxItems 10 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  fileName: string;
+  contentType: 'application/pdf' | 'image/jpeg' | 'image/png';
+  /**
+     * @minimum 1
+     * @maximum 10485760
+     */
+  byteSize: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  readyAt: string;
+})[];
+} | {
+  outcome: 'removed';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+};
+
+export type ExecuteOrderAttachmentCommand400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand405 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand409 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand413 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachmentBodyContentType = typeof UploadOrderAttachmentBodyContentType[keyof typeof UploadOrderAttachmentBodyContentType];
+
+
+export const UploadOrderAttachmentBodyContentType = {
+  'application/pdf': 'application/pdf',
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+} as const;
+
+export type UploadOrderAttachmentBody = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  orderId: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  fileName: string;
+  contentType: UploadOrderAttachmentBodyContentType;
+  /**
+     * @minLength 4
+     * @maxLength 13981016
+     */
+  base64: string;
+};
+
+export type UploadOrderAttachment200Outcome = typeof UploadOrderAttachment200Outcome[keyof typeof UploadOrderAttachment200Outcome];
+
+
+export const UploadOrderAttachment200Outcome = {
+  saved: 'saved',
+} as const;
+
+export type UploadOrderAttachment200 = {
+  outcome: UploadOrderAttachment200Outcome;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+};
+
+export type UploadOrderAttachment400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment405 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment409 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment413 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
 export type ExecuteDocumentCommandBody = {
   action: 'list';
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
@@ -4656,6 +4842,226 @@ const res = await (fetchFn ?? fetch)(getExecuteOrderCommandUrl(),
 
   const data: executeOrderCommandResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as executeOrderCommandResponse
+}
+
+
+
+export type executeOrderAttachmentCommandResponse200 = {
+  data: ExecuteOrderAttachmentCommand200
+  status: 200
+}
+
+export type executeOrderAttachmentCommandResponse400 = {
+  data: ExecuteOrderAttachmentCommand400
+  status: 400
+}
+
+export type executeOrderAttachmentCommandResponse401 = {
+  data: ExecuteOrderAttachmentCommand401
+  status: 401
+}
+
+export type executeOrderAttachmentCommandResponse403 = {
+  data: ExecuteOrderAttachmentCommand403
+  status: 403
+}
+
+export type executeOrderAttachmentCommandResponse404 = {
+  data: ExecuteOrderAttachmentCommand404
+  status: 404
+}
+
+export type executeOrderAttachmentCommandResponse405 = {
+  data: ExecuteOrderAttachmentCommand405
+  status: 405
+}
+
+export type executeOrderAttachmentCommandResponse409 = {
+  data: ExecuteOrderAttachmentCommand409
+  status: 409
+}
+
+export type executeOrderAttachmentCommandResponse413 = {
+  data: ExecuteOrderAttachmentCommand413
+  status: 413
+}
+
+export type executeOrderAttachmentCommandResponse429 = {
+  data: ExecuteOrderAttachmentCommand429
+  status: 429
+}
+
+export type executeOrderAttachmentCommandResponse503 = {
+  data: ExecuteOrderAttachmentCommand503
+  status: 503
+}
+
+export type executeOrderAttachmentCommandResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 405 | 409 | 413 | 429 | 503>
+}
+
+export type executeOrderAttachmentCommandResponseSuccess = (executeOrderAttachmentCommandResponse200) & {
+  headers: Headers;
+};
+export type executeOrderAttachmentCommandResponseError = (executeOrderAttachmentCommandResponse400 | executeOrderAttachmentCommandResponse401 | executeOrderAttachmentCommandResponse403 | executeOrderAttachmentCommandResponse404 | executeOrderAttachmentCommandResponse405 | executeOrderAttachmentCommandResponse409 | executeOrderAttachmentCommandResponse413 | executeOrderAttachmentCommandResponse429 | executeOrderAttachmentCommandResponse503 | executeOrderAttachmentCommandResponseDefault) & {
+  headers: Headers;
+};
+
+export type executeOrderAttachmentCommandResponse = (executeOrderAttachmentCommandResponseSuccess | executeOrderAttachmentCommandResponseError)
+
+export const getExecuteOrderAttachmentCommandUrl = () => {
+
+
+
+
+  return `/api/v1/auth/orders/attachments`
+}
+
+/**
+ * Live owner or dispatcher session and configured Web Origin required. Author-scoped list and removal; only published, non-removed attachments are listed. At most 10 attachments per order. Removal is idempotent and does not change order revision. No storage keys or public object URLs.
+ * @summary List or remove own order attachments
+ */
+export const executeOrderAttachmentCommand = async (executeOrderAttachmentCommandBody: ExecuteOrderAttachmentCommandBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<executeOrderAttachmentCommandResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getExecuteOrderAttachmentCommandUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(executeOrderAttachmentCommandBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: executeOrderAttachmentCommandResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as executeOrderAttachmentCommandResponse
+}
+
+
+
+export type uploadOrderAttachmentResponse200 = {
+  data: UploadOrderAttachment200
+  status: 200
+}
+
+export type uploadOrderAttachmentResponse400 = {
+  data: UploadOrderAttachment400
+  status: 400
+}
+
+export type uploadOrderAttachmentResponse401 = {
+  data: UploadOrderAttachment401
+  status: 401
+}
+
+export type uploadOrderAttachmentResponse403 = {
+  data: UploadOrderAttachment403
+  status: 403
+}
+
+export type uploadOrderAttachmentResponse404 = {
+  data: UploadOrderAttachment404
+  status: 404
+}
+
+export type uploadOrderAttachmentResponse405 = {
+  data: UploadOrderAttachment405
+  status: 405
+}
+
+export type uploadOrderAttachmentResponse409 = {
+  data: UploadOrderAttachment409
+  status: 409
+}
+
+export type uploadOrderAttachmentResponse413 = {
+  data: UploadOrderAttachment413
+  status: 413
+}
+
+export type uploadOrderAttachmentResponse429 = {
+  data: UploadOrderAttachment429
+  status: 429
+}
+
+export type uploadOrderAttachmentResponse503 = {
+  data: UploadOrderAttachment503
+  status: 503
+}
+
+export type uploadOrderAttachmentResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 405 | 409 | 413 | 429 | 503>
+}
+
+export type uploadOrderAttachmentResponseSuccess = (uploadOrderAttachmentResponse200) & {
+  headers: Headers;
+};
+export type uploadOrderAttachmentResponseError = (uploadOrderAttachmentResponse400 | uploadOrderAttachmentResponse401 | uploadOrderAttachmentResponse403 | uploadOrderAttachmentResponse404 | uploadOrderAttachmentResponse405 | uploadOrderAttachmentResponse409 | uploadOrderAttachmentResponse413 | uploadOrderAttachmentResponse429 | uploadOrderAttachmentResponse503 | uploadOrderAttachmentResponseDefault) & {
+  headers: Headers;
+};
+
+export type uploadOrderAttachmentResponse = (uploadOrderAttachmentResponseSuccess | uploadOrderAttachmentResponseError)
+
+export const getUploadOrderAttachmentUrl = () => {
+
+
+
+
+  return `/api/v1/auth/orders/attachments/upload`
+}
+
+/**
+ * Author only. Canonical base64 of PDF/JPEG/PNG, decoded size at most 10 MiB. Stable client-generated UUID; duplicate ID conflicts. After an ambiguous response, inspect the attachment list before retrying. Pending reservations count towards the limit. No public object URL.
+ * @summary Upload private order attachment
+ */
+export const uploadOrderAttachment = async (uploadOrderAttachmentBody: UploadOrderAttachmentBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<uploadOrderAttachmentResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getUploadOrderAttachmentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(uploadOrderAttachmentBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: uploadOrderAttachmentResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as uploadOrderAttachmentResponse
 }
 
 
