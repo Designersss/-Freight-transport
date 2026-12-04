@@ -3,12 +3,14 @@ import {
   orderCommandAllowed,
 } from "@freight/auth/contracts";
 import {
+  changeServiceOrderLabel,
   changeServiceOrderNote,
   createServiceOrderDraft,
   createServiceOrderNote,
   type DatabaseClient,
   listServiceOrderCategories,
   listServiceOrderHistory,
+  listServiceOrderLabels,
   listServiceOrderNotes,
   listServiceOrders,
   type OrderTariff,
@@ -17,6 +19,7 @@ import {
   readServiceOrderDraft,
   saveServiceOrder,
   saveServiceOrderDraft,
+  setServiceOrderLabel,
 } from "@freight/database";
 
 type SaveInput = Extract<OrderCommand, { action: "save" }>["input"];
@@ -84,9 +87,44 @@ export async function executeOrderCommand(
       return listServiceOrders(database, user, {
         offset: command.offset,
         ...(command.status === undefined ? {} : { status: command.status }),
+        ...(command.labelId === undefined ? {} : { labelId: command.labelId }),
       });
     case "read":
       return readServiceOrder(database, user, command.id);
+    case "labels":
+      return listServiceOrderLabels(database, user, command.id);
+    case "label-create":
+      return changeServiceOrderLabel(database, user, {
+        action: "create",
+        name: command.name,
+        color: command.color,
+      });
+    case "label-edit":
+      return changeServiceOrderLabel(database, user, {
+        action: "edit",
+        labelId: command.labelId,
+        expected: {
+          name: command.expectedName,
+          color: command.expectedColor,
+        },
+        name: command.name,
+        color: command.color,
+      });
+    case "label-delete":
+      return changeServiceOrderLabel(database, user, {
+        action: "delete",
+        labelId: command.labelId,
+        expected: {
+          name: command.expectedName,
+          color: command.expectedColor,
+        },
+      });
+    case "label-set":
+      return setServiceOrderLabel(database, user, {
+        orderId: command.id,
+        labelId: command.labelId,
+        assigned: command.assigned,
+      });
     case "history":
       return listServiceOrderHistory(
         database,
