@@ -21,6 +21,7 @@ export default async function Page({
     offset?: string | string[];
     status?: string | string[];
     labelId?: string | string[];
+    archived?: string | string[];
   }>;
 }) {
   const locale = await getLocale();
@@ -31,36 +32,49 @@ export default async function Page({
   const dispatcher =
     session.kind === "allowed" && session.profile.role === "DISPATCHER";
   const query = await searchParams;
+  const archived = query.archived === "true";
   const status =
-    query.status === "DRAFT" || query.status === "SUBMITTED"
+    !archived && (query.status === "DRAFT" || query.status === "SUBMITTED")
       ? query.status
       : undefined;
   const offset = readFleetPageOffset(query.offset);
   const labelId =
     typeof query.labelId === "string" ? query.labelId.toLowerCase() : undefined;
   const [access, catalog] = await Promise.all([
-    readWorkspaceOrders(offset, status, labelId),
+    readWorkspaceOrders(offset, status, labelId, archived),
     readWorkspaceOrderLabels(),
   ]);
   if (access.kind === "anonymous" || catalog.kind === "anonymous")
     redirect("/login");
+  const listHref = archived
+    ? "/orders?archived=true"
+    : status
+      ? `/orders?status=${status}`
+      : "/orders";
   return (
     <PageLayout title={dispatcher ? t.requests : t.orders}>
       {access.kind === "allowed" && session.kind === "allowed" ? (
         <div className="flex min-w-0 flex-col gap-6">
           <p className="-mt-2 text-muted-foreground">
-            {dispatcher ? t.requestListDescription : t.orderListDescription}
+            {archived
+              ? t.orderArchiveDescription
+              : dispatcher
+                ? t.requestListDescription
+                : t.orderListDescription}
           </p>
-          <Button asChild className="self-start">
-            <Link href="/orders/new" prefetch={false}>
-              {dispatcher ? t.requestCreate : t.orderCreate}
-            </Link>
-          </Button>
+          {!archived && (
+            <Button asChild className="self-start">
+              <Link href="/orders/new" prefetch={false}>
+                {dispatcher ? t.requestCreate : t.orderCreate}
+              </Link>
+            </Button>
+          )}
           <OrderList
             locale={locale}
             page={access.data}
             offset={offset}
             status={status}
+            archived={archived}
             labelId={labelId}
             catalog={catalog.kind === "allowed" ? catalog.data.items : null}
             dispatcher={dispatcher}
@@ -74,7 +88,7 @@ export default async function Page({
           </p>
           <Button asChild variant="outline" className="self-start">
             <Link
-              href={status ? `/orders?status=${status}` : "/orders"}
+              href={listHref}
               prefetch={false}
             >
               {t.orderLabelClearFilter}
@@ -85,7 +99,7 @@ export default async function Page({
         <OrderReadError
           locale={locale}
           kind={access.kind === "allowed" ? "unavailable" : access.kind}
-          href="/orders"
+          href={listHref}
         />
       )}
     </PageLayout>

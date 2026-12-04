@@ -356,6 +356,11 @@ const ru = {
     orderCard: "Карточка заказа",
     requestCard: "Карточка заявки",
     orderAll: "Все",
+    orderArchive: "Архив",
+    orderArchiveDescription:
+      "Архивные заказы и заявки. Данные и история сохраняются.",
+    orderArchiveEmpty: "Архив пока пуст.",
+    orderArchivedAt: "Перенесён в архив",
     orderDrafts: "Черновики",
     orderSubmittedFilter: "Поданные",
     orderDraft: "Черновик",
@@ -1294,6 +1299,11 @@ const en: typeof ru = {
     orderCard: "Order details",
     requestCard: "Request details",
     orderAll: "All",
+    orderArchive: "Archive",
+    orderArchiveDescription:
+      "Archived orders and requests. Data and history are preserved.",
+    orderArchiveEmpty: "The archive is empty.",
+    orderArchivedAt: "Archived on",
     orderDrafts: "Drafts",
     orderSubmittedFilter: "Submitted",
     orderDraft: "Draft",

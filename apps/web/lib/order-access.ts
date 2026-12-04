@@ -53,11 +53,13 @@ export function readWorkspaceOrders(
   offset: number,
   status?: "DRAFT" | "SUBMITTED",
   labelId?: string,
+  archived = false,
 ) {
   return readOrderResource(
     {
       action: "list",
       offset,
+      archived,
       ...(status === undefined ? {} : { status }),
       ...(labelId === undefined ? {} : { labelId }),
     },

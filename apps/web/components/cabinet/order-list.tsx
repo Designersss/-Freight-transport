@@ -27,6 +27,7 @@ export function OrderList({
   page,
   offset,
   status,
+  archived = false,
   labelId,
   catalog,
   dispatcher,
@@ -36,6 +37,7 @@ export function OrderList({
   page: z.infer<typeof orderListOutput>;
   offset: number;
   status: Filter;
+  archived?: boolean;
   labelId: string | undefined;
   catalog: z.infer<typeof orderLabelsOutput>["items"] | null;
   dispatcher: boolean;
@@ -43,17 +45,24 @@ export function OrderList({
 }) {
   const t = messages[locale].workspace;
   const filters = [
-    { status: undefined, label: t.orderAll },
-    { status: "DRAFT" as const, label: t.orderDrafts },
-    { status: "SUBMITTED" as const, label: t.orderSubmittedFilter },
+    { status: undefined, archived: false, label: t.orderAll },
+    { status: "DRAFT" as const, archived: false, label: t.orderDrafts },
+    {
+      status: "SUBMITTED" as const,
+      archived: false,
+      label: t.orderSubmittedFilter,
+    },
+    { status: undefined, archived: true, label: t.orderArchive },
   ];
   function href(
     next: number,
     filter: Filter,
     label: string | null | undefined = labelId,
+    archive = archived,
   ) {
     const query = new URLSearchParams();
-    if (filter) query.set("status", filter);
+    if (archive) query.set("archived", "true");
+    else if (filter) query.set("status", filter);
     if (label) query.set("labelId", label);
     if (next) query.set("offset", String(next));
     return query.size ? `/orders?${query}` : "/orders";
@@ -61,19 +70,25 @@ export function OrderList({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="movaro-workspace-tabs">
-        {filters.map((filter) => (
-          <Button
-            key={filter.label}
-            asChild
-            variant="ghost"
-            data-active={status === filter.status}
-            aria-current={status === filter.status ? "page" : undefined}
-          >
-            <Link href={href(0, filter.status)} prefetch={false}>
-              {filter.label}
-            </Link>
-          </Button>
-        ))}
+        {filters.map((filter) => {
+          const active = archived === filter.archived && status === filter.status;
+          return (
+            <Button
+              key={filter.label}
+              asChild
+              variant="ghost"
+              data-active={active}
+              aria-current={active ? "page" : undefined}
+            >
+              <Link
+                href={href(0, filter.status, labelId, filter.archived)}
+                prefetch={false}
+              >
+                {filter.label}
+              </Link>
+            </Button>
+          );
+        })}
       </div>
       <OrderLabelFilter
         locale={locale}
@@ -81,14 +96,17 @@ export function OrderList({
         labelId={labelId}
         clearHref={href(0, status, null)}
         status={status}
+        archived={archived}
       />
       {page.items.length === 0 ? (
         <p className="movaro-workspace-empty text-muted-foreground">
           {status || labelId
             ? t.orderFilterEmpty
-            : dispatcher
-              ? t.requestEmpty
-              : t.orderEmpty}
+            : archived
+              ? t.orderArchiveEmpty
+              : dispatcher
+                ? t.requestEmpty
+                : t.orderEmpty}
         </p>
       ) : (
         <>
@@ -99,7 +117,9 @@ export function OrderList({
                   <TableHead>{t.orderAddress}</TableHead>
                   <TableHead>{t.orderPositions}</TableHead>
                   <TableHead>{t.orderPlanTotal}</TableHead>
-                  <TableHead>{t.orderCreated}</TableHead>
+                  <TableHead>
+                    {archived ? t.orderArchivedAt : t.orderCreated}
+                  </TableHead>
                   <TableHead>{t.equipmentStatus}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -131,7 +151,13 @@ export function OrderList({
                       {orderMoney(locale, order.plannedTotalRub)}
                     </TableCell>
                     <TableCell>
-                      {orderDate(locale, order.createdAt, timeZone)}
+                      {orderDate(
+                        locale,
+                        archived
+                          ? (order.archivedAt ?? order.createdAt)
+                          : order.createdAt,
+                        timeZone,
+                      )}
                     </TableCell>
                     <TableCell>
                       <OrderStatus locale={locale} order={order} />
@@ -154,6 +180,12 @@ export function OrderList({
                     <p className="tabular-nums">
                       {orderMoney(locale, order.plannedTotalRub)}
                     </p>
+                    {archived && order.archivedAt && (
+                      <p className="text-muted-foreground text-xs">
+                        {t.orderArchivedAt}:{" "}
+                        {orderDate(locale, order.archivedAt, timeZone)}
+                      </p>
+                    )}
                     <OrderLabelBadges labels={order.labels} />
                   </>
                 }

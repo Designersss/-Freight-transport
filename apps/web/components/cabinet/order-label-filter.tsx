@@ -21,12 +21,14 @@ export function OrderLabelFilter({
   labelId,
   clearHref,
   status,
+  archived = false,
 }: {
   locale: Locale;
   catalog: OrderLabel[] | null;
   labelId: string | undefined;
   clearHref: string;
   status: "DRAFT" | "SUBMITTED" | undefined;
+  archived?: boolean;
 }) {
   const t = messages[locale].workspace;
   const router = useRouter();
@@ -41,7 +43,8 @@ export function OrderLabelFilter({
   );
   function href(id: string) {
     const params = new URLSearchParams({ labelId: id });
-    if (status) params.set("status", status);
+    if (archived) params.set("archived", "true");
+    else if (status) params.set("status", status);
     return `/orders?${params}`;
   }
   function changeOpen(next: boolean) {
