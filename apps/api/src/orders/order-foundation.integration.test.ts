@@ -356,60 +356,74 @@ describe("Order database foundation", () => {
     });
   });
 
-  it("enforces catalog and per-order label limits", async () => {
-    const order = await newOrderInput(owner);
+  it("enforces catalog and per-order label limits under concurrency", async () => {
+    const actor = await profile("DISPATCHER");
+    const order = await newOrderInput(actor, "MARKETPLACE");
     const prefix = `Limit-${randomUUID().slice(0, 8)}`;
     await client.serviceOrderLabel.createMany({
-      data: Array.from({ length: 100 }, (_, index) => ({
-        authorUserId: owner,
+      data: Array.from({ length: 99 }, (_, index) => ({
+        authorUserId: actor,
         name: `${prefix}-${index}`,
         color: "GRAY",
       })),
     });
-    expect(
-      await changeServiceOrderLabel(client, owner, {
+    const [first, second] = await Promise.all([
+      changeServiceOrderLabel(client, actor, {
         action: "create",
-        name: `${prefix}-overflow`,
+        name: `${prefix}-first`,
         color: "RED",
       }),
-    ).toEqual({ outcome: "conflict" });
-    const catalog = await listServiceOrderLabels(client, owner);
+      changeServiceOrderLabel(competitor, actor, {
+        action: "create",
+        name: `${prefix}-second`,
+        color: "BLUE",
+      }),
+    ]);
+    expect([first.outcome, second.outcome].sort()).toEqual([
+      "conflict",
+      "created",
+    ]);
+    const catalog = await listServiceOrderLabels(client, actor);
     if (catalog.outcome !== "found") throw new Error("Missing label catalog");
     expect(catalog.items).toHaveLength(100);
-    const labels = await client.serviceOrderLabel.findMany({
-      where: { authorUserId: owner, name: { startsWith: prefix } },
-      select: { id: true },
-      orderBy: { name: "asc" },
-      take: 11,
-    });
-    expect(labels).toHaveLength(11);
-    for (const label of labels.slice(0, 10)) {
+    const labels = catalog.items.slice(0, 11);
+    for (const label of labels.slice(0, 9)) {
       expect(
-        await setServiceOrderLabel(client, owner, {
+        await setServiceOrderLabel(client, actor, {
           orderId: order.id,
           labelId: label.id,
           assigned: true,
         }),
       ).toMatchObject({ outcome: "assigned", assigned: true });
     }
-    const overflowLabel = labels.at(10);
-    if (!overflowLabel) throw new Error("Missing overflow label");
-    expect(
-      await setServiceOrderLabel(client, owner, {
+    const tenth = labels.at(9);
+    const eleventh = labels.at(10);
+    if (!tenth || !eleventh) throw new Error("Missing test labels");
+    const [left, right] = await Promise.all([
+      setServiceOrderLabel(client, actor, {
         orderId: order.id,
-        labelId: overflowLabel.id,
+        labelId: tenth.id,
         assigned: true,
       }),
-    ).toEqual({ outcome: "conflict" });
-    const assigned = await listServiceOrderLabels(client, owner, order.id);
-    expect(assigned).toMatchObject({ outcome: "found" });
+      setServiceOrderLabel(competitor, actor, {
+        orderId: order.id,
+        labelId: eleventh.id,
+        assigned: true,
+      }),
+    ]);
+    expect([left.outcome, right.outcome].sort()).toEqual([
+      "assigned",
+      "conflict",
+    ]);
+    const assigned = await listServiceOrderLabels(client, actor, order.id);
     if (assigned.outcome !== "found") throw new Error("Missing assignments");
-    expect([...assigned.assignedIds].sort()).toEqual(
-      labels
-        .slice(0, 10)
-        .map(({ id }) => id)
-        .sort(),
+    expect(assigned.assignedIds).toHaveLength(10);
+    expect(assigned.assignedIds).toEqual(
+      expect.arrayContaining(labels.slice(0, 9).map(({ id }) => id)),
     );
+    expect(
+      assigned.assignedIds.filter((id) => id === tenth.id || id === eleventh.id),
+    ).toHaveLength(1);
   });
 
   it("binds company orders to their author and separates marketplace drafts", async () => {

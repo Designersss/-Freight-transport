@@ -29,6 +29,7 @@ const summarySelect = {
     select: {
       label: { select: { id: true, name: true, color: true } },
     },
+    take: 11,
   },
   _count: { select: { lines: true } },
 } satisfies Prisma.ServiceOrderSelect;
@@ -76,6 +77,9 @@ function page<T>(items: T[]) {
 }
 
 function serializeSummary(order: Summary) {
+  if (order.labels.length > 10) {
+    throw new Error("Order label limit exceeded");
+  }
   return {
     id: order.id,
     source: order.source,
@@ -91,13 +95,7 @@ function serializeSummary(order: Summary) {
     labels: order.labels
       .map(({ label }) => label)
       .sort((left, right) =>
-        left.name < right.name
-          ? -1
-          : left.name > right.name
-            ? 1
-            : left.id < right.id
-              ? -1
-              : 1,
+        left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
       ),
   };
 }

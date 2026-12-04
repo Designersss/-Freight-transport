@@ -137,28 +137,23 @@ export const orderSaveInput = z.discriminatedUnion("source", [
   z.strictObject({ source: z.literal("MARKETPLACE"), ...saveFields }),
 ]);
 
-const labelColor = z.enum([
-  "GRAY",
-  "RED",
-  "AMBER",
-  "GREEN",
-  "BLUE",
-  "PURPLE",
-]);
+const labelColor = z.enum(["GRAY", "RED", "AMBER", "GREEN", "BLUE", "PURPLE"]);
 const labelName = z
   .string()
   .min(1)
   .max(48)
-  .refine(
-    (value) =>
+  .refine((value) => {
+    const normalized = value.normalize("NFC").trim();
+    return (
       value.length <= 48 &&
-      value.normalize("NFC").trim().length > 0 &&
-      value.normalize("NFC").trim().length <= 48 &&
-      !/[\p{Cc}\p{Cs}]/u.test(value),
-  );
+      normalized.length > 0 &&
+      normalized.length <= 48 &&
+      !/[\p{Cc}\p{Cs}]/u.test(value)
+    );
+  });
 const orderLabel = z.strictObject({
   id,
-  name: z.string().min(1).max(48),
+  name: labelName.refine((value) => value === value.normalize("NFC").trim()),
   color: labelColor,
 });
 
@@ -342,9 +337,7 @@ export const orderLabelsOutput = z
     ({ items, assignedIds }) =>
       new Set(items.map(({ id }) => id)).size === items.length &&
       new Set(assignedIds).size === assignedIds.length &&
-      assignedIds.every((labelId) =>
-        items.some(({ id }) => id === labelId),
-      ),
+      assignedIds.every((labelId) => items.some(({ id }) => id === labelId)),
   );
 export const orderLabelCreatedOutput = z.strictObject({
   outcome: z.literal("created"),

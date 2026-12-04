@@ -663,6 +663,117 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       nextBeforeId: null,
     });
 
+    // Use the second owner's unused order write budget for label scenarios.
+    const labelDraft = await orders(
+      { action: "create-draft", requestId: randomUUID() },
+      foreign,
+    );
+    assert.equal(labelDraft.status, 200);
+    const labelOrderId = (await labelDraft.json()).id;
+    const labelCreate = {
+      action: "label-create",
+      name: "  Synthetic priority  ",
+      color: "RED",
+    };
+    assert.equal((await orders(labelCreate)).status, 401);
+    assert.equal((await orders(labelCreate, driver)).status, 403);
+    assert.equal(
+      (await orders({ ...labelCreate, authorUserId: "other" }, foreign)).status,
+      400,
+    );
+    const labelCreated = await orders(labelCreate, foreign);
+    assert.equal(labelCreated.status, 200);
+    assert.equal(labelCreated.headers.get("cache-control"), "private, no-store");
+    const labelResult = await labelCreated.json();
+    const label = labelResult.label;
+    assert.deepEqual(labelResult, {
+      outcome: "created",
+      label: { id: label.id, name: "Synthetic priority", color: "RED" },
+    });
+    const labelReplay = await orders(labelCreate, foreign);
+    assert.equal(labelReplay.status, 200);
+    assert.deepEqual(await labelReplay.json(), labelResult);
+    assert.equal(
+      (await orders({ ...labelCreate, color: "BLUE" }, foreign)).status,
+      409,
+    );
+    const labelAssign = {
+      action: "label-set",
+      id: labelOrderId,
+      labelId: label.id,
+      assigned: true,
+    };
+    assert.equal((await orders(labelAssign, owner)).status, 404);
+    assert.equal(
+      (await orders({ ...labelAssign, id: orderId }, foreign)).status,
+      404,
+    );
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await orders(labelAssign, foreign);
+      assert.equal(result.status, 200);
+      assert.deepEqual(await result.json(), {
+        outcome: "assigned",
+        orderId: labelOrderId,
+        labelId: label.id,
+        assigned: true,
+      });
+    }
+    const labelsCommand = { action: "labels", id: labelOrderId };
+    assert.equal((await orders(labelsCommand, owner)).status, 404);
+    const catalog = await orders(labelsCommand, foreign);
+    assert.equal(catalog.status, 200);
+    assert.deepEqual(await catalog.json(), {
+      outcome: "found",
+      items: [label],
+      assignedIds: [label.id],
+    });
+    const filter = { ...orderList, labelId: label.id };
+    assert.equal((await orders(filter, owner)).status, 404);
+    const filtered = await orders(filter, foreign);
+    assert.equal(filtered.status, 200);
+    const filteredPage = await filtered.json();
+    assert.deepEqual(filteredPage.items.map(({ id }) => id), [labelOrderId]);
+    assert.deepEqual(filteredPage.items[0].labels, [label]);
+    const editLabel = {
+      action: "label-edit",
+      labelId: label.id,
+      expectedName: label.name,
+      expectedColor: label.color,
+      name: "Synthetic renamed",
+      color: "GREEN",
+    };
+    const editedLabel = await orders(editLabel, foreign);
+    assert.equal(editedLabel.status, 200);
+    const renamed = (await editedLabel.json()).label;
+    assert.deepEqual(renamed, {
+      id: label.id,
+      name: editLabel.name,
+      color: editLabel.color,
+    });
+    assert.equal((await orders(editLabel, foreign)).status, 409);
+    const readLabelOrder = await orders(
+      { action: "read", id: labelOrderId },
+      foreign,
+    );
+    assert.equal(readLabelOrder.status, 200);
+    const labelDetail = (await readLabelOrder.json()).order;
+    assert.equal(labelDetail.revision, 0);
+    assert.deepEqual(labelDetail.labels, [renamed]);
+    const removeLabel = {
+      action: "label-delete",
+      labelId: label.id,
+      expectedName: renamed.name,
+      expectedColor: renamed.color,
+    };
+    assert.equal((await orders(removeLabel, foreign)).status, 200);
+    assert.equal((await orders(filter, foreign)).status, 404);
+    const afterLabelDelete = await orders(
+      { action: "read", id: labelOrderId },
+      foreign,
+    );
+    assert.equal(afterLabelDelete.status, 200);
+    assert.deepEqual((await afterLabelDelete.json()).order.labels, []);
+
     const assign = { action: "driver-assign", driverUserId };
     assert.equal(
       (await fleet({ ...assign, equipmentId: secondEquipmentId }, owner))

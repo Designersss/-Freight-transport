@@ -820,3 +820,20 @@ https://www.prisma.io/docs/orm/v6/prisma-client/queries/relation-queries
 https://www.prisma.io/docs/orm/v6/reference/prisma-client-reference
 NestJS OpenAPI/Zod Standard Schema:
 https://docs.nestjs.com/openapi/introduction
+
+## RD-08.7.4 — повторное ревью меток
+
+Исправлена изоляция теста лимитов: отдельный диспетчер, 99 меток и две
+конкурентные попытки создать сотую; 9 назначений и две конкурентные
+попытки десятого. Ожидается ровно один успех и один conflict. Summary
+читает не более 11 связей и отклоняет выдачу сверх 10, без тихого
+усечения. Имя в output проверяется по тому же правилу Unicode и NFC,
+что и input. Серверный helper Web принимает только явно перечисленные
+read actions, а не исключение старого списка write actions.
+Добавлен HTTP сценарий с настоящими сессиями: чужие order/label IDs,
+повтор create/assign, конфликт, фильтрация, rename/delete, revision.
+Повтор create по имени безопасен до изменения справочника; при
+неопределённом результате UI должен перечитать каталог и не делать
+автоматический повтор после rename/delete. Отдельный журнал requestId
+не введён для простого справочника. Новые runtime-тесты требуют полного
+CI, локальное окружение с закреплёнными Node/pnpm/PG недоступно.

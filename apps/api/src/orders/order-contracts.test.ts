@@ -8,12 +8,12 @@ import {
   orderDraftSavedOutput,
   orderDraftSnapshot,
   orderHistoryOutput,
-  orderListOutput,
-  orderLabelsOutput,
-  orderLabelCreatedOutput,
-  orderLabelUpdatedOutput,
-  orderLabelDeletedOutput,
   orderLabelAssignmentOutput,
+  orderLabelCreatedOutput,
+  orderLabelDeletedOutput,
+  orderLabelsOutput,
+  orderLabelUpdatedOutput,
+  orderListOutput,
   orderNoteCreatedOutput,
   orderNoteDeletedOutput,
   orderNotesOutput,
@@ -592,18 +592,22 @@ describe("Order command contract", () => {
     const label = { id, name: "Urgent", color: "RED" };
     const catalog = { outcome: "found", items: [label], assignedIds: [id] };
     expect(orderLabelsOutput.parse(catalog)).toEqual(catalog);
-    expect(
-      orderLabelsOutput.safeParse({
-        ...catalog,
-        items: Array(101).fill(label),
-      }).success,
-    ).toBe(false);
-    expect(
-      orderLabelCreatedOutput.parse({ outcome: "created", label }),
-    ).toEqual({ outcome: "created", label });
-    expect(
-      orderLabelUpdatedOutput.parse({ outcome: "updated", label }),
-    ).toEqual({ outcome: "updated", label });
+    for (const invalid of [
+      { ...catalog, items: Array(101).fill(label) },
+      { ...catalog, items: [label, label] },
+      { ...catalog, items: [], assignedIds: [id] },
+      { ...catalog, assignedIds: [id, id] },
+      { ...catalog, items: [{ ...label, name: " Urgent " }] },
+      { ...catalog, items: [{ ...label, name: "😀".repeat(25) }] },
+    ]) {
+      expect(orderLabelsOutput.safeParse(invalid).success).toBe(false);
+    }
+    expect(orderLabelCreatedOutput.parse({ outcome: "created", label })).toEqual(
+      { outcome: "created", label },
+    );
+    expect(orderLabelUpdatedOutput.parse({ outcome: "updated", label })).toEqual(
+      { outcome: "updated", label },
+    );
     expect(orderLabelDeletedOutput.parse({ outcome: "deleted", id })).toEqual({
       outcome: "deleted",
       id,

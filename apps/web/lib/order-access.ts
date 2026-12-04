@@ -19,16 +19,10 @@ type ReadAccess<T> =
   | { kind: "anonymous" | "denied" | "missing" | "limited" | "unavailable" };
 
 async function readOrderResource<T extends z.ZodType>(
-  command: Exclude<
+  command: Extract<
     OrderCommand,
     {
-      action:
-        | "save"
-        | "save-draft"
-        | "create-draft"
-        | "note-create"
-        | "note-edit"
-        | "note-delete";
+      action: "list" | "read" | "read-draft" | "history" | "notes" | "labels";
     }
   >,
   output: T,
