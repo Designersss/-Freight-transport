@@ -21,6 +21,11 @@ import {
   fleetCommandOutput,
   geographySearchInput,
   geographySearchOutput,
+  orderAttachmentCommandInput,
+  orderAttachmentCommandOutput,
+  orderAttachmentDownloadInput,
+  orderAttachmentSavedOutput,
+  orderAttachmentUploadInput,
   orderCommandInput,
   orderCommandOutput,
   ownedCompany,
@@ -270,6 +275,59 @@ export function addAuthPaths(document: OpenAPIObject): void {
         "Live owner or dispatcher session and configured Web Origin required. List/read/read-draft/history/labels are author-scoped. List supports an optional labelId filter and summaries include up to 10 assigned labels. Labels returns up to 100 private labels, with assignedIds when an order ID is supplied. Label-create accepts a normalized non-empty name up to 48 UTF-16 units and one of GRAY, RED, AMBER, GREEN, BLUE or PURPLE. Repeated create with the same normalized name and color returns the existing label; a different color conflicts. Label-edit and label-delete require expectedName and expectedColor; stale values return 409. Label-set takes order ID, label ID and explicit assigned boolean; repeated identical assignment is safe. A label may be assigned to at most 10 labels on each order and each author may create at most 100 labels. Deleting a label atomically removes its assignments; order revision, status and price remain unchanged. History returns up to 50 actions in descending revision order with current actor names and UTC timestamps; use nextBeforeRevision as beforeRevision for older entries. No private draft payload or actor ID in history. Notes lists up to 50 private author-scoped notes by descending creation time and ID; use nextBeforeId as beforeId. Note-create accepts a requestId and text up to 2000 UTF-16 units, replays the same normalized text or returns 409 for a different text. Notes include their own revision and nullable editedAt. Note-edit and note-delete require order ID, note ID and current note revision; edit also requires body. A stale revision returns 409. Repeated deletion with the original revision confirms the same result; deleted notes are excluded from lists. Notes never alter the order revision or enter marketplace data. Create-draft resolves a server-generated ID from an author-scoped requestId, replay returns current revision and status. Save-draft replaces a bounded version-1 editing snapshot on a matching draft revision, with no business reservations or calculated totals. Read-draft returns the private snapshot only for a draft. Categories reflect active fleet in the selected scope, not availability. Save replaces a complete existing draft or submits it; server-issued ID and numeric revision required, conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.",
     }),
   );
+  add(
+    "/orders/attachments",
+    "post",
+    operation(
+      "executeOrderAttachmentCommand",
+      "List or remove own order attachments",
+      {
+        body: orderAttachmentCommandInput,
+        output: orderAttachmentCommandOutput,
+        access: "public",
+        statuses: [400, 401, 403, 404, 405, 409, 413, 429, 503],
+        description:
+          "Live owner or dispatcher session and configured Web Origin required. Author-scoped list and removal; only published, non-removed attachments are listed. At most 10 attachments per order. Removal is idempotent and does not change order revision. No storage keys or public object URLs.",
+      },
+    ),
+  );
+  add(
+    "/orders/attachments/upload",
+    "post",
+    operation("uploadOrderAttachment", "Upload private order attachment", {
+      body: orderAttachmentUploadInput,
+      output: orderAttachmentSavedOutput,
+      access: "public",
+      statuses: [400, 401, 403, 404, 405, 409, 413, 429, 503],
+      description:
+        "Author only. Canonical base64 of PDF/JPEG/PNG, decoded size at most 10 MiB. Stable client-generated UUID; duplicate ID conflicts. After an ambiguous response, inspect the attachment list before retrying. Pending reservations count towards the limit. No public object URL.",
+    }),
+  );
+  const attachmentDownload = operation(
+    "downloadOrderAttachment",
+    "Download private order attachment",
+    {
+      body: orderAttachmentDownloadInput,
+      access: "public",
+      browser: true,
+      statuses: [400, 401, 403, 404, 405, 409, 413, 429, 503],
+      description:
+        "Author only, with live session and Web Origin. Rechecks access after storage read. Returns a private binary attachment, not a public URL.",
+    },
+  );
+  attachmentDownload.responses[200] = {
+    description: "Private file attachment",
+    headers: {
+      "Content-Disposition": { schema: { type: "string" } },
+      "Cache-Control": { schema: { type: "string" } },
+    },
+    content: {
+      "application/pdf": { schema: binary },
+      "image/jpeg": { schema: binary },
+      "image/png": { schema: binary },
+    },
+  };
+  add("/orders/attachments/download", "post", attachmentDownload);
   add(
     "/documents",
     "post",

@@ -148,10 +148,18 @@ export class DatabaseService implements OnModuleDestroy {
   }
 
   readAttachmentFile(actorUserId: string, orderId: string, id: string) {
-    return readServiceOrderAttachmentFile(this.client, actorUserId, orderId, id);
+    return readServiceOrderAttachmentFile(
+      this.client,
+      actorUserId,
+      orderId,
+      id,
+    );
   }
 
-  reserveAttachment(actorUserId: string, input: OrderAttachmentReservationInput) {
+  reserveAttachment(
+    actorUserId: string,
+    input: OrderAttachmentReservationInput,
+  ) {
     return reserveServiceOrderAttachment(this.client, actorUserId, input);
   }
 

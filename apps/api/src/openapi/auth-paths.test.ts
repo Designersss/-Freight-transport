@@ -108,6 +108,40 @@ describe("Auth OpenAPI contract", () => {
     expect(orders?.responses[429]).toBeDefined();
   });
 
+  it("documents private order attachment commands and binary download", () => {
+    const { paths } = document();
+    const prefix = "/api/v1/auth/orders/attachments";
+    const command = paths[prefix]?.post;
+    const upload = paths[`${prefix}/upload`]?.post;
+    const download = paths[`${prefix}/download`]?.post;
+    expect(command?.operationId).toBe("executeOrderAttachmentCommand");
+    expect(upload?.operationId).toBe("uploadOrderAttachment");
+    expect(download?.operationId).toBe("downloadOrderAttachment");
+    for (const route of [command, upload, download]) {
+      expect(route?.security).toEqual([
+        { publicSession: [] },
+        { publicSecureSession: [] },
+      ]);
+      expect(route?.responses[403]).toBeDefined();
+      expect(route?.responses[404]).toBeDefined();
+      expect(route?.responses[409]).toBeDefined();
+      expect(route?.responses[429]).toBeDefined();
+      expect(JSON.stringify(route?.requestBody)).not.toContain("storageKey");
+      expect(JSON.stringify(route?.responses)).not.toContain("storageKey");
+    }
+    expect(command?.tags).toEqual(["Auth"]);
+    expect(upload?.tags).toEqual(["Auth"]);
+    expect(upload?.responses[413]).toBeDefined();
+    expect(download?.tags).toEqual(["AuthBrowser"]);
+    expect(download?.responses[200]).toMatchObject({
+      content: {
+        "application/pdf": { schema: { type: "string", format: "binary" } },
+        "image/jpeg": { schema: { type: "string", format: "binary" } },
+        "image/png": { schema: { type: "string", format: "binary" } },
+      },
+    });
+  });
+
   it("documents private document operations without exposing storage keys", () => {
     const { paths } = document();
     const commands = paths["/api/v1/auth/documents"]?.post;

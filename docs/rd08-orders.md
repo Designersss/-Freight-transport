@@ -944,3 +944,14 @@ Auth runtime получает отдельный OrderAttachmentDirectory, Datab
 специальный bodyLimit, остальные используют существующий auth wildcard
 с лимитом 16 KiB. При отсутствии directory/storage возвращается 503.
 Существующие документы и заказы не изменены. OpenAPI и HTTP tests далее.
+
+## RD-08.8.4d — OpenAPI источники
+
+Три операции описаны через существующий Zod exporter; list/remove и
+upload имеют Auth tag, бинарный download — AuthBrowser. Тесты независимо
+проверяют перечень маршрутов, security, ошибки, binary content и отсутствие
+storageKey в wire DTO. Исправлен Biome из 47288261222. OpenAPI 3.0.3:
+https://spec.openapis.org/oas/v3.0.3 — response content и binary schema.
+Orval используется без изменений настроек; локальный runner недоступен
+(Node 22 вместо 24, pnpm отсутствует, GitHub DNS недоступен). Generated
+файлы не редактируются вручную; требуется фактический pnpm api:generate.
