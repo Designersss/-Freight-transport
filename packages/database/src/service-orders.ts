@@ -317,8 +317,19 @@ async function lockOrderScope(tx: DatabaseTransaction, actorUserId: string) {
   return owned ? { source, authorUserId: actorUserId, ...owned } : null;
 }
 
-const labelColors = new Set(["GRAY", "RED", "AMBER", "GREEN", "BLUE", "PURPLE"]);
-const labelSelect = { id: true, name: true, color: true } satisfies Prisma.ServiceOrderLabelSelect;
+const labelColors = new Set([
+  "GRAY",
+  "RED",
+  "AMBER",
+  "GREEN",
+  "BLUE",
+  "PURPLE",
+]);
+const labelSelect = {
+  id: true,
+  name: true,
+  color: true,
+} satisfies Prisma.ServiceOrderLabelSelect;
 const maxLabels = 100;
 const maxOrderLabels = 10;
 
@@ -375,7 +386,9 @@ export async function changeServiceOrderLabel(
               ? { outcome: "created" as const, label: existing }
               : { outcome: "conflict" as const };
           }
-          if ((await tx.serviceOrderLabel.count({ where: scope })) >= maxLabels) {
+          if (
+            (await tx.serviceOrderLabel.count({ where: scope })) >= maxLabels
+          ) {
             return { outcome: "conflict" as const };
           }
           const label = await tx.serviceOrderLabel.create({
@@ -472,7 +485,8 @@ export async function setServiceOrderLabel(
             const count = await tx.serviceOrderLabelLink.count({
               where: { orderId: order.id, authorUserId: actorUserId },
             });
-            if (count >= maxOrderLabels) return { outcome: "conflict" as const };
+            if (count >= maxOrderLabels)
+              return { outcome: "conflict" as const };
             await tx.serviceOrderLabelLink.create({ data: key });
             await appendUserInvalidation(tx, actorUserId);
           }
