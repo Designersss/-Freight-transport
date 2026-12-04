@@ -152,7 +152,8 @@ const labelName = z
   .refine(
     (value) =>
       value.normalize("NFC").trim().length > 0 &&
-      !/[\\p{Cc}\\p{Cs}]/u.test(value),
+      value.normalize("NFC").trim().length <= 48 &&
+      !/[\p{Cc}\p{Cs}]/u.test(value),
   );
 const orderLabel = z.strictObject({
   id,
@@ -330,11 +331,20 @@ const page = <T extends z.ZodType>(item: T) =>
 
 export const orderListOutput = page(summary);
 export const orderCategoriesOutput = page(category);
-export const orderLabelsOutput = z.strictObject({
-  outcome: z.literal("found"),
-  items: z.array(orderLabel).max(100),
-  assignedIds: z.array(id).max(10),
-});
+export const orderLabelsOutput = z
+  .strictObject({
+    outcome: z.literal("found"),
+    items: z.array(orderLabel).max(100),
+    assignedIds: z.array(id).max(10),
+  })
+  .refine(
+    ({ items, assignedIds }) =>
+      new Set(items.map(({ id }) => id)).size === items.length &&
+      new Set(assignedIds).size === assignedIds.length &&
+      assignedIds.every((labelId) =>
+        items.some(({ id }) => id === labelId),
+      ),
+  );
 export const orderLabelCreatedOutput = z.strictObject({
   outcome: z.literal("created"),
   label: orderLabel,
