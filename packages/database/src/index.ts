@@ -128,12 +128,14 @@ export {
   validOrderDraftSnapshot,
 } from "./service-order-draft.js";
 export {
+  listServiceOrderAttachments,
   listServiceOrderCategories,
   listServiceOrderHistory,
   listServiceOrderLabels,
   listServiceOrderNotes,
   listServiceOrders,
   readServiceOrder,
+  readServiceOrderAttachmentFile,
   readServiceOrderDraft,
   type ServiceOrderListInput,
 } from "./service-order-read.js";

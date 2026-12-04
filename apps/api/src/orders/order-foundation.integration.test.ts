@@ -5,6 +5,7 @@ import {
   createDatabaseClient,
   createServiceOrderDraft,
   createServiceOrderNote,
+  listServiceOrderAttachments,
   listServiceOrderCategories,
   listServiceOrderHistory,
   listServiceOrderLabels,
@@ -13,6 +14,7 @@ import {
   type OrderDraftSnapshot,
   publishServiceOrderAttachment,
   readServiceOrder,
+  readServiceOrderAttachmentFile,
   readServiceOrderDraft,
   removeServiceOrderAttachment,
   reserveServiceOrderAttachment,
@@ -1310,7 +1312,12 @@ describe("Order database foundation", () => {
       await publishServiceOrderAttachment(competitor, owner, stored),
     ).toEqual({ outcome: "saved", id: input.id });
     expect(
-      await removeServiceOrderAttachment(client, dispatcher, draft.id, input.id),
+      await removeServiceOrderAttachment(
+        client,
+        dispatcher,
+        draft.id,
+        input.id,
+      ),
     ).toEqual({ outcome: "not-found" });
     expect(
       await removeServiceOrderAttachment(client, owner, draft.id, input.id),
@@ -1318,13 +1325,109 @@ describe("Order database foundation", () => {
     expect(
       await removeServiceOrderAttachment(competitor, owner, draft.id, input.id),
     ).toEqual({ outcome: "removed", id: input.id });
-    expect(
-      await publishServiceOrderAttachment(client, owner, stored),
-    ).toEqual({ outcome: "conflict" });
+    expect(await publishServiceOrderAttachment(client, owner, stored)).toEqual({
+      outcome: "conflict",
+    });
     expect(await readServiceOrder(client, owner, draft.id)).toMatchObject({
       outcome: "found",
       order: { revision: 0 },
     });
+  });
+
+  it("reads only published private attachments and serializes the limit", async () => {
+    const draft = await newOrderInput(dispatcher, "MARKETPLACE");
+    const driver = await profile("DRIVER");
+    const input = {
+      orderId: draft.id,
+      id: randomUUID(),
+      fileName: "Synthetic.pdf",
+      contentType: "application/pdf",
+      byteSize: 1024,
+    };
+    const reservation = await reserveServiceOrderAttachment(
+      client,
+      dispatcher,
+      input,
+    );
+    if (reservation.outcome !== "reserved") {
+      throw new Error("Missing reservation");
+    }
+    const list = () => listServiceOrderAttachments(client, dispatcher, draft.id);
+    const read = () =>
+      readServiceOrderAttachmentFile(client, dispatcher, draft.id, input.id);
+    expect(await list()).toEqual({ outcome: "found", items: [] });
+    expect(await read()).toEqual({ outcome: "not-found" });
+    const stored = { ...input, storageKey: reservation.storageKey };
+    expect(
+      await publishServiceOrderAttachment(client, dispatcher, stored),
+    ).toEqual({ outcome: "saved", id: input.id });
+    const visible = await list();
+    expect(visible).toMatchObject({
+      outcome: "found",
+      items: [{ id: input.id, fileName: input.fileName, byteSize: 1024 }],
+    });
+    expect(JSON.stringify(visible)).not.toContain(reservation.storageKey);
+    expect(await read()).toMatchObject({
+      outcome: "found",
+      storageKey: reservation.storageKey,
+      attachment: { id: input.id },
+    });
+    expect(
+      await listServiceOrderAttachments(client, owner, draft.id),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await readServiceOrderAttachmentFile(client, owner, draft.id, input.id),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await listServiceOrderAttachments(client, driver, draft.id),
+    ).toEqual({ outcome: "denied" });
+    const other = await newOrderInput(dispatcher, "MARKETPLACE");
+    expect(
+      await readServiceOrderAttachmentFile(
+        client,
+        dispatcher,
+        other.id,
+        input.id,
+      ),
+    ).toEqual({ outcome: "not-found" });
+    for (let index = 0; index < 8; index += 1) {
+      expect(
+        await reserveServiceOrderAttachment(client, dispatcher, {
+          ...input,
+          id: randomUUID(),
+        }),
+      ).toMatchObject({ outcome: "reserved" });
+    }
+    const race = await Promise.all([
+      reserveServiceOrderAttachment(client, dispatcher, {
+        ...input,
+        id: randomUUID(),
+      }),
+      reserveServiceOrderAttachment(competitor, dispatcher, {
+        ...input,
+        id: randomUUID(),
+      }),
+    ]);
+    expect(race.map(({ outcome }) => outcome).sort()).toEqual([
+      "conflict",
+      "reserved",
+    ]);
+    expect(
+      await removeServiceOrderAttachment(
+        client,
+        dispatcher,
+        draft.id,
+        input.id,
+      ),
+    ).toMatchObject({ outcome: "removed" });
+    expect(await list()).toEqual({ outcome: "found", items: [] });
+    expect(await read()).toEqual({ outcome: "not-found" });
+    expect(
+      await reserveServiceOrderAttachment(client, dispatcher, {
+        ...input,
+        id: randomUUID(),
+      }),
+    ).toMatchObject({ outcome: "reserved" });
   });
 
   it("creates private notes without changing the order revision", async () => {

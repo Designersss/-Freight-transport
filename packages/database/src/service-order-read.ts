@@ -501,3 +501,98 @@ export async function listServiceOrderCategories(
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
   );
 }
+
+const attachmentSelect = {
+  id: true,
+  fileName: true,
+  contentType: true,
+  byteSize: true,
+  readyAt: true,
+} satisfies Prisma.ServiceOrderAttachmentSelect;
+
+type Attachment = Prisma.ServiceOrderAttachmentGetPayload<{
+  select: typeof attachmentSelect;
+}>;
+
+function serializeAttachment(row: Attachment) {
+  if (!row.readyAt) throw new Error("Unpublished order attachment");
+  return {
+    id: row.id,
+    fileName: row.fileName,
+    contentType: row.contentType,
+    byteSize: row.byteSize,
+    readyAt: row.readyAt.toISOString(),
+  };
+}
+
+export async function listServiceOrderAttachments(
+  database: DatabaseClient,
+  actorUserId: string,
+  orderId: string,
+) {
+  if (!uuidPattern.test(orderId)) return { outcome: "invalid" as const };
+  return database.$transaction(
+    async (tx) => {
+      const scope = await readScope(tx, actorUserId);
+      if (!scope) return { outcome: "denied" as const };
+      const order = await tx.serviceOrder.findFirst({
+        where: { ...scope, id: orderId },
+        select: { id: true },
+      });
+      if (!order) return { outcome: "not-found" as const };
+      const rows = await tx.serviceOrderAttachment.findMany({
+        where: {
+          orderId: order.id,
+          authorUserId: actorUserId,
+          readyAt: { not: null },
+          removedAt: null,
+        },
+        select: attachmentSelect,
+        orderBy: [{ readyAt: "desc" }, { id: "desc" }],
+        take: 11,
+      });
+      if (rows.length > 10) throw new Error("Order attachment limit exceeded");
+      return {
+        outcome: "found" as const,
+        items: rows.map(serializeAttachment),
+      };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+}
+
+// Internal result for the download adapter, never a public DTO.
+export async function readServiceOrderAttachmentFile(
+  database: DatabaseClient,
+  actorUserId: string,
+  orderId: string,
+  id: string,
+) {
+  if (!uuidPattern.test(orderId) || !uuidPattern.test(id)) {
+    return { outcome: "invalid" as const };
+  }
+  return database.$transaction(
+    async (tx) => {
+      const scope = await readScope(tx, actorUserId);
+      if (!scope) return { outcome: "denied" as const };
+      const row = await tx.serviceOrderAttachment.findFirst({
+        where: {
+          id,
+          orderId,
+          authorUserId: actorUserId,
+          order: scope,
+          readyAt: { not: null },
+          removedAt: null,
+        },
+        select: { ...attachmentSelect, storageKey: true },
+      });
+      if (!row) return { outcome: "not-found" as const };
+      return {
+        outcome: "found" as const,
+        storageKey: row.storageKey,
+        attachment: serializeAttachment(row),
+      };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+}

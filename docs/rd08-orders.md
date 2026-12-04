@@ -886,3 +886,15 @@ removedAt под транзакционной блокировкой до уда
 размер и состояние. Никаких изменений main/VPS, новых зависимостей.
 Источники: https://www.postgresql.org/docs/17/ddl-constraints.html
 и https://www.prisma.io/docs/orm/v6/prisma-schema/data-model/relations/one-to-many-relations.
+
+## RD-08.8.2b — авторизованное чтение
+
+List и внутренний download lookup повторно определяют активный scope
+в RepeatableRead. Только readyAt != null и removedAt = null, максимум
+10 строк; превышение лимита не усекается молча. Список не раскрывает
+storageKey; внутренний lookup возвращает его только адаптеру скачивания.
+HTTP обязан повторить lookup после получения bytes и проверить тип/размер.
+Тесты: pending/removed недоступны, чужой заказ/роль, чужой ID в своём
+заказе, 9 резервов и две конкурентные попытки десятого, повторное место
+после удаления. Исправлен формат теста по Quick Checks 47283605788.
+Worker и HTTP ещё не подключены. Локальный runtime не подтверждён.
