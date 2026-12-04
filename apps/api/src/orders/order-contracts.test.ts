@@ -713,7 +713,7 @@ describe("Order command contract", () => {
   });
 
   it("converts both wire schemas with the existing OpenAPI adapter", () => {
-    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(18);
-    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(17);
+    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(20);
+    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(18);
   });
 });

@@ -84,12 +84,13 @@ export function OrderDuplicateAction({
 
   async function submit() {
     if (active.current || conflict || destination) return;
-    const next = command.current ?? readPending(storageKey, orderId) ?? {
-      action: "duplicate" as const,
-      id: orderId,
-      revision,
-      requestId: crypto.randomUUID(),
-    };
+    const next = command.current ??
+      readPending(storageKey, orderId) ?? {
+        action: "duplicate" as const,
+        id: orderId,
+        revision,
+        requestId: crypto.randomUUID(),
+      };
     command.current = next;
     persist(storageKey, next);
     const controller = new AbortController();

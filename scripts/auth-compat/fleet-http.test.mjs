@@ -1301,6 +1301,9 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     );
 
     // Use the second owner's independent write budget for archive tests.
+    const activeBeforeArchive = await orders(orderList, foreign);
+    assert.equal(activeBeforeArchive.status, 200);
+    const otherActiveOrders = (await activeBeforeArchive.json()).items;
     const archiveDraft = await orders(
       { action: "create-draft", requestId: randomUUID() },
       foreign,
@@ -1343,9 +1346,11 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       (await archivePage.json()).items.map(({ id }) => id),
       [archive.id],
     );
+    const activeAfterArchive = await orders(orderList, foreign);
+    assert.equal(activeAfterArchive.status, 200);
     assert.deepEqual(
-      (await (await orders(orderList, foreign)).json()).items,
-      [],
+      (await activeAfterArchive.json()).items,
+      otherActiveOrders,
     );
     const archiveRead = { action: "read", id: archive.id };
     assert.equal((await orders(archiveRead, dispatcher)).status, 404);
@@ -1421,50 +1426,84 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       ).status,
       409,
     );
-    // Duplicate the restored draft using the second owner's write budget.
+    // A separate synthetic owner keeps the duplicate tests within the real write limit.
+    const duplicateOwner = await register("COMPANY_OWNER", "192.0.2.66");
+    const sourceResponse = await orders(
+      { action: "create-draft", requestId: randomUUID() },
+      duplicateOwner,
+    );
+    assert.equal(sourceResponse.status, 200);
+    const duplicateSource = await sourceResponse.json();
+    const sourceSave = await orders(
+      {
+        action: "save-draft",
+        id: duplicateSource.id,
+        revision: 0,
+        snapshot: partial,
+      },
+      duplicateOwner,
+    );
+    assert.equal(sourceSave.status, 200);
     const duplicate = {
       action: "duplicate",
-      id: archive.id,
-      revision: 2,
+      id: duplicateSource.id,
+      revision: 1,
       requestId: randomUUID(),
     };
     assert.equal((await orders(duplicate)).status, 401);
     assert.equal((await orders(duplicate, driver)).status, 403);
     assert.equal((await orders(duplicate, dispatcher)).status, 404);
     assert.equal(
-      (await orders({ ...duplicate, submit: true }, foreign)).status,
+      (await orders({ ...duplicate, submit: true }, duplicateOwner)).status,
       400,
     );
-    const copyResponse = await orders(duplicate, foreign);
+    const copyResponse = await orders(duplicate, duplicateOwner);
     assert.equal(copyResponse.status, 200);
     const copy = await copyResponse.json();
     assert.equal(copy.outcome, "resolved");
     assert.notEqual(copy.id, duplicate.id);
     assert.equal(copy.revision, 0);
     assert.equal(copy.status, "DRAFT");
-    assert.deepEqual(await (await orders(duplicate, foreign)).json(), copy);
+    assert.deepEqual(
+      await (await orders(duplicate, duplicateOwner)).json(),
+      copy,
+    );
     assert.equal(
-      (await orders({ ...duplicate, revision: 1 }, foreign)).status,
+      (await orders({ ...duplicate, revision: 0 }, duplicateOwner)).status,
       409,
     );
     assert.equal(
       (
         await orders(
           { action: "create-draft", requestId: duplicate.requestId },
-          foreign,
+          duplicateOwner,
         )
       ).status,
       409,
     );
-    const copyRead = await orders({ action: "read", id: copy.id }, foreign);
+    const copyRead = await orders(
+      { action: "read", id: copy.id },
+      duplicateOwner,
+    );
     assert.equal(copyRead.status, 200);
     const copiedOrder = (await copyRead.json()).order;
     assert.equal(copiedOrder.archivedAt, null);
     assert.equal(copiedOrder.submittedAt, null);
     assert.equal(copiedOrder.plannedTotalRub, null);
-    const sourceRead = await orders(archiveRead, foreign);
+    const sourceRead = await orders(
+      { action: "read-draft", id: duplicateSource.id },
+      duplicateOwner,
+    );
     assert.equal(sourceRead.status, 200);
-    assert.equal((await sourceRead.json()).order.revision, 2);
+    const originalSnapshot = await sourceRead.json();
+    assert.equal(originalSnapshot.revision, 1);
+    assert.deepEqual(originalSnapshot.snapshot, partial);
+    const copySnapshot = await orders(
+      { action: "read-draft", id: copy.id },
+      duplicateOwner,
+    );
+    assert.equal(copySnapshot.status, 200);
+    assert.deepEqual((await copySnapshot.json()).snapshot, partial);
   } finally {
     try {
       // Only remove this test's server-generated keys from the local bucket.
