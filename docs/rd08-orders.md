@@ -799,3 +799,24 @@ foreign scope, edit conflict, repeated detach, delete links, order revision.
 фильтрация и UI. Источники Prisma ORM v6:
 https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions
 https://www.prisma.io/docs/orm/v6/prisma-client/queries/crud
+
+## RD-08.7.3 — HTTP API и фильтрация заказов по меткам
+
+Расширен существующий POST /api/v1/auth/orders, новый маршрут не добавлен.
+Actions: labels (optional id для assignedIds), label-create, label-edit,
+label-delete, label-set. Все записи проходят существующий live session,
+Origin, owner/dispatcher role check и write rate limiter; drivers denied.
+Inputs/outputs — strict Zod allowlists, generated OpenAPI/Orval, ответы
+private,no-store. List принимает необязательный labelId; неизвестная или
+чужая метка возвращает not-found, invalid UUID — invalid. Summary (list и
+read) включает массив назначенных меток, отсортированный стабильно по
+name/id. Каталог ограничен 100, на заказ — 10, в списке — до 50 заказов.
+Фильтр использует relation some внутри author/company scope и сначала
+проверяет владение меткой. Contract tests фиксируют 18 input и 17 output
+variants. DB integration checks фильтр, чужой scope, summary labels и
+неизменность order revision. Внешняя HTTP session integration и браузерный
+UI тест ещё требуются. Источники Prisma ORM v6 relation filters:
+https://www.prisma.io/docs/orm/v6/prisma-client/queries/relation-queries
+https://www.prisma.io/docs/orm/v6/reference/prisma-client-reference
+NestJS OpenAPI/Zod Standard Schema:
+https://docs.nestjs.com/openapi/introduction
