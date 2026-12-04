@@ -14,11 +14,13 @@ import {
   orderDate,
   orderMoney,
 } from "../../../../../components/cabinet/order-display";
+import { OrderAttachments } from "../../../../../components/cabinet/order-attachments";
 import { OrderHistory } from "../../../../../components/cabinet/order-history";
 import { OrderLabels } from "../../../../../components/cabinet/order-labels";
 import { OrderNotes } from "../../../../../components/cabinet/order-notes";
 import {
   readWorkspaceOrder,
+  readWorkspaceOrderAttachments,
   readWorkspaceOrderHistory,
   readWorkspaceOrderNotes,
 } from "../../../../../lib/order-access";
@@ -49,11 +51,16 @@ export default async function Page({
     );
   }
   const { order } = access.data;
-  const [history, notes] = await Promise.all([
+  const [history, notes, attachments] = await Promise.all([
     readWorkspaceOrderHistory(order.id),
     readWorkspaceOrderNotes(order.id),
+    readWorkspaceOrderAttachments(order.id),
   ]);
-  if (history.kind === "anonymous" || notes.kind === "anonymous") {
+  if (
+    history.kind === "anonymous" ||
+    notes.kind === "anonymous" ||
+    attachments.kind === "anonymous"
+  ) {
     redirect("/login");
   }
   const historyVersion =
@@ -225,6 +232,12 @@ export default async function Page({
         orderId={order.id}
         timeZone={zone}
         initial={notes}
+      />
+      <OrderAttachments
+        key={`${order.id}:${locale}`}
+        locale={locale}
+        orderId={order.id}
+        initial={attachments}
       />
       <OrderHistory
         key={`${order.id}:${order.revision}:${locale}:${historyVersion}`}

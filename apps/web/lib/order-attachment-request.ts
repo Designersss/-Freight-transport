@@ -1,7 +1,7 @@
-import {
-  type orderAttachmentCommandInput,
-  type orderAttachmentDownloadInput,
-  type orderAttachmentUploadInput,
+import type {
+  orderAttachmentCommandInput,
+  orderAttachmentDownloadInput,
+  orderAttachmentUploadInput,
 } from "@freight/auth/contracts";
 import type { z } from "zod";
 
