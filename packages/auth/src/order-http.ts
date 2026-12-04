@@ -17,6 +17,11 @@ import {
   orderDraftSavedOutput,
   orderHistoryOutput,
   orderListOutput,
+  orderLabelsOutput,
+  orderLabelCreatedOutput,
+  orderLabelUpdatedOutput,
+  orderLabelDeletedOutput,
+  orderLabelAssignmentOutput,
   orderNoteCreatedOutput,
   orderNoteDeletedOutput,
   orderNotesOutput,
@@ -44,6 +49,30 @@ function successOutput(command: OrderCommand, result: unknown) {
       return orderListOutput.parse(result);
     case "read":
       return orderReadOutput.parse(result);
+    case "labels":
+      return orderLabelsOutput.parse(result);
+    case "label-create":
+      return orderLabelCreatedOutput.parse(result);
+    case "label-edit":
+      return orderLabelUpdatedOutput.parse(result);
+    case "label-delete": {
+      const deleted = orderLabelDeletedOutput.parse(result);
+      if (deleted.id !== command.labelId.toLowerCase()) {
+        throw new Error("Unexpected label deletion");
+      }
+      return deleted;
+    }
+    case "label-set": {
+      const assigned = orderLabelAssignmentOutput.parse(result);
+      if (
+        assigned.orderId !== command.id.toLowerCase() ||
+        assigned.labelId !== command.labelId.toLowerCase() ||
+        assigned.assigned !== command.assigned
+      ) {
+        throw new Error("Unexpected label assignment");
+      }
+      return assigned;
+    }
     case "history":
       return orderHistoryOutput.parse(result);
     case "notes":
