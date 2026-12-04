@@ -15,6 +15,7 @@ import {
   orderMoney,
 } from "../../../../../components/cabinet/order-display";
 import { OrderHistory } from "../../../../../components/cabinet/order-history";
+import { OrderLabelBadges } from "../../../../../components/cabinet/order-label-badges";
 import { OrderNotes } from "../../../../../components/cabinet/order-notes";
 import {
   readWorkspaceOrder,
@@ -211,6 +212,13 @@ export default async function Page({
             </li>
           ))}
         </ul>
+      </DetailSection>
+      <DetailSection title={t.orderLabels}>
+        {order.labels.length ? (
+          <OrderLabelBadges labels={order.labels} />
+        ) : (
+          <p className="text-muted-foreground">{t.orderLabelsEmpty}</p>
+        )}
       </DetailSection>
       <OrderNotes
         key={`${order.id}:${locale}`}

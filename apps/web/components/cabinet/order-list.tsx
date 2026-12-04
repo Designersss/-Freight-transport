@@ -1,4 +1,7 @@
-import type { orderListOutput } from "@freight/auth/contracts";
+import type {
+  orderLabelsOutput,
+  orderListOutput,
+} from "@freight/auth/contracts";
 import { type Locale, messages } from "@freight/i18n";
 import {
   Button,
@@ -14,6 +17,8 @@ import { Link } from "@freight/ui/navigation";
 import type { z } from "zod";
 import { DetailRelation } from "./detail-page";
 import { OrderStatus, orderDate, orderMoney } from "./order-display";
+import { OrderLabelBadges } from "./order-label-badges";
+import { OrderLabelFilter } from "./order-label-filter";
 
 type Filter = "DRAFT" | "SUBMITTED" | undefined;
 
@@ -22,6 +27,8 @@ export function OrderList({
   page,
   offset,
   status,
+  labelId,
+  catalog,
   dispatcher,
   timeZone,
 }: {
@@ -29,6 +36,8 @@ export function OrderList({
   page: z.infer<typeof orderListOutput>;
   offset: number;
   status: Filter;
+  labelId: string | undefined;
+  catalog: z.infer<typeof orderLabelsOutput>["items"] | null;
   dispatcher: boolean;
   timeZone: string;
 }) {
@@ -38,9 +47,14 @@ export function OrderList({
     { status: "DRAFT" as const, label: t.orderDrafts },
     { status: "SUBMITTED" as const, label: t.orderSubmittedFilter },
   ];
-  function href(next: number, filter: Filter) {
+  function href(
+    next: number,
+    filter: Filter,
+    label: string | null | undefined = labelId,
+  ) {
     const query = new URLSearchParams();
     if (filter) query.set("status", filter);
+    if (label) query.set("labelId", label);
     if (next) query.set("offset", String(next));
     return query.size ? `/orders?${query}` : "/orders";
   }
@@ -61,9 +75,16 @@ export function OrderList({
           </Button>
         ))}
       </div>
+      <OrderLabelFilter
+        locale={locale}
+        catalog={catalog}
+        labelId={labelId}
+        clearHref={href(0, status, null)}
+        status={status}
+      />
       {page.items.length === 0 ? (
         <p className="movaro-workspace-empty text-muted-foreground">
-          {status
+          {status || labelId
             ? t.orderFilterEmpty
             : dispatcher
               ? t.requestEmpty
@@ -99,6 +120,7 @@ export function OrderList({
                           {order.region.name}
                         </p>
                       )}
+                      <OrderLabelBadges labels={order.labels} />
                     </TableCell>
                     <TableCell className="tabular-nums">
                       {order.status === "DRAFT" && order.lineCount === 0
@@ -132,6 +154,7 @@ export function OrderList({
                     <p className="tabular-nums">
                       {orderMoney(locale, order.plannedTotalRub)}
                     </p>
+                    <OrderLabelBadges labels={order.labels} />
                   </>
                 }
                 status={<OrderStatus locale={locale} order={order} />}

@@ -5,7 +5,10 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { OrderReadError } from "../../../../components/cabinet/order-display";
 import { OrderList } from "../../../../components/cabinet/order-list";
-import { readWorkspaceOrders } from "../../../../lib/order-access";
+import {
+  readWorkspaceOrderLabels,
+  readWorkspaceOrders,
+} from "../../../../lib/order-access";
 import {
   readFleetPageOffset,
   readWorkspaceAccess,
@@ -17,6 +20,7 @@ export default async function Page({
   searchParams: Promise<{
     offset?: string | string[];
     status?: string | string[];
+    labelId?: string | string[];
   }>;
 }) {
   const locale = await getLocale();
@@ -32,8 +36,14 @@ export default async function Page({
       ? query.status
       : undefined;
   const offset = readFleetPageOffset(query.offset);
-  const access = await readWorkspaceOrders(offset, status);
-  if (access.kind === "anonymous") redirect("/login");
+  const labelId =
+    typeof query.labelId === "string" ? query.labelId.toLowerCase() : undefined;
+  const [access, catalog] = await Promise.all([
+    readWorkspaceOrders(offset, status, labelId),
+    readWorkspaceOrderLabels(),
+  ]);
+  if (access.kind === "anonymous" || catalog.kind === "anonymous")
+    redirect("/login");
   return (
     <PageLayout title={dispatcher ? t.requests : t.orders}>
       {access.kind === "allowed" && session.kind === "allowed" ? (
@@ -51,6 +61,8 @@ export default async function Page({
             page={access.data}
             offset={offset}
             status={status}
+            labelId={labelId}
+            catalog={catalog.kind === "allowed" ? catalog.data.items : null}
             dispatcher={dispatcher}
             timeZone={session.profile.timeZone}
           />

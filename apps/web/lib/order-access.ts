@@ -6,6 +6,7 @@ import {
   orderCommandInput,
   orderDraftReadOutput,
   orderHistoryOutput,
+  orderLabelsOutput,
   orderListOutput,
   orderNotesOutput,
   orderReadOutput,
@@ -49,10 +50,23 @@ async function readOrderResource<T extends z.ZodType>(
 export function readWorkspaceOrders(
   offset: number,
   status?: "DRAFT" | "SUBMITTED",
+  labelId?: string,
 ) {
   return readOrderResource(
-    { action: "list", offset, ...(status === undefined ? {} : { status }) },
+    {
+      action: "list",
+      offset,
+      ...(status === undefined ? {} : { status }),
+      ...(labelId === undefined ? {} : { labelId }),
+    },
     orderListOutput,
+  );
+}
+
+export function readWorkspaceOrderLabels(id?: string) {
+  return readOrderResource(
+    { action: "labels", ...(id === undefined ? {} : { id }) },
+    orderLabelsOutput,
   );
 }
 
