@@ -64,6 +64,7 @@ export const authMigrations = [
   "20261203235000_service_order_labels",
   "20261204064000_service_order_attachments",
   "20261204092000_service_order_archive",
+  "20261204110500_service_order_duplicates",
 ] as const;
 
 const columns = {
@@ -322,6 +323,8 @@ const columns = {
     "status",
     "author_user_id",
     "creation_request_id",
+    "duplicate_source_id",
+    "duplicate_source_revision",
     "draft_payload",
     "company_id",
     "region_id",
@@ -592,6 +595,8 @@ const constraints = [
   ["service_orders", "service_orders_amount_check"],
   ["service_orders", "service_orders_draft_payload_check"],
   ["service_orders", "service_orders_archive_check"],
+  ["service_orders", "service_orders_duplicate_source_fkey"],
+  ["service_orders", "service_orders_duplicate_source_check"],
   ["service_order_history", "service_order_history_order_fkey"],
   ["service_order_history", "service_order_history_actor_fkey"],
   ["service_order_history", "service_order_history_kind_check"],

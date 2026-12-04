@@ -161,9 +161,9 @@ export async function checkOrderArchive(page: Page) {
   await expect(labels.getByRole("button")).toHaveCount(0);
   const files = main.getByRole("region", { name: "Вложения", exact: true });
   await expect(files.getByText(fileName, { exact: true })).toBeVisible();
-  await expect(
-    files.getByRole("button", { name: "Удалить файл" }),
-  ).toHaveCount(0);
+  await expect(files.getByRole("button", { name: "Удалить файл" })).toHaveCount(
+    0,
+  );
   await expect(files.getByLabel("Файл", { exact: true })).toHaveCount(0);
   const downloadEvent = page.waitForEvent("download");
   await files.getByRole("button", { name: "Скачать", exact: true }).click();

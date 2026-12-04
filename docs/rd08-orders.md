@@ -1147,3 +1147,23 @@ direct edit redirect, active/archive lists, mobile restore, сохранение
 snapshot, history. Storybook read-only attachment list + RU/EN x dark/light
 controlled matrix. Новые проверки не запускались, full quality и ручная
 приёмка остаются открытыми.
+
+## RD-08.10.1 — дублирование в независимый черновик
+
+Основание #9: дублирование создаёт новый DRAFT без публикации/резерва.
+Предлагаемая политика: автор может копировать собственный сохранённый
+DRAFT (включая архив) или SUBMITTED. Копируются адрес, регион, контакты
+COMPANY, позиции, тарифы, исходные даты/зоны и raw snapshot; даты следует
+проверить перед подтверждением. Не копируются статус, aggregate total,
+архив, история, заметки, метки, вложения. Новая revision=0, новый ID и
+ID позиций, собственное CREATED событие; каталог/цена проверяются при
+обычном сохранении. Idempotency по существующему author+requestId;
+пара sourceId/sourceRevision хранится в новой записи, composite FK
+проверяет авторство, повтор с другой исходной версией/ID конфликтует;
+обычный create-draft не разрешает duplicate requestId. Actor lock
+сериализует копию с изменениями. API/UI пока не опубликованы.
+Источники Prisma ORM v6: https://www.prisma.io/docs/orm/v6/prisma-schema/data-model/relations/self-relations
+и https://www.prisma.io/docs/orm/v6/prisma-schema/data-model/relations/referential-actions;
+PostgreSQL 17: https://www.postgresql.org/docs/17/sql-createtable.html.
+Исправлен formatter diff CI 47318443396. Новая миграция и integration
+assertions ещё не выполнены, предыдущие миграции не переписывались.

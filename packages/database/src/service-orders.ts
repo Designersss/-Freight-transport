@@ -717,14 +717,165 @@ export async function createServiceOrderDraft(
         } satisfies Prisma.ServiceOrderSelect;
         const existing = await tx.serviceOrder.findFirst({
           where: scope,
-          select,
+          select: { ...select, duplicateSourceId: true },
         });
-        if (existing) return { outcome: "resolved" as const, ...existing };
+        if (existing) {
+          if (existing.duplicateSourceId !== null)
+            return { outcome: "conflict" as const };
+          return {
+            outcome: "resolved" as const,
+            id: existing.id,
+            source: existing.source,
+            revision: existing.revision,
+            status: existing.status,
+          };
+        }
 
         const draft = await tx.serviceOrder.create({
           data: { ...scope, id: randomUUID() },
           select,
         });
+        await appendOrderChange(tx, {
+          orderId: draft.id,
+          source: owned.source,
+          companyId: owned.companyId,
+          actorUserId,
+          revision: draft.revision,
+          kind: "CREATED",
+        });
+        return { outcome: "resolved" as const, ...draft };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
+}
+
+// A duplicate is a new private draft, never a publication or reservation.
+export async function duplicateServiceOrder(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: { id: string; revision: number; requestId: string },
+) {
+  if (
+    !uuidPattern.test(input.id) ||
+    !uuidPattern.test(input.requestId) ||
+    !integerInRange(input.revision, 0, 2_147_483_647)
+  ) {
+    return { outcome: "invalid" as const };
+  }
+  const duplicateSourceId = input.id.toLowerCase();
+  const creationRequestId = input.requestId.toLowerCase();
+  try {
+    return await database.$transaction(
+      async (tx) => {
+        const owned = await lockOrderScope(tx, actorUserId);
+        if (!owned) return { outcome: "denied" as const };
+        const select = {
+          id: true,
+          source: true,
+          revision: true,
+          status: true,
+        } satisfies Prisma.ServiceOrderSelect;
+        const scope = { ...owned, creationRequestId };
+        const existing = await tx.serviceOrder.findFirst({
+          where: scope,
+          select: {
+            ...select,
+            duplicateSourceId: true,
+            duplicateSourceRevision: true,
+          },
+        });
+        if (existing) {
+          if (
+            existing.duplicateSourceId !== duplicateSourceId ||
+            existing.duplicateSourceRevision !== input.revision
+          ) {
+            return { outcome: "conflict" as const };
+          }
+          return {
+            outcome: "resolved" as const,
+            id: existing.id,
+            source: existing.source,
+            revision: existing.revision,
+            status: existing.status,
+          };
+        }
+
+        const original = await tx.serviceOrder.findFirst({
+          where: { ...owned, id: duplicateSourceId },
+          select: {
+            revision: true,
+            regionId: true,
+            address: true,
+            sharedSchedule: true,
+            contactName: true,
+            contactPhone: true,
+            contactComment: true,
+            draftPayload: true,
+            lines: {
+              orderBy: { position: "asc" },
+              take: 51,
+              select: {
+                position: true,
+                categoryId: true,
+                quantity: true,
+                startAt: true,
+                endAt: true,
+                timeZone: true,
+                unit: true,
+                rateRub: true,
+                minimumMinutes: true,
+                shiftMinutes: true,
+                tripsPerUnit: true,
+                deliveryRub: true,
+                idleHourlyRub: true,
+                overtimeHourlyRub: true,
+                plannedTotalRub: true,
+              },
+            },
+          },
+        });
+        if (!original) return { outcome: "not-found" as const };
+        if (original.revision !== input.revision)
+          return { outcome: "conflict" as const };
+        const snapshot = original.draftPayload;
+        if (
+          original.lines.length > 50 ||
+          (snapshot !== null &&
+            (!validOrderDraftSnapshot(snapshot, owned.source) ||
+              original.lines.length !== 0))
+        ) {
+          throw new Error("Invalid stored order data");
+        }
+
+        const draft = await tx.serviceOrder.create({
+          data: {
+            ...scope,
+            id: randomUUID(),
+            duplicateSourceId,
+            duplicateSourceRevision: input.revision,
+            regionId: original.regionId,
+            address: original.address,
+            sharedSchedule: original.sharedSchedule,
+            contactName: original.contactName,
+            contactPhone: original.contactPhone,
+            contactComment: original.contactComment,
+            draftPayload: snapshot === null ? Prisma.DbNull : snapshot,
+          },
+          select,
+        });
+        if (original.lines.length) {
+          await tx.serviceOrderLine.createMany({
+            data: original.lines.map((line) => ({
+              ...line,
+              id: randomUUID(),
+              orderId: draft.id,
+            })),
+          });
+        }
         await appendOrderChange(tx, {
           orderId: draft.id,
           source: owned.source,

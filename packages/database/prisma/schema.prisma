@@ -727,6 +727,8 @@ model ServiceOrder {
   status          OrderStatus @default(DRAFT)
   authorUserId    String      @map("author_user_id")
   creationRequestId String    @map("creation_request_id") @db.Uuid
+  duplicateSourceId String?   @map("duplicate_source_id") @db.Uuid
+  duplicateSourceRevision Int? @map("duplicate_source_revision")
   draftPayload    Json?       @map("draft_payload") @db.JsonB
   companyId       String?     @map("company_id") @db.Uuid
   regionId        String?     @map("region_id") @db.Uuid
@@ -749,7 +751,10 @@ model ServiceOrder {
   notes           ServiceOrderNote[]
   labels          ServiceOrderLabelLink[]
   attachments     ServiceOrderAttachment[]
+  duplicateSource ServiceOrder? @relation("ServiceOrderDuplicates", fields: [duplicateSourceId, authorUserId], references: [id, authorUserId], onDelete: NoAction, onUpdate: NoAction, map: "service_orders_duplicate_source_fkey")
+  duplicates      ServiceOrder[] @relation("ServiceOrderDuplicates")
 
+  @@index([duplicateSourceId, authorUserId], map: "service_orders_duplicate_source_idx")
   @@unique([id, authorUserId], map: "service_orders_id_author_uidx")
   @@unique([authorUserId, creationRequestId], map: "service_orders_creation_request_uidx")
   @@index([authorUserId, status, createdAt, id], map: "service_orders_author_status_idx")

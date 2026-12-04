@@ -9,6 +9,7 @@ import {
   createServiceOrderDraft,
   createServiceOrderNote,
   deferOrderAttachmentCleanup,
+  duplicateServiceOrder,
   listServiceOrderAttachments,
   listServiceOrderCategories,
   listServiceOrderHistory,
@@ -2046,5 +2047,117 @@ describe("Order database foundation", () => {
         data: { active: true },
       });
     }
+  });
+
+  it("duplicates only the author's saved version into a new private draft", async () => {
+    const original = await newOrderInput(owner);
+    expect(
+      await saveServiceOrder(client, owner, { ...original, submit: true }),
+    ).toMatchObject({ outcome: "saved", revision: 1, status: "SUBMITTED" });
+    const input = {
+      id: original.id,
+      revision: 1,
+      requestId: randomUUID(),
+    };
+    expect(await duplicateServiceOrder(client, dispatcher, input)).toEqual({
+      outcome: "not-found",
+    });
+    expect(
+      await duplicateServiceOrder(client, owner, { ...input, revision: 0 }),
+    ).toEqual({ outcome: "conflict" });
+    const [copy, replay] = await Promise.all([
+      duplicateServiceOrder(client, owner, input),
+      duplicateServiceOrder(competitor, owner, input),
+    ]);
+    if (copy.outcome !== "resolved") throw new Error("Missing duplicate");
+    expect(copy).toMatchObject({ revision: 0, status: "DRAFT" });
+    expect(copy.id).not.toBe(original.id);
+    expect(replay).toEqual(copy);
+    expect(
+      await createServiceOrderDraft(client, owner, input.requestId),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await duplicateServiceOrder(client, owner, { ...input, revision: 0 }),
+    ).toEqual({ outcome: "conflict" });
+    const source = await client.serviceOrder.findUniqueOrThrow({
+      where: { id: original.id },
+      include: { lines: { orderBy: { position: "asc" } } },
+    });
+    const cloned = await client.serviceOrder.findUniqueOrThrow({
+      where: { id: copy.id },
+      include: { lines: { orderBy: { position: "asc" } } },
+    });
+    expect(source).toMatchObject({ status: "SUBMITTED", revision: 1 });
+    expect(cloned).toMatchObject({
+      duplicateSourceId: original.id,
+      duplicateSourceRevision: 1,
+      status: "DRAFT",
+      revision: 0,
+      plannedTotalRub: null,
+      submittedAt: null,
+      archivedAt: null,
+      address: source.address,
+      regionId: source.regionId,
+      contactPhone: source.contactPhone,
+    });
+    expect(cloned.lines).toHaveLength(source.lines.length);
+    for (const [index, line] of cloned.lines.entries()) {
+      const prior = source.lines[index];
+      if (!prior) throw new Error("Missing original line");
+      expect(line).toMatchObject({
+        ...prior,
+        id: expect.any(String),
+        orderId: copy.id,
+      });
+      expect(line.id).not.toBe(prior.id);
+    }
+    expect(
+      await client.serviceOrderHistory.findMany({
+        where: { orderId: copy.id },
+        select: { kind: true, revision: true },
+      }),
+    ).toEqual([{ kind: "CREATED", revision: 0 }]);
+    expect(
+      await client.serviceOrderAttachment.count({ where: { orderId: copy.id } }),
+    ).toBe(0);
+    expect(
+      await client.serviceOrderNote.count({ where: { orderId: copy.id } }),
+    ).toBe(0);
+    expect(
+      await client.serviceOrderLabelLink.count({ where: { orderId: copy.id } }),
+    ).toBe(0);
+  });
+
+  it("duplicates an archived incomplete draft without changing its snapshot", async () => {
+    const draft = await newOrderInput(owner);
+    const snapshot = incompleteSnapshot();
+    expect(
+      await saveServiceOrderDraft(client, owner, {
+        id: draft.id,
+        revision: 0,
+        snapshot,
+      }),
+    ).toMatchObject({ outcome: "saved", revision: 1 });
+    expect(
+      await changeServiceOrderArchive(client, owner, {
+        id: draft.id,
+        revision: 1,
+        archived: true,
+      }),
+    ).toMatchObject({ outcome: "saved", revision: 2 });
+    const copy = await duplicateServiceOrder(client, owner, {
+      id: draft.id,
+      revision: 2,
+      requestId: randomUUID(),
+    });
+    if (copy.outcome !== "resolved") throw new Error("Missing duplicate");
+    expect(await readServiceOrderDraft(client, owner, copy.id)).toMatchObject({
+      outcome: "found",
+      revision: 0,
+      snapshot,
+    });
+    expect(await readServiceOrderDraft(client, owner, draft.id)).toEqual({
+      outcome: "conflict",
+    });
   });
 });

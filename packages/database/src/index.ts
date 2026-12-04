@@ -151,6 +151,7 @@ export {
   changeServiceOrderNote,
   createServiceOrderDraft,
   createServiceOrderNote,
+  duplicateServiceOrder,
   publishServiceOrderAttachment,
   quoteServiceOrder,
   removeServiceOrderAttachment,
