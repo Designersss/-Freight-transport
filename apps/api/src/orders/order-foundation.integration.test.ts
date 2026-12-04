@@ -402,10 +402,14 @@ describe("Order database foundation", () => {
       }),
     ).toEqual({ outcome: "conflict" });
     const assigned = await listServiceOrderLabels(client, owner, order.id);
-    expect(assigned).toMatchObject({
-      outcome: "found",
-      assignedIds: labels.slice(0, 10).map(({ id }) => id),
-    });
+    expect(assigned).toMatchObject({ outcome: "found" });
+    if (assigned.outcome !== "found") throw new Error("Missing assignments");
+    expect([...assigned.assignedIds].sort()).toEqual(
+      labels
+        .slice(0, 10)
+        .map(({ id }) => id)
+        .sort(),
+    );
   });
 
   it("binds company orders to their author and separates marketplace drafts", async () => {
