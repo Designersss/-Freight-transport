@@ -46,11 +46,14 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
   const storage = new PrivateStorage(storageConfig);
   const documentIds = [randomUUID(), randomUUID(), randomUUID()];
   const [documentId, replacementId, invalidId] = documentIds;
+  const attachmentIds = [randomUUID(), randomUUID(), randomUUID()];
+  const [attachmentId, invalidAttachmentId, foreignAttachmentId] = attachmentIds;
   const database = new DatabaseService(databaseUrl);
   const runtime = createAuthHttpRuntime(
     config,
     databaseUrl,
     storageConfig,
+    database,
     database,
     database,
     database,
@@ -527,6 +530,142 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       404,
     );
     assert.equal((await orders(orderList, foreign)).status, 200);
+
+    const attachmentPath = "/orders/attachments";
+    const attachmentList = { action: "list", orderId: marketplace.id };
+    const attachmentRef = { orderId: marketplace.id, id: attachmentId };
+    const attachmentBytes = Buffer.from("%PDF-1.7\nSynthetic order\n%%EOF");
+    const attachmentUpload = {
+      ...attachmentRef,
+      fileName: "Synthetic order.pdf",
+      contentType: "application/pdf",
+      base64: attachmentBytes.toString("base64"),
+    };
+    assert.equal((await call(attachmentPath, attachmentList)).status, 401);
+    assert.equal(
+      (await call(attachmentPath, attachmentList, driver)).status,
+      403,
+    );
+    assert.equal(
+      (await call(attachmentPath, attachmentList, owner)).status,
+      404,
+    );
+    assert.equal(
+      (
+        await call(
+          attachmentPath,
+          attachmentList,
+          dispatcher,
+          "https://untrusted.invalid",
+        )
+      ).status,
+      403,
+    );
+    assert.deepEqual(
+      await (await call(attachmentPath, attachmentList, dispatcher)).json(),
+      { outcome: "found", items: [] },
+    );
+    const attachmentUploadPath = `${attachmentPath}/upload`;
+    const attachmentDownloadPath = `${attachmentPath}/download`;
+    assert.equal(
+      (
+        await call(
+          attachmentUploadPath,
+          {
+            ...attachmentUpload,
+            id: invalidAttachmentId,
+            base64: Buffer.from("not a PDF").toString("base64"),
+          },
+          dispatcher,
+        )
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await call(
+          attachmentUploadPath,
+          { ...attachmentUpload, id: foreignAttachmentId },
+          foreign,
+        )
+      ).status,
+      404,
+    );
+    const savedAttachment = await call(
+      attachmentUploadPath,
+      attachmentUpload,
+      dispatcher,
+    );
+    assert.equal(savedAttachment.status, 200);
+    assert.deepEqual(await savedAttachment.json(), {
+      outcome: "saved",
+      id: attachmentId,
+    });
+    assert.equal(
+      (await call(attachmentUploadPath, attachmentUpload, dispatcher)).status,
+      409,
+    );
+    const attachments = await call(attachmentPath, attachmentList, dispatcher);
+    assert.equal(attachments.status, 200);
+    const attachmentPage = await attachments.json();
+    assert.equal(attachmentPage.items.length, 1);
+    const item = attachmentPage.items[0];
+    assert.equal(item.id, attachmentId);
+    assert.equal(item.fileName, attachmentUpload.fileName);
+    assert.equal(item.contentType, attachmentUpload.contentType);
+    assert.equal(item.byteSize, attachmentBytes.length);
+    assert.ok(!JSON.stringify(attachmentPage).includes("storageKey"));
+    assert.equal(
+      (await call(attachmentDownloadPath, attachmentRef, owner)).status,
+      404,
+    );
+    assert.equal(
+      (await call(attachmentDownloadPath, attachmentRef, driver)).status,
+      403,
+    );
+    const downloadedAttachment = await call(
+      attachmentDownloadPath,
+      attachmentRef,
+      dispatcher,
+    );
+    assert.equal(downloadedAttachment.status, 200);
+    assert.equal(
+      downloadedAttachment.headers.get("cache-control"),
+      "private, no-store",
+    );
+    assert.equal(
+      downloadedAttachment.headers.get("content-disposition"),
+      'attachment; filename="attachment.pdf"',
+    );
+    assert.equal(
+      downloadedAttachment.headers.get("x-content-type-options"),
+      "nosniff",
+    );
+    assert.deepEqual(
+      Buffer.from(await downloadedAttachment.arrayBuffer()),
+      attachmentBytes,
+    );
+    const removeAttachment = { action: "remove", ...attachmentRef };
+    assert.equal(
+      (await call(attachmentPath, removeAttachment, owner)).status,
+      404,
+    );
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const removed = await call(attachmentPath, removeAttachment, dispatcher);
+      assert.equal(removed.status, 200);
+      assert.deepEqual(await removed.json(), {
+        outcome: "removed",
+        id: attachmentId,
+      });
+    }
+    assert.equal(
+      (await call(attachmentDownloadPath, attachmentRef, dispatcher)).status,
+      404,
+    );
+    assert.deepEqual(
+      await (await call(attachmentPath, attachmentList, dispatcher)).json(),
+      { outcome: "found", items: [] },
+    );
 
     // Seed a long journal only in the isolated compatibility database.
     // Avoid exceeding real per-user write quotas while testing HTTP paging.
@@ -1163,8 +1302,11 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     try {
       // Only remove this test's server-generated keys from the local bucket.
       const objects = await pool.query(
-        "SELECT storage_key FROM company_documents WHERE id = ANY($1::uuid[])",
-        [documentIds],
+        `SELECT storage_key FROM company_documents WHERE id = ANY($1::uuid[])
+         UNION ALL
+         SELECT storage_key FROM service_order_attachments
+         WHERE id = ANY($2::uuid[])`,
+        [documentIds, attachmentIds],
       );
       for (const object of objects.rows) {
         await storage.delete(object.storage_key);

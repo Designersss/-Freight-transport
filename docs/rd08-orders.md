@@ -955,3 +955,14 @@ https://spec.openapis.org/oas/v3.0.3 — response content и binary schema.
 Orval используется без изменений настроек; локальный runner недоступен
 (Node 22 вместо 24, pnpm отсутствует, GitHub DNS недоступен). Generated
 файлы не редактируются вручную; требуется фактический pnpm api:generate.
+
+## RD-08.8.4f — HTTP compatibility tests
+
+Расширен существующий fleet-http.test.mjs: настоящий Auth Runtime,
+PostgreSQL и private storage в изолированном auth-compat окружении.
+Dispatcher загружает PDF к собственной заявке; проверяются 401/403/404,
+недостоверная сигнатура, повтор upload (409), метаданные без ключа,
+скачивание исходных байтов, заголовки и повтор удаления. Очистка теста
+ограничена собственными UUID. Бюджет dispatcher upload — 3 из 4;
+owner upload документов не затронут. Fastify ingress и полный quality
+ещё требуют запуска; предыдущий Quick Checks 47289783251 успешен.
