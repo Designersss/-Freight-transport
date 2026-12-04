@@ -166,6 +166,73 @@ describe("Order database foundation", () => {
     return id;
   }
 
+  it("enforces archive timestamps and permits versioned archive history", async () => {
+    const draft = await newOrderInput(owner);
+    const order = await client.serviceOrder.findUniqueOrThrow({
+      where: { id: draft.id },
+    });
+    expect(order.archivedAt).toBeNull();
+    await expect(
+      client.$executeRaw`
+        UPDATE service_orders SET archived_at = now()
+        WHERE id = ${draft.id}::uuid
+      `,
+    ).rejects.toMatchObject(sqlError("23514"));
+    await expect(
+      client.$executeRaw`
+        UPDATE service_orders SET revision = 1, archived_at = 'infinity'
+        WHERE id = ${draft.id}::uuid
+      `,
+    ).rejects.toMatchObject(sqlError("23514"));
+    await expect(
+      client.$executeRaw`
+        UPDATE service_orders
+        SET revision = 1, archived_at = created_at - interval '1 second'
+        WHERE id = ${draft.id}::uuid
+      `,
+    ).rejects.toMatchObject(sqlError("23514"));
+    await client.$transaction(async (tx) => {
+      await tx.serviceOrder.update({
+        where: { id: draft.id },
+        data: { revision: 1, archivedAt: new Date() },
+      });
+      await tx.serviceOrderHistory.create({
+        data: {
+          orderId: draft.id,
+          actorUserId: owner,
+          revision: 1,
+          kind: "ARCHIVED",
+        },
+      });
+      await tx.serviceOrder.update({
+        where: { id: draft.id },
+        data: { revision: 2, archivedAt: null },
+      });
+      await tx.serviceOrderHistory.create({
+        data: {
+          orderId: draft.id,
+          actorUserId: owner,
+          revision: 2,
+          kind: "RESTORED",
+        },
+      });
+    });
+    expect(
+      await client.serviceOrder.findUniqueOrThrow({ where: { id: draft.id } }),
+    ).toMatchObject({ archivedAt: null, status: "DRAFT", revision: 2 });
+    expect(
+      await client.serviceOrderHistory.findMany({
+        where: { orderId: draft.id },
+        orderBy: { revision: "asc" },
+        select: { revision: true, kind: true },
+      }),
+    ).toEqual([
+      { revision: 0, kind: "CREATED" },
+      { revision: 1, kind: "ARCHIVED" },
+      { revision: 2, kind: "RESTORED" },
+    ]);
+  });
+
   it("enforces author-scoped reusable labels at the database boundary", async () => {
     const own = await insertOrder("COMPANY", owner, companyId);
     const second = await insertOrder("COMPANY", owner, companyId);
