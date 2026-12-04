@@ -4,6 +4,12 @@ import { OrderAttachmentList } from "../../web/components/cabinet/order-attachme
 const meta = {
   title: "Orvano/Workspace/Order attachments",
   component: OrderAttachmentList,
+  render: (args, { globals }) => (
+    <OrderAttachmentList
+      {...args}
+      locale={globals.locale === "en" ? "en" : "ru"}
+    />
+  ),
   args: {
     locale: "ru",
     disabled: false,
@@ -31,7 +37,7 @@ export const Files: Story = {
       },
       {
         id: "32fd6511-31d1-4ba7-8cb0-d30d64cb7d89",
-        fileName: "Synthetic-long-file-name-".repeat(5) + ".png",
+        fileName: `${"Synthetic-long-file-name-".repeat(5)}.png`,
         byteSize: 10485760,
         contentType: "image/png",
         readyAt: "2030-01-15T08:00:00.000Z",
@@ -41,5 +47,5 @@ export const Files: Story = {
 };
 
 export const Pending: Story = {
-  args: { ...Files.args, disabled: true, locale: "en" },
+  args: { ...Files.args, disabled: true },
 };

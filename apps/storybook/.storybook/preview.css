@@ -3,3 +3,4 @@
 @import "@freight/ui/styles.css";
 @source "../../../packages/ui/src";
 @source "../stories";
+@source "../../web/components/cabinet/order-attachment-list.tsx";

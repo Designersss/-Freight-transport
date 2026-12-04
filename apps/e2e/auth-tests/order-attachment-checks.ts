@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { expect, type Page, type Route } from "@playwright/test";
 import { expectAccessible, expectNoHorizontalOverflow } from "../tests/helpers";
 
@@ -65,6 +66,7 @@ export async function checkOrderAttachments(page: Page) {
   const download = await downloadEvent;
   expect(download.suggestedFilename()).toBe("attachment.pdf");
   expect(await download.failure()).toBeNull();
+  expect(await readFile(await download.path())).toEqual(bytes);
 
   const remove = section.getByRole("button", { name: "Удалить файл" });
   await remove.click();
