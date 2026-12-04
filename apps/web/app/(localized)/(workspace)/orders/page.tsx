@@ -67,6 +67,20 @@ export default async function Page({
             timeZone={session.profile.timeZone}
           />
         </div>
+      ) : labelId && access.kind === "missing" ? (
+        <div className="flex flex-col gap-3">
+          <p role="alert" className="text-muted-foreground">
+            {t.orderLabelMissing}
+          </p>
+          <Button asChild variant="outline" className="self-start">
+            <Link
+              href={status ? `/orders?status=${status}` : "/orders"}
+              prefetch={false}
+            >
+              {t.orderLabelClearFilter}
+            </Link>
+          </Button>
+        </div>
       ) : (
         <OrderReadError
           locale={locale}

@@ -33,7 +33,9 @@ export function OrderLabelFilter({
   const [query, setQuery] = useState("");
   const selected = catalog?.find((label) => label.id === labelId);
   const visible = catalog?.filter((label) =>
-    label.name.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale)),
+    label.name
+      .toLocaleLowerCase(locale)
+      .includes(query.trim().toLocaleLowerCase(locale)),
   );
   function href(id: string) {
     const params = new URLSearchParams({ labelId: id });
@@ -115,7 +117,9 @@ export function OrderLabelFilter({
               ))}
               {visible?.length === 0 && (
                 <p className="p-2 text-muted-foreground text-xs">
-                  {catalog.length ? t.orderLabelNoResults : t.orderLabelCatalogEmpty}
+                  {catalog.length
+                    ? t.orderLabelNoResults
+                    : t.orderLabelCatalogEmpty}
                 </p>
               )}
             </div>
