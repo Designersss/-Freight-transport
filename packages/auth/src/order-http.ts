@@ -138,6 +138,13 @@ function successOutput(command: OrderCommand, result: unknown) {
       return orderQuoteOutput.parse(result);
     case "create-draft":
       return orderDraftCreatedOutput.parse(result);
+    case "duplicate": {
+      const copy = orderDraftCreatedOutput.parse(result);
+      if (copy.id === command.id.toLowerCase()) {
+        throw new Error("Duplicate resolved to original order");
+      }
+      return copy;
+    }
     case "read-draft":
       return orderDraftReadOutput.parse(result);
     case "save-draft":

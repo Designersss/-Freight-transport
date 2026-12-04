@@ -1421,6 +1421,50 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       ).status,
       409,
     );
+    // Duplicate the restored draft using the second owner's write budget.
+    const duplicate = {
+      action: "duplicate",
+      id: archive.id,
+      revision: 2,
+      requestId: randomUUID(),
+    };
+    assert.equal((await orders(duplicate)).status, 401);
+    assert.equal((await orders(duplicate, driver)).status, 403);
+    assert.equal((await orders(duplicate, dispatcher)).status, 404);
+    assert.equal(
+      (await orders({ ...duplicate, submit: true }, foreign)).status,
+      400,
+    );
+    const copyResponse = await orders(duplicate, foreign);
+    assert.equal(copyResponse.status, 200);
+    const copy = await copyResponse.json();
+    assert.equal(copy.outcome, "resolved");
+    assert.notEqual(copy.id, duplicate.id);
+    assert.equal(copy.revision, 0);
+    assert.equal(copy.status, "DRAFT");
+    assert.deepEqual(await (await orders(duplicate, foreign)).json(), copy);
+    assert.equal(
+      (await orders({ ...duplicate, revision: 1 }, foreign)).status,
+      409,
+    );
+    assert.equal(
+      (
+        await orders(
+          { action: "create-draft", requestId: duplicate.requestId },
+          foreign,
+        )
+      ).status,
+      409,
+    );
+    const copyRead = await orders({ action: "read", id: copy.id }, foreign);
+    assert.equal(copyRead.status, 200);
+    const copiedOrder = (await copyRead.json()).order;
+    assert.equal(copiedOrder.archivedAt, null);
+    assert.equal(copiedOrder.submittedAt, null);
+    assert.equal(copiedOrder.plannedTotalRub, null);
+    const sourceRead = await orders(archiveRead, foreign);
+    assert.equal(sourceRead.status, 200);
+    assert.equal((await sourceRead.json()).order.revision, 2);
   } finally {
     try {
       // Only remove this test's server-generated keys from the local bucket.

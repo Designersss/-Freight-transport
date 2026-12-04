@@ -98,6 +98,39 @@ const summary = {
 };
 
 describe("Order command contract", () => {
+  it("restricts duplicate to a saved source version and request identity", () => {
+    const raw = { action: "duplicate", id, revision: 1, requestId: id };
+    const command = orderCommandInput.parse(raw);
+    expect(orderCommandWrites(command)).toBe(true);
+    for (const role of ["COMPANY_OWNER", "DISPATCHER"]) {
+      expect(orderCommandAllowed({ role }, command)).toBe(true);
+    }
+    for (const role of ["DRIVER", "PLATFORM_ADMIN"]) {
+      expect(orderCommandAllowed({ role }, command)).toBe(false);
+    }
+    for (const extra of [
+      { revision: -1 },
+      { revision: 2_147_483_648 },
+      { requestId: "invalid" },
+      { id: "invalid" },
+      { companyId: id },
+      { source: "MARKETPLACE" },
+      { submit: true },
+      { snapshot },
+    ]) {
+      expect(orderCommandInput.safeParse({ ...raw, ...extra }).success).toBe(
+        false,
+      );
+    }
+    expect(
+      orderCommandInput.safeParse({
+        action: "duplicate",
+        id,
+        revision: 1,
+      }).success,
+    ).toBe(false);
+  });
+
   it("classifies reads and restricts writes by the authenticated role", () => {
     for (const raw of [
       { action: "list", offset: 0 },

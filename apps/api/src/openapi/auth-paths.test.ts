@@ -104,6 +104,7 @@ describe("Auth OpenAPI contract", () => {
       content: { "application/json": { schema: { oneOf: expect.any(Array) } } },
     });
     expect(JSON.stringify(orders?.requestBody)).toContain("archive-set");
+    expect(JSON.stringify(orders?.requestBody)).toContain("duplicate");
     expect(JSON.stringify(orders?.requestBody)).toContain("archived");
     expect(JSON.stringify(orders?.responses[200])).toContain("archivedAt");
     expect(JSON.stringify(orders?.responses[200])).toContain("ARCHIVED");

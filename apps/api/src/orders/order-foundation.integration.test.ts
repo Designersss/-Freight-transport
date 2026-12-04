@@ -2118,7 +2118,9 @@ describe("Order database foundation", () => {
       }),
     ).toEqual([{ kind: "CREATED", revision: 0 }]);
     expect(
-      await client.serviceOrderAttachment.count({ where: { orderId: copy.id } }),
+      await client.serviceOrderAttachment.count({
+        where: { orderId: copy.id },
+      }),
     ).toBe(0);
     expect(
       await client.serviceOrderNote.count({ where: { orderId: copy.id } }),

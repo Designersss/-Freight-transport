@@ -9,6 +9,7 @@ import {
   createServiceOrderDraft,
   createServiceOrderNote,
   type DatabaseClient,
+  duplicateServiceOrder,
   listServiceOrderCategories,
   listServiceOrderHistory,
   listServiceOrderLabels,
@@ -184,6 +185,12 @@ export async function executeOrderCommand(
       });
     case "create-draft":
       return createServiceOrderDraft(database, user, command.requestId);
+    case "duplicate":
+      return duplicateServiceOrder(database, user, {
+        id: command.id,
+        revision: command.revision,
+        requestId: command.requestId,
+      });
     case "read-draft":
       return readServiceOrderDraft(database, user, command.id);
     case "save-draft":

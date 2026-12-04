@@ -243,6 +243,12 @@ export const orderCommandInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("categories"), regionId: id, offset }),
   z.strictObject({ action: z.literal("quote"), input: orderQuoteInput }),
   z.strictObject({ action: z.literal("create-draft"), requestId: id }),
+  z.strictObject({
+    action: z.literal("duplicate"),
+    id,
+    revision: savedRevision,
+    requestId: id,
+  }),
   z.strictObject({ action: z.literal("read-draft"), id }),
   z.strictObject({
     action: z.literal("save-draft"),
@@ -273,6 +279,7 @@ export function orderCommandWrites(command: OrderCommand) {
   return (
     command.action === "save" ||
     command.action === "create-draft" ||
+    command.action === "duplicate" ||
     command.action === "archive-set" ||
     command.action === "note-create" ||
     command.action === "note-edit" ||

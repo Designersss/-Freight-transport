@@ -1167,3 +1167,14 @@ ID позиций, собственное CREATED событие; каталог
 PostgreSQL 17: https://www.postgresql.org/docs/17/sql-createtable.html.
 Исправлен formatter diff CI 47318443396. Новая миграция и integration
 assertions ещё не выполнены, предыдущие миграции не переписывались.
+
+## RD-08.10.2a — duplicate HTTP command
+
+POST /orders action duplicate: id, revision (0..2147483647), requestId;
+existing author/session/origin and write rate limit. Uses resolved identity
+DTO (current copy status/revision on replay); rejects original ID as copy.
+No new route/dependency or public provenance fields. Strict Zod 4.6 command,
+OpenAPI description, dispatcher and contract/HTTP assertions updated.
+Source: https://zod.dev/api (strictObject, discriminatedUnion).
+Fixed exact formatter diagnostic from 47321871731. Actual generated diff
+will be synchronized from CI; new CI and integration remain unconfirmed.
