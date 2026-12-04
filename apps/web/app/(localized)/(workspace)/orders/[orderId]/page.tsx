@@ -8,13 +8,13 @@ import {
   DetailPage,
   DetailSection,
 } from "../../../../../components/cabinet/detail-page";
+import { OrderAttachments } from "../../../../../components/cabinet/order-attachments";
 import {
   OrderReadError,
   OrderStatus,
   orderDate,
   orderMoney,
 } from "../../../../../components/cabinet/order-display";
-import { OrderAttachments } from "../../../../../components/cabinet/order-attachments";
 import { OrderHistory } from "../../../../../components/cabinet/order-history";
 import { OrderLabels } from "../../../../../components/cabinet/order-labels";
 import { OrderNotes } from "../../../../../components/cabinet/order-notes";

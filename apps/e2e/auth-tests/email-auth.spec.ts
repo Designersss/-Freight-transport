@@ -13,6 +13,7 @@ import {
   checkMaintenanceLifecycle,
 } from "./fleet-checks";
 import { ingressHeaders } from "./ingress-headers";
+import { checkOrderAttachments } from "./order-attachment-checks";
 import { checkOrderReads } from "./order-checks";
 import { checkOrderLabels } from "./order-label-checks";
 import { checkWorkspaceMobile } from "./workspace-mobile";
@@ -984,5 +985,17 @@ test.describe("Independent order label screens", () => {
   }) => {
     await registerCompanyOwner(page, playwright.request, "Synthetic labels");
     await checkOrderLabels(page);
+  });
+});
+
+test.describe("Independent order attachment screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.19") });
+
+  test("owner manages private files and reconciles a lost response", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic files");
+    await checkOrderAttachments(page);
   });
 });

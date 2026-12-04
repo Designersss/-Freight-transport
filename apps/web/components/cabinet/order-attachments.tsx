@@ -39,7 +39,10 @@ function encodeFile(file: File): Promise<string> {
     reader.onabort = () => reject(new Error("File read aborted"));
     reader.onload = () => {
       const prefix = `data:${file.type};base64,`;
-      if (typeof reader.result === "string" && reader.result.startsWith(prefix)) {
+      if (
+        typeof reader.result === "string" &&
+        reader.result.startsWith(prefix)
+      ) {
         resolve(reader.result.slice(prefix.length));
       } else {
         reject(new Error("Invalid file encoding"));
@@ -65,6 +68,7 @@ export function OrderAttachments({
   const input = useRef<HTMLInputElement>(null);
   const sectionFocus = useRef<HTMLDivElement>(null);
   const active = useRef<AbortController | null>(null);
+  const uploadId = useRef<string | null>(null);
   const [items, setItems] = useState<Attachment[] | null>(
     initial.kind === "allowed" ? initial.data.items : null,
   );
@@ -86,6 +90,28 @@ export function OrderAttachments({
   const [selected, setSelected] = useState<File | null>(null);
   const [removing, setRemoving] = useState<Attachment | null>(null);
 
+  const serverVersion =
+    initial.kind === "allowed"
+      ? JSON.stringify(initial.data.items)
+      : initial.kind;
+  const [previousVersion, setPreviousVersion] = useState(serverVersion);
+  const serverDenied =
+    initial.kind === "anonymous" ||
+    initial.kind === "denied" ||
+    initial.kind === "missing";
+
+  if (previousVersion !== serverVersion) {
+    setPreviousVersion(serverVersion);
+    if (!pending) {
+      setItems(initial.kind === "allowed" ? initial.data.items : null);
+      setBlocked(serverDenied);
+    }
+  }
+
+  useEffect(() => {
+    if (serverDenied) active.current?.abort();
+  }, [serverDenied]);
+
   useEffect(() => {
     return () => {
       active.current?.abort();
@@ -94,7 +120,7 @@ export function OrderAttachments({
   }, []);
 
   function start() {
-    if (active.current || blocked) return null;
+    if (active.current || blocked || serverDenied) return null;
     const controller = new AbortController();
     active.current = controller;
     setPending(true);
@@ -135,8 +161,14 @@ export function OrderAttachments({
     if (rejected(response, t.orderAttachmentsFailed)) return false;
     const result = orderAttachmentCommandOutput.parse(await response.json());
     if (controller.signal.aborted) return false;
-    if (result.outcome !== "found") throw new Error("Unexpected attachment list");
+    if (result.outcome !== "found")
+      throw new Error("Unexpected attachment list");
     setItems(result.items);
+    if (result.items.some((item) => item.id === uploadId.current)) {
+      uploadId.current = null;
+      setSelected(null);
+      if (input.current) input.current.value = "";
+    }
     setUncertain(false);
     return true;
   }
@@ -159,9 +191,10 @@ export function OrderAttachments({
     if (!controller) return;
     let sent = false;
     try {
+      uploadId.current ??= crypto.randomUUID();
       const parsed = orderAttachmentUploadInput.safeParse({
         orderId,
-        id: crypto.randomUUID(),
+        id: uploadId.current,
         fileName: selected.name,
         contentType: selected.type,
         base64: await encodeFile(selected),
@@ -181,7 +214,9 @@ export function OrderAttachments({
       if (rejected(response, t.orderAttachmentUncertain)) return;
       const saved = orderAttachmentSavedOutput.parse(await response.json());
       if (controller.signal.aborted) return;
-      if (saved.id !== parsed.data.id) throw new Error("Unexpected attachment ID");
+      if (saved.id !== parsed.data.id)
+        throw new Error("Unexpected attachment ID");
+      uploadId.current = null;
       setSelected(null);
       if (input.current) input.current.value = "";
       setUncertain(true);
@@ -242,7 +277,10 @@ export function OrderAttachments({
     if (!controller) return;
     try {
       const response = await requestOrderAttachment(
-        { operation: "command", body: { action: "remove", orderId, id: item.id } },
+        {
+          operation: "command",
+          body: { action: "remove", orderId, id: item.id },
+        },
         controller.signal,
       );
       if (controller.signal.aborted) return;
@@ -253,7 +291,9 @@ export function OrderAttachments({
         throw new Error("Unexpected attachment removal");
       }
       setRemoving(null);
-      setItems((previous) => previous?.filter((value) => value.id !== item.id) ?? null);
+      setItems(
+        (previous) => previous?.filter((value) => value.id !== item.id) ?? null,
+      );
       setUncertain(true);
       if (await load(controller)) setAnnouncement(t.orderAttachmentRemoved);
     } catch {
@@ -267,14 +307,20 @@ export function OrderAttachments({
 
   return (
     <DetailSection title={t.orderAttachments}>
-      <div ref={sectionFocus} tabIndex={-1} className="flex min-w-0 flex-col gap-3">
-        {blocked ? (
+      <div
+        ref={sectionFocus}
+        tabIndex={-1}
+        className="flex min-w-0 flex-col gap-3"
+      >
+        {blocked || serverDenied ? (
           <Alert variant="destructive">
             <AlertDescription>{t.orderMissing}</AlertDescription>
           </Alert>
         ) : (
           <>
-            <p className="text-muted-foreground text-xs">{t.orderAttachmentsHint}</p>
+            <p className="text-muted-foreground text-xs">
+              {t.orderAttachmentsHint}
+            </p>
             {items && (
               <>
                 <form
@@ -293,12 +339,17 @@ export function OrderAttachments({
                     disabled={pending || uncertain || full}
                     onChange={(event) => {
                       const file = event.currentTarget.files?.[0] ?? null;
+                      uploadId.current = null;
                       setError("");
                       if (
                         file &&
                         (file.size < 1 ||
                           file.size > DOCUMENT_MAX_BYTES ||
-                          !["application/pdf", "image/jpeg", "image/png"].includes(file.type))
+                          ![
+                            "application/pdf",
+                            "image/jpeg",
+                            "image/png",
+                          ].includes(file.type))
                       ) {
                         event.currentTarget.value = "";
                         setSelected(null);
@@ -315,16 +366,27 @@ export function OrderAttachments({
                   >
                     {t.orderAttachmentAdd}
                   </Button>
-                  {full && <p className="text-muted-foreground">{t.orderAttachmentLimit}</p>}
+                  {full && (
+                    <p className="text-muted-foreground">
+                      {t.orderAttachmentLimit}
+                    </p>
+                  )}
                 </form>
                 {items.length === 0 ? (
-                  <p className="text-muted-foreground">{t.orderAttachmentsEmpty}</p>
+                  <p className="text-muted-foreground">
+                    {t.orderAttachmentsEmpty}
+                  </p>
                 ) : (
                   <ul className="divide-y divide-border">
                     {items.map((item) => (
-                      <li key={item.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
+                      <li
+                        key={item.id}
+                        className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3"
+                      >
                         <div className="min-w-0 flex-[1_1_10rem]">
-                          <p className="font-medium [overflow-wrap:anywhere]">{item.fileName}</p>
+                          <p className="font-medium [overflow-wrap:anywhere]">
+                            {item.fileName}
+                          </p>
                           <p className="text-muted-foreground text-xs tabular-nums">
                             {new Intl.NumberFormat(locale, {
                               style: "unit",
@@ -333,10 +395,20 @@ export function OrderAttachments({
                           </p>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          <Button type="button" variant="outline" disabled={pending || uncertain} onClick={() => void download(item)}>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={pending || uncertain}
+                            onClick={() => void download(item)}
+                          >
                             {t.documentsDownload}
                           </Button>
-                          <Button type="button" variant="ghost" disabled={pending || uncertain} onClick={() => setRemoving(item)}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={pending || uncertain}
+                            onClick={() => setRemoving(item)}
+                          >
                             {t.orderAttachmentRemove}
                           </Button>
                         </div>
@@ -351,7 +423,13 @@ export function OrderAttachments({
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
-            <Button type="button" variant="outline" className="self-start" disabled={pending} onClick={() => void refresh()}>
+            <Button
+              type="button"
+              variant="outline"
+              className="self-start"
+              disabled={pending}
+              onClick={() => void refresh()}
+            >
               {t.documentsRefresh}
             </Button>
             <p role="status" className="text-muted-foreground text-xs">
@@ -361,7 +439,7 @@ export function OrderAttachments({
         )}
       </div>
       <Dialog
-        open={removing !== null}
+        open={removing !== null && !serverDenied && !blocked}
         onOpenChange={(open) => {
           if (!open && !active.current) setRemoving(null);
         }}
@@ -392,10 +470,20 @@ export function OrderAttachments({
             </Alert>
           )}
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={pending} onClick={() => setRemoving(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => setRemoving(null)}
+            >
               {auth.cancelAction}
             </Button>
-            <Button type="button" variant="destructive" disabled={pending} onClick={() => void remove()}>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={pending}
+              onClick={() => void remove()}
+            >
               {pending ? auth.submitting : t.orderAttachmentRemove}
             </Button>
           </DialogFooter>
