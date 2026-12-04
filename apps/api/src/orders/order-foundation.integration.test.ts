@@ -356,6 +356,56 @@ describe("Order database foundation", () => {
     });
   });
 
+  it("enforces catalog and per-order label limits", async () => {
+    const order = await newOrderInput(owner);
+    const prefix = `Limit-${randomUUID().slice(0, 8)}`;
+    await client.serviceOrderLabel.createMany({
+      data: Array.from({ length: 100 }, (_, index) => ({
+        authorUserId: owner,
+        name: `${prefix}-${index}`,
+        color: "GRAY",
+      })),
+    });
+    expect(
+      await changeServiceOrderLabel(client, owner, {
+        action: "create",
+        name: `${prefix}-overflow`,
+        color: "RED",
+      }),
+    ).toEqual({ outcome: "conflict" });
+    const catalog = await listServiceOrderLabels(client, owner);
+    if (catalog.outcome !== "found") throw new Error("Missing label catalog");
+    expect(catalog.items).toHaveLength(100);
+    const labels = await client.serviceOrderLabel.findMany({
+      where: { authorUserId: owner, name: { startsWith: prefix } },
+      select: { id: true },
+      orderBy: { name: "asc" },
+      take: 11,
+    });
+    expect(labels).toHaveLength(11);
+    for (const label of labels.slice(0, 10)) {
+      expect(
+        await setServiceOrderLabel(client, owner, {
+          orderId: order.id,
+          labelId: label.id,
+          assigned: true,
+        }),
+      ).toMatchObject({ outcome: "assigned", assigned: true });
+    }
+    expect(
+      await setServiceOrderLabel(client, owner, {
+        orderId: order.id,
+        labelId: labels[10]!.id,
+        assigned: true,
+      }),
+    ).toEqual({ outcome: "conflict" });
+    const assigned = await listServiceOrderLabels(client, owner, order.id);
+    expect(assigned).toMatchObject({
+      outcome: "found",
+      assignedIds: labels.slice(0, 10).map(({ id }) => id),
+    });
+  });
+
   it("binds company orders to their author and separates marketplace drafts", async () => {
     const own = await insertOrder("COMPANY", owner, companyId);
     const market = await insertOrder("MARKETPLACE", dispatcher, null);
