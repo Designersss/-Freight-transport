@@ -151,6 +151,7 @@ const labelName = z
   .max(48)
   .refine(
     (value) =>
+      value.length <= 48 &&
       value.normalize("NFC").trim().length > 0 &&
       value.normalize("NFC").trim().length <= 48 &&
       !/[\p{Cc}\p{Cs}]/u.test(value),
