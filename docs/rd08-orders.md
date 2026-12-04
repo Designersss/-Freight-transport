@@ -1091,3 +1091,17 @@ https://zod.dev/api (strict objects, boolean, ISO datetime, unions).
 OpenAPI uses existing exporter; actual generated client not yet committed.
 CI generation, strict consumer checks, HTTP integration and archive UI
 remain open. No new dependencies or routes.
+
+## RD-08.9.4b — генерация и HTTP regression
+
+CI 47308910235 сгенерировал OpenAPI и Orval; gate остановился только
+на незакоммиченном generated diff. В 956667e применены оригинальные
+unified hunks с проверкой исходных строк, позиций, размеров и итоговых
+Git blob hashes: 0a23147c6475c250869be85add44ff9fdecb8d39 (OpenAPI),
+7242e527b75a84d542672e3a51f990dd2f25fb75 (Orval).
+Artifact: https://github.com/Designersss/-Freight-transport/actions/runs/47308910235/artifacts/15828216921.
+Расширены contract, OpenAPI и реальный HTTP compatibility test:
+права, origin, strict inputs, archive/restore, replay, stale revision,
+списки и история, блокировка autosave и SUBMITTED transition.
+Использован отдельный бюджет второго владельца без ослабления rate limit.
+Новые тесты ещё не запускались; полный CI и UI остаются открытыми.

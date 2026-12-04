@@ -103,6 +103,11 @@ describe("Auth OpenAPI contract", () => {
       required: true,
       content: { "application/json": { schema: { oneOf: expect.any(Array) } } },
     });
+    expect(JSON.stringify(orders?.requestBody)).toContain("archive-set");
+    expect(JSON.stringify(orders?.requestBody)).toContain("archived");
+    expect(JSON.stringify(orders?.responses[200])).toContain("archivedAt");
+    expect(JSON.stringify(orders?.responses[200])).toContain("ARCHIVED");
+    expect(JSON.stringify(orders?.responses[200])).toContain("RESTORED");
     expect(orders?.responses[409]).toBeDefined();
     expect(orders?.responses[413]).toBeDefined();
     expect(orders?.responses[429]).toBeDefined();

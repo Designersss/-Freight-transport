@@ -1,4 +1,5 @@
 import {
+  orderArchiveSavedOutput,
   orderCommandAllowed,
   orderCommandInput,
   orderCommandOutput,
@@ -159,6 +160,30 @@ describe("Order command contract", () => {
         archived: true,
       }).success,
     ).toBe(true);
+  });
+
+  it("validates the strict archive response", () => {
+    const saved = {
+      outcome: "saved",
+      id,
+      revision: 1,
+      archivedAt: "2030-01-01T10:00:00.000Z",
+    };
+    expect(orderArchiveSavedOutput.parse(saved)).toEqual(saved);
+    expect(orderCommandOutput.parse(saved)).toEqual(saved);
+    expect(
+      orderArchiveSavedOutput.safeParse({ ...saved, archivedAt: null }).success,
+    ).toBe(true);
+    for (const extra of [
+      { archivedAt: "invalid" },
+      { revision: -1 },
+      { companyId: id },
+      { status: "DRAFT" },
+    ]) {
+      expect(
+        orderArchiveSavedOutput.safeParse({ ...saved, ...extra }).success,
+      ).toBe(false);
+    }
   });
 
   it("rejects tenant, calculated values, status and contact injection", () => {

@@ -1299,6 +1299,128 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       await readOwnCompany(secondMembership.companyId),
       secondCard,
     );
+
+    // Use the second owner's independent write budget for archive tests.
+    const archiveDraft = await orders(
+      { action: "create-draft", requestId: randomUUID() },
+      foreign,
+    );
+    assert.equal(archiveDraft.status, 200);
+    const archiveIdentity = await archiveDraft.json();
+    const archive = {
+      action: "archive-set",
+      id: archiveIdentity.id,
+      revision: 0,
+      archived: true,
+    };
+    assert.equal((await orders(archive)).status, 401);
+    assert.equal((await orders(archive, driver)).status, 403);
+    assert.equal((await orders(archive, dispatcher)).status, 404);
+    assert.equal(
+      (await orders({ ...archive, archived: "true" }, foreign)).status,
+      400,
+    );
+    assert.equal(
+      (await orders(archive, foreign, "https://untrusted.invalid")).status,
+      403,
+    );
+    const archivedResponse = await orders(archive, foreign);
+    assert.equal(archivedResponse.status, 200);
+    const archivedDraft = await archivedResponse.json();
+    assert.equal(archivedDraft.outcome, "saved");
+    assert.equal(archivedDraft.id, archive.id);
+    assert.equal(archivedDraft.revision, 1);
+    assert.ok(Number.isFinite(Date.parse(archivedDraft.archivedAt)));
+    assert.deepEqual(
+      await (await orders(archive, foreign)).json(),
+      archivedDraft,
+    );
+
+    const archiveList = { ...orderList, archived: true };
+    const archivePage = await orders(archiveList, foreign);
+    assert.equal(archivePage.status, 200);
+    assert.deepEqual(
+      (await archivePage.json()).items.map(({ id }) => id),
+      [archive.id],
+    );
+    assert.deepEqual(
+      (await (await orders(orderList, foreign)).json()).items,
+      [],
+    );
+    const archiveRead = { action: "read", id: archive.id };
+    assert.equal((await orders(archiveRead, dispatcher)).status, 404);
+    const archiveDetail = await orders(archiveRead, foreign);
+    assert.equal(archiveDetail.status, 200);
+    assert.equal(
+      (await archiveDetail.json()).order.archivedAt,
+      archivedDraft.archivedAt,
+    );
+    assert.equal(
+      (await orders({ action: "read-draft", id: archive.id }, foreign)).status,
+      409,
+    );
+    assert.equal(
+      (
+        await orders(
+          {
+            action: "save-draft",
+            id: archive.id,
+            revision: 1,
+            snapshot: partial,
+          },
+          foreign,
+        )
+      ).status,
+      409,
+    );
+    assert.equal(
+      (await orders({ ...archive, archived: false }, foreign)).status,
+      409,
+    );
+    const restoreCommand = { ...archive, revision: 1, archived: false };
+    const restoreResponse = await orders(restoreCommand, foreign);
+    assert.equal(restoreResponse.status, 200);
+    assert.deepEqual(await restoreResponse.json(), {
+      outcome: "saved",
+      id: archive.id,
+      revision: 2,
+      archivedAt: null,
+    });
+    assert.equal((await orders(archive, foreign)).status, 409);
+    assert.deepEqual(
+      (await (await orders(archiveList, foreign)).json()).items,
+      [],
+    );
+    const archiveHistory = await orders(
+      { action: "history", id: archive.id },
+      foreign,
+    );
+    assert.equal(archiveHistory.status, 200);
+    assert.deepEqual(
+      (await archiveHistory.json()).items.map(({ revision, kind }) => [
+        revision,
+        kind,
+      ]),
+      [
+        [2, "RESTORED"],
+        [1, "ARCHIVED"],
+        [0, "CREATED"],
+      ],
+    );
+    assert.equal(
+      (
+        await orders(
+          {
+            action: "archive-set",
+            id: marketplace.id,
+            revision: 1,
+            archived: true,
+          },
+          dispatcher,
+        )
+      ).status,
+      409,
+    );
   } finally {
     try {
       // Only remove this test's server-generated keys from the local bucket.
