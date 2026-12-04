@@ -575,7 +575,7 @@ describe("Order command contract", () => {
     }
     for (const invalid of [
       { action: "label-create", name: " ", color: "RED" },
-      { action: "label-create", name: "Bad\\nName", color: "RED" },
+      { action: "label-create", name: "Bad\nName", color: "RED" },
       { action: "label-create", name: "Urgent", color: "ORANGE" },
       { action: "label-create", name: "x".repeat(49), color: "RED" },
       { action: "label-set", id, labelId: "invalid", assigned: true },
