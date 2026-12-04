@@ -137,6 +137,29 @@ export const orderSaveInput = z.discriminatedUnion("source", [
   z.strictObject({ source: z.literal("MARKETPLACE"), ...saveFields }),
 ]);
 
+const labelColor = z.enum([
+  "GRAY",
+  "RED",
+  "AMBER",
+  "GREEN",
+  "BLUE",
+  "PURPLE",
+]);
+const labelName = z
+  .string()
+  .min(1)
+  .max(48)
+  .refine(
+    (value) =>
+      value.normalize("NFC").trim().length > 0 &&
+      !/[\\p{Cc}\\p{Cs}]/u.test(value),
+  );
+const orderLabel = z.strictObject({
+  id,
+  name: z.string().min(1).max(48),
+  color: labelColor,
+});
+
 const noteBody = z
   .string()
   .min(1)
@@ -155,8 +178,35 @@ export const orderCommandInput = z.discriminatedUnion("action", [
     action: z.literal("list"),
     offset,
     status: status.optional(),
+    labelId: id.optional(),
   }),
   z.strictObject({ action: z.literal("read"), id }),
+  z.strictObject({ action: z.literal("labels"), id: id.optional() }),
+  z.strictObject({
+    action: z.literal("label-create"),
+    name: labelName,
+    color: labelColor,
+  }),
+  z.strictObject({
+    action: z.literal("label-edit"),
+    labelId: id,
+    expectedName: labelName,
+    expectedColor: labelColor,
+    name: labelName,
+    color: labelColor,
+  }),
+  z.strictObject({
+    action: z.literal("label-delete"),
+    labelId: id,
+    expectedName: labelName,
+    expectedColor: labelColor,
+  }),
+  z.strictObject({
+    action: z.literal("label-set"),
+    id,
+    labelId: id,
+    assigned: z.boolean(),
+  }),
   z.strictObject({
     action: z.literal("history"),
     id,
@@ -222,6 +272,10 @@ export function orderCommandWrites(command: OrderCommand) {
     command.action === "note-create" ||
     command.action === "note-edit" ||
     command.action === "note-delete" ||
+    command.action === "label-create" ||
+    command.action === "label-edit" ||
+    command.action === "label-delete" ||
+    command.action === "label-set" ||
     command.action === "save-draft"
   );
 }
@@ -247,6 +301,7 @@ const summary = z.strictObject({
   createdAt: date,
   updatedAt: date,
   lineCount: z.number().int().min(0).max(50),
+  labels: z.array(orderLabel).max(10),
 });
 const line = z.strictObject({
   id,
@@ -275,6 +330,29 @@ const page = <T extends z.ZodType>(item: T) =>
 
 export const orderListOutput = page(summary);
 export const orderCategoriesOutput = page(category);
+export const orderLabelsOutput = z.strictObject({
+  outcome: z.literal("found"),
+  items: z.array(orderLabel).max(100),
+  assignedIds: z.array(id).max(10),
+});
+export const orderLabelCreatedOutput = z.strictObject({
+  outcome: z.literal("created"),
+  label: orderLabel,
+});
+export const orderLabelUpdatedOutput = z.strictObject({
+  outcome: z.literal("updated"),
+  label: orderLabel,
+});
+export const orderLabelDeletedOutput = z.strictObject({
+  outcome: z.literal("deleted"),
+  id,
+});
+export const orderLabelAssignmentOutput = z.strictObject({
+  outcome: z.literal("assigned"),
+  orderId: id,
+  labelId: id,
+  assigned: z.boolean(),
+});
 export const orderHistoryOutput = page(
   z.strictObject({
     revision: savedRevision,
@@ -399,6 +477,11 @@ export const orderDraftSavedOutput = orderSavedOutput.extend({
 export const orderCommandOutput = z.union([
   orderListOutput,
   orderCategoriesOutput,
+  orderLabelsOutput,
+  orderLabelCreatedOutput,
+  orderLabelUpdatedOutput,
+  orderLabelDeletedOutput,
+  orderLabelAssignmentOutput,
   orderHistoryOutput,
   orderNotesOutput,
   orderNoteCreatedOutput,
