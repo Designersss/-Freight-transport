@@ -966,3 +966,13 @@ Dispatcher загружает PDF к собственной заявке; про
 ограничена собственными UUID. Бюджет dispatcher upload — 3 из 4;
 owner upload документов не затронут. Fastify ingress и полный quality
 ещё требуют запуска; предыдущий Quick Checks 47289783251 успешен.
+
+## RD-08.8.5a — Web transport
+
+Web bridge допускает только три точных attachment paths и POST;
+применяет существующие origin/proxy/cookie проверки, отдельный лимит
+upload и бинарный ответ с безопасным именем, CSP и no-store.
+Добавлен server-only read list через readCabinetResource, который
+не разрешает мутации на SSR, и типизированный browser request helper.
+Исправлено форматирование fleet-http из 47291719393.
+UI пока не подключён; требуется проверка Web bridge, CI и ручная приёмка.

@@ -47,7 +47,8 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
   const documentIds = [randomUUID(), randomUUID(), randomUUID()];
   const [documentId, replacementId, invalidId] = documentIds;
   const attachmentIds = [randomUUID(), randomUUID(), randomUUID()];
-  const [attachmentId, invalidAttachmentId, foreignAttachmentId] = attachmentIds;
+  const [attachmentId, invalidAttachmentId, foreignAttachmentId] =
+    attachmentIds;
   const database = new DatabaseService(databaseUrl);
   const runtime = createAuthHttpRuntime(
     config,

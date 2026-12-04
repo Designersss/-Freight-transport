@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   DOCUMENT_UPLOAD_BODY_LIMIT,
+  ORDER_ATTACHMENT_UPLOAD_BODY_LIMIT,
   ORDER_COMMAND_BODY_LIMIT,
 } from "@freight/auth/contracts";
 import {
@@ -32,6 +33,9 @@ const paths = new Set([
   "company",
   "fleet",
   "orders",
+  "orders/attachments",
+  "orders/attachments/upload",
+  "orders/attachments/download",
   "documents",
   "documents/upload",
   "documents/download",
@@ -88,6 +92,10 @@ export async function forwardAuth(
   const orders = path === "orders";
   const documentUpload = path === "documents/upload";
   const documentDownload = path === "documents/download";
+  const attachmentUpload = path === "orders/attachments/upload";
+  const attachmentDownload = path === "orders/attachments/download";
+  const attachments = path === "orders/attachments";
+  const fileDownload = documentDownload || attachmentDownload;
   const allowed = photo
     ? ["GET", "POST", "DELETE"].includes(method)
     : method === "POST"
@@ -174,9 +182,11 @@ export async function forwardAuth(
             ? maxPhotoBody
             : documentUpload
               ? DOCUMENT_UPLOAD_BODY_LIMIT
-              : orders
-                ? ORDER_COMMAND_BODY_LIMIT
-                : maxBody,
+              : attachmentUpload
+                ? ORDER_ATTACHMENT_UPLOAD_BODY_LIMIT
+                : orders
+                  ? ORDER_COMMAND_BODY_LIMIT
+                  : maxBody,
         );
         body = photo ? new Uint8Array(bytes) : bytes.toString("utf8");
       } catch {
@@ -192,18 +202,22 @@ export async function forwardAuth(
       redirect: "error",
       cache: "no-store",
       signal: AbortSignal.timeout(
-        photo || documentUpload || documentDownload ? 45_000 : 25_000,
+        photo || documentUpload || attachmentUpload || fileDownload
+          ? 45_000
+          : 25_000,
       ),
     });
     const output = new Headers({
       "cache-control":
-        photo || documentDownload || orders ? "private, no-store" : "no-store",
+        photo || fileDownload || orders || attachments || attachmentUpload
+          ? "private, no-store"
+          : "no-store",
       "referrer-policy": "no-referrer",
       "x-content-type-options": "nosniff",
     });
     const type = result.headers.get("content-type");
     if (
-      documentDownload &&
+      fileDownload &&
       result.ok &&
       (type === "application/pdf" ||
         type === "image/jpeg" ||
@@ -217,7 +231,7 @@ export async function forwardAuth(
       output.set("content-type", type);
       output.set(
         "content-disposition",
-        `attachment; filename="document.${suffix}"`,
+        `attachment; filename="${attachmentDownload ? "attachment" : "document"}.${suffix}"`,
       );
       output.set("content-security-policy", "sandbox; default-src 'none'");
     } else if (

@@ -1,6 +1,8 @@
 import "server-only";
 
 import {
+  orderAttachmentCommandInput,
+  orderAttachmentCommandOutput,
   type OrderCommand,
   orderCommandAllowed,
   orderCommandInput,
@@ -84,4 +86,44 @@ export function readWorkspaceOrderHistory(id: string) {
 
 export function readWorkspaceOrderNotes(id: string) {
   return readOrderResource({ action: "notes", id }, orderNotesOutput);
+}
+
+type AttachmentPage = Extract<
+  z.infer<typeof orderAttachmentCommandOutput>,
+  { outcome: "found" }
+>;
+
+export async function readWorkspaceOrderAttachments(
+  orderId: string,
+): Promise<ReadAccess<AttachmentPage>> {
+  const access = await readWorkspaceAccess();
+  if (access.kind !== "allowed") return { kind: access.kind };
+  if (
+    access.profile.role !== "COMPANY_OWNER" &&
+    access.profile.role !== "DISPATCHER"
+  ) {
+    return { kind: "denied" };
+  }
+  const parsed = orderAttachmentCommandInput.safeParse({
+    action: "list",
+    orderId,
+  });
+  if (!parsed.success || parsed.data.action !== "list")
+    return { kind: "missing" };
+  try {
+    const response = await readCabinetResource(
+      "orders/attachments",
+      parsed.data,
+    );
+    if (response.status === 401) return { kind: "anonymous" };
+    if (response.status === 403) return { kind: "denied" };
+    if (response.status === 404) return { kind: "missing" };
+    if (response.status === 429) return { kind: "limited" };
+    if (!response.ok) return { kind: "unavailable" };
+    const result = orderAttachmentCommandOutput.parse(await response.json());
+    if (result.outcome !== "found") return { kind: "unavailable" };
+    return { kind: "allowed", data: result };
+  } catch {
+    return { kind: "unavailable" };
+  }
 }

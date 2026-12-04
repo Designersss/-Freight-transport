@@ -5,6 +5,7 @@ import {
   type FleetCommand,
   fleetCommandInput,
   fleetCommandWrites,
+  orderAttachmentCommandInput,
   type OrderCommand,
   orderCommandInput,
   orderCommandWrites,
@@ -28,15 +29,27 @@ type DocumentListCommand = Extract<
   { action: "list" }
 >;
 
+type AttachmentListCommand = Extract<
+  z.infer<typeof orderAttachmentCommandInput>,
+  { action: "list" }
+>;
+
 export async function readCabinetResource(
   path: string,
-  command?: FleetCommand | DocumentListCommand | OrderCommand,
+  command?:
+    | FleetCommand
+    | DocumentListCommand
+    | OrderCommand
+    | AttachmentListCommand,
 ) {
   if (command) {
     let allowed = false;
     if (path === "orders") {
       const parsed = orderCommandInput.safeParse(command);
       allowed = parsed.success && !orderCommandWrites(parsed.data);
+    } else if (path === "orders/attachments") {
+      const parsed = orderAttachmentCommandInput.safeParse(command);
+      allowed = parsed.success && parsed.data.action === "list";
     } else if (path === "documents") {
       allowed = command.action === "list" && "subject" in command;
     } else if (path === "fleet") {
