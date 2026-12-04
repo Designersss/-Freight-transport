@@ -14,6 +14,7 @@ import {
 } from "./fleet-checks";
 import { ingressHeaders } from "./ingress-headers";
 import { checkOrderReads } from "./order-checks";
+import { checkOrderLabels } from "./order-label-checks";
 import { checkWorkspaceMobile } from "./workspace-mobile";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.10") });
@@ -971,5 +972,17 @@ test.describe("Independent order read screens", () => {
   }) => {
     await registerCompanyOwner(page, playwright.request, "Synthetic orders");
     await checkOrderReads(page);
+  });
+});
+
+test.describe("Independent order label screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.18") });
+
+  test("owner manages and filters private order labels", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic labels");
+    await checkOrderLabels(page);
   });
 });

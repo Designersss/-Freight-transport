@@ -11,8 +11,8 @@ import {
   PopoverTrigger,
   WorkspaceIcon,
 } from "@freight/ui";
-import { Link } from "@freight/ui/navigation";
-import { useState } from "react";
+import { Link, useRouter } from "@freight/ui/navigation";
+import { useState, useTransition } from "react";
 import { type OrderLabel, OrderLabelDot } from "./order-label-badges";
 
 export function OrderLabelFilter({
@@ -29,6 +29,8 @@ export function OrderLabelFilter({
   status: "DRAFT" | "SUBMITTED" | undefined;
 }) {
   const t = messages[locale].workspace;
+  const router = useRouter();
+  const [refreshing, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const selected = catalog?.find((label) => label.id === labelId);
@@ -50,7 +52,17 @@ export function OrderLabelFilter({
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       {catalog === null ? (
         <Alert variant="destructive">
-          <AlertDescription>{t.orderLabelLoadFailed}</AlertDescription>
+          <AlertDescription>
+            {t.orderLabelLoadFailed}
+            <Button
+              variant="outline"
+              className="mt-2"
+              disabled={refreshing}
+              onClick={() => startTransition(() => router.refresh())}
+            >
+              {t.orderHistoryRetry}
+            </Button>
+          </AlertDescription>
         </Alert>
       ) : (
         <Popover open={open} onOpenChange={changeOpen}>
@@ -58,7 +70,7 @@ export function OrderLabelFilter({
             <Button
               variant="outline"
               className="max-w-full min-w-0 justify-between"
-              aria-label={t.orderLabelFilter}
+              aria-label={`${t.orderLabelFilter}: ${selected?.name ?? t.orderLabelAll}`}
             >
               {selected && <OrderLabelDot color={selected.color} />}
               <span className="truncate">

@@ -124,6 +124,7 @@ export function OrderLabels({
     if (signal.aborted) return false;
     if ([401, 403, 404].includes(response.status)) {
       setCatalog(null);
+      setMode({ kind: "catalog" });
       setError(t.orderMissing);
       return false;
     }
@@ -211,6 +212,7 @@ export function OrderLabels({
       if (controller.signal.aborted) return;
       if (response.status === 401 || response.status === 403) {
         setCatalog(null);
+        setMode({ kind: "catalog" });
         setNeedsRefresh(true);
         setError(t.orderMissing);
         return;
