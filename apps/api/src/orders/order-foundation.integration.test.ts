@@ -266,9 +266,9 @@ describe("Order database foundation", () => {
         orderId: market.id,
       }),
     ).toEqual({ outcome: "not-found" });
-    expect(
-      await listServiceOrderLabels(client, dispatcher, own.id),
-    ).toEqual({ outcome: "not-found" });
+    expect(await listServiceOrderLabels(client, dispatcher, own.id)).toEqual({
+      outcome: "not-found",
+    });
     const listed = await listServiceOrderLabels(client, owner, own.id);
     expect(listed).toMatchObject({
       outcome: "found",
