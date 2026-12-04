@@ -1052,3 +1052,17 @@ Runtime архива пока не опубликован: следующий с
 Источники PostgreSQL 17: https://www.postgresql.org/docs/17/ddl-constraints.html
 и https://www.postgresql.org/docs/17/sql-altertable.html. Миграция не
 переписывает старые файлы и не удаляет данные. Полный CI не выполнен.
+
+## RD-08.9.2a — транзакции архива
+
+В текущем DRAFT/SUBMITTED lifecycle архивировать/восстанавливать можно
+только DRAFT. SUBMITTED остаётся неизменным до согласования #10–12.
+Версия, scoped ownership, audit, outbox и invalidation атомарны. Повтор
+с прежней revision допустим только при совпадении последнего audit
+с требуемым переходом. Autosave, save, note, label membership и file
+mutations блокируются на архиве под общим actor lock. Pending upload
+закрывается tombstone в той же транзакции, чтобы не опубликоваться после
+restore; готовые файлы сохраняются. Удаление reusable label с архивной
+связью запрещено; переименование/цвет глобальной метки остаются общими.
+Пока archive API не доступен. Чтение истории, DTO и фильтры требуют
+согласованного следующего среза. Интеграционный тест написан, не запущен.

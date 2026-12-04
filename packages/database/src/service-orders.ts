@@ -22,13 +22,15 @@ type OrderChange = {
   source: "MARKETPLACE" | "COMPANY";
   companyId: string | null;
   revision: number;
-  kind: "CREATED" | "UPDATED" | "SUBMITTED";
+  kind: "CREATED" | "UPDATED" | "SUBMITTED" | "ARCHIVED" | "RESTORED";
 };
 
 const orderChangeEvents = {
   CREATED: "order.draft.created.v1",
   UPDATED: "order.draft.updated.v1",
   SUBMITTED: "order.submitted.v1",
+  ARCHIVED: "order.archived.v1",
+  RESTORED: "order.restored.v1",
 } as const;
 
 // A persistent audit entry and its delivery event commit with the order.
@@ -414,6 +416,14 @@ export async function changeServiceOrderLabel(
           return { outcome: "conflict" as const };
         }
         if (input.action === "delete") {
+          const archivedLinks = await tx.serviceOrderLabelLink.count({
+            where: {
+              ...scope,
+              labelId: current.id,
+              order: { archivedAt: { not: null } },
+            },
+          });
+          if (archivedLinks > 0) return { outcome: "conflict" as const };
           await tx.serviceOrderLabelLink.deleteMany({
             where: { ...scope, labelId: current.id },
           });
@@ -464,13 +474,14 @@ export async function setServiceOrderLabel(
         if (!scope) return { outcome: "denied" as const };
         const order = await tx.serviceOrder.findFirst({
           where: { ...scope, id: input.orderId },
-          select: { id: true },
+          select: { id: true, archivedAt: true },
         });
         const label = await tx.serviceOrderLabel.findFirst({
           where: { id: input.labelId, authorUserId: actorUserId },
           select: { id: true },
         });
         if (!order || !label) return { outcome: "not-found" as const };
+        if (order.archivedAt) return { outcome: "conflict" as const };
         const key = {
           orderId: order.id,
           labelId: label.id,
@@ -542,9 +553,10 @@ export async function createServiceOrderNote(
         if (!scope) return { outcome: "denied" as const };
         const order = await tx.serviceOrder.findFirst({
           where: { ...scope, id: input.orderId },
-          select: { id: true },
+          select: { id: true, archivedAt: true },
         });
         if (!order) return { outcome: "not-found" as const };
+        if (order.archivedAt) return { outcome: "conflict" as const };
         const key = {
           orderId: order.id,
           authorUserId: actorUserId,
@@ -618,9 +630,10 @@ export async function changeServiceOrderNote(
         if (!scope) return { outcome: "denied" as const };
         const order = await tx.serviceOrder.findFirst({
           where: { ...scope, id: input.orderId },
-          select: { id: true },
+          select: { id: true, archivedAt: true },
         });
         if (!order) return { outcome: "not-found" as const };
+        if (order.archivedAt) return { outcome: "conflict" as const };
         const key = {
           id: input.noteId,
           orderId: order.id,
@@ -749,11 +762,12 @@ export async function saveServiceOrderDraft(
         const scope = { ...owned, id: input.id.toLowerCase() };
         const existing = await tx.serviceOrder.findFirst({
           where: scope,
-          select: { revision: true, status: true },
+          select: { revision: true, status: true, archivedAt: true },
         });
         if (!existing) return { outcome: "not-found" as const };
         if (
           existing.status !== "DRAFT" ||
+          existing.archivedAt ||
           existing.revision !== input.revision
         ) {
           return { outcome: "conflict" as const };
@@ -794,7 +808,12 @@ export async function saveServiceOrderDraft(
           : null;
         const revision = input.revision + 1;
         const updated = await tx.serviceOrder.updateMany({
-          where: { ...scope, status: "DRAFT", revision: input.revision },
+          where: {
+            ...scope,
+            status: "DRAFT",
+            archivedAt: null,
+            revision: input.revision,
+          },
           data: {
             draftPayload: snapshot,
             address: snapshot.address.trim() || null,
@@ -855,10 +874,14 @@ export async function saveServiceOrder(
 
       const existing = await tx.serviceOrder.findFirst({
         where: scope,
-        select: { revision: true, status: true },
+        select: { revision: true, status: true, archivedAt: true },
       });
       if (!existing) return { outcome: "not-found" as const };
-      if (existing.status !== "DRAFT" || existing.revision !== input.revision) {
+      if (
+        existing.status !== "DRAFT" ||
+        existing.archivedAt ||
+        existing.revision !== input.revision
+      ) {
         return { outcome: "conflict" as const };
       }
 
@@ -894,7 +917,12 @@ export async function saveServiceOrder(
       };
 
       const updated = await tx.serviceOrder.updateMany({
-        where: { ...scope, status: "DRAFT", revision: input.revision },
+        where: {
+          ...scope,
+          status: "DRAFT",
+          archivedAt: null,
+          revision: input.revision,
+        },
         data,
       });
       if (updated.count !== 1) return { outcome: "conflict" as const };
@@ -958,9 +986,10 @@ export async function reserveServiceOrderAttachment(
         if (!scope) return { outcome: "denied" as const };
         const order = await tx.serviceOrder.findFirst({
           where: { ...scope, id: input.orderId },
-          select: { id: true },
+          select: { id: true, archivedAt: true },
         });
         if (!order) return { outcome: "not-found" as const };
+        if (order.archivedAt) return { outcome: "conflict" as const };
         const key = { orderId: order.id, authorUserId: actorUserId };
         const count = await tx.serviceOrderAttachment.count({
           where: { ...key, removedAt: null },
@@ -1013,9 +1042,10 @@ export async function publishServiceOrderAttachment(
       if (!scope) return { outcome: "denied" as const };
       const order = await tx.serviceOrder.findFirst({
         where: { ...scope, id: input.orderId },
-        select: { id: true },
+        select: { id: true, archivedAt: true },
       });
       if (!order) return { outcome: "not-found" as const };
+      if (order.archivedAt) return { outcome: "conflict" as const };
       const key = {
         id: input.id,
         orderId: order.id,
@@ -1061,9 +1091,10 @@ export async function removeServiceOrderAttachment(
       if (!scope) return { outcome: "denied" as const };
       const order = await tx.serviceOrder.findFirst({
         where: { ...scope, id: orderId },
-        select: { id: true },
+        select: { id: true, archivedAt: true },
       });
       if (!order) return { outcome: "not-found" as const };
+      if (order.archivedAt) return { outcome: "conflict" as const };
       const key = { id, orderId: order.id, authorUserId: actorUserId };
       const row = await tx.serviceOrderAttachment.findFirst({ where: key });
       if (!row) return { outcome: "not-found" as const };
@@ -1080,4 +1111,109 @@ export async function removeServiceOrderAttachment(
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
   );
+}
+
+// Archive is a private draft transition, not cancellation or reservation release.
+// The actor scope lock serializes it with saves and private child mutations.
+export async function changeServiceOrderArchive(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: { id: string; revision: number; archived: boolean },
+) {
+  if (
+    !uuidPattern.test(input.id) ||
+    !integerInRange(input.revision, 0, 2_147_483_646) ||
+    typeof input.archived !== "boolean"
+  ) {
+    return { outcome: "invalid" as const };
+  }
+  try {
+    return await database.$transaction(
+      async (tx) => {
+        const owned = await lockOrderScope(tx, actorUserId);
+        if (!owned) return { outcome: "denied" as const };
+        const scope = { ...owned, id: input.id.toLowerCase() };
+        const order = await tx.serviceOrder.findFirst({
+          where: scope,
+          select: { revision: true, status: true, archivedAt: true },
+        });
+        if (!order) return { outcome: "not-found" as const };
+        if (order.status !== "DRAFT")
+          return { outcome: "conflict" as const };
+
+        const kind = input.archived ? "ARCHIVED" : "RESTORED";
+        if (Boolean(order.archivedAt) === input.archived) {
+          if (order.revision !== input.revision) {
+            if (order.revision !== input.revision + 1)
+              return { outcome: "conflict" as const };
+            const history = await tx.serviceOrderHistory.findUnique({
+              where: {
+                orderId_revision: {
+                  orderId: scope.id,
+                  revision: order.revision,
+                },
+              },
+              select: { kind: true, actorUserId: true },
+            });
+            if (history?.kind !== kind || history.actorUserId !== actorUserId)
+              return { outcome: "conflict" as const };
+          }
+          return {
+            outcome: "saved" as const,
+            id: scope.id,
+            revision: order.revision,
+            archivedAt: order.archivedAt?.toISOString() ?? null,
+          };
+        }
+        if (order.revision !== input.revision)
+          return { outcome: "conflict" as const };
+
+        const [clock] = await tx.$queryRaw<{ now: Date }[]>`
+          SELECT date_trunc('milliseconds', clock_timestamp()) AS now
+        `;
+        if (!clock) throw new Error("Database clock unavailable");
+        const archivedAt = input.archived ? clock.now : null;
+        const revision = input.revision + 1;
+        const changed = await tx.serviceOrder.updateMany({
+          where: {
+            ...scope,
+            status: "DRAFT",
+            revision: input.revision,
+            archivedAt: input.archived ? null : { not: null },
+          },
+          data: { archivedAt, revision },
+        });
+        if (changed.count !== 1) return { outcome: "conflict" as const };
+
+        if (input.archived) {
+          // Fence unfinished uploads even if the draft is restored before PUT ends.
+          await tx.$executeRaw`
+            UPDATE service_order_attachments
+            SET removed_at = clock_timestamp(), cleanup_after = clock_timestamp()
+            WHERE order_id = ${scope.id}::uuid
+              AND author_user_id = ${actorUserId}
+              AND ready_at IS NULL AND removed_at IS NULL
+          `;
+        }
+        await appendOrderChange(tx, {
+          orderId: scope.id,
+          actorUserId,
+          source: owned.source,
+          companyId: owned.companyId,
+          revision,
+          kind,
+        });
+        return {
+          outcome: "saved" as const,
+          id: scope.id,
+          revision,
+          archivedAt: archivedAt?.toISOString() ?? null,
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  changeServiceOrderArchive,
   changeServiceOrderLabel,
   changeServiceOrderNote,
   claimOrderAttachmentCleanup,
@@ -165,6 +166,87 @@ describe("Order database foundation", () => {
     `;
     return id;
   }
+
+  it("serializes archive with edits and fences pending attachments", async () => {
+    const draft = await newOrderInput(owner);
+    const input = {
+      orderId: draft.id,
+      id: randomUUID(),
+      fileName: "Synthetic.pdf",
+      contentType: "application/pdf",
+      byteSize: 1024,
+    };
+    const pending = await reserveServiceOrderAttachment(client, owner, input);
+    if (pending.outcome !== "reserved") throw new Error("Missing reservation");
+    const archive = { id: draft.id, revision: 0, archived: true };
+    expect(
+      await changeServiceOrderArchive(client, dispatcher, archive),
+    ).toEqual({ outcome: "not-found" });
+    const [first, replay] = await Promise.all([
+      changeServiceOrderArchive(client, owner, archive),
+      changeServiceOrderArchive(competitor, owner, archive),
+    ]);
+    expect(first).toMatchObject({
+      outcome: "saved",
+      revision: 1,
+      archivedAt: expect.any(String),
+    });
+    expect(replay).toEqual(first);
+    expect(
+      await saveServiceOrderDraft(client, owner, {
+        id: draft.id,
+        revision: 1,
+        snapshot: incompleteSnapshot(),
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await saveServiceOrder(client, owner, { ...draft, revision: 1 }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await createServiceOrderNote(client, owner, {
+        orderId: draft.id,
+        requestId: randomUUID(),
+        body: "Blocked archived note",
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await reserveServiceOrderAttachment(client, owner, {
+        ...input,
+        id: randomUUID(),
+      }),
+    ).toEqual({ outcome: "conflict" });
+    const restored = await changeServiceOrderArchive(client, owner, {
+      id: draft.id,
+      revision: 1,
+      archived: false,
+    });
+    expect(restored).toEqual({
+      outcome: "saved",
+      id: draft.id,
+      revision: 2,
+      archivedAt: null,
+    });
+    expect(
+      await publishServiceOrderAttachment(client, owner, {
+        ...input,
+        storageKey: pending.storageKey,
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(await changeServiceOrderArchive(client, owner, archive)).toEqual({
+      outcome: "conflict",
+    });
+    expect(
+      await client.serviceOrderHistory.findMany({
+        where: { orderId: draft.id },
+        orderBy: { revision: "asc" },
+        select: { kind: true, revision: true },
+      }),
+    ).toEqual([
+      { kind: "CREATED", revision: 0 },
+      { kind: "ARCHIVED", revision: 1 },
+      { kind: "RESTORED", revision: 2 },
+    ]);
+  });
 
   it("enforces archive timestamps and permits versioned archive history", async () => {
     const draft = await newOrderInput(owner);
