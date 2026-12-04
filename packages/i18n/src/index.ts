@@ -361,6 +361,21 @@ const ru = {
       "Архивные заказы и заявки. Данные и история сохраняются.",
     orderArchiveEmpty: "Архив пока пуст.",
     orderArchivedAt: "Перенесён в архив",
+    orderArchiveAction: "В архив",
+    orderRestoreAction: "Восстановить",
+    orderArchiveConfirm: "Перенести заказ в архив?",
+    orderRestoreConfirm: "Восстановить заказ из архива?",
+    orderArchiveConfirmHint:
+      "Заказ исчезнет из основного списка. История и файлы сохранятся, редактирование будет недоступно до восстановления.",
+    orderRestoreConfirmHint:
+      "Заказ вернётся в основной список и снова станет доступен для редактирования.",
+    orderArchiveReadOnly: "Архивный заказ доступен только для просмотра.",
+    orderArchiveDraftHint:
+      "Незавершённые данные черновика доступны после восстановления.",
+    orderArchiveRefresh: "Обновить карточку",
+    orderArchiveUncertain:
+      "Не удалось подтвердить результат. Обновите карточку перед повтором.",
+    orderArchiveChanged: "Изменение сохранено. Обновите карточку.",
     orderDrafts: "Черновики",
     orderSubmittedFilter: "Поданные",
     orderDraft: "Черновик",
@@ -1304,6 +1319,21 @@ const en: typeof ru = {
       "Archived orders and requests. Data and history are preserved.",
     orderArchiveEmpty: "The archive is empty.",
     orderArchivedAt: "Archived on",
+    orderArchiveAction: "Archive",
+    orderRestoreAction: "Restore",
+    orderArchiveConfirm: "Archive this order?",
+    orderRestoreConfirm: "Restore this order?",
+    orderArchiveConfirmHint:
+      "The order will leave the main list. History and files are preserved, and editing is unavailable until restored.",
+    orderRestoreConfirmHint:
+      "The order will return to the main list and can be edited again.",
+    orderArchiveReadOnly: "Archived orders are read-only.",
+    orderArchiveDraftHint:
+      "Unfinished draft data is available after restoring the order.",
+    orderArchiveRefresh: "Refresh order",
+    orderArchiveUncertain:
+      "The result could not be confirmed. Refresh the order before retrying.",
+    orderArchiveChanged: "Change saved. Refresh the order.",
     orderDrafts: "Drafts",
     orderSubmittedFilter: "Submitted",
     orderDraft: "Draft",

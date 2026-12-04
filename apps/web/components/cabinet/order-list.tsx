@@ -71,7 +71,8 @@ export function OrderList({
     <div className="flex min-w-0 flex-col gap-4">
       <div className="movaro-workspace-tabs">
         {filters.map((filter) => {
-          const active = archived === filter.archived && status === filter.status;
+          const active =
+            archived === filter.archived && status === filter.status;
           return (
             <Button
               key={filter.label}

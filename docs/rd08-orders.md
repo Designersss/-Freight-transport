@@ -1116,3 +1116,19 @@ server read с теми же правами, label filter и пагинацие�
 Режим просмотра и действия в карточке — следующий срез; никаких новых
 зависимостей. CI предыдущего head 47314663123 был in_progress при входе;
 новый CI, Storybook и браузерные тесты не подтверждены.
+
+## RD-08.9.5b — карточка архива
+
+В текущем DRAFT lifecycle добавлены archive/restore confirmation и
+версионная команда через существующий requestOrder, с проверкой ответа,
+блокировкой двойной отправки и router.refresh после подтверждения.
+При конфликте/неопределённом результате нужен refresh перед повтором.
+Архивная карточка показывает дату и статус, возвращается в archive list,
+скрывает edit и mutation controls notes/labels/attachments, сохраняет
+чтение, пагинацию заметок и скачивание. Прямой edit redirect на detail.
+Незавершённый raw draft доступен после восстановления (не выводим его
+в read-only detail). Исправлены три formatter diagnostics 47315022476.
+Документация https://nextjs.org/docs/app/api-reference/functions/use-router
+(16.5.0, сверено с существующим next-intl router на 16.4.6) и
+https://www.radix-ui.com/primitives/docs/components/dialog.
+Новый CI и browser tests не подтверждены.

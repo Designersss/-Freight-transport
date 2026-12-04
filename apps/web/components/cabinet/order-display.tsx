@@ -39,17 +39,20 @@ export function OrderStatus({
   order,
 }: {
   locale: Locale;
-  order: Pick<OrderSummary, "status" | "source">;
+  order: Pick<OrderSummary, "status" | "source"> &
+    Partial<Pick<OrderSummary, "archivedAt">>;
 }) {
   const t = messages[locale].workspace;
   return (
     <DetailStatus
       label={
-        order.status === "DRAFT"
-          ? t.orderDraft
-          : order.source === "MARKETPLACE"
-            ? t.requestSubmitted
-            : t.orderSubmitted
+        order.archivedAt
+          ? t.orderArchive
+          : order.status === "DRAFT"
+            ? t.orderDraft
+            : order.source === "MARKETPLACE"
+              ? t.requestSubmitted
+              : t.orderSubmitted
       }
     />
   );

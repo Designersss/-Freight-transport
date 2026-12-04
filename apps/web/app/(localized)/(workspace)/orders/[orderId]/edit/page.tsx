@@ -29,6 +29,9 @@ export default async function Page({
   if (session.kind === "anonymous" || access.kind === "anonymous")
     redirect("/login");
   const href = `/orders/${encodeURIComponent(orderId)}`;
+  if (access.kind === "allowed" && access.data.order.archivedAt) {
+    redirect(href);
+  }
   const draft =
     access.kind === "allowed" && access.data.order.status === "DRAFT"
       ? await readWorkspaceOrderDraft(orderId)

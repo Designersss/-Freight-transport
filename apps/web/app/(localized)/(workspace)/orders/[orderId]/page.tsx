@@ -8,6 +8,7 @@ import {
   DetailPage,
   DetailSection,
 } from "../../../../../components/cabinet/detail-page";
+import { OrderArchiveAction } from "../../../../../components/cabinet/order-archive-action";
 import { OrderAttachments } from "../../../../../components/cabinet/order-attachments";
 import {
   OrderReadError,
@@ -16,6 +17,7 @@ import {
   orderMoney,
 } from "../../../../../components/cabinet/order-display";
 import { OrderHistory } from "../../../../../components/cabinet/order-history";
+import { OrderLabelBadges } from "../../../../../components/cabinet/order-label-badges";
 import { OrderLabels } from "../../../../../components/cabinet/order-labels";
 import { OrderNotes } from "../../../../../components/cabinet/order-notes";
 import {
@@ -67,6 +69,7 @@ export default async function Page({
     history.kind === "allowed"
       ? (history.data.items[0]?.revision ?? "empty")
       : history.kind;
+  const archived = order.archivedAt !== null;
   const partial = order.status === "DRAFT" && order.lines.length === 0;
   const title = order.source === "COMPANY" ? t.orderCard : t.requestCard;
   const zone = session.profile.timeZone;
@@ -80,18 +83,29 @@ export default async function Page({
   return (
     <DetailPage
       locale={locale}
-      backHref="/orders"
+      backHref={archived ? "/orders?archived=true" : "/orders"}
       title={order.address ?? title}
       subtitle={title}
       emblem={<WorkspaceIcon name="requests" />}
       status={<OrderStatus locale={locale} order={order} />}
       actions={
         order.status === "DRAFT" ? (
-          <Button asChild variant="outline">
-            <Link href={`/orders/${order.id}/edit`} prefetch={false}>
-              {t.orderEdit}
-            </Link>
-          </Button>
+          <>
+            {!archived && (
+              <Button asChild variant="outline">
+                <Link href={`/orders/${order.id}/edit`} prefetch={false}>
+                  {t.orderEdit}
+                </Link>
+              </Button>
+            )}
+            <OrderArchiveAction
+              key={`${order.id}:${order.revision}:${locale}`}
+              locale={locale}
+              orderId={order.id}
+              revision={order.revision}
+              archived={archived}
+            />
+          </>
         ) : null
       }
     >
@@ -111,6 +125,11 @@ export default async function Page({
           <DetailField label={t.orderUpdated}>
             {orderDate(locale, order.updatedAt, zone)}
           </DetailField>
+          {order.archivedAt && (
+            <DetailField label={t.orderArchivedAt}>
+              {orderDate(locale, order.archivedAt, zone)}
+            </DetailField>
+          )}
           {order.submittedAt && (
             <DetailField label={t.orderSubmittedAt}>
               {orderDate(locale, order.submittedAt, zone)}
@@ -122,6 +141,9 @@ export default async function Page({
             </span>
           </DetailField>
         </dl>
+        {archived && (
+          <p className="text-muted-foreground">{t.orderArchiveReadOnly}</p>
+        )}
         {order.status === "SUBMITTED" && (
           <p className="text-muted-foreground">{t.orderSubmissionHint}</p>
         )}
@@ -145,7 +167,9 @@ export default async function Page({
       )}
       <DetailSection title={t.orderPositions}>
         {partial && (
-          <p className="text-muted-foreground">{t.orderDraftEditingHint}</p>
+          <p className="text-muted-foreground">
+            {archived ? t.orderArchiveDraftHint : t.orderDraftEditingHint}
+          </p>
         )}
         <ul className="divide-y divide-border">
           {order.lines.map((line) => (
@@ -220,21 +244,33 @@ export default async function Page({
           ))}
         </ul>
       </DetailSection>
-      <OrderLabels
-        key={`${order.id}:${locale}`}
-        locale={locale}
-        orderId={order.id}
-        labels={order.labels}
-      />
+      {archived ? (
+        <DetailSection title={t.orderLabels}>
+          {order.labels.length ? (
+            <OrderLabelBadges labels={order.labels} />
+          ) : (
+            <p className="text-muted-foreground">{t.orderLabelAll}</p>
+          )}
+        </DetailSection>
+      ) : (
+        <OrderLabels
+          key={`${order.id}:${locale}`}
+          locale={locale}
+          orderId={order.id}
+          labels={order.labels}
+        />
+      )}
       <OrderNotes
-        key={`${order.id}:${locale}`}
+        key={`${order.id}:${locale}:${archived}`}
+        readOnly={archived}
         locale={locale}
         orderId={order.id}
         timeZone={zone}
         initial={notes}
       />
       <OrderAttachments
-        key={`${order.id}:${locale}`}
+        key={`${order.id}:${locale}:${archived}`}
+        readOnly={archived}
         locale={locale}
         orderId={order.id}
         initial={attachments}

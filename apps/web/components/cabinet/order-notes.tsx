@@ -24,6 +24,7 @@ type NotesProps = {
   locale: Locale;
   orderId: string;
   timeZone: string;
+  readOnly?: boolean;
 };
 
 function denied(status: number) {
@@ -190,6 +191,7 @@ function NoteList({
   locale,
   orderId,
   timeZone,
+  readOnly = false,
   initial,
   onDenied,
 }: NotesProps & { initial: NotesPage; onDenied: () => void }) {
@@ -291,17 +293,19 @@ function NoteList({
                 >
                   {orderDate(locale, note.createdAt, timeZone)}
                 </time>
-                <div className="ml-auto">
-                  <NoteActions
-                    locale={locale}
-                    orderId={orderId}
-                    note={note}
-                    disabled={pending}
-                    onReload={() => void load(true)}
-                    onDenied={onDenied}
-                    restoreListFocus={() => listFocus.current?.focus()}
-                  />
-                </div>
+                {!readOnly && (
+                  <div className="ml-auto">
+                    <NoteActions
+                      locale={locale}
+                      orderId={orderId}
+                      note={note}
+                      disabled={pending}
+                      onReload={() => void load(true)}
+                      onDenied={onDenied}
+                      restoreListFocus={() => listFocus.current?.focus()}
+                    />
+                  </div>
+                )}
               </div>
               {note.editedAt && (
                 <p className="text-muted-foreground text-xs">
@@ -347,6 +351,7 @@ function NoteList({
 
 export function OrderNotes({
   initial,
+  readOnly = false,
   ...props
 }: NotesProps & { initial: NotesAccess }) {
   const t = messages[props.locale].workspace;
@@ -365,16 +370,19 @@ export function OrderNotes({
         </Alert>
       ) : initial.kind === "allowed" ? (
         <>
-          <NoteComposer
-            locale={props.locale}
-            orderId={props.orderId}
-            onDenied={onDenied}
-          />
+          {!readOnly && (
+            <NoteComposer
+              locale={props.locale}
+              orderId={props.orderId}
+              onDenied={onDenied}
+            />
+          )}
           <NoteList
             key={initial.data.items
               .map((item) => `${item.id}:${item.revision}`)
               .join(",")}
             {...props}
+            readOnly={readOnly}
             initial={initial.data}
             onDenied={onDenied}
           />

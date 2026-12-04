@@ -57,10 +57,12 @@ export function OrderAttachments({
   locale,
   orderId,
   initial,
+  readOnly = false,
 }: {
   locale: Locale;
   orderId: string;
   initial: Initial;
+  readOnly?: boolean;
 }) {
   const t = messages[locale].workspace;
   const auth = messages[locale].auth;
@@ -186,7 +188,8 @@ export function OrderAttachments({
   }
 
   async function upload() {
-    if (!selected || uncertain || !items || items.length >= 10) return;
+    if (readOnly || !selected || uncertain || !items || items.length >= 10)
+      return;
     const controller = start();
     if (!controller) return;
     let sent = false;
@@ -271,7 +274,7 @@ export function OrderAttachments({
   }
 
   async function remove() {
-    if (!removing) return;
+    if (readOnly || !removing) return;
     const item = removing;
     const controller = start();
     if (!controller) return;
@@ -323,59 +326,62 @@ export function OrderAttachments({
             </p>
             {items && (
               <>
-                <form
-                  className="flex min-w-0 flex-col gap-2"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void upload();
-                  }}
-                >
-                  <Label htmlFor={fieldId}>{t.documentsFile}</Label>
-                  <Input
-                    ref={input}
-                    id={fieldId}
-                    type="file"
-                    accept="application/pdf,image/jpeg,image/png"
-                    disabled={pending || uncertain || full}
-                    onChange={(event) => {
-                      const file = event.currentTarget.files?.[0] ?? null;
-                      uploadId.current = null;
-                      setError("");
-                      if (
-                        file &&
-                        (file.size < 1 ||
-                          file.size > DOCUMENT_MAX_BYTES ||
-                          ![
-                            "application/pdf",
-                            "image/jpeg",
-                            "image/png",
-                          ].includes(file.type))
-                      ) {
-                        event.currentTarget.value = "";
-                        setSelected(null);
-                        setError(t.documentsInvalidFile);
-                      } else {
-                        setSelected(file);
-                      }
+                {!readOnly && (
+                  <form
+                    className="flex min-w-0 flex-col gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void upload();
                     }}
-                  />
-                  <Button
-                    type="submit"
-                    className="self-start"
-                    disabled={!selected || pending || uncertain || full}
                   >
-                    {t.orderAttachmentAdd}
-                  </Button>
-                  {full && (
-                    <p className="text-muted-foreground">
-                      {t.orderAttachmentLimit}
-                    </p>
-                  )}
-                </form>
+                    <Label htmlFor={fieldId}>{t.documentsFile}</Label>
+                    <Input
+                      ref={input}
+                      id={fieldId}
+                      type="file"
+                      accept="application/pdf,image/jpeg,image/png"
+                      disabled={pending || uncertain || full}
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0] ?? null;
+                        uploadId.current = null;
+                        setError("");
+                        if (
+                          file &&
+                          (file.size < 1 ||
+                            file.size > DOCUMENT_MAX_BYTES ||
+                            ![
+                              "application/pdf",
+                              "image/jpeg",
+                              "image/png",
+                            ].includes(file.type))
+                        ) {
+                          event.currentTarget.value = "";
+                          setSelected(null);
+                          setError(t.documentsInvalidFile);
+                        } else {
+                          setSelected(file);
+                        }
+                      }}
+                    />
+                    <Button
+                      type="submit"
+                      className="self-start"
+                      disabled={!selected || pending || uncertain || full}
+                    >
+                      {t.orderAttachmentAdd}
+                    </Button>
+                    {full && (
+                      <p className="text-muted-foreground">
+                        {t.orderAttachmentLimit}
+                      </p>
+                    )}
+                  </form>
+                )}
                 <OrderAttachmentList
                   locale={locale}
                   items={items}
                   disabled={pending || uncertain}
+                  readOnly={readOnly}
                   onDownload={(item) => void download(item)}
                   onRemove={setRemoving}
                 />
@@ -402,7 +408,7 @@ export function OrderAttachments({
         )}
       </div>
       <Dialog
-        open={removing !== null && !serverDenied && !blocked}
+        open={!readOnly && removing !== null && !serverDenied && !blocked}
         onOpenChange={(open) => {
           if (!open && !active.current) setRemoving(null);
         }}

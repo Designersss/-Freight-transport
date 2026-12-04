@@ -87,7 +87,9 @@ export async function executeOrderCommand(
     case "list":
       return listServiceOrders(database, user, {
         offset: command.offset,
-        ...(command.archived === undefined ? {} : { archived: command.archived }),
+        ...(command.archived === undefined
+          ? {}
+          : { archived: command.archived }),
         ...(command.status === undefined ? {} : { status: command.status }),
         ...(command.labelId === undefined ? {} : { labelId: command.labelId }),
       });

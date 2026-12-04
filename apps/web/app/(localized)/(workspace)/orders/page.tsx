@@ -87,10 +87,7 @@ export default async function Page({
             {t.orderLabelMissing}
           </p>
           <Button asChild variant="outline" className="self-start">
-            <Link
-              href={listHref}
-              prefetch={false}
-            >
+            <Link href={listHref} prefetch={false}>
               {t.orderLabelClearFilter}
             </Link>
           </Button>

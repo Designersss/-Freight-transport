@@ -9,12 +9,14 @@ export function OrderAttachmentList({
   locale,
   items,
   disabled,
+  readOnly = false,
   onDownload,
   onRemove,
 }: {
   locale: Locale;
   items: Attachment[];
   disabled: boolean;
+  readOnly?: boolean;
   onDownload: (item: Attachment) => void;
   onRemove: (item: Attachment) => void;
 }) {
@@ -48,14 +50,16 @@ export function OrderAttachmentList({
             >
               {t.documentsDownload}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={disabled}
-              onClick={() => onRemove(item)}
-            >
-              {t.orderAttachmentRemove}
-            </Button>
+            {!readOnly && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={disabled}
+                onClick={() => onRemove(item)}
+              >
+                {t.orderAttachmentRemove}
+              </Button>
+            )}
           </div>
         </li>
       ))}
