@@ -109,6 +109,12 @@ export {
   type OrderPlanLine,
   type OrderTariff,
 } from "./order-pricing.js";
+export {
+  claimOrderAttachmentCleanup,
+  completeOrderAttachmentCleanup,
+  deferOrderAttachmentCleanup,
+  type OrderAttachmentCleanupClaim,
+} from "./order-attachment-cleanup.js";
 export { appendOutboxEvent, relayOutboxBatch } from "./outbox.js";
 export {
   claimProfilePhotoCleanup,

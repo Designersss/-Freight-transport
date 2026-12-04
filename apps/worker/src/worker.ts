@@ -7,6 +7,7 @@ import type { WorkerConfig } from "./config.js";
 import { registerDocumentCleanup } from "./document-cleanup.js";
 import { registerDocumentExpiryReminders } from "./document-expiry-reminders.js";
 import { registerMaintenanceReminders } from "./maintenance-reminders.js";
+import { registerOrderAttachmentCleanup } from "./order-attachment-cleanup.js";
 import { registerProfilePhotoCleanup } from "./profile-photo-cleanup.js";
 import { registerProfilePhotoScan } from "./profile-photo-scan.js";
 import { registerRegistrationProofCleanup } from "./registration-proof-cleanup.js";
@@ -58,6 +59,9 @@ export async function startWorker(
     await database.companyDocument.findFirst({
       select: { id: true, cleanupAfter: true, expiryNotifiedAt: true },
     });
+    await database.serviceOrderAttachment.findFirst({
+      select: { id: true, cleanupAfter: true },
+    });
     await database.profilePhotoCleanup.findFirst({ select: { key: true } });
     await database.profilePhotoScan.findUniqueOrThrow({ where: { id: 1 } });
     await database.registrationEmailProof.findFirst({
@@ -97,6 +101,7 @@ export async function startWorker(
     await registerMaintenanceReminders(boss, database, logger);
     await registerTelegramCleanup(boss, telegramCleanup, logger);
     await registerDocumentCleanup(boss, database, storage, logger);
+    await registerOrderAttachmentCleanup(boss, database, storage, logger);
     await registerDocumentExpiryReminders(boss, database, logger);
     await registerProfilePhotoCleanup(boss, database, storage, logger);
     if (config.PROFILE_PHOTO_SCAN_ENABLED) {

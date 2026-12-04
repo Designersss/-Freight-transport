@@ -2,9 +2,12 @@ import { randomUUID } from "node:crypto";
 import {
   changeServiceOrderLabel,
   changeServiceOrderNote,
+  claimOrderAttachmentCleanup,
+  completeOrderAttachmentCleanup,
   createDatabaseClient,
   createServiceOrderDraft,
   createServiceOrderNote,
+  deferOrderAttachmentCleanup,
   listServiceOrderAttachments,
   listServiceOrderCategories,
   listServiceOrderHistory,
@@ -1352,7 +1355,8 @@ describe("Order database foundation", () => {
     if (reservation.outcome !== "reserved") {
       throw new Error("Missing reservation");
     }
-    const list = () => listServiceOrderAttachments(client, dispatcher, draft.id);
+    const list = () =>
+      listServiceOrderAttachments(client, dispatcher, draft.id);
     const read = () =>
       readServiceOrderAttachmentFile(client, dispatcher, draft.id, input.id);
     expect(await list()).toEqual({ outcome: "found", items: [] });
@@ -1372,15 +1376,15 @@ describe("Order database foundation", () => {
       storageKey: reservation.storageKey,
       attachment: { id: input.id },
     });
-    expect(
-      await listServiceOrderAttachments(client, owner, draft.id),
-    ).toEqual({ outcome: "not-found" });
+    expect(await listServiceOrderAttachments(client, owner, draft.id)).toEqual({
+      outcome: "not-found",
+    });
     expect(
       await readServiceOrderAttachmentFile(client, owner, draft.id, input.id),
     ).toEqual({ outcome: "not-found" });
-    expect(
-      await listServiceOrderAttachments(client, driver, draft.id),
-    ).toEqual({ outcome: "denied" });
+    expect(await listServiceOrderAttachments(client, driver, draft.id)).toEqual(
+      { outcome: "denied" },
+    );
     const other = await newOrderInput(dispatcher, "MARKETPLACE");
     expect(
       await readServiceOrderAttachmentFile(
@@ -1428,6 +1432,67 @@ describe("Order database foundation", () => {
         id: randomUUID(),
       }),
     ).toMatchObject({ outcome: "reserved" });
+  });
+
+  it("fences expired uploads before cleanup and rejects stale claims", async () => {
+    const draft = await newOrderInput(owner);
+    const input = {
+      orderId: draft.id,
+      id: randomUUID(),
+      fileName: "Synthetic.pdf",
+      contentType: "application/pdf",
+      byteSize: 1024,
+    };
+    const pending = await reserveServiceOrderAttachment(client, owner, input);
+    if (pending.outcome !== "reserved") throw new Error("Missing reservation");
+    const ready = await reserveServiceOrderAttachment(client, owner, {
+      ...input,
+      id: randomUUID(),
+    });
+    if (ready.outcome !== "reserved") throw new Error("Missing reservation");
+    await publishServiceOrderAttachment(client, owner, {
+      ...input,
+      id: ready.id,
+      storageKey: ready.storageKey,
+    });
+    await client.$executeRaw`
+      UPDATE service_order_attachments
+      SET created_at = now() - interval '20 minutes',
+          cleanup_after = now() - interval '10 minutes'
+      WHERE id IN (${pending.id}::uuid, ${ready.id}::uuid)
+    `;
+    const batches = await Promise.all([
+      claimOrderAttachmentCleanup(client, 20),
+      claimOrderAttachmentCleanup(competitor, 20),
+    ]);
+    const claims = batches.flat();
+    expect(claims.filter(({ id }) => id === pending.id)).toHaveLength(1);
+    expect(claims.some(({ id }) => id === ready.id)).toBe(false);
+    const claim = claims.find(({ id }) => id === pending.id);
+    if (!claim) throw new Error("Missing cleanup claim");
+    expect(
+      await publishServiceOrderAttachment(client, owner, {
+        ...input,
+        storageKey: pending.storageKey,
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(await deferOrderAttachmentCleanup(client, claim)).toBe(true);
+    await client.$executeRaw`
+      UPDATE service_order_attachments SET cleanup_after = now()
+      WHERE id = ${pending.id}::uuid
+    `;
+    const next = (await claimOrderAttachmentCleanup(client, 20)).find(
+      ({ id }) => id === pending.id,
+    );
+    if (!next) throw new Error("Missing retry claim");
+    expect(next.attempts).toBe(claim.attempts + 1);
+    expect(await completeOrderAttachmentCleanup(client, claim)).toBe(false);
+    expect(await completeOrderAttachmentCleanup(client, next)).toBe(true);
+    const row = await client.serviceOrderAttachment.findUniqueOrThrow({
+      where: { id: pending.id },
+    });
+    expect(row.removedAt).not.toBeNull();
+    expect(row.cleanupCompletedAt).not.toBeNull();
   });
 
   it("creates private notes without changing the order revision", async () => {
