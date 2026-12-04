@@ -49,12 +49,22 @@ function successOutput(command: OrderCommand, result: unknown) {
       return orderListOutput.parse(result);
     case "read":
       return orderReadOutput.parse(result);
-    case "labels":
-      return orderLabelsOutput.parse(result);
+    case "labels": {
+      const labels = orderLabelsOutput.parse(result);
+      if (command.id === undefined && labels.assignedIds.length !== 0) {
+        throw new Error("Unexpected assigned labels");
+      }
+      return labels;
+    }
     case "label-create":
       return orderLabelCreatedOutput.parse(result);
-    case "label-edit":
-      return orderLabelUpdatedOutput.parse(result);
+    case "label-edit": {
+      const updated = orderLabelUpdatedOutput.parse(result);
+      if (updated.label.id !== command.labelId.toLowerCase()) {
+        throw new Error("Unexpected label update");
+      }
+      return updated;
+    }
     case "label-delete": {
       const deleted = orderLabelDeletedOutput.parse(result);
       if (deleted.id !== command.labelId.toLowerCase()) {
