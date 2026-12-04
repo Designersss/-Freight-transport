@@ -923,3 +923,161 @@ export async function saveServiceOrder(
     throw error;
   }
 }
+
+const attachmentTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
+const maxAttachments = 10;
+
+export async function reserveServiceOrderAttachment(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: {
+    orderId: string;
+    id: string;
+    fileName: string;
+    contentType: string;
+    byteSize: number;
+  },
+) {
+  const fileName = input.fileName.normalize("NFC").trim();
+  if (
+    !uuidPattern.test(input.orderId) ||
+    !uuidPattern.test(input.id) ||
+    !fileName ||
+    input.fileName.length > 200 ||
+    fileName.length > 200 ||
+    /[\\/\p{Cc}\p{Cf}\p{Cs}]/u.test(fileName) ||
+    !attachmentTypes.has(input.contentType) ||
+    !integerInRange(input.byteSize, 1, 10 * 1024 * 1024)
+  ) {
+    return { outcome: "invalid" as const };
+  }
+  try {
+    return await database.$transaction(
+      async (tx) => {
+        const scope = await lockOrderScope(tx, actorUserId);
+        if (!scope) return { outcome: "denied" as const };
+        const order = await tx.serviceOrder.findFirst({
+          where: { ...scope, id: input.orderId },
+          select: { id: true },
+        });
+        if (!order) return { outcome: "not-found" as const };
+        const key = { orderId: order.id, authorUserId: actorUserId };
+        const count = await tx.serviceOrderAttachment.count({
+          where: { ...key, removedAt: null },
+        });
+        if (count >= maxAttachments) return { outcome: "conflict" as const };
+        const reserved = await tx.serviceOrderAttachment.create({
+          data: {
+            ...key,
+            id: input.id.toLowerCase(),
+            fileName,
+            contentType: input.contentType,
+            byteSize: input.byteSize,
+            storageKey: `files/${randomUUID()}`,
+          },
+          select: { id: true, storageKey: true, cleanupAfter: true },
+        });
+        return {
+          outcome: "reserved" as const,
+          id: reserved.id,
+          storageKey: reserved.storageKey,
+          expiresAt: reserved.cleanupAfter.toISOString(),
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
+}
+
+// Only the trusted storage adapter's successful write may call publication.
+export async function publishServiceOrderAttachment(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: {
+    orderId: string;
+    id: string;
+    storageKey: string;
+    contentType: string;
+    byteSize: number;
+  },
+) {
+  if (!uuidPattern.test(input.orderId) || !uuidPattern.test(input.id)) {
+    return { outcome: "invalid" as const };
+  }
+  return database.$transaction(
+    async (tx) => {
+      const scope = await lockOrderScope(tx, actorUserId);
+      if (!scope) return { outcome: "denied" as const };
+      const order = await tx.serviceOrder.findFirst({
+        where: { ...scope, id: input.orderId },
+        select: { id: true },
+      });
+      if (!order) return { outcome: "not-found" as const };
+      const key = {
+        id: input.id,
+        orderId: order.id,
+        authorUserId: actorUserId,
+      };
+      const row = await tx.serviceOrderAttachment.findFirst({ where: key });
+      if (!row) return { outcome: "not-found" as const };
+      if (
+        row.removedAt ||
+        row.storageKey !== input.storageKey ||
+        row.contentType !== input.contentType ||
+        row.byteSize !== input.byteSize
+      ) {
+        return { outcome: "conflict" as const };
+      }
+      if (!row.readyAt) {
+        const changed = await tx.$executeRaw`
+          UPDATE service_order_attachments SET ready_at = clock_timestamp()
+          WHERE id = ${row.id}::uuid AND ready_at IS NULL
+            AND removed_at IS NULL AND cleanup_after > clock_timestamp()
+        `;
+        if (changed !== 1) return { outcome: "conflict" as const };
+        await appendUserInvalidation(tx, actorUserId);
+      }
+      return { outcome: "saved" as const, id: row.id };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+  );
+}
+
+export async function removeServiceOrderAttachment(
+  database: DatabaseClient,
+  actorUserId: string,
+  orderId: string,
+  id: string,
+) {
+  if (!uuidPattern.test(orderId) || !uuidPattern.test(id)) {
+    return { outcome: "invalid" as const };
+  }
+  return database.$transaction(
+    async (tx) => {
+      const scope = await lockOrderScope(tx, actorUserId);
+      if (!scope) return { outcome: "denied" as const };
+      const order = await tx.serviceOrder.findFirst({
+        where: { ...scope, id: orderId },
+        select: { id: true },
+      });
+      if (!order) return { outcome: "not-found" as const };
+      const key = { id, orderId: order.id, authorUserId: actorUserId };
+      const row = await tx.serviceOrderAttachment.findFirst({ where: key });
+      if (!row) return { outcome: "not-found" as const };
+      if (row.removedAt) return { outcome: "removed" as const, id: row.id };
+      if (!row.readyAt) return { outcome: "conflict" as const };
+      const changed = await tx.$executeRaw`
+        UPDATE service_order_attachments
+        SET removed_at = clock_timestamp(), cleanup_after = clock_timestamp()
+        WHERE id = ${row.id}::uuid AND removed_at IS NULL AND ready_at IS NOT NULL
+      `;
+      if (changed !== 1) return { outcome: "conflict" as const };
+      await appendUserInvalidation(tx, actorUserId);
+      return { outcome: "removed" as const, id: row.id };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+  );
+}

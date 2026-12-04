@@ -11,8 +11,11 @@ import {
   listServiceOrderNotes,
   listServiceOrders,
   type OrderDraftSnapshot,
+  publishServiceOrderAttachment,
   readServiceOrder,
   readServiceOrderDraft,
+  removeServiceOrderAttachment,
+  reserveServiceOrderAttachment,
   type SaveServiceOrderInput,
   saveServiceOrder,
   saveServiceOrderDraft,
@@ -116,6 +119,7 @@ describe("Order database foundation", () => {
       await client.userEventStream.deleteMany({
         where: { userId: { in: users } },
       });
+      await client.serviceOrderAttachment.deleteMany({ where: authors });
       await client.serviceOrderLabelLink.deleteMany({ where: authors });
       await client.serviceOrderLabel.deleteMany({ where: authors });
       await client.serviceOrderNote.deleteMany({ where: { order: authors } });
@@ -1265,6 +1269,58 @@ describe("Order database foundation", () => {
         WHERE id = ${file.id}::uuid
       `,
     ).rejects.toMatchObject(sqlError("23514"));
+    expect(await readServiceOrder(client, owner, draft.id)).toMatchObject({
+      outcome: "found",
+      order: { revision: 0 },
+    });
+  });
+
+  it("reserves, publishes and removes private order attachments", async () => {
+    const draft = await newOrderInput(owner);
+    const input = {
+      orderId: draft.id,
+      id: randomUUID(),
+      fileName: "Synthetic.pdf",
+      contentType: "application/pdf",
+      byteSize: 1024,
+    };
+    expect(
+      await reserveServiceOrderAttachment(client, dispatcher, input),
+    ).toEqual({ outcome: "not-found" });
+    const reserved = await reserveServiceOrderAttachment(client, owner, input);
+    if (reserved.outcome !== "reserved") throw new Error("Missing reservation");
+    expect(
+      await reserveServiceOrderAttachment(competitor, owner, input),
+    ).toEqual({ outcome: "conflict" });
+    const stored = { ...input, storageKey: reserved.storageKey };
+    expect(
+      await publishServiceOrderAttachment(client, owner, {
+        ...stored,
+        byteSize: 1,
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await publishServiceOrderAttachment(client, dispatcher, stored),
+    ).toEqual({ outcome: "not-found" });
+    expect(await publishServiceOrderAttachment(client, owner, stored)).toEqual({
+      outcome: "saved",
+      id: input.id,
+    });
+    expect(
+      await publishServiceOrderAttachment(competitor, owner, stored),
+    ).toEqual({ outcome: "saved", id: input.id });
+    expect(
+      await removeServiceOrderAttachment(client, dispatcher, draft.id, input.id),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await removeServiceOrderAttachment(client, owner, draft.id, input.id),
+    ).toEqual({ outcome: "removed", id: input.id });
+    expect(
+      await removeServiceOrderAttachment(competitor, owner, draft.id, input.id),
+    ).toEqual({ outcome: "removed", id: input.id });
+    expect(
+      await publishServiceOrderAttachment(client, owner, stored),
+    ).toEqual({ outcome: "conflict" });
     expect(await readServiceOrder(client, owner, draft.id)).toMatchObject({
       outcome: "found",
       order: { revision: 0 },
