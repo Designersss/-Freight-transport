@@ -1078,3 +1078,16 @@ read-draft для архива возвращает conflict. История п�
 archive command ещё не опубликован. Следующий срез обновит DTO,
 archivedAt в summary, HTTP handler, OpenAPI/Orval и history labels
 согласованно. Расширены integration assertions (не запущены).
+
+## RD-08.9.4a — wire contracts and runtime
+
+Расширен существующий POST /orders: archive-set (id, revision, archived),
+list archived boolean (по умолчанию false), nullable archivedAt в summary
+и detail, ARCHIVED/RESTORED в history. Strict Zod 4.6 схемы, existing
+write budget, role and origin guards, HTTP checks id/revision/desired state
+и соответствия архивного фильтра. Обновлены dispatcher и RU/EN history
+labels. Исправлен formatter diff из 47308321717. Источник Zod 4.6 API:
+https://zod.dev/api (strict objects, boolean, ISO datetime, unions).
+OpenAPI uses existing exporter; actual generated client not yet committed.
+CI generation, strict consumer checks, HTTP integration and archive UI
+remain open. No new dependencies or routes.

@@ -176,8 +176,15 @@ export const orderCommandInput = z.discriminatedUnion("action", [
     offset,
     status: status.optional(),
     labelId: id.optional(),
+    archived: z.boolean().optional(),
   }),
   z.strictObject({ action: z.literal("read"), id }),
+  z.strictObject({
+    action: z.literal("archive-set"),
+    id,
+    revision,
+    archived: z.boolean(),
+  }),
   z.strictObject({ action: z.literal("labels"), id: id.optional() }),
   z.strictObject({
     action: z.literal("label-create"),
@@ -266,6 +273,7 @@ export function orderCommandWrites(command: OrderCommand) {
   return (
     command.action === "save" ||
     command.action === "create-draft" ||
+    command.action === "archive-set" ||
     command.action === "note-create" ||
     command.action === "note-edit" ||
     command.action === "note-delete" ||
@@ -295,6 +303,7 @@ const summary = z.strictObject({
   address: z.string().nullable(),
   plannedTotalRub: total.nullable(),
   submittedAt: date.nullable(),
+  archivedAt: date.nullable(),
   createdAt: date,
   updatedAt: date,
   lineCount: z.number().int().min(0).max(50),
@@ -360,7 +369,7 @@ export const orderLabelAssignmentOutput = z.strictObject({
 export const orderHistoryOutput = page(
   z.strictObject({
     revision: savedRevision,
-    kind: z.enum(["CREATED", "UPDATED", "SUBMITTED"]),
+    kind: z.enum(["CREATED", "UPDATED", "SUBMITTED", "ARCHIVED", "RESTORED"]),
     createdAt: date,
     actor: z.strictObject({ firstName: z.string(), lastName: z.string() }),
   }),
@@ -439,6 +448,12 @@ export const orderReadOutput = z.strictObject({
     lines: z.array(line).max(50),
   }),
 });
+export const orderArchiveSavedOutput = z.strictObject({
+  outcome: z.literal("saved"),
+  id,
+  revision: savedRevision,
+  archivedAt: date.nullable(),
+});
 export const orderSavedOutput = z.strictObject({
   outcome: z.literal("saved"),
   id,
@@ -492,6 +507,7 @@ export const orderCommandOutput = z.union([
   orderNoteUpdatedOutput,
   orderNoteDeletedOutput,
   orderReadOutput,
+  orderArchiveSavedOutput,
   orderSavedOutput,
   orderQuoteOutput,
   orderDraftCreatedOutput,

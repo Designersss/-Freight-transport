@@ -3,6 +3,7 @@ import {
   orderCommandAllowed,
 } from "@freight/auth/contracts";
 import {
+  changeServiceOrderArchive,
   changeServiceOrderLabel,
   changeServiceOrderNote,
   createServiceOrderDraft,
@@ -86,11 +87,18 @@ export async function executeOrderCommand(
     case "list":
       return listServiceOrders(database, user, {
         offset: command.offset,
+        ...(command.archived === undefined ? {} : { archived: command.archived }),
         ...(command.status === undefined ? {} : { status: command.status }),
         ...(command.labelId === undefined ? {} : { labelId: command.labelId }),
       });
     case "read":
       return readServiceOrder(database, user, command.id);
+    case "archive-set":
+      return changeServiceOrderArchive(database, user, {
+        id: command.id,
+        revision: command.revision,
+        archived: command.archived,
+      });
     case "labels":
       return listServiceOrderLabels(database, user, command.id);
     case "label-create":

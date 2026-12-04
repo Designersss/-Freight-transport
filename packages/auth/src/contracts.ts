@@ -462,6 +462,7 @@ export {
   type OrderCommand,
   type OrderDirectory,
   type OrderFailure,
+  orderArchiveSavedOutput,
   orderCategoriesOutput,
   orderCommandAllowed,
   orderCommandInput,

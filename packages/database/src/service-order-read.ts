@@ -23,6 +23,7 @@ const summarySelect = {
   address: true,
   plannedTotalRub: true,
   submittedAt: true,
+  archivedAt: true,
   createdAt: true,
   updatedAt: true,
   labels: {
@@ -90,6 +91,7 @@ function serializeSummary(order: Summary) {
     address: order.address,
     plannedTotalRub: order.plannedTotalRub?.toFixed(2) ?? null,
     submittedAt: order.submittedAt?.toISOString() ?? null,
+    archivedAt: order.archivedAt?.toISOString() ?? null,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
     lineCount: order._count.lines,

@@ -89,6 +89,7 @@ const summary = {
   address: "Synthetic address",
   plannedTotalRub: "16008.00",
   submittedAt: "2030-01-01T10:00:00.000Z",
+  archivedAt: null,
   createdAt: "2030-01-01T09:00:00.000Z",
   updatedAt: "2030-01-01T10:00:00.000Z",
   lineCount: 1,
@@ -132,6 +133,32 @@ describe("Order command contract", () => {
     expect(orderCommandAllowed({ role: "DISPATCHER" }, market)).toBe(true);
     expect(orderCommandAllowed({ role: "DISPATCHER" }, company)).toBe(false);
     expect(orderCommandAllowed({ role: "DRIVER" }, company)).toBe(false);
+  });
+
+  it("validates archive commands without granting tenant control", () => {
+    const raw = { action: "archive-set", id, revision: 0, archived: true };
+    const command = orderCommandInput.parse(raw);
+    expect(orderCommandWrites(command)).toBe(true);
+    expect(orderCommandAllowed({ role: "COMPANY_OWNER" }, command)).toBe(true);
+    expect(orderCommandAllowed({ role: "DISPATCHER" }, command)).toBe(true);
+    expect(orderCommandAllowed({ role: "DRIVER" }, command)).toBe(false);
+    for (const extra of [
+      { archived: "true" },
+      { revision: -1 },
+      { companyId: id },
+      { archivedAt: "2030-01-01T10:00:00.000Z" },
+    ]) {
+      expect(orderCommandInput.safeParse({ ...raw, ...extra }).success).toBe(
+        false,
+      );
+    }
+    expect(
+      orderCommandInput.safeParse({
+        action: "list",
+        offset: 0,
+        archived: true,
+      }).success,
+    ).toBe(true);
   });
 
   it("rejects tenant, calculated values, status and contact injection", () => {

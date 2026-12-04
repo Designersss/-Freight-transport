@@ -266,9 +266,11 @@ describe("Order database foundation", () => {
     expect(await changeServiceOrderArchive(client, owner, archive)).toEqual({
       outcome: "conflict",
     });
-    expect(
-      await listServiceOrders(client, owner, { archived: true }),
-    ).toEqual({ outcome: "found", items: [], hasMore: false });
+    expect(await listServiceOrders(client, owner, { archived: true })).toEqual({
+      outcome: "found",
+      items: [],
+      hasMore: false,
+    });
     expect(await readServiceOrderDraft(client, owner, draft.id)).toMatchObject({
       outcome: "found",
       revision: 2,

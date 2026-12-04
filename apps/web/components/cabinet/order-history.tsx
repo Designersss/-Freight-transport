@@ -110,6 +110,8 @@ export function OrderHistory({
   const labels = {
     CREATED: t.orderHistoryCreated,
     UPDATED: t.orderHistoryUpdated,
+    ARCHIVED: t.orderHistoryArchived,
+    RESTORED: t.orderHistoryRestored,
     SUBMITTED:
       source === "COMPANY"
         ? t.orderHistorySubmitted
@@ -118,6 +120,8 @@ export function OrderHistory({
   const icons = {
     CREATED: "requests",
     UPDATED: "edit",
+    ARCHIVED: "requests",
+    RESTORED: "check",
     SUBMITTED: "check",
   } as const;
   const retry = error === "limited" || error === "unavailable";

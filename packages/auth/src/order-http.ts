@@ -8,6 +8,7 @@ import {
   ORDER_COMMAND_BODY_LIMIT,
   type OrderCommand,
   type OrderDirectory,
+  orderArchiveSavedOutput,
   orderCategoriesOutput,
   orderCommandAllowed,
   orderCommandInput,
@@ -45,8 +46,29 @@ const failure = z.strictObject({
 
 function successOutput(command: OrderCommand, result: unknown) {
   switch (command.action) {
-    case "list":
-      return orderListOutput.parse(result);
+    case "list": {
+      const list = orderListOutput.parse(result);
+      if (
+        list.items.some(
+          (item) => Boolean(item.archivedAt) !== Boolean(command.archived),
+        )
+      ) {
+        throw new Error("Unexpected archive scope");
+      }
+      return list;
+    }
+    case "archive-set": {
+      const saved = orderArchiveSavedOutput.parse(result);
+      if (
+        saved.id !== command.id.toLowerCase() ||
+        Boolean(saved.archivedAt) !== command.archived ||
+        (saved.revision !== command.revision &&
+          saved.revision !== command.revision + 1)
+      ) {
+        throw new Error("Unexpected archive transition");
+      }
+      return saved;
+    }
     case "read":
       return orderReadOutput.parse(result);
     case "labels": {
