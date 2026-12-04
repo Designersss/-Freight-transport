@@ -277,6 +277,24 @@ describe("Order database foundation", () => {
     if (listed.outcome !== "found") throw new Error("Missing catalog");
     expect(listed.items).toContainEqual(first.label);
     expect(listed.items).not.toContainEqual(foreign.label);
+    const untagged = await newOrderInput(owner);
+    const filtered = await listServiceOrders(client, owner, {
+      labelId: first.label.id,
+    });
+    if (filtered.outcome !== "found") throw new Error("Missing filtered orders");
+    expect(filtered.items.map(({ id }) => id)).toEqual([own.id]);
+    expect(filtered.items[0]?.labels).toEqual([first.label]);
+    expect(filtered.items.some(({ id }) => id === untagged.id)).toBe(false);
+    expect(
+      await listServiceOrders(client, owner, { labelId: foreign.label.id }),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await listServiceOrders(client, owner, { labelId: "invalid" }),
+    ).toEqual({ outcome: "invalid" });
+    expect(await readServiceOrder(client, owner, own.id)).toMatchObject({
+      outcome: "found",
+      order: { labels: [first.label] },
+    });
 
     const edit = {
       action: "edit" as const,
