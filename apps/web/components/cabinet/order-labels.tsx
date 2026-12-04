@@ -170,7 +170,7 @@ export function OrderLabels({
   }
 
   function changeOpen(next: boolean) {
-    if (phase === "saving") return;
+    if (phase === "saving" || (next && refreshing)) return;
     if (next) {
       setOpen(true);
       setCatalog(null);
@@ -272,7 +272,7 @@ export function OrderLabels({
       action={
         <Dialog open={open} onOpenChange={changeOpen}>
           <DialogTrigger asChild>
-            <Button variant="outline" size="sm" disabled={refreshing}>
+            <Button variant="outline" size="sm" aria-disabled={refreshing}>
               {t.orderLabelManage}
             </Button>
           </DialogTrigger>
@@ -329,7 +329,9 @@ export function OrderLabels({
                             variant="ghost"
                             className="h-auto min-h-9 min-w-0 flex-1 justify-start whitespace-normal text-left"
                             aria-pressed={checked}
-                            disabled={disabled || (!checked && assigned.size >= 10)}
+                            disabled={
+                              disabled || (!checked && assigned.size >= 10)
+                            }
                             onClick={() =>
                               void write({
                                 action: "label-set",
@@ -428,7 +430,11 @@ export function OrderLabels({
                       {t.orderLabelRefreshHint}
                     </p>
                   )}
-                  <Button variant="outline" disabled={busy} onClick={() => void load()}>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void load()}
+                  >
                     {t.orderLabelRefresh}
                   </Button>
                 </>

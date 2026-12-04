@@ -53,7 +53,8 @@ export function OrderLabelEditor({
       : { action: "label-create", ...input };
   }
   const valid = orderCommandInput.safeParse(command(values)).success;
-  const unchanged = label &&
+  const unchanged =
+    label &&
     values.name.normalize("NFC").trim() === label.name &&
     values.color === label.color;
   return (
@@ -103,7 +104,9 @@ export function OrderLabelEditor({
         </Button>
         <Button
           type="submit"
-          disabled={disabled || !valid || !!unchanged || form.formState.isSubmitting}
+          disabled={
+            disabled || !valid || !!unchanged || form.formState.isSubmitting
+          }
         >
           {label ? t.orderNoteSaveEdit : t.orderLabelCreate}
         </Button>

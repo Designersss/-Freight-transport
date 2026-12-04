@@ -396,7 +396,8 @@ const ru = {
     orderLabelLoadFailed: "Не удалось загрузить метки.",
     orderLabelClearFilter: "Сбросить фильтр по метке",
     orderLabelManage: "Управление метками",
-    orderLabelManageHint: "Личные метки для организации заказов. Они видны только вам.",
+    orderLabelManageHint:
+      "Личные метки для организации заказов. Они видны только вам.",
     orderLabelCreate: "Создать метку",
     orderLabelEdit: "Редактировать метку",
     orderLabelDelete: "Удалить метку",
@@ -410,10 +411,13 @@ const ru = {
     orderLabelPurple: "Фиолетовый",
     orderLabelAssign: "Назначить метку",
     orderLabelUnassign: "Снять метку",
-    orderLabelDeleteHint: "Метка будет удалена из всех заказов. Сами заказы останутся.",
+    orderLabelDeleteHint:
+      "Метка будет удалена из всех заказов. Сами заказы останутся.",
     orderLabelInvalid: "Введите название до 48 символов и выберите цвет.",
-    orderLabelConflict: "Метка уже изменилась, существует или достигнут лимит. Обновите список.",
-    orderLabelUncertain: "Не удалось подтвердить действие. Обновите список перед повтором.",
+    orderLabelConflict:
+      "Метка уже изменилась, существует или достигнут лимит. Обновите список.",
+    orderLabelUncertain:
+      "Не удалось подтвердить действие. Обновите список перед повтором.",
     orderLabelRefresh: "Обновить метки",
     orderLabelPending: "Сохранение…",
     orderLabelSaved: "Метки обновлены.",
@@ -424,8 +428,10 @@ const ru = {
     orderLabelLoading: "Загрузка меток…",
     orderLabelEditHint: "Изменения применятся ко всем заказам с этой меткой.",
     orderLabelCreateHint: "Создайте метку, затем назначьте её нужным заказам.",
-    orderLabelRefreshHint: "Обновление сбросит текущую форму. При необходимости скопируйте название.",
-    orderLabelReadbackFailed: "Изменение принято. Не удалось обновить список меток.",
+    orderLabelRefreshHint:
+      "Обновление сбросит текущую форму. При необходимости скопируйте название.",
+    orderLabelReadbackFailed:
+      "Изменение принято. Не удалось обновить список меток.",
     orderNoteBody: "Текст заметки",
     orderNoteHint: "Заметки доступны только вам.",
     orderNoteAdd: "Добавить заметку",
@@ -1311,7 +1317,8 @@ const en: typeof ru = {
     orderLabelLoadFailed: "Could not load labels.",
     orderLabelClearFilter: "Clear label filter",
     orderLabelManage: "Manage labels",
-    orderLabelManageHint: "Private labels to organize your orders. Only you can see them.",
+    orderLabelManageHint:
+      "Private labels to organize your orders. Only you can see them.",
     orderLabelCreate: "Create label",
     orderLabelEdit: "Edit label",
     orderLabelDelete: "Delete label",
@@ -1325,10 +1332,13 @@ const en: typeof ru = {
     orderLabelPurple: "Purple",
     orderLabelAssign: "Assign label",
     orderLabelUnassign: "Remove label from order",
-    orderLabelDeleteHint: "This label will be removed from every order. The orders will remain.",
+    orderLabelDeleteHint:
+      "This label will be removed from every order. The orders will remain.",
     orderLabelInvalid: "Enter a name up to 48 characters and choose a color.",
-    orderLabelConflict: "The label changed, already exists, or a limit was reached. Refresh the list.",
-    orderLabelUncertain: "The action could not be confirmed. Refresh the list before trying again.",
+    orderLabelConflict:
+      "The label changed, already exists, or a limit was reached. Refresh the list.",
+    orderLabelUncertain:
+      "The action could not be confirmed. Refresh the list before trying again.",
     orderLabelRefresh: "Refresh labels",
     orderLabelPending: "Saving…",
     orderLabelSaved: "Labels updated.",
@@ -1338,9 +1348,12 @@ const en: typeof ru = {
     orderLabelMissing: "Label not found or unavailable.",
     orderLabelLoading: "Loading labels…",
     orderLabelEditHint: "Changes apply to every order with this label.",
-    orderLabelCreateHint: "Create a label, then assign it to the relevant orders.",
-    orderLabelRefreshHint: "Refreshing resets the form. Copy the name if you need it.",
-    orderLabelReadbackFailed: "The change was accepted. Could not refresh the label list.",
+    orderLabelCreateHint:
+      "Create a label, then assign it to the relevant orders.",
+    orderLabelRefreshHint:
+      "Refreshing resets the form. Copy the name if you need it.",
+    orderLabelReadbackFailed:
+      "The change was accepted. Could not refresh the label list.",
     orderNoteBody: "Note text",
     orderNoteHint: "Notes are visible only to you.",
     orderNoteAdd: "Add note",
