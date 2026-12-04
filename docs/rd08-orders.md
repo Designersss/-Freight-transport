@@ -792,7 +792,7 @@ revision и не обнаруживают ABA с возвратом к исхо�
 создаёт invalidation; реальные изменения создают только user invalidation
 без текста. Ревизия/статус/сумма заказа не меняются. listServiceOrderLabels
 читает справочник и assignedIds при необязательном orderId в RepeatableRead;
-чужой заказ  not-found, лишние записи сверх лимита — явная ошибка, не
+чужой заказ not-found, лишние записи сверх лимита — явная ошибка, не
 усечённая выдача. Интеграционные assertions: concurrent create/assign,
 foreign scope, edit conflict, repeated detach, delete links, order revision.
 Следующий срез: строгий HTTP контракт, проверки лимитов и нормализации,
