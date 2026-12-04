@@ -392,10 +392,12 @@ describe("Order database foundation", () => {
         }),
       ).toMatchObject({ outcome: "assigned", assigned: true });
     }
+    const overflowLabel = labels.at(10);
+    if (!overflowLabel) throw new Error("Missing overflow label");
     expect(
       await setServiceOrderLabel(client, owner, {
         orderId: order.id,
-        labelId: labels[10]!.id,
+        labelId: overflowLabel.id,
         assigned: true,
       }),
     ).toEqual({ outcome: "conflict" });
