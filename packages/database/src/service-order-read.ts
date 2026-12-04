@@ -25,6 +25,11 @@ const summarySelect = {
   submittedAt: true,
   createdAt: true,
   updatedAt: true,
+  labels: {
+    select: {
+      label: { select: { id: true, name: true, color: true } },
+    },
+  },
   _count: { select: { lines: true } },
 } satisfies Prisma.ServiceOrderSelect;
 
@@ -56,6 +61,7 @@ type Line = Prisma.ServiceOrderLineGetPayload<{ select: typeof lineSelect }>;
 export interface ServiceOrderListInput {
   offset?: number;
   status?: "DRAFT" | "SUBMITTED";
+  labelId?: string;
 }
 
 function validOffset(offset: number) {
@@ -82,6 +88,17 @@ function serializeSummary(order: Summary) {
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
     lineCount: order._count.lines,
+    labels: order.labels
+      .map(({ label }) => label)
+      .sort((left, right) =>
+        left.name < right.name
+          ? -1
+          : left.name > right.name
+            ? 1
+            : left.id < right.id
+              ? -1
+              : 1,
+      ),
   };
 }
 
@@ -184,7 +201,8 @@ export async function listServiceOrders(
     !validOffset(offset) ||
     (input.status !== undefined &&
       input.status !== "DRAFT" &&
-      input.status !== "SUBMITTED")
+      input.status !== "SUBMITTED") ||
+    (input.labelId !== undefined && !uuidPattern.test(input.labelId))
   ) {
     return { outcome: "invalid" as const };
   }
@@ -192,10 +210,30 @@ export async function listServiceOrders(
     async (tx) => {
       const scope = await readScope(tx, actorUserId);
       if (!scope) return { outcome: "denied" as const };
+      if (input.labelId !== undefined) {
+        const label = await tx.serviceOrderLabel.findFirst({
+          where: {
+            id: input.labelId,
+            authorUserId: actorUserId,
+          },
+          select: { id: true },
+        });
+        if (!label) return { outcome: "not-found" as const };
+      }
       const orders = await tx.serviceOrder.findMany({
         where: {
           ...scope,
           ...(input.status === undefined ? {} : { status: input.status }),
+          ...(input.labelId === undefined
+            ? {}
+            : {
+                labels: {
+                  some: {
+                    labelId: input.labelId,
+                    authorUserId: actorUserId,
+                  },
+                },
+              }),
         },
         select: summarySelect,
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
