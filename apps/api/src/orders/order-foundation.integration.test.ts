@@ -1226,6 +1226,51 @@ describe("Order database foundation", () => {
     });
   });
 
+  it("enforces private attachment ownership and file constraints", async () => {
+    const draft = await newOrderInput(owner);
+    const file = {
+      id: randomUUID(),
+      orderId: draft.id,
+      authorUserId: owner,
+      fileName: "Synthetic.pdf",
+      storageKey: `files/${randomUUID()}`,
+      contentType: "application/pdf",
+      byteSize: 1024,
+    };
+    await client.serviceOrderAttachment.create({ data: file });
+    await expect(
+      client.serviceOrderAttachment.create({
+        data: {
+          ...file,
+          id: randomUUID(),
+          storageKey: `files/${randomUUID()}`,
+          authorUserId: dispatcher,
+        },
+      }),
+    ).rejects.toMatchObject({ code: "P2003" });
+    await expect(
+      client.serviceOrderAttachment.create({
+        data: { ...file, id: randomUUID() },
+      }),
+    ).rejects.toMatchObject({ code: "P2002" });
+    await expect(
+      client.$executeRaw`
+        UPDATE service_order_attachments SET byte_size = 0
+        WHERE id = ${file.id}::uuid
+      `,
+    ).rejects.toMatchObject(sqlError("23514"));
+    await expect(
+      client.$executeRaw`
+        UPDATE service_order_attachments SET cleanup_completed_at = now()
+        WHERE id = ${file.id}::uuid
+      `,
+    ).rejects.toMatchObject(sqlError("23514"));
+    expect(await readServiceOrder(client, owner, draft.id)).toMatchObject({
+      outcome: "found",
+      order: { revision: 0 },
+    });
+  });
+
   it("creates private notes without changing the order revision", async () => {
     const draft = await newOrderInput(owner);
     const input = {

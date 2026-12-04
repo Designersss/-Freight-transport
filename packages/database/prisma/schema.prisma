@@ -747,6 +747,7 @@ model ServiceOrder {
   history         ServiceOrderHistory[]
   notes           ServiceOrderNote[]
   labels          ServiceOrderLabelLink[]
+  attachments     ServiceOrderAttachment[]
 
   @@unique([id, authorUserId], map: "service_orders_id_author_uidx")
   @@unique([authorUserId, creationRequestId], map: "service_orders_creation_request_uidx")
@@ -813,6 +814,27 @@ model ServiceOrderLabelLink {
   @@id([orderId, labelId], map: "service_order_label_links_pkey")
   @@index([labelId, authorUserId, orderId], map: "service_order_label_links_filter_idx")
   @@map("service_order_label_links")
+}
+
+model ServiceOrderAttachment {
+  id                 String       @id @default(uuid()) @db.Uuid
+  orderId            String       @map("order_id") @db.Uuid
+  authorUserId       String       @map("author_user_id")
+  fileName           String       @map("file_name") @db.VarChar(200)
+  storageKey         String       @unique(map: "service_order_attachments_storage_key_uidx") @map("storage_key") @db.VarChar(100)
+  contentType        String       @map("content_type") @db.VarChar(50)
+  byteSize           Int          @map("byte_size")
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  readyAt            DateTime?    @map("ready_at") @db.Timestamptz(6)
+  removedAt          DateTime?    @map("removed_at") @db.Timestamptz(6)
+  cleanupAfter       DateTime     @default(dbgenerated("(now() + '00:10:00'::interval)")) @map("cleanup_after") @db.Timestamptz(6)
+  cleanupAttempts    Int          @default(0) @map("cleanup_attempts")
+  cleanupCompletedAt DateTime?    @map("cleanup_completed_at") @db.Timestamptz(6)
+  order              ServiceOrder @relation(fields: [orderId, authorUserId], references: [id, authorUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_attachments_order_fkey")
+
+  @@index([orderId, authorUserId, createdAt, id], map: "service_order_attachments_order_idx")
+  @@index([cleanupCompletedAt, cleanupAfter, id], map: "service_order_attachments_cleanup_idx")
+  @@map("service_order_attachments")
 }
 
 model ServiceOrderLine {
