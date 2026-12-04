@@ -9,6 +9,11 @@ import {
   orderDraftSnapshot,
   orderHistoryOutput,
   orderListOutput,
+  orderLabelsOutput,
+  orderLabelCreatedOutput,
+  orderLabelUpdatedOutput,
+  orderLabelDeletedOutput,
+  orderLabelAssignmentOutput,
   orderNoteCreatedOutput,
   orderNoteDeletedOutput,
   orderNotesOutput,
@@ -87,6 +92,7 @@ const summary = {
   createdAt: "2030-01-01T09:00:00.000Z",
   updatedAt: "2030-01-01T10:00:00.000Z",
   lineCount: 1,
+  labels: [],
 };
 
 describe("Order command contract", () => {
@@ -94,6 +100,9 @@ describe("Order command contract", () => {
     for (const raw of [
       { action: "list", offset: 0 },
       { action: "read", id },
+      { action: "labels" },
+      { action: "labels", id },
+      { action: "list", offset: 0, labelId: id },
       { action: "read-draft", id },
       { action: "history", id },
       { action: "history", id, beforeRevision: 0 },
@@ -528,8 +537,93 @@ describe("Order command contract", () => {
     ).toBe(false);
   });
 
+  it("validates private label commands, colors and bounded outputs", () => {
+    const read = orderCommandInput.parse({ action: "labels", id });
+    expect(orderCommandWrites(read)).toBe(false);
+    expect(orderCommandAllowed({ role: "COMPANY_OWNER" }, read)).toBe(true);
+    const commands = [
+      { action: "label-create", name: "Urgent", color: "RED" },
+      {
+        action: "label-edit",
+        labelId: id,
+        expectedName: "Urgent",
+        expectedColor: "RED",
+        name: "Important",
+        color: "BLUE",
+      },
+      {
+        action: "label-delete",
+        labelId: id,
+        expectedName: "Important",
+        expectedColor: "BLUE",
+      },
+      { action: "label-set", id, labelId: id, assigned: true },
+      { action: "label-set", id, labelId: id, assigned: false },
+    ];
+    for (const raw of commands) {
+      const command = orderCommandInput.parse(raw);
+      expect(orderCommandWrites(command)).toBe(true);
+      expect(orderCommandAllowed({ role: "COMPANY_OWNER" }, command)).toBe(
+        true,
+      );
+      expect(orderCommandAllowed({ role: "DISPATCHER" }, command)).toBe(true);
+      expect(orderCommandAllowed({ role: "DRIVER" }, command)).toBe(false);
+      expect(
+        orderCommandInput.safeParse({ ...raw, authorUserId: "foreign" })
+          .success,
+      ).toBe(false);
+    }
+    for (const invalid of [
+      { action: "label-create", name: " ", color: "RED" },
+      { action: "label-create", name: "Bad\\nName", color: "RED" },
+      { action: "label-create", name: "Urgent", color: "ORANGE" },
+      { action: "label-create", name: "x".repeat(49), color: "RED" },
+      { action: "label-set", id, labelId: "invalid", assigned: true },
+      {
+        action: "label-delete",
+        labelId: id,
+        expectedName: "Urgent",
+        expectedColor: "ORANGE",
+      },
+    ]) {
+      expect(orderCommandInput.safeParse(invalid).success).toBe(false);
+    }
+    const label = { id, name: "Urgent", color: "RED" };
+    const catalog = { outcome: "found", items: [label], assignedIds: [id] };
+    expect(orderLabelsOutput.parse(catalog)).toEqual(catalog);
+    expect(
+      orderLabelsOutput.safeParse({
+        ...catalog,
+        items: Array(101).fill(label),
+      }).success,
+    ).toBe(false);
+    expect(
+      orderLabelCreatedOutput.parse({ outcome: "created", label }),
+    ).toEqual({ outcome: "created", label });
+    expect(
+      orderLabelUpdatedOutput.parse({ outcome: "updated", label }),
+    ).toEqual({ outcome: "updated", label });
+    expect(orderLabelDeletedOutput.parse({ outcome: "deleted", id })).toEqual({
+      outcome: "deleted",
+      id,
+    });
+    const assignment = {
+      outcome: "assigned",
+      orderId: id,
+      labelId: id,
+      assigned: true,
+    };
+    expect(orderLabelAssignmentOutput.parse(assignment)).toEqual(assignment);
+    expect(
+      orderLabelAssignmentOutput.safeParse({
+        ...assignment,
+        companyId: id,
+      }).success,
+    ).toBe(false);
+  });
+
   it("converts both wire schemas with the existing OpenAPI adapter", () => {
-    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(13);
-    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(12);
+    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(18);
+    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(17);
   });
 });
