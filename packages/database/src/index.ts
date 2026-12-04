@@ -105,16 +105,16 @@ export {
   nextMaintenanceDate,
 } from "./maintenance-rules.js";
 export {
-  calculateOrderPlan,
-  type OrderPlanLine,
-  type OrderTariff,
-} from "./order-pricing.js";
-export {
   claimOrderAttachmentCleanup,
   completeOrderAttachmentCleanup,
   deferOrderAttachmentCleanup,
   type OrderAttachmentCleanupClaim,
 } from "./order-attachment-cleanup.js";
+export {
+  calculateOrderPlan,
+  type OrderPlanLine,
+  type OrderTariff,
+} from "./order-pricing.js";
 export { appendOutboxEvent, relayOutboxBatch } from "./outbox.js";
 export {
   claimProfilePhotoCleanup,
