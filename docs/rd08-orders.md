@@ -920,3 +920,15 @@ claim атомарно закрывает pending до внешнего DELETE. 
 47285813913. Маршруты пока не зарегистрированы; OpenAPI и generated
 клиент не изменены. Проверки подписи файла и прав после storage I/O
 будут в обработчике, не только в DTO.
+
+## RD-08.8.4b — HTTP-обработчик
+
+handleOrderAttachments использует verified session, live principal,
+origin, bounded JSON, общий budget файловых операций (4 upload/min,
+10 download/min, 30 command/min на пользователя), canonical base64,
+validateFile, reserve/PUT/publish и повторный lookup после GET bytes.
+Только COMPANY_OWNER/DISPATCHER; чужой заказ скрыт. Ответ скачивания
+attachment, nosniff, sandbox, no-store; безопасное стандартное имя.
+Никакого DELETE при неопределённом результате публикации. Контрактный
+тест перенесён в apps/api (Vitest уже установлен), исправляет TS2307
+из 47286769955. Runtime routing и OpenAPI ещё не подключены.

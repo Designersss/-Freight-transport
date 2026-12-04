@@ -447,6 +447,17 @@ export {
   fleetMaintenanceRulesOutput,
 } from "./maintenance-contracts.js";
 export {
+  ORDER_ATTACHMENT_UPLOAD_BODY_LIMIT,
+  type OrderAttachmentDirectory,
+  type OrderAttachmentReservationInput,
+  orderAttachmentCommandInput,
+  orderAttachmentCommandOutput,
+  orderAttachmentDownloadInput,
+  orderAttachmentOutput,
+  orderAttachmentSavedOutput,
+  orderAttachmentUploadInput,
+} from "./order-attachment-contracts.js";
+export {
   ORDER_COMMAND_BODY_LIMIT,
   type OrderCommand,
   type OrderDirectory,

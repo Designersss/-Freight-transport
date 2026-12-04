@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
 import {
   orderAttachmentCommandInput,
   orderAttachmentOutput,
   orderAttachmentUploadInput,
-} from "./order-attachment-contracts.js";
+} from "@freight/auth/contracts";
+import { describe, expect, it } from "vitest";
 
 const id = "32fd6511-31d1-4ba7-8cb0-d30d64cb7d88";
 const upload = {
