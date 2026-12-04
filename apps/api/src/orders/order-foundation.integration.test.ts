@@ -342,7 +342,7 @@ describe("Order database foundation", () => {
     });
     expect(await readServiceOrder(client, owner, own.id)).toMatchObject({
       outcome: "found",
-      order: { revision: 0 },
+      order: { revision: 0, labels: [] },
     });
     expect(
       await client.serviceOrderHistory.count({ where: { orderId: own.id } }),
