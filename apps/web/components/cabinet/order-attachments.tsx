@@ -26,6 +26,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { z } from "zod";
 import { requestOrderAttachment } from "../../lib/order-attachment-request";
 import { DetailSection } from "./detail-page";
+import { OrderAttachmentList } from "./order-attachment-list";
 
 type Attachment = z.infer<typeof orderAttachmentOutput>;
 type Initial =
@@ -100,12 +101,11 @@ export function OrderAttachments({
     initial.kind === "denied" ||
     initial.kind === "missing";
 
-  if (previousVersion !== serverVersion) {
+  if (previousVersion !== serverVersion && (!pending || serverDenied)) {
     setPreviousVersion(serverVersion);
-    if (!pending) {
-      setItems(initial.kind === "allowed" ? initial.data.items : null);
-      setBlocked(serverDenied);
-    }
+    setItems(initial.kind === "allowed" ? initial.data.items : null);
+    setBlocked(serverDenied);
+    if (serverDenied) setRemoving(null);
   }
 
   useEffect(() => {
@@ -372,50 +372,13 @@ export function OrderAttachments({
                     </p>
                   )}
                 </form>
-                {items.length === 0 ? (
-                  <p className="text-muted-foreground">
-                    {t.orderAttachmentsEmpty}
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-border">
-                    {items.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3"
-                      >
-                        <div className="min-w-0 flex-[1_1_10rem]">
-                          <p className="font-medium [overflow-wrap:anywhere]">
-                            {item.fileName}
-                          </p>
-                          <p className="text-muted-foreground text-xs tabular-nums">
-                            {new Intl.NumberFormat(locale, {
-                              style: "unit",
-                              unit: "byte",
-                            }).format(item.byteSize)}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={pending || uncertain}
-                            onClick={() => void download(item)}
-                          >
-                            {t.documentsDownload}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            disabled={pending || uncertain}
-                            onClick={() => setRemoving(item)}
-                          >
-                            {t.orderAttachmentRemove}
-                          </Button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <OrderAttachmentList
+                  locale={locale}
+                  items={items}
+                  disabled={pending || uncertain}
+                  onDownload={(item) => void download(item)}
+                  onRemove={setRemoving}
+                />
               </>
             )}
             {error && !removing && (
