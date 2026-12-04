@@ -281,7 +281,8 @@ describe("Order database foundation", () => {
     const filtered = await listServiceOrders(client, owner, {
       labelId: first.label.id,
     });
-    if (filtered.outcome !== "found") throw new Error("Missing filtered orders");
+    if (filtered.outcome !== "found")
+      throw new Error("Missing filtered orders");
     expect(filtered.items.map(({ id }) => id)).toEqual([own.id]);
     expect(filtered.items[0]?.labels).toEqual([first.label]);
     expect(filtered.items.some(({ id }) => id === untagged.id)).toBe(false);
@@ -422,7 +423,9 @@ describe("Order database foundation", () => {
       expect.arrayContaining(labels.slice(0, 9).map(({ id }) => id)),
     );
     expect(
-      assigned.assignedIds.filter((id) => id === tenth.id || id === eleventh.id),
+      assigned.assignedIds.filter(
+        (id) => id === tenth.id || id === eleventh.id,
+      ),
     ).toHaveLength(1);
   });
 

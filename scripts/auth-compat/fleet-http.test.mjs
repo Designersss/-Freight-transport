@@ -683,7 +683,10 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     );
     const labelCreated = await orders(labelCreate, foreign);
     assert.equal(labelCreated.status, 200);
-    assert.equal(labelCreated.headers.get("cache-control"), "private, no-store");
+    assert.equal(
+      labelCreated.headers.get("cache-control"),
+      "private, no-store",
+    );
     const labelResult = await labelCreated.json();
     const label = labelResult.label;
     assert.deepEqual(labelResult, {
@@ -732,7 +735,10 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     const filtered = await orders(filter, foreign);
     assert.equal(filtered.status, 200);
     const filteredPage = await filtered.json();
-    assert.deepEqual(filteredPage.items.map(({ id }) => id), [labelOrderId]);
+    assert.deepEqual(
+      filteredPage.items.map(({ id }) => id),
+      [labelOrderId],
+    );
     assert.deepEqual(filteredPage.items[0].labels, [label]);
     const editLabel = {
       action: "label-edit",

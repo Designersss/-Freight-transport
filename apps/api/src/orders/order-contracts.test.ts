@@ -602,12 +602,12 @@ describe("Order command contract", () => {
     ]) {
       expect(orderLabelsOutput.safeParse(invalid).success).toBe(false);
     }
-    expect(orderLabelCreatedOutput.parse({ outcome: "created", label })).toEqual(
-      { outcome: "created", label },
-    );
-    expect(orderLabelUpdatedOutput.parse({ outcome: "updated", label })).toEqual(
-      { outcome: "updated", label },
-    );
+    expect(
+      orderLabelCreatedOutput.parse({ outcome: "created", label }),
+    ).toEqual({ outcome: "created", label });
+    expect(
+      orderLabelUpdatedOutput.parse({ outcome: "updated", label }),
+    ).toEqual({ outcome: "updated", label });
     expect(orderLabelDeletedOutput.parse({ outcome: "deleted", id })).toEqual({
       outcome: "deleted",
       id,
