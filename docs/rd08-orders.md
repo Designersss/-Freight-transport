@@ -935,3 +935,12 @@ attachment, nosniff, sandbox, no-store; безопасное стандартн�
 
 Исправлены два замечания форматтера HTTP-обработчика по Quick Checks
 47287145148. Маршруты и OpenAPI остаются следующим срезом.
+
+## RD-08.8.4c — подключение HTTP runtime
+
+Auth runtime получает отдельный OrderAttachmentDirectory, DatabaseService
+делегирует пять операций в database package. Три точных пути
+/api/v1/auth/orders/attachments, /upload и /download (POST). Upload имеет
+специальный bodyLimit, остальные используют существующий auth wildcard
+с лимитом 16 KiB. При отсутствии directory/storage возвращается 503.
+Существующие документы и заказы не изменены. OpenAPI и HTTP tests далее.

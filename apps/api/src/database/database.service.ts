@@ -3,6 +3,7 @@ import type {
   DocumentSubject,
   FleetActor,
   FleetCommand,
+  OrderAttachmentReservationInput,
   OrderCommand,
 } from "@freight/auth/contracts";
 import {
@@ -12,11 +13,16 @@ import {
   type DatabaseClient,
   listCompanyDocuments,
   listEquipmentCategories,
+  listServiceOrderAttachments,
   publishCompanyDocument,
+  publishServiceOrderAttachment,
   readCompanyDocumentFile,
   readOwnedCompany,
+  readServiceOrderAttachmentFile,
+  removeServiceOrderAttachment,
   renameEquipmentCategory,
   reserveCompanyDocument,
+  reserveServiceOrderAttachment,
   searchActiveLocalities,
   searchActiveRegions,
   setEquipmentCategoryActive,
@@ -135,6 +141,35 @@ export class DatabaseService implements OnModuleDestroy {
 
   archiveDocument(ownerUserId: string, subject: DocumentSubject, id: string) {
     return archiveCompanyDocument(this.client, ownerUserId, subject, id);
+  }
+
+  listAttachments(actorUserId: string, orderId: string) {
+    return listServiceOrderAttachments(this.client, actorUserId, orderId);
+  }
+
+  readAttachmentFile(actorUserId: string, orderId: string, id: string) {
+    return readServiceOrderAttachmentFile(this.client, actorUserId, orderId, id);
+  }
+
+  reserveAttachment(actorUserId: string, input: OrderAttachmentReservationInput) {
+    return reserveServiceOrderAttachment(this.client, actorUserId, input);
+  }
+
+  publishAttachment(
+    actorUserId: string,
+    input: {
+      orderId: string;
+      id: string;
+      storageKey: string;
+      contentType: string;
+      byteSize: number;
+    },
+  ) {
+    return publishServiceOrderAttachment(this.client, actorUserId, input);
+  }
+
+  removeAttachment(actorUserId: string, orderId: string, id: string) {
+    return removeServiceOrderAttachment(this.client, actorUserId, orderId, id);
   }
 
   async checkReadiness(): Promise<void> {
