@@ -111,6 +111,13 @@ for (const locale of ["ru", "en"] as const) {
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
 
+      await page.goto(`${base}--read-only&${globals}`);
+      await expect(downloads).toHaveCount(2);
+      await expect(removals).toHaveCount(0);
+      await expect(downloads.first()).toBeEnabled();
+      await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
+
       await page.goto(`${base}--pending&${globals}`);
       await expect(downloads).toHaveCount(2);
       await expect(removals).toHaveCount(2);

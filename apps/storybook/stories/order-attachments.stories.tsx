@@ -49,3 +49,7 @@ export const Files: Story = {
 export const Pending: Story = {
   args: { ...Files.args, disabled: true },
 };
+
+export const ReadOnly: Story = {
+  args: { ...Files.args, readOnly: true },
+};

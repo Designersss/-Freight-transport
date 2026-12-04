@@ -1132,3 +1132,18 @@ server read с теми же правами, label filter и пагинацие�
 (16.5.0, сверено с существующим next-intl router на 16.4.6) и
 https://www.radix-ui.com/primitives/docs/components/dialog.
 Новый CI и browser tests не подтверждены.
+
+## RD-08.9.6a — browser regression
+
+Quick Checks 47315561399 успешен. Исправлен recovery при 409/потере
+ответа: явная кнопка обновления полностью перезагружает текущий маршрут,
+поскольку router.refresh с неизменившимся revision сохранял needsRefresh
+и не позволял повторить действие. Обычный подтверждённый переход по-прежнему
+использует router.refresh. Исправлен пустой список меток в архивной карточке.
+Добавлен real browser сценарий с отдельным synthetic owner: сохранение
+raw snapshot, note, label, file; cancel, controlled 409 без записи,
+повтор после reload, реальный archive, read-only controls, download bytes,
+direct edit redirect, active/archive lists, mobile restore, сохранение
+snapshot, history. Storybook read-only attachment list + RU/EN x dark/light
+controlled matrix. Новые проверки не запускались, full quality и ручная
+приёмка остаются открытыми.

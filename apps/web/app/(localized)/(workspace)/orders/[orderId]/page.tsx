@@ -249,7 +249,7 @@ export default async function Page({
           {order.labels.length ? (
             <OrderLabelBadges labels={order.labels} />
           ) : (
-            <p className="text-muted-foreground">{t.orderLabelAll}</p>
+            <p className="text-muted-foreground">{t.orderLabelsEmpty}</p>
           )}
         </DetailSection>
       ) : (

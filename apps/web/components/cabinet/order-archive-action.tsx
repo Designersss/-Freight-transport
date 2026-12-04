@@ -164,7 +164,7 @@ export function OrderArchiveAction({
             type="button"
             disabled={busy}
             onClick={() => {
-              if (needsRefresh) refresh();
+              if (needsRefresh) window.location.reload();
               else void submit();
             }}
           >
