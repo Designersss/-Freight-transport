@@ -192,6 +192,37 @@ describe("Order database foundation", () => {
       archivedAt: expect.any(String),
     });
     expect(replay).toEqual(first);
+    const archived = await listServiceOrders(client, owner, {
+      archived: true,
+    });
+    expect(archived).toMatchObject({
+      outcome: "found",
+      items: expect.arrayContaining([
+        expect.objectContaining({ id: draft.id, status: "DRAFT", revision: 1 }),
+      ]),
+    });
+    const active = await listServiceOrders(client, owner);
+    if (active.outcome !== "found") throw new Error("Missing active list");
+    expect(active.items.some((item) => item.id === draft.id)).toBe(false);
+    expect(
+      await listServiceOrders(client, dispatcher, { archived: true }),
+    ).toEqual({ outcome: "found", items: [], hasMore: false });
+    expect(await readServiceOrderDraft(client, owner, draft.id)).toEqual({
+      outcome: "conflict",
+    });
+    expect(await readServiceOrder(client, owner, draft.id)).toMatchObject({
+      outcome: "found",
+      order: { id: draft.id, status: "DRAFT", revision: 1 },
+    });
+    expect(
+      await listServiceOrderHistory(client, owner, draft.id),
+    ).toMatchObject({
+      outcome: "found",
+      items: [
+        { kind: "ARCHIVED", revision: 1 },
+        { kind: "CREATED", revision: 0 },
+      ],
+    });
     expect(
       await saveServiceOrderDraft(client, owner, {
         id: draft.id,
@@ -234,6 +265,13 @@ describe("Order database foundation", () => {
     ).toEqual({ outcome: "conflict" });
     expect(await changeServiceOrderArchive(client, owner, archive)).toEqual({
       outcome: "conflict",
+    });
+    expect(
+      await listServiceOrders(client, owner, { archived: true }),
+    ).toEqual({ outcome: "found", items: [], hasMore: false });
+    expect(await readServiceOrderDraft(client, owner, draft.id)).toMatchObject({
+      outcome: "found",
+      revision: 2,
     });
     expect(
       await client.serviceOrderHistory.findMany({

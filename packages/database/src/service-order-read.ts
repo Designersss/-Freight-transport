@@ -63,6 +63,7 @@ export interface ServiceOrderListInput {
   offset?: number;
   status?: "DRAFT" | "SUBMITTED";
   labelId?: string;
+  archived?: boolean;
 }
 
 function validOffset(offset: number) {
@@ -197,6 +198,7 @@ export async function listServiceOrders(
   const offset = input.offset ?? 0;
   if (
     !validOffset(offset) ||
+    (input.archived !== undefined && typeof input.archived !== "boolean") ||
     (input.status !== undefined &&
       input.status !== "DRAFT" &&
       input.status !== "SUBMITTED") ||
@@ -221,6 +223,7 @@ export async function listServiceOrders(
       const orders = await tx.serviceOrder.findMany({
         where: {
           ...scope,
+          archivedAt: input.archived ? { not: null } : null,
           ...(input.status === undefined ? {} : { status: input.status }),
           ...(input.labelId === undefined
             ? {}
@@ -331,7 +334,9 @@ export async function listServiceOrderHistory(
           if (
             kind !== "CREATED" &&
             kind !== "UPDATED" &&
-            kind !== "SUBMITTED"
+            kind !== "SUBMITTED" &&
+            kind !== "ARCHIVED" &&
+            kind !== "RESTORED"
           ) {
             throw new Error("Unsupported order history action");
           }
@@ -447,11 +452,13 @@ export async function readServiceOrderDraft(
           source: true,
           status: true,
           revision: true,
+          archivedAt: true,
           draftPayload: true,
         },
       });
       if (!order) return { outcome: "not-found" as const };
-      if (order.status !== "DRAFT") return { outcome: "conflict" as const };
+      if (order.status !== "DRAFT" || order.archivedAt)
+        return { outcome: "conflict" as const };
       const snapshot = order.draftPayload;
       if (
         snapshot !== null &&

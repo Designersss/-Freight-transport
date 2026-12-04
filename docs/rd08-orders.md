@@ -1066,3 +1066,15 @@ restore; готовые файлы сохраняются. Удаление reus
 связью запрещено; переименование/цвет глобальной метки остаются общими.
 Пока archive API не доступен. Чтение истории, DTO и фильтры требуют
 согласованного следующего среза. Интеграционный тест написан, не запущен.
+
+## RD-08.9.3a — scoped read
+
+Исправлено одно замечание Biome из 47307555347. Database list по
+умолчанию исключает archived_at IS NOT NULL; archived=true возвращает
+только архивные записи с теми же author/tenant, label/status filters,
+bounded offset и стабильным порядком. Detail остаётся доступен автору;
+read-draft для архива возвращает conflict. История поддерживает новые
+типы на уровне database read. Публичный strict DTO пока не меняется:
+archive command ещё не опубликован. Следующий срез обновит DTO,
+archivedAt в summary, HTTP handler, OpenAPI/Orval и history labels
+согласованно. Расширены integration assertions (не запущены).

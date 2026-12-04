@@ -1138,8 +1138,7 @@ export async function changeServiceOrderArchive(
           select: { revision: true, status: true, archivedAt: true },
         });
         if (!order) return { outcome: "not-found" as const };
-        if (order.status !== "DRAFT")
-          return { outcome: "conflict" as const };
+        if (order.status !== "DRAFT") return { outcome: "conflict" as const };
 
         const kind = input.archived ? "ARCHIVED" : "RESTORED";
         if (Boolean(order.archivedAt) === input.archived) {
