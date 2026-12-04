@@ -362,6 +362,17 @@ const ru = {
     orderArchiveEmpty: "Архив пока пуст.",
     orderArchivedAt: "Перенесён в архив",
     orderArchiveAction: "В архив",
+    orderDuplicateAction: "Дублировать",
+    orderDuplicateConfirm: "Создать копию заказа?",
+    orderDuplicateHint:
+      "Будет создан новый черновик с исходными позициями, тарифами и графиком. Проверьте даты и цены перед подачей. Заметки, метки и файлы не копируются.",
+    orderDuplicateRetry: "Повторить запрос",
+    orderDuplicateUncertain:
+      "Результат не подтверждён. Повторный запрос не создаст вторую копию.",
+    orderDuplicateConflict:
+      "Исходный заказ изменился или запрос конфликтует. Обновите карточку.",
+    orderDuplicateOpen: "Открыть копию",
+    orderDuplicateCreated: "Копия создана.",
     orderRestoreAction: "Восстановить",
     orderArchiveConfirm: "Перенести заказ в архив?",
     orderRestoreConfirm: "Восстановить заказ из архива?",
@@ -1320,6 +1331,17 @@ const en: typeof ru = {
     orderArchiveEmpty: "The archive is empty.",
     orderArchivedAt: "Archived on",
     orderArchiveAction: "Archive",
+    orderDuplicateAction: "Duplicate",
+    orderDuplicateConfirm: "Create a copy of this order?",
+    orderDuplicateHint:
+      "A new draft will contain the original positions, rates and schedule. Review dates and prices before submitting. Notes, labels and files are not copied.",
+    orderDuplicateRetry: "Retry request",
+    orderDuplicateUncertain:
+      "The result is unconfirmed. Retrying the request will not create another copy.",
+    orderDuplicateConflict:
+      "The original order changed or the request conflicts. Refresh the order.",
+    orderDuplicateOpen: "Open copy",
+    orderDuplicateCreated: "Copy created.",
     orderRestoreAction: "Restore",
     orderArchiveConfirm: "Archive this order?",
     orderRestoreConfirm: "Restore this order?",

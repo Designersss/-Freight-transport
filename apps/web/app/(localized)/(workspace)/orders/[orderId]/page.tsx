@@ -16,6 +16,7 @@ import {
   orderDate,
   orderMoney,
 } from "../../../../../components/cabinet/order-display";
+import { OrderDuplicateAction } from "../../../../../components/cabinet/order-duplicate-action";
 import { OrderHistory } from "../../../../../components/cabinet/order-history";
 import { OrderLabelBadges } from "../../../../../components/cabinet/order-label-badges";
 import { OrderLabels } from "../../../../../components/cabinet/order-labels";
@@ -89,24 +90,33 @@ export default async function Page({
       emblem={<WorkspaceIcon name="requests" />}
       status={<OrderStatus locale={locale} order={order} />}
       actions={
-        order.status === "DRAFT" ? (
-          <>
-            {!archived && (
-              <Button asChild variant="outline">
-                <Link href={`/orders/${order.id}/edit`} prefetch={false}>
-                  {t.orderEdit}
-                </Link>
-              </Button>
-            )}
-            <OrderArchiveAction
-              key={`${order.id}:${order.revision}:${locale}`}
-              locale={locale}
-              orderId={order.id}
-              revision={order.revision}
-              archived={archived}
-            />
-          </>
-        ) : null
+        <>
+          {order.status === "DRAFT" && (
+            <>
+              {!archived && (
+                <Button asChild variant="outline">
+                  <Link href={`/orders/${order.id}/edit`} prefetch={false}>
+                    {t.orderEdit}
+                  </Link>
+                </Button>
+              )}
+              <OrderArchiveAction
+                key={`${order.id}:${order.revision}:${locale}`}
+                locale={locale}
+                orderId={order.id}
+                revision={order.revision}
+                archived={archived}
+              />
+            </>
+          )}
+          <OrderDuplicateAction
+            key={`${order.id}:${locale}`}
+            locale={locale}
+            orderId={order.id}
+            revision={order.revision}
+            source={order.source}
+          />
+        </>
       }
     >
       <DetailSection title={t.detailInformation}>

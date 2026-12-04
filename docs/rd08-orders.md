@@ -1178,3 +1178,20 @@ OpenAPI description, dispatcher and contract/HTTP assertions updated.
 Source: https://zod.dev/api (strictObject, discriminatedUnion).
 Fixed exact formatter diagnostic from 47321871731. Actual generated diff
 will be synchronized from CI; new CI and integration remain unconfirmed.
+
+## RD-08.10.2b / 10.3a — generated API and Web action
+
+CI 47322281447 generated OpenAPI/Orval successfully; check stopped at
+uncommitted generated diff. Commit 0458345 applies original unified hunks
+with line/context validation; final blob hashes match CI: 6505e05a8be758fc9ad3f4dacdf9256f7c2ef8be and 9cd4f73ddfaf785c397c14b8668d0d745609849c.
+Artifact: https://github.com/Designersss/-Freight-transport/actions/runs/47322281447/artifacts/15833878726.
+Web adds Duplicate to author detail (draft, submitted and archived).
+Explicit confirmation explains copied fields and date/price review.
+Pending operation is stored per source ID in sessionStorage (only UUIDs
+and revision), with in-memory fallback when storage is unavailable.
+Identical request is retained across retry, dialog close and tab reload
+when storage works. Conflict requires reload; no automatic create.
+Validated response navigates to copy edit for DRAFT, detail otherwise;
+archived replay is redirected by existing edit guard. No new dependencies.
+Browser and integration tests not yet run; cross-tab retries are separate
+intentions and do not share sessionStorage. Local toolchain unavailable.
