@@ -215,8 +215,7 @@ export async function handleOrderAttachments(
       return fail(400, "INVALID_REQUEST");
     }
     const before = await readPrincipal();
-    if (before?.role !== actor.role)
-      return fail(403, "AUTH_REQUEST_FAILED");
+    if (before?.role !== actor.role) return fail(403, "AUTH_REQUEST_FAILED");
     const result = await directory.reserveAttachment(actor.userId, {
       id,
       orderId,
@@ -246,8 +245,7 @@ export async function handleOrderAttachments(
       return fail(503, "AUTH_REQUEST_FAILED");
     }
     const latest = await readPrincipal();
-    if (latest?.role !== actor.role)
-      return fail(403, "AUTH_REQUEST_FAILED");
+    if (latest?.role !== actor.role) return fail(403, "AUTH_REQUEST_FAILED");
     const published = await directory.publishAttachment(actor.userId, {
       id,
       orderId,
