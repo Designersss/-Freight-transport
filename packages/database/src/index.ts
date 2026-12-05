@@ -110,6 +110,7 @@ export {
   deferOrderAttachmentCleanup,
   type OrderAttachmentCleanupClaim,
 } from "./order-attachment-cleanup.js";
+export { prepareOrderOccurrence } from "./order-occurrence.js";
 export {
   calculateOrderPlan,
   type OrderPlanLine,
