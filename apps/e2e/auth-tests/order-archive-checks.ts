@@ -55,6 +55,15 @@ export async function checkOrderArchive(page: Page) {
       })
     ).status(),
   ).toBe(200);
+  async function expectSingleStoredNote() {
+    const response = await command({ action: "notes", id });
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      items: [expect.objectContaining({ body: note })],
+      hasMore: false,
+    });
+  }
+  await expectSingleStoredNote();
   const label = await command({
     action: "label-create",
     name: "Synthetic archive label",
@@ -151,7 +160,10 @@ export async function checkOrderArchive(page: Page) {
     main.getByText("Архивный заказ доступен только для просмотра."),
   ).toBeVisible();
   const notes = main.getByRole("region", { name: "Внутренние заметки" });
+  await expect(notes).toHaveCount(1);
+  await expect(notes.getByText(note, { exact: true })).toHaveCount(1);
   await expect(notes.getByText(note, { exact: true })).toBeVisible();
+  await expectSingleStoredNote();
   await expect(notes.getByLabel("Текст заметки")).toHaveCount(0);
   await expect(
     notes.getByRole("button", { name: "Действия заметки" }),
@@ -160,6 +172,7 @@ export async function checkOrderArchive(page: Page) {
   await expect(labels.getByText("Synthetic archive label")).toBeVisible();
   await expect(labels.getByRole("button")).toHaveCount(0);
   const files = main.getByRole("region", { name: "Вложения", exact: true });
+  await expect(files).toHaveCount(1);
   await expect(files.getByText(fileName, { exact: true })).toBeVisible();
   await expect(files.getByRole("button", { name: "Удалить файл" })).toHaveCount(
     0,
@@ -206,7 +219,11 @@ export async function checkOrderArchive(page: Page) {
     await expect(history.getByRole("listitem").first()).toContainText(
       "Заказ восстановлен из архива",
     );
+    await expect(notes).toHaveCount(1);
+    await expect(notes.getByText(note, { exact: true })).toHaveCount(1);
     await expect(notes.getByText(note, { exact: true })).toBeVisible();
+    await expectSingleStoredNote();
+    await expect(files).toHaveCount(1);
     await expect(files.getByText(fileName, { exact: true })).toBeVisible();
     const restored = await command({ action: "read-draft", id });
     expect(restored.status()).toBe(200);

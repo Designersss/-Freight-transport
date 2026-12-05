@@ -122,18 +122,22 @@ export function WorkspaceShell({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           {mobile ? (
-            <Button aria-label={t.accountMenu} variant="ghost" size="default">
+            <Button
+              aria-label={`${t.profile} — ${t.accountMenu}`}
+              variant="ghost"
+              size="default"
+            >
               <UserRound aria-hidden="true" size={18} />
               {t.profile}
             </Button>
           ) : (
             <Button
-              aria-label={t.accountMenu}
+              aria-label={`${initials} ${userName} ${roleLabel} — ${t.accountMenu}`}
               className="movaro-workspace-user"
               variant="ghost"
               size="sm"
             >
-              <span className="movaro-workspace-avatar">
+              <span className="movaro-workspace-avatar" aria-hidden="true">
                 {avatar ?? initials}
               </span>
               <span
@@ -329,7 +333,6 @@ export function WorkspaceShell({
                   <Link
                     key={section.href}
                     href={section.href}
-                    aria-label={section.label}
                     aria-current={
                       pathname === section.href
                         ? "page"

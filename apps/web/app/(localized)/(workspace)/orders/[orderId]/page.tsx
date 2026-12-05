@@ -271,7 +271,7 @@ export default async function Page({
         />
       )}
       <OrderNotes
-        key={`${order.id}:${locale}:${archived}`}
+        key={`notes:${order.id}:${locale}:${archived}`}
         readOnly={archived}
         locale={locale}
         orderId={order.id}
@@ -279,7 +279,7 @@ export default async function Page({
         initial={notes}
       />
       <OrderAttachments
-        key={`${order.id}:${locale}:${archived}`}
+        key={`attachments:${order.id}:${locale}:${archived}`}
         readOnly={archived}
         locale={locale}
         orderId={order.id}
