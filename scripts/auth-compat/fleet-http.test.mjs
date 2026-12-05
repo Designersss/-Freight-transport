@@ -1571,6 +1571,147 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       await (await orders(useTemplate, duplicateOwner)).json(),
       templateOrder,
     );
+
+    const seriesOwner = await register("COMPANY_OWNER", "192.0.2.67");
+    const future = new Date(Date.now() + 60 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    const period = {
+      start: `${future}T08:00`,
+      end: `${future}T16:00`,
+      timeZone: "UTC",
+    };
+    const seriesTemplateId = randomUUID();
+    const seriesTemplate = await orders(
+      {
+        action: "template-create",
+        requestId: seriesTemplateId,
+        name: "Synthetic recurring template",
+        snapshot: {
+          ...partial,
+          period,
+          lines: [
+            {
+              categoryId: "",
+              quantity: "1",
+              period,
+              unit: "HOUR",
+              rateRub: "1000",
+              deliveryRub: "",
+              idleHourlyRub: "",
+              overtimeHourlyRub: "",
+              minimumMinutes: "0",
+              shiftMinutes: "480",
+              tripsPerUnit: "1",
+            },
+          ],
+        },
+      },
+      seriesOwner,
+    );
+    assert.equal(seriesTemplate.status, 200);
+    const preview = await orders(
+      { action: "series-template", id: seriesTemplateId },
+      seriesOwner,
+    );
+    assert.equal(preview.status, 200);
+    assert.deepEqual((await preview.json()).schedule, {
+      anchorDate: future,
+      earliestDate: future,
+      timeZone: "UTC",
+    });
+    assert.equal(
+      (
+        await orders(
+          { action: "series-template", id: seriesTemplateId },
+          dispatcher,
+        )
+      ).status,
+      404,
+    );
+    const seriesCommand = {
+      action: "series-create",
+      requestId: randomUUID(),
+      templateId: seriesTemplateId,
+      templateRevision: 0,
+      settings: {
+        name: "Synthetic recurring series",
+        frequency: "DAILY",
+        weekdays: [],
+        monthDay: null,
+        startDate: future,
+        endDate: future,
+        leadDays: 1,
+      },
+    };
+    assert.equal((await orders(seriesCommand)).status, 401);
+    assert.equal((await orders(seriesCommand, driver)).status, 403);
+    assert.equal(
+      (
+        await orders(
+          {
+            ...seriesCommand,
+            settings: { ...seriesCommand.settings, leadDays: 31 },
+          },
+          seriesOwner,
+        )
+      ).status,
+      400,
+    );
+    const seriesResponse = await orders(seriesCommand, seriesOwner);
+    assert.equal(seriesResponse.status, 200);
+    const series = await seriesResponse.json();
+    assert.equal(series.series.state, "ACTIVE");
+    assert.equal(series.series.nextDate, future);
+    assert.deepEqual(
+      await (await orders(seriesCommand, seriesOwner)).json(),
+      series,
+    );
+    const listSeries = await orders(
+      { action: "series-list", offset: 0 },
+      seriesOwner,
+    );
+    assert.equal(listSeries.status, 200);
+    assert.deepEqual(await listSeries.json(), {
+      outcome: "found",
+      items: [series.series],
+      hasMore: false,
+    });
+    assert.equal(
+      (
+        await orders(
+          { action: "series-occurrences", id: series.series.id, offset: 0 },
+          duplicateOwner,
+        )
+      ).status,
+      404,
+    );
+    assert.deepEqual(
+      await (
+        await orders(
+          { action: "series-occurrences", id: series.series.id, offset: 0 },
+          seriesOwner,
+        )
+      ).json(),
+      { outcome: "found", series: series.series, items: [], hasMore: false },
+    );
+    const pauseSeries = {
+      action: "series-change",
+      id: series.series.id,
+      revision: 0,
+      change: { action: "pause" },
+    };
+    assert.equal((await orders(pauseSeries, duplicateOwner)).status, 404);
+    const pausedSeries = await orders(pauseSeries, seriesOwner);
+    assert.equal(pausedSeries.status, 200);
+    assert.equal((await pausedSeries.json()).series.state, "PAUSED");
+    assert.equal((await orders(pauseSeries, seriesOwner)).status, 409);
+    const stoppedSeries = await orders(
+      { ...pauseSeries, revision: 1, change: { action: "stop" } },
+      seriesOwner,
+    );
+    assert.equal(stoppedSeries.status, 200);
+    assert.equal((await stoppedSeries.json()).series.state, "STOPPED");
   } finally {
     try {
       // Only remove this test's server-generated keys from the local bucket.

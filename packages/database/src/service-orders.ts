@@ -34,7 +34,10 @@ const orderChangeEvents = {
 } as const;
 
 // A persistent audit entry and its delivery event commit with the order.
-async function appendOrderChange(tx: DatabaseTransaction, change: OrderChange) {
+export async function appendOrderChange(
+  tx: DatabaseTransaction,
+  change: OrderChange,
+) {
   const { orderId, actorUserId, source, companyId, revision, kind } = change;
   await tx.serviceOrderHistory.create({
     data: { orderId, actorUserId, revision, kind },
@@ -292,7 +295,7 @@ async function validCatalog(
   return available === categoryIds.length;
 }
 
-function isConflict(error: unknown) {
+export function isConflict(error: unknown) {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     (error.code === "P2002" ||
@@ -302,7 +305,10 @@ function isConflict(error: unknown) {
   );
 }
 
-async function lockOrderScope(tx: DatabaseTransaction, actorUserId: string) {
+export async function lockOrderScope(
+  tx: DatabaseTransaction,
+  actorUserId: string,
+) {
   const profile = await tx.userProfile.findUnique({
     where: { userId: actorUserId },
     select: { role: true, status: true },
@@ -717,12 +723,18 @@ export async function createServiceOrderDraft(
         } satisfies Prisma.ServiceOrderSelect;
         const existing = await tx.serviceOrder.findFirst({
           where: scope,
-          select: { ...select, duplicateSourceId: true, templateId: true },
+          select: {
+            ...select,
+            duplicateSourceId: true,
+            templateId: true,
+            occurrenceId: true,
+          },
         });
         if (existing) {
           if (
             existing.duplicateSourceId !== null ||
-            existing.templateId !== null
+            existing.templateId !== null ||
+            existing.occurrenceId !== null
           )
             return { outcome: "conflict" as const };
           return {
@@ -919,7 +931,7 @@ const templateSelect = {
   updatedAt: true,
 } satisfies Prisma.ServiceOrderTemplateSelect;
 
-function templateName(value: string) {
+export function templateName(value: string) {
   const name = value.normalize("NFC").trim();
   return name.length > 0 && name.length <= 100 && !/[\p{Cc}\p{Cs}]/u.test(name)
     ? name

@@ -161,7 +161,7 @@ function resolvePeriod(
   if (last.outcome !== "resolved") return unresolved(phase, last.outcome);
   const durationMs = +last.instant - +first.instant;
   return durationMs > 0
-    ? { outcome: "resolved" as const, durationMs }
+    ? { outcome: "resolved" as const, durationMs, startAt: first.instant }
     : unresolved(phase, "invalid");
 }
 
@@ -203,5 +203,24 @@ export function shiftCalendarLocalPeriod(
     },
     sourceDurationMs: source.durationMs,
     targetDurationMs: target.durationMs,
+    targetStartAt: target.startAt,
   };
+}
+
+export function calendarLocalDate(instant: Date, timeZone: string) {
+  const formatter = calendarFormatter(timeZone);
+  return formatter && Number.isFinite(+instant)
+    ? wallTime(instant, formatter).slice(0, 10)
+    : null;
+}
+
+// A unique local midnight is an exact wake-up instant for a calendar day.
+// A midnight affected by a gap/fold is handled by the scheduler's conservative
+// fallback rather than silently selecting a side of the transition.
+export function calendarLocalMidnight(date: string, timeZone: string) {
+  const formatter = calendarFormatter(timeZone);
+  const local = localCoordinate(`${date}T00:00`);
+  if (!formatter || !local) return null;
+  const resolved = resolveWallTime(local, formatter);
+  return resolved.outcome === "resolved" ? resolved.instant : null;
 }

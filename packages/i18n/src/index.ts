@@ -385,6 +385,60 @@ const ru = {
     orderTemplateOpen: "Открыть черновик",
     orderTemplateListHint:
       "Личные шаблоны для повторного создания заказов без автоматической подачи или бронирования.",
+    orderSeries: "Регулярные заказы",
+    orderSeriesNew: "Создать регулярный заказ",
+    orderSeriesEmpty: "Регулярных заказов пока нет.",
+    orderSeriesHint:
+      "Черновики создаются по расписанию без автоматической подачи или бронирования.",
+    orderSeriesSelectTemplate: "Выбрать шаблон",
+    orderSeriesTemplateInvalid:
+      "Для регулярного заказа нужен шаблон с заполненным корректным графиком в одной часовой зоне.",
+    orderSeriesName: "Название серии",
+    orderSeriesFrequency: "Периодичность",
+    orderSeriesDaily: "Ежедневно",
+    orderSeriesWeekly: "Еженедельно",
+    orderSeriesMonthly: "Ежемесячно",
+    orderSeriesWeekdays: "Дни недели",
+    orderSeriesMonthDay: "Число месяца",
+    orderSeriesMonthHint:
+      "Если такого числа в месяце нет, повтор пропускается.",
+    orderSeriesStart: "Дата начала",
+    orderSeriesEnd: "Дата окончания (необязательно)",
+    orderSeriesLead: "Создавать за сколько дней",
+    orderSeriesLeadHint:
+      "От 0 до 30 календарных дней до начала работ в часовой зоне серии.",
+    orderSeriesZone: "Часовая зона",
+    orderSeriesNext: "Следующий экземпляр",
+    orderSeriesActive: "Активна",
+    orderSeriesPaused: "На паузе",
+    orderSeriesStopped: "Прекращена",
+    orderSeriesFinished: "Завершена",
+    orderSeriesPause: "Приостановить",
+    orderSeriesResume: "Возобновить",
+    orderSeriesStop: "Прекратить",
+    orderSeriesEdit: "Изменить расписание",
+    orderSeriesSave: "Сохранить расписание",
+    orderSeriesActionHint:
+      "Изменение применяется только к ещё не обработанным экземплярам. Созданные черновики не изменятся.",
+    orderSeriesStopHint:
+      "Серия больше не будет создавать черновики. Уже созданные заказы и журнал сохранятся.",
+    orderSeriesOccurrences: "Экземпляры",
+    orderSeriesOccurrencesEmpty: "Экземпляров пока нет.",
+    orderSeriesCreated: "Черновик создан",
+    orderSeriesMissed: "Пропущен",
+    orderSeriesAttention: "Требует внимания",
+    orderSeriesStartPassed: "Начало работ уже прошло.",
+    orderSeriesInvalidPeriod: "Некорректный график.",
+    orderSeriesAmbiguous: "Неоднозначное местное время.",
+    orderSeriesNonexistent: "Такого местного времени нет.",
+    orderSeriesConflict:
+      "Серия или шаблон изменились. Проверьте актуальные данные и журнал.",
+    orderSeriesInvalid: "Проверьте даты, периодичность и график шаблона.",
+    orderSeriesUncertain:
+      "Результат не подтверждён. Повторите тот же запрос или проверьте список серий.",
+    orderSeriesNewIntent: "Начать новый запрос",
+    orderSeriesNewIntentHint:
+      "Убедитесь, что предыдущая серия не была создана. Новый запрос может создать ещё одну серию.",
     orderDuplicateAction: "Дублировать",
     orderDuplicateConfirm: "Создать копию заказа?",
     orderDuplicateHint:
@@ -1377,6 +1431,60 @@ const en: typeof ru = {
     orderTemplateOpen: "Open draft",
     orderTemplateListHint:
       "Private templates for creating orders again without automatic submission or booking.",
+    orderSeries: "Recurring orders",
+    orderSeriesNew: "Create recurring order",
+    orderSeriesEmpty: "No recurring orders yet.",
+    orderSeriesHint:
+      "Drafts are created on schedule without automatic submission or booking.",
+    orderSeriesSelectTemplate: "Choose template",
+    orderSeriesTemplateInvalid:
+      "A recurring order needs a template with a valid complete schedule in one time zone.",
+    orderSeriesName: "Series name",
+    orderSeriesFrequency: "Frequency",
+    orderSeriesDaily: "Daily",
+    orderSeriesWeekly: "Weekly",
+    orderSeriesMonthly: "Monthly",
+    orderSeriesWeekdays: "Weekdays",
+    orderSeriesMonthDay: "Day of month",
+    orderSeriesMonthHint:
+      "If the day does not exist in a month, the occurrence is skipped.",
+    orderSeriesStart: "Start date",
+    orderSeriesEnd: "End date (optional)",
+    orderSeriesLead: "Days before work to create draft",
+    orderSeriesLeadHint:
+      "0 to 30 calendar days before work starts in the series time zone.",
+    orderSeriesZone: "Time zone",
+    orderSeriesNext: "Next occurrence",
+    orderSeriesActive: "Active",
+    orderSeriesPaused: "Paused",
+    orderSeriesStopped: "Stopped",
+    orderSeriesFinished: "Finished",
+    orderSeriesPause: "Pause",
+    orderSeriesResume: "Resume",
+    orderSeriesStop: "Stop",
+    orderSeriesEdit: "Edit schedule",
+    orderSeriesSave: "Save schedule",
+    orderSeriesActionHint:
+      "Changes apply only to unprocessed occurrences. Existing drafts will not change.",
+    orderSeriesStopHint:
+      "The series will stop creating drafts. Existing orders and history are retained.",
+    orderSeriesOccurrences: "Occurrences",
+    orderSeriesOccurrencesEmpty: "No occurrences yet.",
+    orderSeriesCreated: "Draft created",
+    orderSeriesMissed: "Missed",
+    orderSeriesAttention: "Needs attention",
+    orderSeriesStartPassed: "Work has already started.",
+    orderSeriesInvalidPeriod: "Invalid schedule.",
+    orderSeriesAmbiguous: "Ambiguous local time.",
+    orderSeriesNonexistent: "Nonexistent local time.",
+    orderSeriesConflict:
+      "The series or template has changed. Check the current data and history.",
+    orderSeriesInvalid: "Check dates, frequency and the template schedule.",
+    orderSeriesUncertain:
+      "The result is unconfirmed. Retry the same request or check the series list.",
+    orderSeriesNewIntent: "Start a new request",
+    orderSeriesNewIntentHint:
+      "Make sure the previous series was not created. A new request may create another series.",
     orderDuplicateAction: "Duplicate",
     orderDuplicateConfirm: "Create a copy of this order?",
     orderDuplicateHint:

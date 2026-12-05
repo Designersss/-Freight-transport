@@ -116,6 +116,14 @@ export {
   type OrderPlanLine,
   type OrderTariff,
 } from "./order-pricing.js";
+export {
+  evaluateOrderSeriesOccurrence,
+  nextOrderSeriesDate,
+  type OrderSeriesSchedule,
+  orderSeriesCheckAt,
+  orderSeriesDueDate,
+  prepareOrderSeriesSnapshot,
+} from "./order-series-schedule.js";
 export { appendOutboxEvent, relayOutboxBatch } from "./outbox.js";
 export {
   claimProfilePhotoCleanup,
@@ -146,6 +154,18 @@ export {
   readServiceOrderDraft,
   type ServiceOrderListInput,
 } from "./service-order-read.js";
+export {
+  type ChangeOrderSeriesInput,
+  type CreateOrderSeriesInput,
+  changeServiceOrderSeries,
+  createServiceOrderSeries,
+  listServiceOrderOccurrences,
+  listServiceOrderSeries,
+  type OrderSeriesSettings,
+  previewServiceOrderSeriesTemplate,
+  processServiceOrderSeries,
+  scanServiceOrderSeries,
+} from "./service-order-series.js";
 export {
   changeServiceOrderArchive,
   changeServiceOrderLabel,

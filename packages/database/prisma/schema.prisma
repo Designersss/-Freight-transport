@@ -223,6 +223,7 @@ model UserProfile {
   driverMemberships CompanyDriver[]
   authoredOrders ServiceOrder[]
   orderTemplates ServiceOrderTemplate[]
+  orderSeries ServiceOrderSeries[]
   orderHistory ServiceOrderHistory[]
   orderNotes ServiceOrderNote[]
   orderLabels ServiceOrderLabel[]
@@ -394,6 +395,7 @@ model Company {
   driverInvitations DriverInvitation[]
   serviceOrders ServiceOrder[]
   orderTemplates ServiceOrderTemplate[]
+  orderSeries ServiceOrderSeries[]
 
   @@unique([id, ownerUserId], map: "companies_id_owner_uidx")
   @@index([status, name, id], map: "companies_status_name_idx")
@@ -733,6 +735,7 @@ model ServiceOrder {
   duplicateSourceRevision Int? @map("duplicate_source_revision")
   templateId String? @map("template_id") @db.Uuid
   templateRevision Int? @map("template_revision")
+  occurrenceId String? @unique(map: "service_orders_occurrence_uidx") @map("occurrence_id") @db.Uuid
   draftPayload    Json?       @map("draft_payload") @db.JsonB
   companyId       String?     @map("company_id") @db.Uuid
   regionId        String?     @map("region_id") @db.Uuid
@@ -758,6 +761,8 @@ model ServiceOrder {
   duplicateSource ServiceOrder? @relation("ServiceOrderDuplicates", fields: [duplicateSourceId, authorUserId], references: [id, authorUserId], onDelete: NoAction, onUpdate: NoAction, map: "service_orders_duplicate_source_fkey")
   duplicates      ServiceOrder[] @relation("ServiceOrderDuplicates")
   template ServiceOrderTemplate? @relation(fields: [templateId, authorUserId, source], references: [id, authorUserId, source], onDelete: NoAction, onUpdate: NoAction, map: "service_orders_template_fkey")
+
+  occurrence ServiceOrderOccurrence? @relation(fields: [occurrenceId, authorUserId, source], references: [id, authorUserId, source], onDelete: NoAction, onUpdate: NoAction, map: "service_orders_occurrence_fkey")
 
   @@index([duplicateSourceId, authorUserId], map: "service_orders_duplicate_source_idx")
   @@index([templateId, authorUserId, source], map: "service_orders_template_idx")
@@ -785,10 +790,88 @@ model ServiceOrderTemplate {
   author       UserProfile @relation(fields: [authorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_templates_author_fkey")
   company      Company?    @relation(fields: [companyId, authorUserId], references: [id, ownerUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_templates_company_fkey")
   orders       ServiceOrder[]
+  series       ServiceOrderSeries[]
 
   @@unique([id, authorUserId, source], map: "service_order_templates_scope_uidx")
   @@index([authorUserId, source, archivedAt, createdAt, id], map: "service_order_templates_page_idx")
   @@map("service_order_templates")
+}
+
+enum OrderSeriesFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+
+  @@map("order_series_frequency")
+}
+
+enum OrderSeriesState {
+  ACTIVE
+  PAUSED
+  STOPPED
+  FINISHED
+
+  @@map("order_series_state")
+}
+
+enum OrderOccurrenceState {
+  CREATED
+  MISSED
+  ATTENTION
+
+  @@map("order_occurrence_state")
+}
+
+model ServiceOrderSeries {
+  id String @id @default(uuid()) @db.Uuid
+  authorUserId String @map("author_user_id")
+  source OrderSource
+  companyId String? @map("company_id") @db.Uuid
+  templateId String @map("template_id") @db.Uuid
+  templateRevision Int @map("template_revision")
+  name String @db.VarChar(100)
+  snapshot Json @db.JsonB
+  anchorDate DateTime @map("anchor_date") @db.Date
+  timeZone String @map("time_zone") @db.VarChar(100)
+  frequency OrderSeriesFrequency
+  weekdays Int[] @default([])
+  monthDay Int? @map("month_day")
+  startDate DateTime @map("start_date") @db.Date
+  endDate DateTime? @map("end_date") @db.Date
+  leadDays Int @default(1) @map("lead_days")
+  state OrderSeriesState @default(ACTIVE)
+  nextDate DateTime? @map("next_date") @db.Date
+  nextCheckAt DateTime? @map("next_check_at") @db.Timestamptz(6)
+  revision Int @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  author UserProfile @relation(fields: [authorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_series_author_fkey")
+  company Company? @relation(fields: [companyId, authorUserId], references: [id, ownerUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_series_company_fkey")
+  template ServiceOrderTemplate @relation(fields: [templateId, authorUserId, source], references: [id, authorUserId, source], onDelete: Restrict, onUpdate: Restrict, map: "service_order_series_template_fkey")
+  occurrences ServiceOrderOccurrence[]
+
+  @@unique([id, authorUserId, source], map: "service_order_series_scope_uidx")
+  @@index([authorUserId, source, createdAt, id], map: "service_order_series_page_idx")
+  @@index([state, nextCheckAt, id], map: "service_order_series_due_idx")
+  @@map("service_order_series")
+}
+
+model ServiceOrderOccurrence {
+  id String @id @default(uuid()) @db.Uuid
+  seriesId String @map("series_id") @db.Uuid
+  authorUserId String @map("author_user_id")
+  source OrderSource
+  occurrenceDate DateTime @map("occurrence_date") @db.Date
+  seriesRevision Int @map("series_revision")
+  state OrderOccurrenceState
+  reason String? @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  series ServiceOrderSeries @relation(fields: [seriesId, authorUserId, source], references: [id, authorUserId, source], onDelete: Restrict, onUpdate: Restrict, map: "service_order_occurrences_series_fkey")
+  orders ServiceOrder[]
+
+  @@unique([seriesId, occurrenceDate], map: "service_order_occurrences_date_uidx")
+  @@unique([id, authorUserId, source], map: "service_order_occurrences_scope_uidx")
+  @@map("service_order_occurrences")
 }
 
 model ServiceOrderHistory {

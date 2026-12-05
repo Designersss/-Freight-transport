@@ -196,6 +196,14 @@ export function OrderTemplateActions({
   return (
     <>
       <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <Link
+            href={`/orders/series/new?templateId=${template.id}`}
+            prefetch={false}
+          >
+            {t.orderSeriesNew}
+          </Link>
+        </Button>
         <Button type="button" onClick={() => open("use")}>
           {t.orderTemplateUse}
         </Button>

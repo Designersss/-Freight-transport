@@ -3,6 +3,7 @@ import {
   changeServiceOrderArchive,
   changeServiceOrderLabel,
   changeServiceOrderNote,
+  changeServiceOrderSeries,
   changeServiceOrderTemplate,
   claimOrderAttachmentCleanup,
   completeOrderAttachmentCleanup,
@@ -10,6 +11,7 @@ import {
   createServiceOrderDraft,
   createServiceOrderFromTemplate,
   createServiceOrderNote,
+  createServiceOrderSeries,
   createServiceOrderTemplate,
   deferOrderAttachmentCleanup,
   duplicateServiceOrder,
@@ -18,9 +20,12 @@ import {
   listServiceOrderHistory,
   listServiceOrderLabels,
   listServiceOrderNotes,
+  listServiceOrderOccurrences,
+  listServiceOrderSeries,
   listServiceOrders,
   listServiceOrderTemplates,
   type OrderDraftSnapshot,
+  processServiceOrderSeries,
   publishServiceOrderAttachment,
   readServiceOrder,
   readServiceOrderAttachmentFile,
@@ -139,6 +144,8 @@ describe("Order database foundation", () => {
       });
       await client.serviceOrderLine.deleteMany({ where: { order: authors } });
       await client.serviceOrder.deleteMany({ where: authors });
+      await client.serviceOrderOccurrence.deleteMany({ where: authors });
+      await client.serviceOrderSeries.deleteMany({ where: authors });
       await client.serviceOrderTemplate.deleteMany({ where: authors });
       await client.companyEquipment.deleteMany({
         where: { company: { ownerUserId: { in: users } } },
@@ -2284,6 +2291,277 @@ describe("Order database foundation", () => {
     expect(await readServiceOrderDraft(client, owner, draft.id)).toMatchObject({
       outcome: "found",
       snapshot,
+    });
+  });
+
+  it("serializes recurring series processing and preserves independent drafts and missed occurrences", async () => {
+    const seriesOwner = await profile("COMPANY_OWNER");
+    await client.company.create({
+      data: { ownerUserId: seriesOwner, name: "Synthetic series company" },
+    });
+    const [clock] = await client.$queryRaw<
+      { now: Date }[]
+    >`SELECT clock_timestamp() AS now`;
+    if (!clock) throw new Error("Missing test database clock");
+    const date = (delta: number) =>
+      new Date(+clock.now + delta * 86_400_000).toISOString().slice(0, 10);
+    const yesterday = date(-1);
+    const tomorrow = date(1);
+    const period = {
+      start: `${yesterday}T08:00`,
+      end: `${yesterday}T16:00`,
+      timeZone: "UTC",
+    };
+    const snapshot = incompleteSnapshot();
+    const source = {
+      ...snapshot,
+      period,
+      lines: snapshot.lines.map((line) => ({ ...line, period })),
+    };
+    const template = await createServiceOrderTemplate(client, seriesOwner, {
+      requestId: randomUUID(),
+      name: "Synthetic series source",
+      snapshot: source,
+    });
+    if (template.outcome !== "created")
+      throw new Error("Missing series template");
+    const input = {
+      requestId: randomUUID(),
+      templateId: template.template.id,
+      templateRevision: 0,
+      name: "Synthetic recurrence",
+      frequency: "DAILY" as const,
+      weekdays: [],
+      monthDay: null,
+      startDate: tomorrow,
+      endDate: tomorrow,
+      leadDays: 1,
+    };
+    const [created, replay] = await Promise.all([
+      createServiceOrderSeries(client, seriesOwner, input),
+      createServiceOrderSeries(competitor, seriesOwner, input),
+    ]);
+    if (created.outcome !== "created") throw new Error("Missing order series");
+    expect(replay).toEqual(created);
+    const id = created.series.id;
+    expect(created.series).toMatchObject({
+      id: input.requestId,
+      state: "ACTIVE",
+      nextDate: tomorrow,
+      anchorDate: yesterday,
+      revision: 0,
+    });
+    expect(
+      await createServiceOrderSeries(client, seriesOwner, {
+        ...input,
+        name: "Other name",
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await createServiceOrderSeries(client, dispatcher, {
+        ...input,
+        requestId: randomUUID(),
+      }),
+    ).toEqual({ outcome: "not-found" });
+    expect(await listServiceOrderSeries(client, owner, 0)).toEqual({
+      outcome: "found",
+      items: [],
+      hasMore: false,
+    });
+    expect(await listServiceOrderOccurrences(client, owner, id, 0)).toEqual({
+      outcome: "not-found",
+    });
+    expect(
+      await changeServiceOrderSeries(client, owner, {
+        id,
+        revision: 0,
+        action: "pause",
+      }),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await changeServiceOrderSeries(client, seriesOwner, {
+        id,
+        revision: 0,
+        action: "pause",
+      }),
+    ).toMatchObject({
+      outcome: "saved",
+      series: { state: "PAUSED", revision: 1 },
+    });
+    expect(await processServiceOrderSeries(client, id)).toEqual({
+      outcome: "ignored",
+    });
+    expect(
+      await changeServiceOrderSeries(client, seriesOwner, {
+        id,
+        revision: 0,
+        action: "resume",
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await changeServiceOrderSeries(client, seriesOwner, {
+        id,
+        revision: 1,
+        action: "edit",
+        settings: { ...input, name: "Renamed series" },
+      }),
+    ).toMatchObject({
+      outcome: "saved",
+      series: { state: "PAUSED", name: "Renamed series", revision: 2 },
+    });
+    expect(
+      await changeServiceOrderSeries(client, seriesOwner, {
+        id,
+        revision: 2,
+        action: "resume",
+      }),
+    ).toMatchObject({
+      outcome: "saved",
+      series: { state: "ACTIVE", revision: 3 },
+    });
+    // The series owns its own immutable snapshot even after the source is archived.
+    expect(
+      await changeServiceOrderTemplate(client, seriesOwner, {
+        action: "archive",
+        id: template.template.id,
+        revision: 0,
+      }),
+    ).toMatchObject({ outcome: "saved" });
+    const results = await Promise.all([
+      processServiceOrderSeries(client, id),
+      processServiceOrderSeries(competitor, id),
+    ]);
+    expect(results).toContainEqual({ outcome: "processed", state: "CREATED" });
+    expect(results).toContainEqual({ outcome: "ignored" });
+    const occurrences = await listServiceOrderOccurrences(
+      client,
+      seriesOwner,
+      id,
+      0,
+    );
+    if (occurrences.outcome !== "found")
+      throw new Error("Missing series occurrences");
+    expect(occurrences).toMatchObject({
+      series: { state: "FINISHED", nextDate: null, revision: 3 },
+      items: [
+        {
+          occurrenceDate: tomorrow,
+          state: "CREATED",
+          reason: null,
+          seriesRevision: 3,
+        },
+      ],
+      hasMore: false,
+    });
+    expect(occurrences.items).toHaveLength(1);
+    const occurrence = occurrences.items[0];
+    if (!occurrence?.orderId) throw new Error("Missing recurring draft");
+    const draft = await client.serviceOrder.findUniqueOrThrow({
+      where: { id: occurrence.orderId },
+      include: { history: true, lines: true },
+    });
+    expect(draft).toMatchObject({
+      occurrenceId: occurrence.id,
+      templateId: null,
+      status: "DRAFT",
+      revision: 0,
+      plannedTotalRub: null,
+      submittedAt: null,
+      history: [{ kind: "CREATED" }],
+      lines: [],
+    });
+    expect(
+      await readServiceOrderDraft(client, seriesOwner, draft.id),
+    ).toMatchObject({
+      outcome: "found",
+      snapshot: {
+        address: source.address,
+        period: {
+          start: `${tomorrow}T08:00:00.000`,
+          end: `${tomorrow}T16:00:00.000`,
+          timeZone: "UTC",
+        },
+      },
+    });
+    expect(
+      await createServiceOrderDraft(
+        client,
+        seriesOwner,
+        draft.creationRequestId,
+      ),
+    ).toEqual({ outcome: "conflict" });
+    expect(await readServiceOrderDraft(client, owner, draft.id)).toEqual({
+      outcome: "not-found",
+    });
+    expect(
+      await changeServiceOrderSeries(client, seriesOwner, {
+        id,
+        revision: 3,
+        action: "resume",
+      }),
+    ).toEqual({ outcome: "conflict" });
+    const missedTemplate = await createServiceOrderTemplate(
+      client,
+      seriesOwner,
+      {
+        requestId: randomUUID(),
+        name: "Synthetic missed source",
+        snapshot: source,
+      },
+    );
+    if (missedTemplate.outcome !== "created")
+      throw new Error("Missing missed template");
+    const missed = await createServiceOrderSeries(client, seriesOwner, {
+      ...input,
+      requestId: randomUUID(),
+      templateId: missedTemplate.template.id,
+    });
+    if (missed.outcome !== "created") throw new Error("Missing missed series");
+    // Test-only fixture simulates an executor outage, not a production clock change.
+    await client.serviceOrderSeries.update({
+      where: { id: missed.series.id },
+      data: {
+        startDate: new Date(`${yesterday}T00:00:00Z`),
+        endDate: new Date(`${yesterday}T00:00:00Z`),
+        nextDate: new Date(`${yesterday}T00:00:00Z`),
+        nextCheckAt: new Date(+clock.now - 1000),
+      },
+    });
+    expect(await processServiceOrderSeries(client, missed.series.id)).toEqual({
+      outcome: "processed",
+      state: "MISSED",
+    });
+    expect(
+      await listServiceOrderOccurrences(
+        client,
+        seriesOwner,
+        missed.series.id,
+        0,
+      ),
+    ).toMatchObject({
+      series: { state: "FINISHED" },
+      items: [{ state: "MISSED", reason: "START_PASSED", orderId: null }],
+      hasMore: false,
+    });
+    const stopped = await createServiceOrderSeries(client, seriesOwner, {
+      ...input,
+      requestId: randomUUID(),
+      templateId: missedTemplate.template.id,
+    });
+    if (stopped.outcome !== "created")
+      throw new Error("Missing stopped series");
+    expect(
+      await changeServiceOrderSeries(client, seriesOwner, {
+        id: stopped.series.id,
+        revision: 0,
+        action: "stop",
+      }),
+    ).toMatchObject({
+      outcome: "saved",
+      series: { state: "STOPPED", nextDate: null },
+    });
+    expect(await processServiceOrderSeries(client, stopped.series.id)).toEqual({
+      outcome: "ignored",
     });
   });
 

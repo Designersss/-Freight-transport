@@ -175,6 +175,41 @@ const templateName = draftText(100).refine((value) => {
   return name.length > 0 && name.length <= 100;
 });
 
+const seriesDate = z.iso.date().refine((value) => value >= "1000-01-01");
+const seriesFrequency = z.enum(["DAILY", "WEEKLY", "MONTHLY"]);
+const seriesFields = {
+  name: templateName,
+  frequency: seriesFrequency,
+  weekdays: z.array(z.number().int().min(1).max(7)).max(7),
+  monthDay: z.number().int().min(1).max(31).nullable(),
+  startDate: seriesDate,
+  endDate: seriesDate.nullable(),
+  leadDays: z.number().int().min(0).max(30),
+};
+export const orderSeriesSettings = z
+  .strictObject(seriesFields)
+  .refine((value) => {
+    if (
+      (value.endDate !== null && value.endDate < value.startDate) ||
+      new Set(value.weekdays).size !== value.weekdays.length
+    )
+      return false;
+    switch (value.frequency) {
+      case "DAILY":
+        return value.weekdays.length === 0 && value.monthDay === null;
+      case "WEEKLY":
+        return value.weekdays.length > 0 && value.monthDay === null;
+      case "MONTHLY":
+        return value.weekdays.length === 0 && value.monthDay !== null;
+    }
+  });
+const seriesChange = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("pause") }),
+  z.strictObject({ action: z.literal("resume") }),
+  z.strictObject({ action: z.literal("stop") }),
+  z.strictObject({ action: z.literal("edit"), settings: orderSeriesSettings }),
+]);
+
 export const orderCommandInput = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("list"),
@@ -274,6 +309,22 @@ export const orderCommandInput = z.discriminatedUnion("action", [
     revision: savedRevision,
     requestId: id,
   }),
+  z.strictObject({ action: z.literal("series-list"), offset }),
+  z.strictObject({ action: z.literal("series-template"), id }),
+  z.strictObject({ action: z.literal("series-occurrences"), id, offset }),
+  z.strictObject({
+    action: z.literal("series-create"),
+    requestId: id,
+    templateId: id,
+    templateRevision: savedRevision,
+    settings: orderSeriesSettings,
+  }),
+  z.strictObject({
+    action: z.literal("series-change"),
+    id,
+    revision,
+    change: seriesChange,
+  }),
   z.strictObject({ action: z.literal("read-draft"), id }),
   z.strictObject({
     action: z.literal("save-draft"),
@@ -309,6 +360,8 @@ export function orderCommandWrites(command: OrderCommand) {
     command.action === "template-rename" ||
     command.action === "template-archive" ||
     command.action === "template-use" ||
+    command.action === "series-create" ||
+    command.action === "series-change" ||
     command.action === "archive-set" ||
     command.action === "note-create" ||
     command.action === "note-edit" ||
@@ -550,7 +603,81 @@ export const orderTemplateChangedOutput = z.strictObject({
   id,
   revision: savedRevision,
 });
+export const orderSeriesSummary = z
+  .strictObject({
+    id,
+    templateId: id,
+    templateRevision: savedRevision,
+    ...seriesFields,
+    anchorDate: seriesDate,
+    timeZone,
+    state: z.enum(["ACTIVE", "PAUSED", "STOPPED", "FINISHED"]),
+    nextDate: seriesDate.nullable(),
+    revision: savedRevision,
+    createdAt: date,
+    updatedAt: date,
+  })
+  .refine(
+    (value) =>
+      (value.state === "ACTIVE" || value.state === "PAUSED") ===
+      (value.nextDate !== null),
+  );
+const orderOccurrenceSummary = z
+  .strictObject({
+    id,
+    occurrenceDate: seriesDate,
+    seriesRevision: savedRevision,
+    state: z.enum(["CREATED", "MISSED", "ATTENTION"]),
+    reason: z
+      .enum(["START_PASSED", "INVALID_PERIOD", "AMBIGUOUS", "NONEXISTENT"])
+      .nullable(),
+    orderId: id.nullable(),
+    createdAt: date,
+  })
+  .refine((value) =>
+    value.state === "CREATED"
+      ? value.reason === null && value.orderId !== null
+      : value.orderId === null &&
+        (value.state === "MISSED"
+          ? value.reason === "START_PASSED"
+          : value.reason !== null && value.reason !== "START_PASSED"),
+  );
+export const orderSeriesTemplateOutput = z.strictObject({
+  outcome: z.literal("found"),
+  template: z.strictObject({ id, name: templateName, revision: savedRevision }),
+  schedule: z
+    .strictObject({
+      anchorDate: seriesDate,
+      earliestDate: seriesDate,
+      timeZone,
+    })
+    .nullable(),
+});
+export const orderSeriesListOutput = z.strictObject({
+  outcome: z.literal("found"),
+  items: z.array(orderSeriesSummary).max(50),
+  hasMore: z.boolean(),
+});
+export const orderOccurrencesOutput = z.strictObject({
+  outcome: z.literal("found"),
+  series: orderSeriesSummary,
+  items: z.array(orderOccurrenceSummary).max(50),
+  hasMore: z.boolean(),
+});
+export const orderSeriesCreatedOutput = z.strictObject({
+  outcome: z.literal("created"),
+  series: orderSeriesSummary,
+});
+export const orderSeriesChangedOutput = z.strictObject({
+  outcome: z.literal("saved"),
+  series: orderSeriesSummary,
+});
 export const orderCommandOutput = z.union([
+  orderSeriesListOutput,
+  orderSeriesTemplateOutput,
+  orderOccurrencesOutput,
+  orderSeriesCreatedOutput,
+  orderSeriesChangedOutput,
   orderTemplatesOutput,
   orderTemplateCreatedOutput,
   orderTemplateChangedOutput,

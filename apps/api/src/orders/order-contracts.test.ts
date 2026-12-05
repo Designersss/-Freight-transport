@@ -739,8 +739,61 @@ describe("Order command contract", () => {
     ).toBe(false);
   });
 
+  it("validates recurrence selectors and protects the server-only processing path", () => {
+    const id = "71e20ac0-0732-4c80-8c00-000000000002";
+    const settings = {
+      name: "Weekly work",
+      frequency: "WEEKLY",
+      weekdays: [1, 3],
+      monthDay: null,
+      startDate: "2030-01-01",
+      endDate: null,
+      leadDays: 1,
+    };
+    const command = orderCommandInput.parse({
+      action: "series-create",
+      requestId: id,
+      templateId: id,
+      templateRevision: 0,
+      settings,
+    });
+    expect(orderCommandWrites(command)).toBe(true);
+    expect(orderCommandAllowed({ role: "COMPANY_OWNER" }, command)).toBe(true);
+    expect(orderCommandAllowed({ role: "DRIVER" }, command)).toBe(false);
+    expect(
+      orderCommandWrites(
+        orderCommandInput.parse({
+          action: "series-occurrences",
+          id,
+          offset: 0,
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      orderCommandInput.safeParse({ action: "series-process", id }).success,
+    ).toBe(false);
+    for (const invalid of [
+      { weekdays: [1, 1] },
+      { weekdays: [] },
+      { monthDay: 3 },
+      { leadDays: 31 },
+      { startDate: "2030-02-30" },
+      { endDate: "2029-01-01" },
+    ])
+      expect(
+        orderCommandInput.safeParse({
+          ...command,
+          settings: { ...settings, ...invalid },
+        }).success,
+      ).toBe(false);
+    expect(
+      orderCommandInput.safeParse({ ...command, actorUserId: "another" })
+        .success,
+    ).toBe(false);
+  });
+
   it("converts both wire schemas with the existing OpenAPI adapter", () => {
-    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(25);
-    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(21);
+    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(30);
+    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(26);
   });
 });

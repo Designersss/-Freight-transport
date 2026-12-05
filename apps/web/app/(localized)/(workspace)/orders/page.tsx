@@ -74,6 +74,11 @@ export default async function Page({
                   {t.orderTemplates}
                 </Link>
               </Button>
+              <Button asChild variant="outline">
+                <Link href="/orders/series" prefetch={false}>
+                  {t.orderSeries}
+                </Link>
+              </Button>
             </div>
           )}
           <OrderList

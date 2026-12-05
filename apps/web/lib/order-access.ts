@@ -11,7 +11,10 @@ import {
   orderLabelsOutput,
   orderListOutput,
   orderNotesOutput,
+  orderOccurrencesOutput,
   orderReadOutput,
+  orderSeriesListOutput,
+  orderSeriesTemplateOutput,
   orderTemplatesOutput,
 } from "@freight/auth/contracts";
 import type { z } from "zod";
@@ -33,7 +36,10 @@ async function readOrderResource<T extends z.ZodType>(
         | "history"
         | "notes"
         | "labels"
-        | "templates";
+        | "templates"
+        | "series-list"
+        | "series-template"
+        | "series-occurrences";
     }
   >,
   output: T,
@@ -72,6 +78,25 @@ export function readWorkspaceOrders(
       ...(labelId === undefined ? {} : { labelId }),
     },
     orderListOutput,
+  );
+}
+
+export function readWorkspaceOrderSeries(offset: number) {
+  return readOrderResource(
+    { action: "series-list", offset },
+    orderSeriesListOutput,
+  );
+}
+export function readWorkspaceOrderSeriesTemplate(id: string) {
+  return readOrderResource(
+    { action: "series-template", id },
+    orderSeriesTemplateOutput,
+  );
+}
+export function readWorkspaceOrderOccurrences(id: string, offset: number) {
+  return readOrderResource(
+    { action: "series-occurrences", id, offset },
+    orderOccurrencesOutput,
   );
 }
 

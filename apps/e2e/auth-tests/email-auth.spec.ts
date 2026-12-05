@@ -22,6 +22,7 @@ import {
 } from "./order-checks";
 import { checkOrderDuplicate } from "./order-duplicate-checks";
 import { checkOrderLabels } from "./order-label-checks";
+import { checkOrderSeries } from "./order-series-checks";
 import { checkOrderTemplates } from "./order-template-checks";
 import { checkWorkspaceMobile } from "./workspace-mobile";
 
@@ -1075,5 +1076,20 @@ test.describe("Independent order template screens", () => {
       "Synthetic order templates",
     );
     await checkOrderTemplates(page);
+  });
+});
+
+test.describe("Independent recurring order screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.25") });
+  test("owner creates, pauses, edits, resumes and stops a private recurring series", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(
+      page,
+      playwright.request,
+      "Synthetic recurring orders",
+    );
+    await checkOrderSeries(page);
   });
 });

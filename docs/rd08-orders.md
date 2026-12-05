@@ -1279,3 +1279,62 @@ version-1 snapshot, источник заказа и явно заданное �
 срезе не вводим series persistence, расписание worker, API и UI. Новые
 зависимости и миграции не добавлены. Источник API Intl:
 https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts .
+
+### RD-08.12 — реализация серии, worker и кабинета
+
+Рабочий контракт предыдущего предложения принят для реализации при
+продолжении разработки; отдельная фиксация владельцем каждого параметра
+не получена. Срез вводит `ServiceOrderSeries` и `ServiceOrderOccurrence`,
+миграцию 20261205120000 и author/source composite FK. У серии независимый
+нормализованный снимок шаблона, версия шаблона и revision настроек; архив
+шаблона не прекращает серию. Дата якоря — самое раннее фактическое начало
+работ в одной IANA зоне. Старт новой серии не раньше якоря и текущей даты
+в этой зоне. Для раздельных графиков сохраняются относительные дни/часы.
+
+DAILY, WEEKLY (ISO 1–7, без дубликатов, отсортированы), MONTHLY (1–31,
+несуществующая дата не сдвигается), включительная граница окончания,
+leadDays 0–30 (по умолчанию 1). Число отсутствующего месяца не является
+календарным экземпляром. Пауза сохраняет cursor, возобновление продолжает
+обработку; прекращение и исчерпание расписания — terminal states.
+Изменение настроек не пересчитывает уже записанные экземпляры; при старом
+необработанном cursor из прошлой даты требуется сначала возобновить серию,
+чтобы не скрыть пропуски. Новый cursor после изменения не раньше сегодня
+и последнего обработанного экземпляра + день.
+
+Worker: pg-boss `order-series`, минутный tick, максимум 5 batches по 10
+серий за job; время из PostgreSQL. Следующая проверка обычно в точную
+локальную полночь due date, редкие неоднозначные/несуществующие полуночи
+используют консервативный fallback и проверку локальной даты; не выбираем
+сторону fold для рабочего времени. Срок создания — календарная дата,
+не гарантия выполнения в конкретную секунду; leadDays=0 для работы около
+полуночи может не оставить окна для создания до начала. Неактивный/чужой
+scope не обрабатывается. Profile/company lock до чтения текущего cursor;
+ledger (series_id, occurrence_date), один order per occurrence, order
+history/outbox и cursor обновляются атомарно. Если начало уже прошло,
+MISSED/START_PASSED; если график нельзя однозначно перенести,
+ATTENTION/INVALID_PERIOD|AMBIGUOUS|NONEXISTENT. CREATED создаёт только
+DRAFT без резерва/публикации/начисления. Фактический расчёт и каталог
+проверяются существующим save/submit. Серия не является новой бронью.
+
+API на существующем `/api/auth/orders`: series-template (только preview
+пригодности и метаданные), series-list, series-occurrences, series-create
+(requestId), series-change (revision и pause/resume/stop/edit). Не
+выставляем scan/process как публичную команду. Страницы `/orders/series`,
+`/orders/series/new?templateId=...`, `/orders/series/[seriesId]` и edit,
+выбор из `/orders/templates`, RU/EN, существующие Button/Field/Dialog,
+журнал с ссылкой на созданный черновик и причиной пропуска. При сетевой
+неопределённости create сохраняет только UUID намерения в sessionStorage,
+повтор с тем же payload идемпотентен; новый intent — явное действие после
+предупреждения. Исправление ATTENTION непосредственно из журнала пока не
+реализовано: причина видна, независимый черновик можно создать вручную.
+
+Проверки: pure schedule, DST/lead/cursor; реальная конкурентная транзакция,
+foreign scope, повтор create, pause/edit/resume/stop, missed fixture;
+HTTP auth/validation/readiness и real browser lifecycle. Миграция не
+применялась к staging; необходимо подтвердить CI на изолированной БД.
+Новые зависимости отсутствуют. Использованы существующие pinned API Prisma
+6.19 (transactions/relations), PostgreSQL 17 constraints и pg-boss 12.39
+по существующим worker registration. Ссылки:
+https://www.prisma.io/docs/orm/v6/prisma-client/queries/transactions ;
+https://www.postgresql.org/docs/17/ddl-constraints.html ;
+https://github.com/timgit/pg-boss/tree/v12.39.0 .

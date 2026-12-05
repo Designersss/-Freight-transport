@@ -27,9 +27,14 @@ import {
   orderNoteDeletedOutput,
   orderNotesOutput,
   orderNoteUpdatedOutput,
+  orderOccurrencesOutput,
   orderQuoteOutput,
   orderReadOutput,
   orderSavedOutput,
+  orderSeriesChangedOutput,
+  orderSeriesCreatedOutput,
+  orderSeriesListOutput,
+  orderSeriesTemplateOutput,
   orderTemplateChangedOutput,
   orderTemplateCreatedOutput,
   orderTemplatesOutput,
@@ -171,6 +176,40 @@ function successOutput(command: OrderCommand, result: unknown) {
     }
     case "template-use":
       return orderDraftCreatedOutput.parse(result);
+    case "series-template": {
+      const preview = orderSeriesTemplateOutput.parse(result);
+      if (preview.template.id !== command.id.toLowerCase())
+        throw new Error("Unexpected template identity");
+      return preview;
+    }
+    case "series-list":
+      return orderSeriesListOutput.parse(result);
+    case "series-occurrences": {
+      const occurrences = orderOccurrencesOutput.parse(result);
+      if (occurrences.series.id !== command.id.toLowerCase())
+        throw new Error("Unexpected series identity");
+      return occurrences;
+    }
+    case "series-create": {
+      const created = orderSeriesCreatedOutput.parse(result);
+      if (
+        created.series.id !== command.requestId.toLowerCase() ||
+        created.series.templateId !== command.templateId.toLowerCase() ||
+        created.series.templateRevision !== command.templateRevision ||
+        created.series.revision !== 0
+      )
+        throw new Error("Unexpected series creation");
+      return created;
+    }
+    case "series-change": {
+      const saved = orderSeriesChangedOutput.parse(result);
+      if (
+        saved.series.id !== command.id.toLowerCase() ||
+        saved.series.revision !== command.revision + 1
+      )
+        throw new Error("Unexpected series revision");
+      return saved;
+    }
     case "read-draft":
       return orderDraftReadOutput.parse(result);
     case "save-draft":
