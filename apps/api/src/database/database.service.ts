@@ -3,6 +3,8 @@ import type {
   DocumentSubject,
   FleetActor,
   FleetCommand,
+  OrderAttachmentReservationInput,
+  OrderCommand,
 } from "@freight/auth/contracts";
 import {
   archiveCompanyDocument,
@@ -11,11 +13,16 @@ import {
   type DatabaseClient,
   listCompanyDocuments,
   listEquipmentCategories,
+  listServiceOrderAttachments,
   publishCompanyDocument,
+  publishServiceOrderAttachment,
   readCompanyDocumentFile,
   readOwnedCompany,
+  readServiceOrderAttachmentFile,
+  removeServiceOrderAttachment,
   renameEquipmentCategory,
   reserveCompanyDocument,
+  reserveServiceOrderAttachment,
   searchActiveLocalities,
   searchActiveRegions,
   setEquipmentCategoryActive,
@@ -23,6 +30,7 @@ import {
 } from "@freight/database";
 import type { OnModuleDestroy } from "@nestjs/common";
 import { executeFleetCommand } from "../equipment/fleet-service.js";
+import { executeOrderCommand } from "../orders/order-service.js";
 
 export class DatabaseService implements OnModuleDestroy {
   private readonly client: DatabaseClient;
@@ -64,6 +72,10 @@ export class DatabaseService implements OnModuleDestroy {
     input: { name: string; regionIds: string[] },
   ) {
     return updateOwnedCompany(this.client, ownerUserId, input);
+  }
+
+  executeOrder(actor: { userId: string; role: string }, command: OrderCommand) {
+    return executeOrderCommand(this.client, actor, command);
   }
 
   executeFleet(actor: FleetActor, command: FleetCommand) {
@@ -129,6 +141,43 @@ export class DatabaseService implements OnModuleDestroy {
 
   archiveDocument(ownerUserId: string, subject: DocumentSubject, id: string) {
     return archiveCompanyDocument(this.client, ownerUserId, subject, id);
+  }
+
+  listAttachments(actorUserId: string, orderId: string) {
+    return listServiceOrderAttachments(this.client, actorUserId, orderId);
+  }
+
+  readAttachmentFile(actorUserId: string, orderId: string, id: string) {
+    return readServiceOrderAttachmentFile(
+      this.client,
+      actorUserId,
+      orderId,
+      id,
+    );
+  }
+
+  reserveAttachment(
+    actorUserId: string,
+    input: OrderAttachmentReservationInput,
+  ) {
+    return reserveServiceOrderAttachment(this.client, actorUserId, input);
+  }
+
+  publishAttachment(
+    actorUserId: string,
+    input: {
+      orderId: string;
+      id: string;
+      storageKey: string;
+      contentType: string;
+      byteSize: number;
+    },
+  ) {
+    return publishServiceOrderAttachment(this.client, actorUserId, input);
+  }
+
+  removeAttachment(actorUserId: string, orderId: string, id: string) {
+    return removeServiceOrderAttachment(this.client, actorUserId, orderId, id);
   }
 
   async checkReadiness(): Promise<void> {

@@ -158,6 +158,74 @@ test("readiness rejects partial auth schema without changing liveness", async ()
         "ALTER INDEX readiness_missing_document_key RENAME TO company_documents_storage_key_uidx",
       ],
       [
+        "ALTER INDEX service_orders_creation_request_uidx RENAME TO readiness_missing_creation_request",
+        "ALTER INDEX readiness_missing_creation_request RENAME TO service_orders_creation_request_uidx",
+      ],
+      [
+        "ALTER TABLE service_orders RENAME COLUMN creation_request_id TO readiness_missing_creation_id",
+        "ALTER TABLE service_orders RENAME COLUMN readiness_missing_creation_id TO creation_request_id",
+      ],
+      [
+        "ALTER TABLE service_orders RENAME COLUMN draft_payload TO readiness_missing_draft_payload",
+        "ALTER TABLE service_orders RENAME COLUMN readiness_missing_draft_payload TO draft_payload",
+      ],
+      [
+        "ALTER TABLE service_orders RENAME CONSTRAINT service_orders_draft_payload_check TO readiness_missing_draft_check",
+        "ALTER TABLE service_orders RENAME CONSTRAINT readiness_missing_draft_check TO service_orders_draft_payload_check",
+      ],
+      [
+        "ALTER TABLE service_orders RENAME CONSTRAINT service_orders_company_owner_fkey TO readiness_missing_order_owner",
+        "ALTER TABLE service_orders RENAME CONSTRAINT readiness_missing_order_owner TO service_orders_company_owner_fkey",
+      ],
+      [
+        "ALTER TABLE service_order_templates RENAME COLUMN snapshot TO readiness_missing_template_snapshot",
+        "ALTER TABLE service_order_templates RENAME COLUMN readiness_missing_template_snapshot TO snapshot",
+      ],
+      [
+        "ALTER TABLE service_orders RENAME CONSTRAINT service_orders_template_fkey TO readiness_missing_template_fk",
+        "ALTER TABLE service_orders RENAME CONSTRAINT readiness_missing_template_fk TO service_orders_template_fkey",
+      ],
+      [
+        "ALTER TABLE service_order_series RENAME COLUMN next_check_at TO readiness_missing_series_check_at",
+        "ALTER TABLE service_order_series RENAME COLUMN readiness_missing_series_check_at TO next_check_at",
+      ],
+      [
+        "ALTER INDEX service_order_occurrences_date_uidx RENAME TO readiness_missing_occurrence_date",
+        "ALTER INDEX readiness_missing_occurrence_date RENAME TO service_order_occurrences_date_uidx",
+      ],
+      [
+        "ALTER TABLE service_orders RENAME CONSTRAINT service_orders_occurrence_fkey TO readiness_missing_occurrence_fk",
+        "ALTER TABLE service_orders RENAME CONSTRAINT readiness_missing_occurrence_fk TO service_orders_occurrence_fkey",
+      ],
+      [
+        "ALTER TABLE service_order_attachments RENAME COLUMN storage_key TO readiness_missing_attachment_key",
+        "ALTER TABLE service_order_attachments RENAME COLUMN readiness_missing_attachment_key TO storage_key",
+      ],
+      [
+        "ALTER TABLE service_order_attachments RENAME CONSTRAINT service_order_attachments_order_fkey TO readiness_missing_attachment_fk",
+        "ALTER TABLE service_order_attachments RENAME CONSTRAINT readiness_missing_attachment_fk TO service_order_attachments_order_fkey",
+      ],
+      [
+        "ALTER TABLE service_order_notes RENAME COLUMN body TO readiness_missing_note_body",
+        "ALTER TABLE service_order_notes RENAME COLUMN readiness_missing_note_body TO body",
+      ],
+      [
+        "ALTER TABLE service_order_notes RENAME CONSTRAINT service_order_notes_body_check TO readiness_missing_note_check",
+        "ALTER TABLE service_order_notes RENAME CONSTRAINT readiness_missing_note_check TO service_order_notes_body_check",
+      ],
+      [
+        "ALTER TABLE service_order_history RENAME COLUMN kind TO readiness_missing_history_kind",
+        "ALTER TABLE service_order_history RENAME COLUMN readiness_missing_history_kind TO kind",
+      ],
+      [
+        "ALTER TABLE service_order_history RENAME CONSTRAINT service_order_history_kind_check TO readiness_missing_history_check",
+        "ALTER TABLE service_order_history RENAME CONSTRAINT readiness_missing_history_check TO service_order_history_kind_check",
+      ],
+      [
+        "ALTER TABLE service_order_lines RENAME CONSTRAINT service_order_lines_tariff_check TO readiness_missing_tariff_check",
+        "ALTER TABLE service_order_lines RENAME CONSTRAINT readiness_missing_tariff_check TO service_order_lines_tariff_check",
+      ],
+      [
         "ALTER TABLE driver_bookings RENAME CONSTRAINT driver_bookings_no_overlap TO readiness_missing_driver_exclusion",
         "ALTER TABLE driver_bookings RENAME CONSTRAINT readiness_missing_driver_exclusion TO driver_bookings_no_overlap",
       ],

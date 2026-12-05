@@ -18,13 +18,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "./components/dialog";
+import { GuardedLink as Link } from "./components/navigation-guard";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/popover";
 import {
   WorkspaceIcon,
   type WorkspaceIconName,
 } from "./components/workspace-icon";
 import { Header } from "./header";
-import { Link, usePathname } from "./navigation";
+import { usePathname } from "./navigation";
 import type { Theme } from "./theme";
 import { workspaceSidebarCookie } from "./workspace-preferences";
 
@@ -121,29 +122,23 @@ export function WorkspaceShell({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           {mobile ? (
-            <Button aria-label={t.accountMenu} variant="ghost" size="default">
+            <Button variant="ghost" size="default">
               <UserRound aria-hidden="true" size={18} />
               {t.profile}
+              <span className="sr-only"> — {t.accountMenu}</span>
             </Button>
           ) : (
-            <Button
-              aria-label={t.accountMenu}
-              className="movaro-workspace-user"
-              variant="ghost"
-              size="sm"
-            >
-              <span className="movaro-workspace-avatar">
+            <Button className="movaro-workspace-user" variant="ghost" size="sm">
+              <span className="movaro-workspace-avatar" aria-hidden="true">
                 {avatar ?? initials}
               </span>
-              <span
-                className="movaro-workspace-user-details"
-                aria-hidden="true"
-              >
+              <span className="movaro-workspace-user-details">
                 <span className="truncate font-semibold">{userName}</span>
                 <span className="truncate text-muted-foreground text-xs">
                   {roleLabel}
                 </span>
               </span>
+              <span className="sr-only"> — {t.accountMenu}</span>
               <ChevronDown aria-hidden="true" size={14} />
             </Button>
           )}
@@ -328,7 +323,6 @@ export function WorkspaceShell({
                   <Link
                     key={section.href}
                     href={section.href}
-                    aria-label={section.label}
                     aria-current={
                       pathname === section.href
                         ? "page"

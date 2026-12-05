@@ -2,6 +2,7 @@
 
 import type { Locale } from "@freight/i18n";
 import { type Theme, type WorkspaceSection, WorkspaceShell } from "@freight/ui";
+import { NavigationGuardProvider } from "@freight/ui/components/navigation-guard";
 import {
   createContext,
   type ReactNode,
@@ -66,23 +67,28 @@ export function CabinetShell({
   if (redirecting) return null;
   return (
     <CabinetContext.Provider value={{ endSession, refreshPhoto }}>
-      <WorkspaceShell
-        locale={locale}
-        initialTheme={initialTheme}
-        initialCollapsed={initialCollapsed}
-        userName={userName}
-        initials={initials}
-        roleLabel={roleLabel}
-        avatar={avatar}
-        accountAction={
-          <CabinetLogout locale={locale} onEnded={() => setRedirecting(true)} />
-        }
-        mobileApp
-        sections={sections}
-        sessionEnded={sessionEnded}
-      >
-        {children}
-      </WorkspaceShell>
+      <NavigationGuardProvider>
+        <WorkspaceShell
+          locale={locale}
+          initialTheme={initialTheme}
+          initialCollapsed={initialCollapsed}
+          userName={userName}
+          initials={initials}
+          roleLabel={roleLabel}
+          avatar={avatar}
+          accountAction={
+            <CabinetLogout
+              locale={locale}
+              onEnded={() => setRedirecting(true)}
+            />
+          }
+          mobileApp
+          sections={sections}
+          sessionEnded={sessionEnded}
+        >
+          {children}
+        </WorkspaceShell>
+      </NavigationGuardProvider>
     </CabinetContext.Provider>
   );
 }

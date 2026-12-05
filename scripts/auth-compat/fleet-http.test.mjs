@@ -46,11 +46,16 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
   const storage = new PrivateStorage(storageConfig);
   const documentIds = [randomUUID(), randomUUID(), randomUUID()];
   const [documentId, replacementId, invalidId] = documentIds;
+  const attachmentIds = [randomUUID(), randomUUID(), randomUUID()];
+  const [attachmentId, invalidAttachmentId, foreignAttachmentId] =
+    attachmentIds;
   const database = new DatabaseService(databaseUrl);
   const runtime = createAuthHttpRuntime(
     config,
     databaseUrl,
     storageConfig,
+    database,
+    database,
     database,
     database,
     database,
@@ -240,6 +245,681 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     const firstEquipmentId = (await firstMachine.json()).equipmentId;
     const secondEquipmentId = (await secondMachine.json()).equipmentId;
     assert.notEqual(firstEquipmentId, secondEquipmentId);
+
+    const orders = (command, cookie, requestOrigin) =>
+      call("/orders", command, cookie, requestOrigin);
+    const orderList = { action: "list", offset: 0 };
+    assert.equal((await orders(orderList)).status, 401);
+    assert.equal((await orders(orderList, driver)).status, 403);
+    assert.equal(
+      (await orders(orderList, owner, "https://untrusted.invalid")).status,
+      403,
+    );
+    assert.equal(
+      (await orders({ ...orderList, companyId: membership.companyId }, owner))
+        .status,
+      400,
+    );
+    const categories = await orders(
+      { action: "categories", regionId: rows[0].id, offset: 0 },
+      owner,
+    );
+    assert.equal(categories.status, 200);
+    assert.ok(
+      (await categories.json()).items.some(({ id }) => id === categoryId),
+    );
+
+    const orderInput = {
+      id: randomUUID(),
+      source: "COMPANY",
+      revision: 0,
+      submit: false,
+      regionId: rows[0].id,
+      address: "Synthetic work site",
+      contactPhone: "Synthetic contact",
+      sharedSchedule: true,
+      lines: [
+        {
+          categoryId,
+          quantity: 2,
+          period: {
+            startAt: "2030-01-15T08:00:00.000+03:00",
+            endAt: "2030-01-15T16:00:00.000+03:00",
+            timeZone: "Europe/Moscow",
+          },
+          tariff: { unit: "HOUR", rateRub: "1000.50" },
+        },
+      ],
+    };
+    const quote = {
+      action: "quote",
+      input: { sharedSchedule: true, lines: orderInput.lines },
+    };
+    assert.equal((await orders(quote)).status, 401);
+    assert.equal((await orders(quote, driver)).status, 403);
+    for (const actor of [owner, dispatcher]) {
+      const result = await orders(quote, actor);
+      assert.equal(result.status, 200);
+      assert.deepEqual(await result.json(), {
+        outcome: "calculated",
+        lineTotalsRub: ["16008.00"],
+        totalRub: "16008.00",
+      });
+    }
+    const beforeSave = await orders(orderList, owner);
+    assert.equal(beforeSave.status, 200);
+    assert.deepEqual(await beforeSave.json(), {
+      outcome: "found",
+      items: [],
+      hasMore: false,
+    });
+    assert.equal(
+      (
+        await orders(
+          { action: "save", input: { ...orderInput, revision: null } },
+          owner,
+        )
+      ).status,
+      400,
+    );
+    assert.equal(
+      (await orders({ action: "save", input: orderInput }, owner)).status,
+      404,
+    );
+    const create = { action: "create-draft", requestId: randomUUID() };
+    assert.equal((await orders(create)).status, 401);
+    assert.equal((await orders(create, driver)).status, 403);
+    assert.equal(
+      (await orders({ ...create, source: "COMPANY" }, owner)).status,
+      400,
+    );
+    const createdDraft = await orders(create, owner);
+    assert.equal(createdDraft.status, 200);
+    const identity = await createdDraft.json();
+    const orderId = identity.id;
+    assert.notEqual(orderId, create.requestId);
+    assert.deepEqual(identity, {
+      outcome: "resolved",
+      id: orderId,
+      source: "COMPANY",
+      revision: 0,
+      status: "DRAFT",
+    });
+    assert.deepEqual(await (await orders(create, owner)).json(), identity);
+    const readDraft = { action: "read-draft", id: orderId };
+    assert.equal((await orders(readDraft, foreign)).status, 404);
+    assert.deepEqual(await (await orders(readDraft, owner)).json(), {
+      outcome: "found",
+      id: orderId,
+      source: "COMPANY",
+      revision: 0,
+      snapshot: null,
+    });
+    const partial = {
+      version: 1,
+      regionIds: [],
+      address: "Unfinished work site",
+      contactName: "",
+      contactPhone: "Synthetic unfinished contact",
+      contactComment: "",
+      sharedSchedule: true,
+      period: { start: "2030-01-15T08:00", end: "", timeZone: "Europe/Moscow" },
+      lines: [],
+    };
+    const update = {
+      action: "save-draft",
+      id: orderId,
+      revision: 0,
+      snapshot: partial,
+    };
+    assert.equal((await orders(update, foreign)).status, 404);
+    assert.equal(
+      (await orders({ ...update, revision: null }, owner)).status,
+      400,
+    );
+    const stored = await orders(update, owner);
+    assert.equal(stored.status, 200);
+    assert.deepEqual(await stored.json(), {
+      outcome: "saved",
+      id: orderId,
+      revision: 1,
+      status: "DRAFT",
+      plannedTotalRub: null,
+    });
+    assert.equal((await orders(update, owner)).status, 409);
+    const unchanged = await orders({ ...update, revision: 1 }, owner);
+    assert.equal(unchanged.status, 200);
+    assert.deepEqual(await unchanged.json(), {
+      outcome: "saved",
+      id: orderId,
+      revision: 1,
+      status: "DRAFT",
+      plannedTotalRub: null,
+    });
+    const restored = await orders(readDraft, owner);
+    assert.equal(restored.status, 200);
+    assert.equal(restored.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(await restored.json(), {
+      outcome: "found",
+      id: orderId,
+      source: "COMPANY",
+      revision: 1,
+      snapshot: partial,
+    });
+    const ordinary = await orders({ action: "read", id: orderId }, owner);
+    assert.equal(ordinary.status, 200);
+    assert.ok(
+      !JSON.stringify(await ordinary.json()).includes(partial.contactPhone),
+    );
+
+    orderInput.id = orderId;
+    orderInput.revision = 1;
+    const save = { action: "save", input: orderInput };
+    assert.equal((await orders(save, dispatcher)).status, 403);
+    const draft = await orders(save, owner);
+    assert.equal(draft.status, 200);
+    assert.deepEqual(await draft.json(), {
+      outcome: "saved",
+      id: orderId,
+      revision: 2,
+      status: "DRAFT",
+      plannedTotalRub: null,
+    });
+    const replay = await orders(save, owner);
+    assert.equal(replay.status, 409);
+    assert.deepEqual(await replay.json(), { code: "ORDER_CONFLICT" });
+    const readOrder = { action: "read", id: orderId };
+    assert.equal((await orders(readOrder, foreign)).status, 404);
+    assert.equal((await orders(readOrder, dispatcher)).status, 404);
+    const submitted = await orders(
+      { action: "save", input: { ...orderInput, revision: 2, submit: true } },
+      owner,
+    );
+    assert.equal(submitted.status, 200);
+    assert.equal((await submitted.json()).plannedTotalRub, "16008.00");
+    assert.equal((await orders(readDraft, owner)).status, 409);
+    assert.equal((await orders(update, owner)).status, 409);
+    assert.deepEqual(await (await orders(create, owner)).json(), {
+      ...identity,
+      revision: 3,
+      status: "SUBMITTED",
+    });
+    const detail = await orders(readOrder, owner);
+    assert.equal(detail.status, 200);
+    assert.equal(detail.headers.get("cache-control"), "private, no-store");
+    assert.equal((await detail.json()).order.contactPhone, "Synthetic contact");
+    const historyCommand = { action: "history", id: orderId };
+    assert.equal((await orders(historyCommand)).status, 401);
+    assert.equal((await orders(historyCommand, driver)).status, 403);
+    assert.equal((await orders(historyCommand, foreign)).status, 404);
+    assert.equal((await orders(historyCommand, dispatcher)).status, 404);
+    assert.equal(
+      (await orders({ ...historyCommand, beforeRevision: -1 }, owner)).status,
+      400,
+    );
+    const historyResponse = await orders(historyCommand, owner);
+    assert.equal(historyResponse.status, 200);
+    assert.equal(
+      historyResponse.headers.get("cache-control"),
+      "private, no-store",
+    );
+    const history = await historyResponse.json();
+    assert.equal(history.outcome, "found");
+    assert.equal(history.hasMore, false);
+    assert.equal(history.nextBeforeRevision, null);
+    assert.deepEqual(
+      history.items.map(({ revision, kind }) => [revision, kind]),
+      [
+        [3, "SUBMITTED"],
+        [2, "UPDATED"],
+        [1, "UPDATED"],
+        [0, "CREATED"],
+      ],
+    );
+    for (const item of history.items) {
+      assert.deepEqual(Object.keys(item).sort(), [
+        "actor",
+        "createdAt",
+        "kind",
+        "revision",
+      ]);
+      assert.deepEqual(Object.keys(item.actor).sort(), [
+        "firstName",
+        "lastName",
+      ]);
+    }
+    const older = await orders({ ...historyCommand, beforeRevision: 1 }, owner);
+    assert.equal(older.status, 200);
+    assert.deepEqual(
+      (await older.json()).items.map(({ revision }) => revision),
+      [0],
+    );
+
+    const orderPage = await orders(orderList, owner);
+    assert.equal(orderPage.status, 200);
+    const orderItems = (await orderPage.json()).items;
+    assert.equal(orderItems.length, 1);
+    assert.equal(orderItems[0].id, orderId);
+    assert.ok(!Object.hasOwn(orderItems[0], "contactPhone"));
+
+    const marketCreated = await orders(
+      { action: "create-draft", requestId: randomUUID() },
+      dispatcher,
+    );
+    assert.equal(marketCreated.status, 200);
+    const marketIdentity = await marketCreated.json();
+    assert.equal(marketIdentity.source, "MARKETPLACE");
+    const marketplace = {
+      ...orderInput,
+      id: marketIdentity.id,
+      source: "MARKETPLACE",
+      revision: 0,
+      submit: true,
+    };
+    delete marketplace.contactPhone;
+    assert.equal(
+      (await orders({ action: "save", input: marketplace }, owner)).status,
+      403,
+    );
+    const published = await orders(
+      { action: "save", input: marketplace },
+      dispatcher,
+    );
+    assert.equal(published.status, 200);
+    assert.equal(
+      (await orders({ action: "read", id: marketplace.id }, owner)).status,
+      404,
+    );
+    assert.equal((await orders(orderList, foreign)).status, 200);
+
+    const attachmentPath = "/orders/attachments";
+    const attachmentList = { action: "list", orderId: marketplace.id };
+    const attachmentRef = { orderId: marketplace.id, id: attachmentId };
+    const attachmentBytes = Buffer.from("%PDF-1.7\nSynthetic order\n%%EOF");
+    const attachmentUpload = {
+      ...attachmentRef,
+      fileName: "Synthetic order.pdf",
+      contentType: "application/pdf",
+      base64: attachmentBytes.toString("base64"),
+    };
+    assert.equal((await call(attachmentPath, attachmentList)).status, 401);
+    assert.equal(
+      (await call(attachmentPath, attachmentList, driver)).status,
+      403,
+    );
+    assert.equal(
+      (await call(attachmentPath, attachmentList, owner)).status,
+      404,
+    );
+    assert.equal(
+      (
+        await call(
+          attachmentPath,
+          attachmentList,
+          dispatcher,
+          "https://untrusted.invalid",
+        )
+      ).status,
+      403,
+    );
+    assert.deepEqual(
+      await (await call(attachmentPath, attachmentList, dispatcher)).json(),
+      { outcome: "found", items: [] },
+    );
+    const attachmentUploadPath = `${attachmentPath}/upload`;
+    const attachmentDownloadPath = `${attachmentPath}/download`;
+    assert.equal(
+      (
+        await call(
+          attachmentUploadPath,
+          {
+            ...attachmentUpload,
+            id: invalidAttachmentId,
+            base64: Buffer.from("not a PDF").toString("base64"),
+          },
+          dispatcher,
+        )
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await call(
+          attachmentUploadPath,
+          { ...attachmentUpload, id: foreignAttachmentId },
+          foreign,
+        )
+      ).status,
+      404,
+    );
+    const savedAttachment = await call(
+      attachmentUploadPath,
+      attachmentUpload,
+      dispatcher,
+    );
+    assert.equal(savedAttachment.status, 200);
+    assert.deepEqual(await savedAttachment.json(), {
+      outcome: "saved",
+      id: attachmentId,
+    });
+    assert.equal(
+      (await call(attachmentUploadPath, attachmentUpload, dispatcher)).status,
+      409,
+    );
+    const attachments = await call(attachmentPath, attachmentList, dispatcher);
+    assert.equal(attachments.status, 200);
+    const attachmentPage = await attachments.json();
+    assert.equal(attachmentPage.items.length, 1);
+    const item = attachmentPage.items[0];
+    assert.equal(item.id, attachmentId);
+    assert.equal(item.fileName, attachmentUpload.fileName);
+    assert.equal(item.contentType, attachmentUpload.contentType);
+    assert.equal(item.byteSize, attachmentBytes.length);
+    assert.ok(!JSON.stringify(attachmentPage).includes("storageKey"));
+    assert.equal(
+      (await call(attachmentDownloadPath, attachmentRef, owner)).status,
+      404,
+    );
+    assert.equal(
+      (await call(attachmentDownloadPath, attachmentRef, driver)).status,
+      403,
+    );
+    const downloadedAttachment = await call(
+      attachmentDownloadPath,
+      attachmentRef,
+      dispatcher,
+    );
+    assert.equal(downloadedAttachment.status, 200);
+    assert.equal(
+      downloadedAttachment.headers.get("cache-control"),
+      "private, no-store",
+    );
+    assert.equal(
+      downloadedAttachment.headers.get("content-disposition"),
+      'attachment; filename="attachment.pdf"',
+    );
+    assert.equal(
+      downloadedAttachment.headers.get("x-content-type-options"),
+      "nosniff",
+    );
+    assert.deepEqual(
+      Buffer.from(await downloadedAttachment.arrayBuffer()),
+      attachmentBytes,
+    );
+    const removeAttachment = { action: "remove", ...attachmentRef };
+    assert.equal(
+      (await call(attachmentPath, removeAttachment, owner)).status,
+      404,
+    );
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const removed = await call(attachmentPath, removeAttachment, dispatcher);
+      assert.equal(removed.status, 200);
+      assert.deepEqual(await removed.json(), {
+        outcome: "removed",
+        id: attachmentId,
+      });
+    }
+    assert.equal(
+      (await call(attachmentDownloadPath, attachmentRef, dispatcher)).status,
+      404,
+    );
+    assert.deepEqual(
+      await (await call(attachmentPath, attachmentList, dispatcher)).json(),
+      { outcome: "found", items: [] },
+    );
+
+    // Seed a long journal only in the isolated compatibility database.
+    // Avoid exceeding real per-user write quotas while testing HTTP paging.
+    const longDraft = await orders(
+      { action: "create-draft", requestId: randomUUID() },
+      dispatcher,
+    );
+    assert.equal(longDraft.status, 200);
+    const longIdentity = await longDraft.json();
+    const seeded = await pool.query(
+      `WITH changed AS (
+         UPDATE service_orders SET revision = 50
+         WHERE id = $1::uuid AND status = 'DRAFT' AND revision = 0
+         RETURNING id, author_user_id
+       )
+       INSERT INTO service_order_history
+         (order_id, revision, kind, actor_user_id)
+       SELECT changed.id, revisions.revision, 'UPDATED', changed.author_user_id
+       FROM changed CROSS JOIN generate_series(1, 50) AS revisions(revision)`,
+      [longIdentity.id],
+    );
+    assert.equal(seeded.rowCount, 50);
+    const longHistory = { action: "history", id: longIdentity.id };
+    const recent = await orders(longHistory, dispatcher);
+    assert.equal(recent.status, 200);
+    const recentPage = await recent.json();
+    assert.equal(recentPage.hasMore, true);
+    assert.equal(recentPage.nextBeforeRevision, 1);
+    assert.deepEqual(
+      recentPage.items.map(({ revision }) => revision),
+      Array.from({ length: 50 }, (_, index) => 50 - index),
+    );
+    const nextCommand = {
+      ...longHistory,
+      beforeRevision: recentPage.nextBeforeRevision,
+    };
+    assert.equal((await orders(nextCommand, owner)).status, 404);
+    const last = await orders(nextCommand, dispatcher);
+    assert.equal(last.status, 200);
+    const lastPage = await last.json();
+    assert.equal(lastPage.hasMore, false);
+    assert.equal(lastPage.nextBeforeRevision, null);
+    assert.deepEqual(
+      lastPage.items.map(({ revision, kind }) => [revision, kind]),
+      [[0, "CREATED"]],
+    );
+
+    const privateNote = {
+      action: "note-create",
+      id: longIdentity.id,
+      requestId: randomUUID(),
+      body: "Private dispatcher note",
+    };
+    const noteResult = await orders(privateNote, dispatcher);
+    assert.equal(noteResult.status, 200);
+    const note = await noteResult.json();
+    assert.equal(note.outcome, "created");
+    assert.equal(note.note.body, privateNote.body);
+    const noteReplay = await orders(privateNote, dispatcher);
+    assert.equal(noteReplay.status, 200);
+    assert.deepEqual(await noteReplay.json(), note);
+    assert.equal(
+      (await orders({ ...privateNote, body: "Changed" }, dispatcher)).status,
+      409,
+    );
+    const notesCommand = { action: "notes", id: longIdentity.id };
+    assert.equal((await orders(notesCommand)).status, 401);
+    assert.equal((await orders(notesCommand, driver)).status, 403);
+    assert.equal((await orders(notesCommand, owner)).status, 404);
+    assert.equal((await orders(privateNote, owner)).status, 404);
+    const notesResponse = await orders(notesCommand, dispatcher);
+    assert.equal(notesResponse.status, 200);
+    assert.equal(
+      notesResponse.headers.get("cache-control"),
+      "private, no-store",
+    );
+    assert.deepEqual(await notesResponse.json(), {
+      outcome: "found",
+      items: [note.note],
+      hasMore: false,
+      nextBeforeId: null,
+    });
+
+    assert.equal(note.note.revision, 0);
+    assert.equal(note.note.editedAt, null);
+    const editNote = {
+      action: "note-edit",
+      id: longIdentity.id,
+      noteId: note.note.id,
+      revision: 0,
+      body: "Edited private note",
+    };
+    assert.equal((await orders(editNote, driver)).status, 403);
+    assert.equal((await orders(editNote, owner)).status, 404);
+    const editedNote = await orders(editNote, dispatcher);
+    assert.equal(editedNote.status, 200);
+    assert.deepEqual(await editedNote.json(), {
+      outcome: "updated",
+      id: note.note.id,
+      revision: 1,
+    });
+    assert.equal((await orders(editNote, dispatcher)).status, 409);
+    const editedNotes = await orders(notesCommand, dispatcher);
+    assert.equal(editedNotes.status, 200);
+    const editedPage = await editedNotes.json();
+    assert.equal(editedPage.items.length, 1);
+    assert.equal(editedPage.items[0].body, editNote.body);
+    assert.equal(editedPage.items[0].revision, 1);
+    assert.ok(editedPage.items[0].editedAt);
+    const deleteNote = {
+      action: "note-delete",
+      id: longIdentity.id,
+      noteId: note.note.id,
+      revision: 1,
+    };
+    assert.equal((await orders(deleteNote, owner)).status, 404);
+    const removed = await orders(deleteNote, dispatcher);
+    assert.equal(removed.status, 200);
+    const removedResult = await removed.json();
+    assert.deepEqual(removedResult, {
+      outcome: "deleted",
+      id: note.note.id,
+      revision: 2,
+    });
+    const removedReplay = await orders(deleteNote, dispatcher);
+    assert.equal(removedReplay.status, 200);
+    assert.deepEqual(await removedReplay.json(), removedResult);
+    const emptyNotes = await orders(notesCommand, dispatcher);
+    assert.equal(emptyNotes.status, 200);
+    assert.deepEqual(await emptyNotes.json(), {
+      outcome: "found",
+      items: [],
+      hasMore: false,
+      nextBeforeId: null,
+    });
+
+    // Use the second owner's unused order write budget for label scenarios.
+    const labelDraft = await orders(
+      { action: "create-draft", requestId: randomUUID() },
+      foreign,
+    );
+    assert.equal(labelDraft.status, 200);
+    const labelOrderId = (await labelDraft.json()).id;
+    const labelCreate = {
+      action: "label-create",
+      name: "  Synthetic priority  ",
+      color: "RED",
+    };
+    assert.equal((await orders(labelCreate)).status, 401);
+    assert.equal((await orders(labelCreate, driver)).status, 403);
+    assert.equal(
+      (await orders({ ...labelCreate, authorUserId: "other" }, foreign)).status,
+      400,
+    );
+    const labelCreated = await orders(labelCreate, foreign);
+    assert.equal(labelCreated.status, 200);
+    assert.equal(
+      labelCreated.headers.get("cache-control"),
+      "private, no-store",
+    );
+    const labelResult = await labelCreated.json();
+    const label = labelResult.label;
+    assert.deepEqual(labelResult, {
+      outcome: "created",
+      label: { id: label.id, name: "Synthetic priority", color: "RED" },
+    });
+    const labelReplay = await orders(labelCreate, foreign);
+    assert.equal(labelReplay.status, 200);
+    assert.deepEqual(await labelReplay.json(), labelResult);
+    assert.equal(
+      (await orders({ ...labelCreate, color: "BLUE" }, foreign)).status,
+      409,
+    );
+    const labelAssign = {
+      action: "label-set",
+      id: labelOrderId,
+      labelId: label.id,
+      assigned: true,
+    };
+    assert.equal((await orders(labelAssign, owner)).status, 404);
+    assert.equal(
+      (await orders({ ...labelAssign, id: orderId }, foreign)).status,
+      404,
+    );
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await orders(labelAssign, foreign);
+      assert.equal(result.status, 200);
+      assert.deepEqual(await result.json(), {
+        outcome: "assigned",
+        orderId: labelOrderId,
+        labelId: label.id,
+        assigned: true,
+      });
+    }
+    const labelsCommand = { action: "labels", id: labelOrderId };
+    assert.equal((await orders(labelsCommand, owner)).status, 404);
+    const catalog = await orders(labelsCommand, foreign);
+    assert.equal(catalog.status, 200);
+    assert.deepEqual(await catalog.json(), {
+      outcome: "found",
+      items: [label],
+      assignedIds: [label.id],
+    });
+    const filter = { ...orderList, labelId: label.id };
+    assert.equal((await orders(filter, owner)).status, 404);
+    const filtered = await orders(filter, foreign);
+    assert.equal(filtered.status, 200);
+    const filteredPage = await filtered.json();
+    assert.deepEqual(
+      filteredPage.items.map(({ id }) => id),
+      [labelOrderId],
+    );
+    assert.deepEqual(filteredPage.items[0].labels, [label]);
+    const editLabel = {
+      action: "label-edit",
+      labelId: label.id,
+      expectedName: label.name,
+      expectedColor: label.color,
+      name: "Synthetic renamed",
+      color: "GREEN",
+    };
+    const editedLabel = await orders(editLabel, foreign);
+    assert.equal(editedLabel.status, 200);
+    const renamed = (await editedLabel.json()).label;
+    assert.deepEqual(renamed, {
+      id: label.id,
+      name: editLabel.name,
+      color: editLabel.color,
+    });
+    assert.equal((await orders(editLabel, foreign)).status, 409);
+    const readLabelOrder = await orders(
+      { action: "read", id: labelOrderId },
+      foreign,
+    );
+    assert.equal(readLabelOrder.status, 200);
+    const labelDetail = (await readLabelOrder.json()).order;
+    assert.equal(labelDetail.revision, 0);
+    assert.deepEqual(labelDetail.labels, [renamed]);
+    const removeLabel = {
+      action: "label-delete",
+      labelId: label.id,
+      expectedName: renamed.name,
+      expectedColor: renamed.color,
+    };
+    assert.equal((await orders(removeLabel, foreign)).status, 200);
+    assert.equal((await orders(filter, foreign)).status, 404);
+    const afterLabelDelete = await orders(
+      { action: "read", id: labelOrderId },
+      foreign,
+    );
+    assert.equal(afterLabelDelete.status, 200);
+    assert.deepEqual((await afterLabelDelete.json()).order.labels, []);
+
     const assign = { action: "driver-assign", driverUserId };
     assert.equal(
       (await fleet({ ...assign, equipmentId: secondEquipmentId }, owner))
@@ -619,12 +1299,428 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
       await readOwnCompany(secondMembership.companyId),
       secondCard,
     );
+
+    // Use the second owner's independent write budget for archive tests.
+    const activeBeforeArchive = await orders(orderList, foreign);
+    assert.equal(activeBeforeArchive.status, 200);
+    const otherActiveOrders = (await activeBeforeArchive.json()).items;
+    const archiveDraft = await orders(
+      { action: "create-draft", requestId: randomUUID() },
+      foreign,
+    );
+    assert.equal(archiveDraft.status, 200);
+    const archiveIdentity = await archiveDraft.json();
+    const archive = {
+      action: "archive-set",
+      id: archiveIdentity.id,
+      revision: 0,
+      archived: true,
+    };
+    assert.equal((await orders(archive)).status, 401);
+    assert.equal((await orders(archive, driver)).status, 403);
+    assert.equal((await orders(archive, dispatcher)).status, 404);
+    assert.equal(
+      (await orders({ ...archive, archived: "true" }, foreign)).status,
+      400,
+    );
+    assert.equal(
+      (await orders(archive, foreign, "https://untrusted.invalid")).status,
+      403,
+    );
+    const archivedResponse = await orders(archive, foreign);
+    assert.equal(archivedResponse.status, 200);
+    const archivedDraft = await archivedResponse.json();
+    assert.equal(archivedDraft.outcome, "saved");
+    assert.equal(archivedDraft.id, archive.id);
+    assert.equal(archivedDraft.revision, 1);
+    assert.ok(Number.isFinite(Date.parse(archivedDraft.archivedAt)));
+    assert.deepEqual(
+      await (await orders(archive, foreign)).json(),
+      archivedDraft,
+    );
+
+    const archiveList = { ...orderList, archived: true };
+    const archivePage = await orders(archiveList, foreign);
+    assert.equal(archivePage.status, 200);
+    assert.deepEqual(
+      (await archivePage.json()).items.map(({ id }) => id),
+      [archive.id],
+    );
+    const activeAfterArchive = await orders(orderList, foreign);
+    assert.equal(activeAfterArchive.status, 200);
+    assert.deepEqual(
+      (await activeAfterArchive.json()).items,
+      otherActiveOrders,
+    );
+    const archiveRead = { action: "read", id: archive.id };
+    assert.equal((await orders(archiveRead, dispatcher)).status, 404);
+    const archiveDetail = await orders(archiveRead, foreign);
+    assert.equal(archiveDetail.status, 200);
+    assert.equal(
+      (await archiveDetail.json()).order.archivedAt,
+      archivedDraft.archivedAt,
+    );
+    assert.equal(
+      (await orders({ action: "read-draft", id: archive.id }, foreign)).status,
+      409,
+    );
+    assert.equal(
+      (
+        await orders(
+          {
+            action: "save-draft",
+            id: archive.id,
+            revision: 1,
+            snapshot: partial,
+          },
+          foreign,
+        )
+      ).status,
+      409,
+    );
+    assert.equal(
+      (await orders({ ...archive, archived: false }, foreign)).status,
+      409,
+    );
+    const restoreCommand = { ...archive, revision: 1, archived: false };
+    const restoreResponse = await orders(restoreCommand, foreign);
+    assert.equal(restoreResponse.status, 200);
+    assert.deepEqual(await restoreResponse.json(), {
+      outcome: "saved",
+      id: archive.id,
+      revision: 2,
+      archivedAt: null,
+    });
+    assert.equal((await orders(archive, foreign)).status, 409);
+    assert.deepEqual(
+      (await (await orders(archiveList, foreign)).json()).items,
+      [],
+    );
+    const archiveHistory = await orders(
+      { action: "history", id: archive.id },
+      foreign,
+    );
+    assert.equal(archiveHistory.status, 200);
+    assert.deepEqual(
+      (await archiveHistory.json()).items.map(({ revision, kind }) => [
+        revision,
+        kind,
+      ]),
+      [
+        [2, "RESTORED"],
+        [1, "ARCHIVED"],
+        [0, "CREATED"],
+      ],
+    );
+    assert.equal(
+      (
+        await orders(
+          {
+            action: "archive-set",
+            id: marketplace.id,
+            revision: 1,
+            archived: true,
+          },
+          dispatcher,
+        )
+      ).status,
+      409,
+    );
+    // A separate synthetic owner keeps the duplicate tests within the real write limit.
+    const duplicateOwner = await register("COMPANY_OWNER", "192.0.2.66");
+    const sourceResponse = await orders(
+      { action: "create-draft", requestId: randomUUID() },
+      duplicateOwner,
+    );
+    assert.equal(sourceResponse.status, 200);
+    const duplicateSource = await sourceResponse.json();
+    const sourceSave = await orders(
+      {
+        action: "save-draft",
+        id: duplicateSource.id,
+        revision: 0,
+        snapshot: partial,
+      },
+      duplicateOwner,
+    );
+    assert.equal(sourceSave.status, 200);
+    const duplicate = {
+      action: "duplicate",
+      id: duplicateSource.id,
+      revision: 1,
+      requestId: randomUUID(),
+    };
+    assert.equal((await orders(duplicate)).status, 401);
+    assert.equal((await orders(duplicate, driver)).status, 403);
+    assert.equal((await orders(duplicate, dispatcher)).status, 404);
+    assert.equal(
+      (await orders({ ...duplicate, submit: true }, duplicateOwner)).status,
+      400,
+    );
+    const copyResponse = await orders(duplicate, duplicateOwner);
+    assert.equal(copyResponse.status, 200);
+    const copy = await copyResponse.json();
+    assert.equal(copy.outcome, "resolved");
+    assert.notEqual(copy.id, duplicate.id);
+    assert.equal(copy.revision, 0);
+    assert.equal(copy.status, "DRAFT");
+    assert.deepEqual(
+      await (await orders(duplicate, duplicateOwner)).json(),
+      copy,
+    );
+    assert.equal(
+      (await orders({ ...duplicate, revision: 0 }, duplicateOwner)).status,
+      409,
+    );
+    assert.equal(
+      (
+        await orders(
+          { action: "create-draft", requestId: duplicate.requestId },
+          duplicateOwner,
+        )
+      ).status,
+      409,
+    );
+    const copyRead = await orders(
+      { action: "read", id: copy.id },
+      duplicateOwner,
+    );
+    assert.equal(copyRead.status, 200);
+    const copiedOrder = (await copyRead.json()).order;
+    assert.equal(copiedOrder.archivedAt, null);
+    assert.equal(copiedOrder.submittedAt, null);
+    assert.equal(copiedOrder.plannedTotalRub, null);
+    const sourceRead = await orders(
+      { action: "read-draft", id: duplicateSource.id },
+      duplicateOwner,
+    );
+    assert.equal(sourceRead.status, 200);
+    const originalSnapshot = await sourceRead.json();
+    assert.equal(originalSnapshot.revision, 1);
+    assert.deepEqual(originalSnapshot.snapshot, partial);
+    const copySnapshot = await orders(
+      { action: "read-draft", id: copy.id },
+      duplicateOwner,
+    );
+    assert.equal(copySnapshot.status, 200);
+    assert.deepEqual((await copySnapshot.json()).snapshot, partial);
+
+    const templateCreate = {
+      action: "template-create",
+      requestId: randomUUID(),
+      name: "Synthetic template",
+      snapshot: partial,
+    };
+    assert.equal((await orders(templateCreate)).status, 401);
+    assert.equal((await orders(templateCreate, driver)).status, 403);
+    const templateResponse = await orders(templateCreate, duplicateOwner);
+    assert.equal(templateResponse.status, 200);
+    const template = await templateResponse.json();
+    assert.equal(template.template.id, templateCreate.requestId);
+    assert.deepEqual(
+      await (await orders(templateCreate, duplicateOwner)).json(),
+      template,
+    );
+    const templateList = await orders(
+      { action: "templates", offset: 0 },
+      duplicateOwner,
+    );
+    assert.equal(templateList.status, 200);
+    assert.deepEqual(await templateList.json(), {
+      outcome: "found",
+      items: [template.template],
+      hasMore: false,
+    });
+    const useTemplate = {
+      action: "template-use",
+      id: template.template.id,
+      revision: 0,
+      requestId: randomUUID(),
+    };
+    assert.equal((await orders(useTemplate, dispatcher)).status, 404);
+    const materialized = await orders(useTemplate, duplicateOwner);
+    assert.equal(materialized.status, 200);
+    const templateOrder = await materialized.json();
+    assert.equal(templateOrder.status, "DRAFT");
+    assert.equal(templateOrder.revision, 0);
+    assert.deepEqual(
+      await (await orders(useTemplate, duplicateOwner)).json(),
+      templateOrder,
+    );
+    const templateDraft = await orders(
+      { action: "read-draft", id: templateOrder.id },
+      duplicateOwner,
+    );
+    assert.equal(templateDraft.status, 200);
+    assert.deepEqual((await templateDraft.json()).snapshot, partial);
+    const archiveTemplate = await orders(
+      { action: "template-archive", id: template.template.id, revision: 0 },
+      duplicateOwner,
+    );
+    assert.equal(archiveTemplate.status, 200);
+    assert.equal(
+      (
+        await orders(
+          { ...useTemplate, requestId: randomUUID(), revision: 1 },
+          duplicateOwner,
+        )
+      ).status,
+      404,
+    );
+    assert.deepEqual(
+      await (await orders(useTemplate, duplicateOwner)).json(),
+      templateOrder,
+    );
+
+    const seriesOwner = await register("COMPANY_OWNER", "192.0.2.67");
+    const future = new Date(Date.now() + 60 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    const period = {
+      start: `${future}T08:00`,
+      end: `${future}T16:00`,
+      timeZone: "UTC",
+    };
+    const seriesTemplateId = randomUUID();
+    const seriesTemplate = await orders(
+      {
+        action: "template-create",
+        requestId: seriesTemplateId,
+        name: "Synthetic recurring template",
+        snapshot: {
+          ...partial,
+          period,
+          lines: [
+            {
+              categoryId: "",
+              quantity: "1",
+              period,
+              unit: "HOUR",
+              rateRub: "1000",
+              deliveryRub: "",
+              idleHourlyRub: "",
+              overtimeHourlyRub: "",
+              minimumMinutes: "0",
+              shiftMinutes: "480",
+              tripsPerUnit: "1",
+            },
+          ],
+        },
+      },
+      seriesOwner,
+    );
+    assert.equal(seriesTemplate.status, 200);
+    const preview = await orders(
+      { action: "series-template", id: seriesTemplateId },
+      seriesOwner,
+    );
+    assert.equal(preview.status, 200);
+    assert.deepEqual((await preview.json()).schedule, {
+      anchorDate: future,
+      earliestDate: future,
+      timeZone: "UTC",
+    });
+    assert.equal(
+      (
+        await orders(
+          { action: "series-template", id: seriesTemplateId },
+          dispatcher,
+        )
+      ).status,
+      404,
+    );
+    const seriesCommand = {
+      action: "series-create",
+      requestId: randomUUID(),
+      templateId: seriesTemplateId,
+      templateRevision: 0,
+      settings: {
+        name: "Synthetic recurring series",
+        frequency: "DAILY",
+        weekdays: [],
+        monthDay: null,
+        startDate: future,
+        endDate: future,
+        leadDays: 1,
+      },
+    };
+    assert.equal((await orders(seriesCommand)).status, 401);
+    assert.equal((await orders(seriesCommand, driver)).status, 403);
+    assert.equal(
+      (
+        await orders(
+          {
+            ...seriesCommand,
+            settings: { ...seriesCommand.settings, leadDays: 31 },
+          },
+          seriesOwner,
+        )
+      ).status,
+      400,
+    );
+    const seriesResponse = await orders(seriesCommand, seriesOwner);
+    assert.equal(seriesResponse.status, 200);
+    const series = await seriesResponse.json();
+    assert.equal(series.series.state, "ACTIVE");
+    assert.equal(series.series.nextDate, future);
+    assert.deepEqual(
+      await (await orders(seriesCommand, seriesOwner)).json(),
+      series,
+    );
+    const listSeries = await orders(
+      { action: "series-list", offset: 0 },
+      seriesOwner,
+    );
+    assert.equal(listSeries.status, 200);
+    assert.deepEqual(await listSeries.json(), {
+      outcome: "found",
+      items: [series.series],
+      hasMore: false,
+    });
+    assert.equal(
+      (
+        await orders(
+          { action: "series-occurrences", id: series.series.id, offset: 0 },
+          duplicateOwner,
+        )
+      ).status,
+      404,
+    );
+    assert.deepEqual(
+      await (
+        await orders(
+          { action: "series-occurrences", id: series.series.id, offset: 0 },
+          seriesOwner,
+        )
+      ).json(),
+      { outcome: "found", series: series.series, items: [], hasMore: false },
+    );
+    const pauseSeries = {
+      action: "series-change",
+      id: series.series.id,
+      revision: 0,
+      change: { action: "pause" },
+    };
+    assert.equal((await orders(pauseSeries, duplicateOwner)).status, 404);
+    const pausedSeries = await orders(pauseSeries, seriesOwner);
+    assert.equal(pausedSeries.status, 200);
+    assert.equal((await pausedSeries.json()).series.state, "PAUSED");
+    assert.equal((await orders(pauseSeries, seriesOwner)).status, 409);
+    const stoppedSeries = await orders(
+      { ...pauseSeries, revision: 1, change: { action: "stop" } },
+      seriesOwner,
+    );
+    assert.equal(stoppedSeries.status, 200);
+    assert.equal((await stoppedSeries.json()).series.state, "STOPPED");
   } finally {
     try {
       // Only remove this test's server-generated keys from the local bucket.
       const objects = await pool.query(
-        "SELECT storage_key FROM company_documents WHERE id = ANY($1::uuid[])",
-        [documentIds],
+        `SELECT storage_key FROM company_documents WHERE id = ANY($1::uuid[])
+         UNION ALL
+         SELECT storage_key FROM service_order_attachments
+         WHERE id = ANY($2::uuid[])`,
+        [documentIds, attachmentIds],
       );
       for (const object of objects.rows) {
         await storage.delete(object.storage_key);

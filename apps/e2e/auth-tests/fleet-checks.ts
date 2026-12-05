@@ -247,7 +247,7 @@ export async function checkFleet(owner: Page, driver: Page) {
     const dock = owner.getByRole("navigation", {
       name: "Мобильная навигация",
     });
-    await dock.getByRole("link", { name: "Спецтехника", exact: true }).click();
+    await dock.getByRole("link", { name: "Техника", exact: true }).click();
     await expect(owner).toHaveURL("/equipment");
     await expect(main.getByRole("table")).toHaveCount(0);
     const mobileEquipment = main

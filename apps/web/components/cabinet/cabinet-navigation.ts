@@ -10,15 +10,15 @@ type Item = readonly [WorkspaceMessage, WorkspaceIconName, string?];
 const sections = {
   COMPANY_OWNER: [
     ["exchange", "inbox"],
-    ["requests", "requests"],
     ["calendar", "calendar", "/calendar"],
     ["equipment", "equipment", "/equipment"],
     ["drivers", "users", "/drivers"],
+    ["orders", "requests", "/orders"],
     ["finances", "wallet"],
     ["analytics", "chart"],
   ],
   DISPATCHER: [
-    ["requests", "requests"],
+    ["requests", "requests", "/orders"],
     ["calendar", "calendar"],
   ],
   DRIVER: [

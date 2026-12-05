@@ -51,6 +51,8 @@ export function RegionPicker({
   inputRef,
   error,
   selectedItems = [],
+  max = 200,
+  label,
 }: {
   locale: Locale;
   disabled: boolean;
@@ -61,6 +63,8 @@ export function RegionPicker({
   inputRef: Ref<HTMLButtonElement>;
   error: string | undefined;
   selectedItems?: Region[];
+  max?: number;
+  label?: string;
 }) {
   const t = messages[locale].auth;
   const [result, setResult] = useState<{
@@ -105,11 +109,13 @@ export function RegionPicker({
   );
   return (
     <Field data-invalid={Boolean(error)}>
-      <FieldLabel htmlFor="regionIds">{t.companyRegions}</FieldLabel>
+      <FieldLabel htmlFor="regionIds">{label ?? t.companyRegions}</FieldLabel>
       <MultiSelect
         id="regionIds"
-        label={t.companyRegions}
-        placeholder={t.regionsPlaceholder}
+        label={label ?? t.companyRegions}
+        placeholder={
+          max === 1 ? (label ?? t.companyRegions) : t.regionsPlaceholder
+        }
         searchLabel={t.regionsSearch}
         emptyLabel={t.regionsEmpty}
         loadingLabel={t.regionsLoading}
@@ -127,10 +133,13 @@ export function RegionPicker({
         disabled={disabled}
         invalid={Boolean(error)}
         errorId="region-ids-error"
-        max={200}
+        max={max}
       />
       {value.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label={t.companyRegions}>
+        <ul
+          className="flex flex-wrap gap-1.5"
+          aria-label={label ?? t.companyRegions}
+        >
           {value.map((id) => {
             const name = known.get(id);
             if (!name) return null;

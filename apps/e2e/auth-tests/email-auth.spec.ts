@@ -13,6 +13,17 @@ import {
   checkMaintenanceLifecycle,
 } from "./fleet-checks";
 import { ingressHeaders } from "./ingress-headers";
+import { checkOrderArchive } from "./order-archive-checks";
+import { checkOrderAttachments } from "./order-attachment-checks";
+import {
+  checkOrderDraftRecovery,
+  checkOrderReads,
+  checkOrderSubmission,
+} from "./order-checks";
+import { checkOrderDuplicate } from "./order-duplicate-checks";
+import { checkOrderLabels } from "./order-label-checks";
+import { checkOrderSeries } from "./order-series-checks";
+import { checkOrderTemplates } from "./order-template-checks";
 import { checkWorkspaceMobile } from "./workspace-mobile";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.10") });
@@ -958,5 +969,127 @@ test.describe("Independent maintenance lifecycle", () => {
   }) => {
     await registerCompanyOwner(page, playwright.request, "Synthetic lifecycle");
     await checkMaintenanceLifecycle(page);
+  });
+});
+
+test.describe("Independent order read screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.17") });
+
+  test("owner reads real order list and details", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic orders");
+    await checkOrderReads(page);
+  });
+});
+
+test.describe("Independent order draft recovery", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.22") });
+
+  test("owner recovers autosave and leaves unsaved drafts", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(
+      page,
+      playwright.request,
+      "Synthetic order recovery",
+    );
+    await checkOrderDraftRecovery(page);
+  });
+});
+
+test.describe("Independent order submission", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.23") });
+
+  test("owner saves and submits a multi-line order", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(
+      page,
+      playwright.request,
+      "Synthetic order submission",
+    );
+    await checkOrderSubmission(page);
+  });
+});
+
+test.describe("Independent order label screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.18") });
+
+  test("owner manages and filters private order labels", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic labels");
+    await checkOrderLabels(page);
+  });
+});
+
+test.describe("Independent order attachment screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.19") });
+
+  test("owner manages private files and reconciles a lost response", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic files");
+    await checkOrderAttachments(page);
+  });
+});
+
+test.describe("Independent order archive screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.20") });
+
+  test("owner archives and restores a draft without losing private data", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic archive");
+    await checkOrderArchive(page);
+  });
+});
+
+test.describe("Independent order duplicate screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.21") });
+
+  test("owner duplicates a draft and recovers a committed lost response", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic duplicate");
+    await checkOrderDuplicate(page);
+  });
+});
+
+test.describe("Independent order template screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.24") });
+  test("owner creates, renames, uses and deletes a private template", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(
+      page,
+      playwright.request,
+      "Synthetic order templates",
+    );
+    await checkOrderTemplates(page);
+  });
+});
+
+test.describe("Independent recurring order screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.25") });
+  test("owner creates, pauses, edits, resumes and stops a private recurring series", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(
+      page,
+      playwright.request,
+      "Synthetic recurring orders",
+    );
+    await checkOrderSeries(page);
   });
 });

@@ -1294,6 +1294,1845 @@ export type ExecuteFleetCommand503 = {
   nextChangeAt?: string;
 };
 
+export type ExecuteOrderCommandBody = {
+  action: 'list';
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+  status?: 'DRAFT' | 'SUBMITTED';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  labelId?: string;
+  archived?: boolean;
+} | {
+  action: 'read';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+} | {
+  action: 'archive-set';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+  archived: boolean;
+} | {
+  action: 'labels';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id?: string;
+} | {
+  action: 'label-create';
+  /**
+     * @minLength 1
+     * @maxLength 48
+     */
+  name: string;
+  color: 'GRAY' | 'RED' | 'AMBER' | 'GREEN' | 'BLUE' | 'PURPLE';
+} | {
+  action: 'label-edit';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  labelId: string;
+  /**
+     * @minLength 1
+     * @maxLength 48
+     */
+  expectedName: string;
+  expectedColor: 'GRAY' | 'RED' | 'AMBER' | 'GREEN' | 'BLUE' | 'PURPLE';
+  /**
+     * @minLength 1
+     * @maxLength 48
+     */
+  name: string;
+  color: 'GRAY' | 'RED' | 'AMBER' | 'GREEN' | 'BLUE' | 'PURPLE';
+} | {
+  action: 'label-delete';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  labelId: string;
+  /**
+     * @minLength 1
+     * @maxLength 48
+     */
+  expectedName: string;
+  expectedColor: 'GRAY' | 'RED' | 'AMBER' | 'GREEN' | 'BLUE' | 'PURPLE';
+} | {
+  action: 'label-set';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  labelId: string;
+  assigned: boolean;
+} | {
+  action: 'history';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  beforeRevision?: number;
+} | {
+  action: 'notes';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  beforeId?: string;
+} | {
+  action: 'note-create';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  requestId: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  body: string;
+} | {
+  action: 'note-edit';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  noteId: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  body: string;
+} | {
+  action: 'note-delete';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  noteId: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+} | {
+  action: 'categories';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  regionId: string;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+} | {
+  action: 'quote';
+  input: {
+  sharedSchedule: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  lines: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  categoryId: string;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity: number;
+  period: {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
+  startAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
+  endAt: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  tariff: {
+  unit: 'HOUR';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     */
+  minimumMinutes?: number;
+} | {
+  unit: 'DAY';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     */
+  minimumMinutes?: number;
+} | {
+  unit: 'SHIFT';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     */
+  minimumMinutes?: number;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     */
+  shiftMinutes?: number;
+} | {
+  unit: 'TRIP';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  tripsPerUnit: number;
+} | {
+  unit: 'FIXED';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+};
+})[];
+};
+} | {
+  action: 'create-draft';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  requestId: string;
+} | {
+  action: 'duplicate';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  requestId: string;
+} | {
+  action: 'templates';
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+} | {
+  action: 'template-create';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  requestId: string;
+  /** @maxLength 100 */
+  name: string;
+  snapshot: {
+  version: 1;
+  /**
+     * @maxItems 1
+     * @items.pattern ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+     */
+  regionIds: string[];
+  /** @maxLength 500 */
+  address: string;
+  /** @maxLength 200 */
+  contactName: string;
+  /** @maxLength 40 */
+  contactPhone: string;
+  /** @maxLength 1000 */
+  contactComment: string;
+  sharedSchedule: boolean;
+  period: {
+  /** @maxLength 32 */
+  start: string;
+  /** @maxLength 32 */
+  end: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  /** @maxItems 50 */
+  lines: ({
+  categoryId: '' | string;
+  /** @maxLength 4 */
+  quantity: string;
+  period: {
+  /** @maxLength 32 */
+  start: string;
+  /** @maxLength 32 */
+  end: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  unit: 'HOUR' | 'DAY' | 'SHIFT' | 'TRIP' | 'FIXED';
+  /** @maxLength 13 */
+  rateRub: string;
+  /** @maxLength 13 */
+  deliveryRub: string;
+  /** @maxLength 13 */
+  idleHourlyRub: string;
+  /** @maxLength 13 */
+  overtimeHourlyRub: string;
+  /** @maxLength 6 */
+  minimumMinutes: string;
+  /** @maxLength 4 */
+  shiftMinutes: string;
+  /** @maxLength 6 */
+  tripsPerUnit: string;
+})[];
+};
+} | {
+  action: 'template-rename';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+  /** @maxLength 100 */
+  name: string;
+} | {
+  action: 'template-archive';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+} | {
+  action: 'template-use';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  requestId: string;
+} | {
+  action: 'series-list';
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+} | {
+  action: 'series-template';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+} | {
+  action: 'series-occurrences';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+} | {
+  action: 'series-create';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  requestId: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  templateId: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  templateRevision: number;
+  settings: {
+  /** @maxLength 100 */
+  name: string;
+  frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  /**
+     * @maxItems 7
+     * @items.minimum 1
+     * @items.maximum 7
+     */
+  weekdays: number[];
+  /**
+     * @minimum 1
+     * @maximum 31
+     * @nullable
+     */
+  monthDay: number | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  startDate: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  endDate: string | null;
+  /**
+     * @minimum 0
+     * @maximum 30
+     */
+  leadDays: number;
+};
+} | {
+  action: 'series-change';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+  change: {
+  action: 'pause';
+} | {
+  action: 'resume';
+} | {
+  action: 'stop';
+} | {
+  action: 'edit';
+  settings: {
+  /** @maxLength 100 */
+  name: string;
+  frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  /**
+     * @maxItems 7
+     * @items.minimum 1
+     * @items.maximum 7
+     */
+  weekdays: number[];
+  /**
+     * @minimum 1
+     * @maximum 31
+     * @nullable
+     */
+  monthDay: number | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  startDate: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  endDate: string | null;
+  /**
+     * @minimum 0
+     * @maximum 30
+     */
+  leadDays: number;
+};
+};
+} | {
+  action: 'read-draft';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+} | {
+  action: 'save-draft';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+  snapshot: {
+  version: 1;
+  /**
+     * @maxItems 1
+     * @items.pattern ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+     */
+  regionIds: string[];
+  /** @maxLength 500 */
+  address: string;
+  /** @maxLength 200 */
+  contactName: string;
+  /** @maxLength 40 */
+  contactPhone: string;
+  /** @maxLength 1000 */
+  contactComment: string;
+  sharedSchedule: boolean;
+  period: {
+  /** @maxLength 32 */
+  start: string;
+  /** @maxLength 32 */
+  end: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  /** @maxItems 50 */
+  lines: ({
+  categoryId: '' | string;
+  /** @maxLength 4 */
+  quantity: string;
+  period: {
+  /** @maxLength 32 */
+  start: string;
+  /** @maxLength 32 */
+  end: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  unit: 'HOUR' | 'DAY' | 'SHIFT' | 'TRIP' | 'FIXED';
+  /** @maxLength 13 */
+  rateRub: string;
+  /** @maxLength 13 */
+  deliveryRub: string;
+  /** @maxLength 13 */
+  idleHourlyRub: string;
+  /** @maxLength 13 */
+  overtimeHourlyRub: string;
+  /** @maxLength 6 */
+  minimumMinutes: string;
+  /** @maxLength 4 */
+  shiftMinutes: string;
+  /** @maxLength 6 */
+  tripsPerUnit: string;
+})[];
+};
+} | {
+  action: 'save';
+  input: {
+  source: 'COMPANY';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+  submit: boolean;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  regionId: string;
+  /** @maxLength 500 */
+  address: string;
+  sharedSchedule: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  lines: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  categoryId: string;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity: number;
+  period: {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
+  startAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
+  endAt: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  tariff: {
+  unit: 'HOUR';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     */
+  minimumMinutes?: number;
+} | {
+  unit: 'DAY';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     */
+  minimumMinutes?: number;
+} | {
+  unit: 'SHIFT';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     */
+  minimumMinutes?: number;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     */
+  shiftMinutes?: number;
+} | {
+  unit: 'TRIP';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  tripsPerUnit: number;
+} | {
+  unit: 'FIXED';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+};
+})[];
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 40 */
+  contactPhone?: string;
+  /** @maxLength 1000 */
+  contactComment?: string;
+} | {
+  source: 'MARKETPLACE';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+  submit: boolean;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  regionId: string;
+  /** @maxLength 500 */
+  address: string;
+  sharedSchedule: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  lines: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  categoryId: string;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity: number;
+  period: {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
+  startAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$ */
+  endAt: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  tariff: {
+  unit: 'HOUR';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     */
+  minimumMinutes?: number;
+} | {
+  unit: 'DAY';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     */
+  minimumMinutes?: number;
+} | {
+  unit: 'SHIFT';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     */
+  minimumMinutes?: number;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     */
+  shiftMinutes?: number;
+} | {
+  unit: 'TRIP';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  tripsPerUnit: number;
+} | {
+  unit: 'FIXED';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  idleHourlyRub?: string;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  overtimeHourlyRub?: string;
+};
+})[];
+};
+};
+
+export type ExecuteOrderCommand200 = {
+  outcome: 'found';
+  /** @maxItems 50 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  templateId: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  templateRevision: number;
+  /** @maxLength 100 */
+  name: string;
+  frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  /**
+     * @maxItems 7
+     * @items.minimum 1
+     * @items.maximum 7
+     */
+  weekdays: number[];
+  /**
+     * @minimum 1
+     * @maximum 31
+     * @nullable
+     */
+  monthDay: number | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  startDate: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  endDate: string | null;
+  /**
+     * @minimum 0
+     * @maximum 30
+     */
+  leadDays: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  anchorDate: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+  state: 'ACTIVE' | 'PAUSED' | 'STOPPED' | 'FINISHED';
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  nextDate: string | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  updatedAt: string;
+})[];
+  hasMore: boolean;
+} | {
+  outcome: 'found';
+  template: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @maxLength 100 */
+  name: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+};
+  /** @nullable */
+  schedule: {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  anchorDate: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  earliestDate: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+} | null;
+} | {
+  outcome: 'found';
+  series: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  templateId: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  templateRevision: number;
+  /** @maxLength 100 */
+  name: string;
+  frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  /**
+     * @maxItems 7
+     * @items.minimum 1
+     * @items.maximum 7
+     */
+  weekdays: number[];
+  /**
+     * @minimum 1
+     * @maximum 31
+     * @nullable
+     */
+  monthDay: number | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  startDate: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  endDate: string | null;
+  /**
+     * @minimum 0
+     * @maximum 30
+     */
+  leadDays: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  anchorDate: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+  state: 'ACTIVE' | 'PAUSED' | 'STOPPED' | 'FINISHED';
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  nextDate: string | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  updatedAt: string;
+};
+  /** @maxItems 50 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  occurrenceDate: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  seriesRevision: number;
+  state: 'CREATED' | 'MISSED' | 'ATTENTION';
+  /** @nullable */
+  reason: 'START_PASSED' | 'INVALID_PERIOD' | 'AMBIGUOUS' | 'NONEXISTENT' | null;
+  /**
+     * @nullable
+     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  orderId: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+})[];
+  hasMore: boolean;
+} | {
+  outcome: 'created';
+  series: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  templateId: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  templateRevision: number;
+  /** @maxLength 100 */
+  name: string;
+  frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  /**
+     * @maxItems 7
+     * @items.minimum 1
+     * @items.maximum 7
+     */
+  weekdays: number[];
+  /**
+     * @minimum 1
+     * @maximum 31
+     * @nullable
+     */
+  monthDay: number | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  startDate: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  endDate: string | null;
+  /**
+     * @minimum 0
+     * @maximum 30
+     */
+  leadDays: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  anchorDate: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+  state: 'ACTIVE' | 'PAUSED' | 'STOPPED' | 'FINISHED';
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  nextDate: string | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  updatedAt: string;
+};
+} | {
+  outcome: 'saved';
+  series: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  templateId: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  templateRevision: number;
+  /** @maxLength 100 */
+  name: string;
+  frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  /**
+     * @maxItems 7
+     * @items.minimum 1
+     * @items.maximum 7
+     */
+  weekdays: number[];
+  /**
+     * @minimum 1
+     * @maximum 31
+     * @nullable
+     */
+  monthDay: number | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  startDate: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  endDate: string | null;
+  /**
+     * @minimum 0
+     * @maximum 30
+     */
+  leadDays: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  anchorDate: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+  state: 'ACTIVE' | 'PAUSED' | 'STOPPED' | 'FINISHED';
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  nextDate: string | null;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  updatedAt: string;
+};
+} | {
+  outcome: 'found';
+  /** @maxItems 50 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @maxLength 100 */
+  name: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  updatedAt: string;
+})[];
+  hasMore: boolean;
+} | {
+  outcome: 'created';
+  template: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @maxLength 100 */
+  name: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  updatedAt: string;
+};
+} | {
+  outcome: 'saved';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+} | {
+  outcome: 'found';
+  /** @maxItems 50 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  source: 'COMPANY' | 'MARKETPLACE';
+  status: 'DRAFT' | 'SUBMITTED';
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @nullable */
+  region: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  name: string;
+  active: boolean;
+} | null;
+  /** @nullable */
+  address: string | null;
+  /**
+     * @nullable
+     * @pattern ^(?:0|[1-9][0-9]{0,21})\.[0-9]{2}$
+     */
+  plannedTotalRub: string | null;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  submittedAt: string | null;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  archivedAt: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  updatedAt: string;
+  /**
+     * @minimum 0
+     * @maximum 50
+     */
+  lineCount: number;
+  /** @maxItems 10 */
+  labels: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 48
+     */
+  name: string;
+  color: 'GRAY' | 'RED' | 'AMBER' | 'GREEN' | 'BLUE' | 'PURPLE';
+})[];
+})[];
+  hasMore: boolean;
+} | {
+  outcome: 'found';
+  /** @maxItems 50 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+})[];
+  hasMore: boolean;
+} | {
+  outcome: 'found';
+  /** @maxItems 100 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 48
+     */
+  name: string;
+  color: 'GRAY' | 'RED' | 'AMBER' | 'GREEN' | 'BLUE' | 'PURPLE';
+})[];
+  /**
+     * @maxItems 10
+     * @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  assignedIds: string[];
+} | {
+  outcome: 'created';
+  label: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 48
+     */
+  name: string;
+  color: 'GRAY' | 'RED' | 'AMBER' | 'GREEN' | 'BLUE' | 'PURPLE';
+};
+} | {
+  outcome: 'updated';
+  label: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 48
+     */
+  name: string;
+  color: 'GRAY' | 'RED' | 'AMBER' | 'GREEN' | 'BLUE' | 'PURPLE';
+};
+} | {
+  outcome: 'deleted';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+} | {
+  outcome: 'assigned';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  orderId: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  labelId: string;
+  assigned: boolean;
+} | {
+  outcome: 'found';
+  /** @maxItems 50 */
+  items: ({
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  kind: 'CREATED' | 'UPDATED' | 'SUBMITTED' | 'ARCHIVED' | 'RESTORED';
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  actor: {
+  firstName: string;
+  lastName: string;
+};
+})[];
+  hasMore: boolean;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  nextBeforeRevision: number | null;
+} | {
+  outcome: 'found';
+  /** @maxItems 50 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  body: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$ */
+  createdAt: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$
+     */
+  editedAt: string | null;
+  author: {
+  firstName: string;
+  lastName: string;
+};
+})[];
+  hasMore: boolean;
+  /**
+     * @nullable
+     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  nextBeforeId: string | null;
+} | {
+  outcome: 'created';
+  note: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  body: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$ */
+  createdAt: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$
+     */
+  editedAt: string | null;
+  author: {
+  firstName: string;
+  lastName: string;
+};
+};
+} | {
+  outcome: 'updated';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+} | {
+  outcome: 'deleted';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  revision: number;
+} | {
+  outcome: 'found';
+  order: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  source: 'COMPANY' | 'MARKETPLACE';
+  status: 'DRAFT' | 'SUBMITTED';
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @nullable */
+  region: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  name: string;
+  active: boolean;
+} | null;
+  /** @nullable */
+  address: string | null;
+  /**
+     * @nullable
+     * @pattern ^(?:0|[1-9][0-9]{0,21})\.[0-9]{2}$
+     */
+  plannedTotalRub: string | null;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  submittedAt: string | null;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  archivedAt: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  updatedAt: string;
+  /**
+     * @minimum 0
+     * @maximum 50
+     */
+  lineCount: number;
+  /** @maxItems 10 */
+  labels: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 48
+     */
+  name: string;
+  color: 'GRAY' | 'RED' | 'AMBER' | 'GREEN' | 'BLUE' | 'PURPLE';
+})[];
+  sharedSchedule: boolean;
+  /** @nullable */
+  contactName: string | null;
+  /** @nullable */
+  contactPhone: string | null;
+  /** @nullable */
+  contactComment: string | null;
+  /** @maxItems 50 */
+  lines: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 49
+     */
+  position: number;
+  category: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  active: boolean;
+};
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  startAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  endAt: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+  unit: 'HOUR' | 'DAY' | 'SHIFT' | 'TRIP' | 'FIXED';
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  rateRub: string;
+  /**
+     * @minimum 0
+     * @maximum 527040
+     * @nullable
+     */
+  minimumMinutes: number | null;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  shiftMinutes: number | null;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     * @nullable
+     */
+  tripsPerUnit: number | null;
+  /** @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$ */
+  deliveryRub: string;
+  /**
+     * @nullable
+     * @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$
+     */
+  idleHourlyRub: string | null;
+  /**
+     * @nullable
+     * @pattern ^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$
+     */
+  overtimeHourlyRub: string | null;
+  /** @pattern ^(?:0|[1-9][0-9]{0,21})\.[0-9]{2}$ */
+  plannedTotalRub: string;
+})[];
+};
+} | {
+  outcome: 'saved';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  archivedAt: string | null;
+} | {
+  outcome: 'saved';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  status: 'DRAFT' | 'SUBMITTED';
+  /**
+     * @nullable
+     * @pattern ^(?:0|[1-9][0-9]{0,21})\.[0-9]{2}$
+     */
+  plannedTotalRub: string | null;
+} | {
+  outcome: 'calculated';
+  /**
+     * @minItems 1
+     * @maxItems 50
+     * @items.pattern ^(?:0|[1-9][0-9]{0,21})\.[0-9]{2}$
+     */
+  lineTotalsRub: string[];
+  /** @pattern ^(?:0|[1-9][0-9]{0,21})\.[0-9]{2}$ */
+  totalRub: string;
+} | {
+  outcome: 'resolved';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  source: 'COMPANY' | 'MARKETPLACE';
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  status: 'DRAFT' | 'SUBMITTED';
+} | {
+  outcome: 'found';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  source: 'COMPANY' | 'MARKETPLACE';
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @nullable */
+  snapshot: {
+  version: 1;
+  /**
+     * @maxItems 1
+     * @items.pattern ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+     */
+  regionIds: string[];
+  /** @maxLength 500 */
+  address: string;
+  /** @maxLength 200 */
+  contactName: string;
+  /** @maxLength 40 */
+  contactPhone: string;
+  /** @maxLength 1000 */
+  contactComment: string;
+  sharedSchedule: boolean;
+  period: {
+  /** @maxLength 32 */
+  start: string;
+  /** @maxLength 32 */
+  end: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  /** @maxItems 50 */
+  lines: ({
+  categoryId: '' | string;
+  /** @maxLength 4 */
+  quantity: string;
+  period: {
+  /** @maxLength 32 */
+  start: string;
+  /** @maxLength 32 */
+  end: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  unit: 'HOUR' | 'DAY' | 'SHIFT' | 'TRIP' | 'FIXED';
+  /** @maxLength 13 */
+  rateRub: string;
+  /** @maxLength 13 */
+  deliveryRub: string;
+  /** @maxLength 13 */
+  idleHourlyRub: string;
+  /** @maxLength 13 */
+  overtimeHourlyRub: string;
+  /** @maxLength 6 */
+  minimumMinutes: string;
+  /** @maxLength 4 */
+  shiftMinutes: string;
+  /** @maxLength 6 */
+  tripsPerUnit: string;
+})[];
+} | null;
+};
+
+export type ExecuteOrderCommand400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderCommand401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderCommand403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderCommand404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderCommand405 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderCommand409 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderCommand413 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderCommand429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderCommand503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommandBody = {
+  action: 'list';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  orderId: string;
+} | {
+  action: 'remove';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  orderId: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+};
+
+export type ExecuteOrderAttachmentCommand200 = {
+  outcome: 'found';
+  /** @maxItems 10 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  fileName: string;
+  contentType: 'application/pdf' | 'image/jpeg' | 'image/png';
+  /**
+     * @minimum 1
+     * @maximum 10485760
+     */
+  byteSize: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  readyAt: string;
+})[];
+} | {
+  outcome: 'removed';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+};
+
+export type ExecuteOrderAttachmentCommand400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand405 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand409 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand413 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type ExecuteOrderAttachmentCommand503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachmentBodyContentType = typeof UploadOrderAttachmentBodyContentType[keyof typeof UploadOrderAttachmentBodyContentType];
+
+
+export const UploadOrderAttachmentBodyContentType = {
+  'application/pdf': 'application/pdf',
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+} as const;
+
+export type UploadOrderAttachmentBody = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  orderId: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  fileName: string;
+  contentType: UploadOrderAttachmentBodyContentType;
+  /**
+     * @minLength 4
+     * @maxLength 13981016
+     */
+  base64: string;
+};
+
+export type UploadOrderAttachment200Outcome = typeof UploadOrderAttachment200Outcome[keyof typeof UploadOrderAttachment200Outcome];
+
+
+export const UploadOrderAttachment200Outcome = {
+  saved: 'saved',
+} as const;
+
+export type UploadOrderAttachment200 = {
+  outcome: UploadOrderAttachment200Outcome;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+};
+
+export type UploadOrderAttachment400 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment401 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment403 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment404 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment405 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment409 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment413 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment429 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
+export type UploadOrderAttachment503 = {
+  code: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  nextChangeAt?: string;
+};
+
 export type ExecuteDocumentCommandBody = {
   action: 'list';
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
@@ -3493,6 +5332,336 @@ const res = await (fetchFn ?? fetch)(getExecuteFleetCommandUrl(),
 
   const data: executeFleetCommandResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as executeFleetCommandResponse
+}
+
+
+
+export type executeOrderCommandResponse200 = {
+  data: ExecuteOrderCommand200
+  status: 200
+}
+
+export type executeOrderCommandResponse400 = {
+  data: ExecuteOrderCommand400
+  status: 400
+}
+
+export type executeOrderCommandResponse401 = {
+  data: ExecuteOrderCommand401
+  status: 401
+}
+
+export type executeOrderCommandResponse403 = {
+  data: ExecuteOrderCommand403
+  status: 403
+}
+
+export type executeOrderCommandResponse404 = {
+  data: ExecuteOrderCommand404
+  status: 404
+}
+
+export type executeOrderCommandResponse405 = {
+  data: ExecuteOrderCommand405
+  status: 405
+}
+
+export type executeOrderCommandResponse409 = {
+  data: ExecuteOrderCommand409
+  status: 409
+}
+
+export type executeOrderCommandResponse413 = {
+  data: ExecuteOrderCommand413
+  status: 413
+}
+
+export type executeOrderCommandResponse429 = {
+  data: ExecuteOrderCommand429
+  status: 429
+}
+
+export type executeOrderCommandResponse503 = {
+  data: ExecuteOrderCommand503
+  status: 503
+}
+
+export type executeOrderCommandResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 405 | 409 | 413 | 429 | 503>
+}
+
+export type executeOrderCommandResponseSuccess = (executeOrderCommandResponse200) & {
+  headers: Headers;
+};
+export type executeOrderCommandResponseError = (executeOrderCommandResponse400 | executeOrderCommandResponse401 | executeOrderCommandResponse403 | executeOrderCommandResponse404 | executeOrderCommandResponse405 | executeOrderCommandResponse409 | executeOrderCommandResponse413 | executeOrderCommandResponse429 | executeOrderCommandResponse503 | executeOrderCommandResponseDefault) & {
+  headers: Headers;
+};
+
+export type executeOrderCommandResponse = (executeOrderCommandResponseSuccess | executeOrderCommandResponseError)
+
+export const getExecuteOrderCommandUrl = () => {
+
+
+
+
+  return `/api/v1/auth/orders`
+}
+
+/**
+ * Live owner or dispatcher session and configured Web Origin required. List/read/read-draft/history/labels are author-scoped. List supports optional labelId and archived boolean filters (default false). Summaries and detail include nullable archivedAt in UTC and up to 10 assigned labels. Archive-set takes id, revision and explicit archived boolean; only private drafts can transition. Conflicts return 409, an immediate matching replay is safe. Archive preserves ready files and history, blocks editing and fences pending uploads. Read-draft conflicts on an archived order. Labels returns up to 100 private labels, with assignedIds when an order ID is supplied. Label-create accepts a normalized non-empty name up to 48 UTF-16 units and one of GRAY, RED, AMBER, GREEN, BLUE or PURPLE. Repeated create with the same normalized name and color returns the existing label; a different color conflicts. Label-edit and label-delete require expectedName and expectedColor; stale values return 409. Label-set takes order ID, label ID and explicit assigned boolean; repeated identical assignment is safe. A label may be assigned to at most 10 labels on each order and each author may create at most 100 labels. Deleting a label atomically removes its assignments unless linked to an archived order; order revision, status and price remain unchanged. History returns up to 50 actions in descending revision order with current actor names and UTC timestamps; use nextBeforeRevision as beforeRevision for older entries. No private draft payload or actor ID in history. Notes lists up to 50 private author-scoped notes by descending creation time and ID; use nextBeforeId as beforeId. Note-create accepts a requestId and text up to 2000 UTF-16 units, replays the same normalized text or returns 409 for a different text. Notes include their own revision and nullable editedAt. Note-edit and note-delete require order ID, note ID and current note revision; edit also requires body. A stale revision returns 409. Repeated deletion with the original revision confirms the same result; deleted notes are excluded from lists. Notes never alter the order revision or enter marketplace data. Create-draft resolves a server-generated ID from an author-scoped requestId, replay returns current revision and status. Duplicate accepts a private source order ID, saved revision and requestId; creates a new draft with copied composition, schedule and company contacts, without copying notes, labels, attachments, history or submitted status. Original remains unchanged. Repeating the same request returns the current identity of the copy; reusing the key for another operation, source or source revision conflicts. Catalog and prices must be checked on save. Templates are private to the author; templates lists up to 50 metadata entries, template-create takes requestId, name and version-1 snapshot, template-rename and template-archive require revision, template-use creates a new independent draft from the specified template version with a retry requestId. Archived templates are excluded from lists and cannot create new drafts. Recurring series are author-private snapshots of a template version: series-list, series-template (private eligibility metadata), series-occurrences, series-create (requestId, templateId, templateRevision, settings) and series-change (id, revision, pause/resume/stop/edit). Daily, ISO weekdays or monthly day; calendar lead days 0–30. Occurrences contain only metadata and an optional independent draft ID. Scheduler records missed or ambiguous dates without publication or reservation. No automatic publication or reservation. Save-draft replaces a bounded version-1 editing snapshot on a matching draft revision, with no business reservations or calculated totals. Read-draft returns the private snapshot only for a draft. Categories reflect active fleet in the selected scope, not availability. Save replaces a complete existing draft or submits it; server-issued ID and numeric revision required, conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.
+ * @summary Manage own service orders
+ */
+export const executeOrderCommand = async (executeOrderCommandBody: ExecuteOrderCommandBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<executeOrderCommandResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getExecuteOrderCommandUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(executeOrderCommandBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: executeOrderCommandResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as executeOrderCommandResponse
+}
+
+
+
+export type executeOrderAttachmentCommandResponse200 = {
+  data: ExecuteOrderAttachmentCommand200
+  status: 200
+}
+
+export type executeOrderAttachmentCommandResponse400 = {
+  data: ExecuteOrderAttachmentCommand400
+  status: 400
+}
+
+export type executeOrderAttachmentCommandResponse401 = {
+  data: ExecuteOrderAttachmentCommand401
+  status: 401
+}
+
+export type executeOrderAttachmentCommandResponse403 = {
+  data: ExecuteOrderAttachmentCommand403
+  status: 403
+}
+
+export type executeOrderAttachmentCommandResponse404 = {
+  data: ExecuteOrderAttachmentCommand404
+  status: 404
+}
+
+export type executeOrderAttachmentCommandResponse405 = {
+  data: ExecuteOrderAttachmentCommand405
+  status: 405
+}
+
+export type executeOrderAttachmentCommandResponse409 = {
+  data: ExecuteOrderAttachmentCommand409
+  status: 409
+}
+
+export type executeOrderAttachmentCommandResponse413 = {
+  data: ExecuteOrderAttachmentCommand413
+  status: 413
+}
+
+export type executeOrderAttachmentCommandResponse429 = {
+  data: ExecuteOrderAttachmentCommand429
+  status: 429
+}
+
+export type executeOrderAttachmentCommandResponse503 = {
+  data: ExecuteOrderAttachmentCommand503
+  status: 503
+}
+
+export type executeOrderAttachmentCommandResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 405 | 409 | 413 | 429 | 503>
+}
+
+export type executeOrderAttachmentCommandResponseSuccess = (executeOrderAttachmentCommandResponse200) & {
+  headers: Headers;
+};
+export type executeOrderAttachmentCommandResponseError = (executeOrderAttachmentCommandResponse400 | executeOrderAttachmentCommandResponse401 | executeOrderAttachmentCommandResponse403 | executeOrderAttachmentCommandResponse404 | executeOrderAttachmentCommandResponse405 | executeOrderAttachmentCommandResponse409 | executeOrderAttachmentCommandResponse413 | executeOrderAttachmentCommandResponse429 | executeOrderAttachmentCommandResponse503 | executeOrderAttachmentCommandResponseDefault) & {
+  headers: Headers;
+};
+
+export type executeOrderAttachmentCommandResponse = (executeOrderAttachmentCommandResponseSuccess | executeOrderAttachmentCommandResponseError)
+
+export const getExecuteOrderAttachmentCommandUrl = () => {
+
+
+
+
+  return `/api/v1/auth/orders/attachments`
+}
+
+/**
+ * Live owner or dispatcher session and configured Web Origin required. Author-scoped list and removal; only published, non-removed attachments are listed. At most 10 attachments per order. Removal is idempotent and does not change order revision. No storage keys or public object URLs.
+ * @summary List or remove own order attachments
+ */
+export const executeOrderAttachmentCommand = async (executeOrderAttachmentCommandBody: ExecuteOrderAttachmentCommandBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<executeOrderAttachmentCommandResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getExecuteOrderAttachmentCommandUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(executeOrderAttachmentCommandBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: executeOrderAttachmentCommandResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as executeOrderAttachmentCommandResponse
+}
+
+
+
+export type uploadOrderAttachmentResponse200 = {
+  data: UploadOrderAttachment200
+  status: 200
+}
+
+export type uploadOrderAttachmentResponse400 = {
+  data: UploadOrderAttachment400
+  status: 400
+}
+
+export type uploadOrderAttachmentResponse401 = {
+  data: UploadOrderAttachment401
+  status: 401
+}
+
+export type uploadOrderAttachmentResponse403 = {
+  data: UploadOrderAttachment403
+  status: 403
+}
+
+export type uploadOrderAttachmentResponse404 = {
+  data: UploadOrderAttachment404
+  status: 404
+}
+
+export type uploadOrderAttachmentResponse405 = {
+  data: UploadOrderAttachment405
+  status: 405
+}
+
+export type uploadOrderAttachmentResponse409 = {
+  data: UploadOrderAttachment409
+  status: 409
+}
+
+export type uploadOrderAttachmentResponse413 = {
+  data: UploadOrderAttachment413
+  status: 413
+}
+
+export type uploadOrderAttachmentResponse429 = {
+  data: UploadOrderAttachment429
+  status: 429
+}
+
+export type uploadOrderAttachmentResponse503 = {
+  data: UploadOrderAttachment503
+  status: 503
+}
+
+export type uploadOrderAttachmentResponseDefault = {
+  data: void
+  status: Exclude<HTTPStatusCodes, 200 | 400 | 401 | 403 | 404 | 405 | 409 | 413 | 429 | 503>
+}
+
+export type uploadOrderAttachmentResponseSuccess = (uploadOrderAttachmentResponse200) & {
+  headers: Headers;
+};
+export type uploadOrderAttachmentResponseError = (uploadOrderAttachmentResponse400 | uploadOrderAttachmentResponse401 | uploadOrderAttachmentResponse403 | uploadOrderAttachmentResponse404 | uploadOrderAttachmentResponse405 | uploadOrderAttachmentResponse409 | uploadOrderAttachmentResponse413 | uploadOrderAttachmentResponse429 | uploadOrderAttachmentResponse503 | uploadOrderAttachmentResponseDefault) & {
+  headers: Headers;
+};
+
+export type uploadOrderAttachmentResponse = (uploadOrderAttachmentResponseSuccess | uploadOrderAttachmentResponseError)
+
+export const getUploadOrderAttachmentUrl = () => {
+
+
+
+
+  return `/api/v1/auth/orders/attachments/upload`
+}
+
+/**
+ * Author only. Canonical base64 of PDF/JPEG/PNG, decoded size at most 10 MiB. Stable client-generated UUID; duplicate ID conflicts. After an ambiguous response, inspect the attachment list before retrying. Pending reservations count towards the limit. No public object URL.
+ * @summary Upload private order attachment
+ */
+export const uploadOrderAttachment = async (uploadOrderAttachmentBody: UploadOrderAttachmentBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<uploadOrderAttachmentResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await (fetchFn ?? fetch)(getUploadOrderAttachmentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(uploadOrderAttachmentBody)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: uploadOrderAttachmentResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as uploadOrderAttachmentResponse
 }
 
 

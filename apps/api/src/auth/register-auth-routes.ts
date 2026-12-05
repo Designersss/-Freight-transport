@@ -1,4 +1,8 @@
-import { DOCUMENT_UPLOAD_BODY_LIMIT } from "@freight/auth/contracts";
+import {
+  DOCUMENT_UPLOAD_BODY_LIMIT,
+  ORDER_ATTACHMENT_UPLOAD_BODY_LIMIT,
+  ORDER_COMMAND_BODY_LIMIT,
+} from "@freight/auth/contracts";
 import {
   PROXY_IP_HEADER,
   PROXY_SECRET_HEADER,
@@ -81,8 +85,20 @@ export function registerAuthRoutes(
   });
   fastify.route({
     method: "POST",
+    url: "/api/v1/auth/orders",
+    bodyLimit: ORDER_COMMAND_BODY_LIMIT,
+    handler: forward,
+  });
+  fastify.route({
+    method: "POST",
     url: "/api/v1/auth/documents/upload",
     bodyLimit: DOCUMENT_UPLOAD_BODY_LIMIT,
+    handler: forward,
+  });
+  fastify.route({
+    method: "POST",
+    url: "/api/v1/auth/orders/attachments/upload",
+    bodyLimit: ORDER_ATTACHMENT_UPLOAD_BODY_LIMIT,
     handler: forward,
   });
   fastify.register((scope, _options, done) => {

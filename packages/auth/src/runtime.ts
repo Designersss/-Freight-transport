@@ -19,6 +19,10 @@ import { handleFleet } from "./fleet-http.js";
 import { handleGeographySearch } from "./geography-http.js";
 import type { GeographyReader } from "./geography-reader.js";
 import { reserveMailRequest } from "./mail-rate-limit.js";
+import type { OrderAttachmentDirectory } from "./order-attachment-contracts.js";
+import { handleOrderAttachments } from "./order-attachment-http.js";
+import type { OrderDirectory } from "./order-contracts.js";
+import { handleOrders } from "./order-http.js";
 import { handleProfile, handleProfileSettings } from "./profile.js";
 import { handleProfileLocale } from "./profile-locale.js";
 import { handleProfilePhoto } from "./profile-photo.js";
@@ -50,6 +54,8 @@ export type { DocumentDirectory } from "./document-contracts.js";
 export type { EquipmentDirectory } from "./equipment-directory.js";
 export type { FleetDirectory } from "./fleet-contracts.js";
 export type { GeographyReader } from "./geography-reader.js";
+export type { OrderAttachmentDirectory } from "./order-attachment-contracts.js";
+export type { OrderDirectory } from "./order-contracts.js";
 
 export interface AuthHttpRuntime {
   handle(request: Request): Promise<Response>;
@@ -74,6 +80,8 @@ export function createAuthHttpRuntime(
   company?: CompanyDirectory,
   fleet?: FleetDirectory,
   documents?: DocumentDirectory,
+  orders?: OrderDirectory,
+  attachments?: OrderAttachmentDirectory,
 ): AuthHttpRuntime {
   const pool = new Pool({
     connectionString: databaseUrl,
@@ -97,6 +105,7 @@ export function createAuthHttpRuntime(
         fleet,
         config.AUTH_TELEGRAM_BOT_USERNAME,
         equipment,
+        orders,
       ),
     async handle(request) {
       const url = new URL(request.url);
@@ -145,6 +154,31 @@ export function createAuthHttpRuntime(
         return company
           ? handleOwnedCompany(request, config, auth, pool, company)
           : failure(503, "AUTH_REQUEST_FAILED");
+      if (path === "/orders")
+        return orders
+          ? handleOrders(request, config, auth, pool, orders)
+          : failure(503, "AUTH_REQUEST_FAILED");
+      if (
+        path === "/orders/attachments" ||
+        path === "/orders/attachments/upload" ||
+        path === "/orders/attachments/download"
+      ) {
+        return attachments && storage
+          ? handleOrderAttachments(
+              request,
+              config,
+              auth,
+              pool,
+              attachments,
+              storage,
+              path === "/orders/attachments/upload"
+                ? "upload"
+                : path === "/orders/attachments/download"
+                  ? "download"
+                  : "command",
+            )
+          : failure(503, "AUTH_REQUEST_FAILED");
+      }
       if (path === "/fleet")
         return fleet
           ? handleFleet(request, config, auth, pool, fleet)

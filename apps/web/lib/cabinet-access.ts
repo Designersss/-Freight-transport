@@ -3,7 +3,12 @@ import "server-only";
 import {
   type documentCommandInput,
   type FleetCommand,
+  fleetCommandInput,
   fleetCommandWrites,
+  type OrderCommand,
+  orderAttachmentCommandInput,
+  orderCommandInput,
+  orderCommandWrites,
   publicProfile,
 } from "@freight/auth/contracts";
 import { forwardTrustedProxyIp } from "@freight/auth/proxy-ip";
@@ -24,15 +29,33 @@ type DocumentListCommand = Extract<
   { action: "list" }
 >;
 
+type AttachmentListCommand = Extract<
+  z.infer<typeof orderAttachmentCommandInput>,
+  { action: "list" }
+>;
+
 export async function readCabinetResource(
   path: string,
-  command?: FleetCommand | DocumentListCommand,
+  command?:
+    | FleetCommand
+    | DocumentListCommand
+    | OrderCommand
+    | AttachmentListCommand,
 ) {
   if (command) {
-    const allowed =
-      command.action === "list"
-        ? path === "documents"
-        : path === "fleet" && !fleetCommandWrites(command);
+    let allowed = false;
+    if (path === "orders") {
+      const parsed = orderCommandInput.safeParse(command);
+      allowed = parsed.success && !orderCommandWrites(parsed.data);
+    } else if (path === "orders/attachments") {
+      const parsed = orderAttachmentCommandInput.safeParse(command);
+      allowed = parsed.success && parsed.data.action === "list";
+    } else if (path === "documents") {
+      allowed = command.action === "list" && "subject" in command;
+    } else if (path === "fleet") {
+      const parsed = fleetCommandInput.safeParse(command);
+      allowed = parsed.success && !fleetCommandWrites(parsed.data);
+    }
     if (!allowed) return new Response(null, { status: 400 });
   }
   const incoming = await headers();

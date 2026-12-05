@@ -35,12 +35,21 @@ import {
 import type { GeographyReader } from "./geography-reader.js";
 import {
   reserveCompanyRequest,
+  reserveOrderRequest,
   reserveTelegramActorRequest,
 } from "./mail-rate-limit.js";
 import {
   fleetMaintenanceCommandInput,
   fleetMaintenanceCommandOutput,
 } from "./maintenance-contracts.js";
+import {
+  type OrderDirectory,
+  orderCommandAllowed,
+  orderCommandInput,
+  orderCommandWrites,
+  orderReadOutput,
+} from "./order-contracts.js";
+import { orderFailureOutput, orderSuccessOutput } from "./order-http.js";
 import { updatePersonalData } from "./profile.js";
 import {
   activeBotAccount,
@@ -164,7 +173,50 @@ const botMaintenanceInput = fleetMaintenanceCommandInput.refine(
 );
 export type TelegramMaintenanceCommand = z.infer<typeof botMaintenanceInput>;
 
+// Only commands with an implemented private-chat flow are exposed here.
+export const TELEGRAM_ORDER_MAX_POSITIONS = 10;
+const botOrderInput = orderCommandInput.refine((input) => {
+  switch (input.action) {
+    case "list":
+    case "read":
+    case "categories":
+    case "create-draft":
+      return true;
+    case "quote":
+      return input.input.lines.length <= TELEGRAM_ORDER_MAX_POSITIONS;
+    case "save":
+      return input.input.lines.length <= TELEGRAM_ORDER_MAX_POSITIONS;
+    default:
+      return false;
+  }
+});
+export const telegramOrderReadOutput = orderReadOutput.extend({
+  order: orderReadOutput.shape.order
+    .omit({
+      contactName: true,
+      contactPhone: true,
+      contactComment: true,
+    })
+    .extend({
+      lines: orderReadOutput.shape.order.shape.lines.max(
+        TELEGRAM_ORDER_MAX_POSITIONS,
+      ),
+    }),
+});
+
 export const telegramBotCommandInput = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("order-command"),
+    actor,
+    source: z.enum(["COMPANY", "MARKETPLACE"]),
+    input: botOrderInput,
+  }),
+  z.strictObject({
+    action: z.literal("order-regions"),
+    actor,
+    query: geographySearchInput.shape.query,
+    offset: geographySearchInput.shape.offset,
+  }),
   z.strictObject({
     action: z.literal("fleet-maintenance"),
     actor,
@@ -273,7 +325,7 @@ export const telegramBotCommandInput = z.discriminatedUnion("action", [
 
 export type TelegramBotCommand = z.infer<typeof telegramBotCommandInput>;
 
-async function readBotFleetPrincipal(
+async function readBotPrincipal(
   pool: Pool,
   actor: TelegramBotActor,
 ): Promise<FleetActor | null> {
@@ -314,7 +366,7 @@ async function executeBotFleet(
   directory?: FleetDirectory,
   botUsername?: string,
 ): Promise<unknown> {
-  const principal = await readBotFleetPrincipal(pool, actor);
+  const principal = await readBotPrincipal(pool, actor);
   if (!principal || !fleetCommandAllowed(principal, input)) return null;
   if (!directory) throw new Error("Fleet directory unavailable");
   if (input.action === "invitation-create" && !botUsername) return null;
@@ -435,11 +487,73 @@ async function execute(
   fleet?: FleetDirectory,
   botUsername?: string,
   equipment?: EquipmentDirectory,
+  orders?: OrderDirectory,
 ): Promise<unknown> {
   const access = { channel: "bot" as const, actor: command.actor };
   switch (command.action) {
+    case "order-regions": {
+      const principal = await readBotPrincipal(pool, command.actor);
+      if (
+        !principal ||
+        !orderCommandAllowed(principal, { action: "list", offset: 0 })
+      )
+        return null;
+      if (!geography) throw new Error("Geography reader unavailable");
+      const retry = await reserveOrderRequest(
+        pool,
+        secret,
+        principal.userId,
+        false,
+      );
+      if (retry !== null) return null;
+      return limitBotPage(
+        geographySearchOutput.parse(
+          await geography.searchRegions(command.query, command.offset),
+        ),
+      );
+    }
+    case "order-command": {
+      const principal = await readBotPrincipal(pool, command.actor);
+      if (!principal || !orderCommandAllowed(principal, command.input))
+        return null;
+      if (
+        command.source !==
+        (principal.role === "COMPANY_OWNER" ? "COMPANY" : "MARKETPLACE")
+      )
+        return null;
+      if (!orders) throw new Error("Order directory unavailable");
+      const retry = await reserveOrderRequest(
+        pool,
+        secret,
+        principal.userId,
+        orderCommandWrites(command.input),
+      );
+      if (retry !== null) return null;
+      const raw = await orders.executeOrder(principal, command.input);
+      if (orderFailureOutput.safeParse(raw).success) return null;
+      const result = orderSuccessOutput(command.input, raw);
+      if (command.input.action === "read") {
+        const detail = orderReadOutput.parse(result);
+        const {
+          contactName: _name,
+          contactPhone: _phone,
+          contactComment: _comment,
+          ...order
+        } = detail.order;
+        return telegramOrderReadOutput.parse({
+          ...detail,
+          order: {
+            ...order,
+            lines: order.lines.slice(0, TELEGRAM_ORDER_MAX_POSITIONS),
+          },
+        });
+      }
+      return "items" in result && "hasMore" in result
+        ? limitBotPage(result)
+        : result;
+    }
     case "fleet-categories": {
-      const principal = await readBotFleetPrincipal(pool, command.actor);
+      const principal = await readBotPrincipal(pool, command.actor);
       if (principal?.role !== "COMPANY_OWNER") return null;
       if (!equipment) throw new Error("Equipment directory unavailable");
       const retry = await reserveCompanyRequest(
@@ -462,7 +576,7 @@ async function execute(
       };
     }
     case "fleet-maintenance": {
-      const principal = await readBotFleetPrincipal(pool, command.actor);
+      const principal = await readBotPrincipal(pool, command.actor);
       if (principal?.role !== "COMPANY_OWNER") return null;
       if (!fleet) throw new Error("Fleet directory unavailable");
       if (!fleetCommandAllowed(principal, command.input)) return null;
@@ -651,6 +765,7 @@ export async function handleTelegramBotCommand(
   fleet?: FleetDirectory,
   botUsername?: string,
   equipment?: EquipmentDirectory,
+  orders?: OrderDirectory,
 ): Promise<Response> {
   const parsed = telegramBotCommandInput.safeParse(payload);
   if (!parsed.success) return json({ code: "INVALID_REQUEST" }, 400);
@@ -673,6 +788,7 @@ export async function handleTelegramBotCommand(
       fleet,
       botUsername,
       equipment,
+      orders,
     );
     return json({ result }, 200);
   } catch {

@@ -221,6 +221,12 @@ model UserProfile {
 
   company     Company?
   driverMemberships CompanyDriver[]
+  authoredOrders ServiceOrder[]
+  orderTemplates ServiceOrderTemplate[]
+  orderSeries ServiceOrderSeries[]
+  orderHistory ServiceOrderHistory[]
+  orderNotes ServiceOrderNote[]
+  orderLabels ServiceOrderLabel[]
 
   @@map("user_profiles")
 }
@@ -328,6 +334,7 @@ model Region {
   updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   localities  Locality[]
   companies   CompanyRegion[]
+  serviceOrders ServiceOrder[]
 
   @@unique([source, sourceId], map: "regions_source_uidx")
   @@index([countryCode, active, name], map: "regions_country_active_name_idx")
@@ -361,6 +368,7 @@ model EquipmentCategory {
 
   equipment CompanyEquipment[]
   driverRates DriverCategoryRate[]
+  orderLines ServiceOrderLine[]
 
   @@map("equipment_categories")
 }
@@ -385,7 +393,11 @@ model Company {
   drivers     CompanyDriver[]
   equipment   CompanyEquipment[]
   driverInvitations DriverInvitation[]
+  serviceOrders ServiceOrder[]
+  orderTemplates ServiceOrderTemplate[]
+  orderSeries ServiceOrderSeries[]
 
+  @@unique([id, ownerUserId], map: "companies_id_owner_uidx")
   @@index([status, name, id], map: "companies_status_name_idx")
   @@map("companies")
 }
@@ -686,4 +698,284 @@ model CompanyDocument {
   @@index([readyAt, cleanupAfter, id], map: "company_documents_pending_idx")
   @@index([archivedAt, expiresOn, id], map: "company_documents_expiry_idx")
   @@map("company_documents")
+}
+
+enum OrderSource {
+  MARKETPLACE
+  COMPANY
+
+  @@map("order_source")
+}
+
+enum OrderStatus {
+  DRAFT
+  SUBMITTED
+
+  @@map("order_status")
+}
+
+enum OrderTariffUnit {
+  HOUR
+  SHIFT
+  DAY
+  TRIP
+  FIXED
+
+  @@map("order_tariff_unit")
+}
+
+// companyId identifies the originating company, never a marketplace assignee.
+model ServiceOrder {
+  id              String      @id @default(uuid()) @db.Uuid
+  source          OrderSource
+  status          OrderStatus @default(DRAFT)
+  authorUserId    String      @map("author_user_id")
+  creationRequestId String    @map("creation_request_id") @db.Uuid
+  duplicateSourceId String?   @map("duplicate_source_id") @db.Uuid
+  duplicateSourceRevision Int? @map("duplicate_source_revision")
+  templateId String? @map("template_id") @db.Uuid
+  templateRevision Int? @map("template_revision")
+  occurrenceId String? @unique(map: "service_orders_occurrence_uidx") @map("occurrence_id") @db.Uuid
+  draftPayload    Json?       @map("draft_payload") @db.JsonB
+  companyId       String?     @map("company_id") @db.Uuid
+  regionId        String?     @map("region_id") @db.Uuid
+  address         String?     @db.VarChar(500)
+  sharedSchedule  Boolean     @default(true) @map("shared_schedule")
+  contactName     String?     @map("contact_name") @db.VarChar(200)
+  contactPhone    String?     @map("contact_phone") @db.VarChar(40)
+  contactComment  String?     @map("contact_comment") @db.VarChar(1000)
+  revision        Int         @default(0)
+  plannedTotalRub Decimal?    @map("planned_total_rub") @db.Decimal(24, 2)
+  submittedAt     DateTime?   @map("submitted_at") @db.Timestamptz(6)
+  archivedAt      DateTime?   @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  author          UserProfile @relation(fields: [authorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_orders_author_fkey")
+  company         Company?    @relation(fields: [companyId, authorUserId], references: [id, ownerUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_orders_company_owner_fkey")
+  region          Region?     @relation(fields: [regionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_orders_region_fkey")
+  lines           ServiceOrderLine[]
+  history         ServiceOrderHistory[]
+  notes           ServiceOrderNote[]
+  labels          ServiceOrderLabelLink[]
+  attachments     ServiceOrderAttachment[]
+  duplicateSource ServiceOrder? @relation("ServiceOrderDuplicates", fields: [duplicateSourceId, authorUserId], references: [id, authorUserId], onDelete: NoAction, onUpdate: NoAction, map: "service_orders_duplicate_source_fkey")
+  duplicates      ServiceOrder[] @relation("ServiceOrderDuplicates")
+  template ServiceOrderTemplate? @relation(fields: [templateId, authorUserId, source], references: [id, authorUserId, source], onDelete: NoAction, onUpdate: NoAction, map: "service_orders_template_fkey")
+
+  occurrence ServiceOrderOccurrence? @relation(fields: [occurrenceId, authorUserId, source], references: [id, authorUserId, source], onDelete: NoAction, onUpdate: NoAction, map: "service_orders_occurrence_fkey")
+
+  @@index([duplicateSourceId, authorUserId], map: "service_orders_duplicate_source_idx")
+  @@index([templateId, authorUserId, source], map: "service_orders_template_idx")
+  @@unique([id, authorUserId], map: "service_orders_id_author_uidx")
+  @@unique([authorUserId, creationRequestId], map: "service_orders_creation_request_uidx")
+  @@index([authorUserId, status, createdAt, id], map: "service_orders_author_status_idx")
+  @@index([authorUserId, archivedAt, createdAt, id], map: "service_orders_author_archive_idx")
+  @@index([companyId, status, createdAt, id], map: "service_orders_company_status_idx")
+  @@index([source, status, regionId, createdAt, id], map: "service_orders_marketplace_idx")
+  @@map("service_orders")
+}
+
+// Templates contain editable input, not a reservation or financial commitment.
+model ServiceOrderTemplate {
+  id           String      @id @default(uuid()) @db.Uuid
+  authorUserId String      @map("author_user_id")
+  source       OrderSource
+  companyId    String?     @map("company_id") @db.Uuid
+  name         String      @db.VarChar(100)
+  snapshot     Json        @db.JsonB
+  revision     Int         @default(0)
+  archivedAt   DateTime?   @map("archived_at") @db.Timestamptz(6)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  author       UserProfile @relation(fields: [authorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_templates_author_fkey")
+  company      Company?    @relation(fields: [companyId, authorUserId], references: [id, ownerUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_templates_company_fkey")
+  orders       ServiceOrder[]
+  series       ServiceOrderSeries[]
+
+  @@unique([id, authorUserId, source], map: "service_order_templates_scope_uidx")
+  @@index([authorUserId, source, archivedAt, createdAt, id], map: "service_order_templates_page_idx")
+  @@map("service_order_templates")
+}
+
+enum OrderSeriesFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+
+  @@map("order_series_frequency")
+}
+
+enum OrderSeriesState {
+  ACTIVE
+  PAUSED
+  STOPPED
+  FINISHED
+
+  @@map("order_series_state")
+}
+
+enum OrderOccurrenceState {
+  CREATED
+  MISSED
+  ATTENTION
+
+  @@map("order_occurrence_state")
+}
+
+model ServiceOrderSeries {
+  id String @id @default(uuid()) @db.Uuid
+  authorUserId String @map("author_user_id")
+  source OrderSource
+  companyId String? @map("company_id") @db.Uuid
+  templateId String @map("template_id") @db.Uuid
+  templateRevision Int @map("template_revision")
+  name String @db.VarChar(100)
+  snapshot Json @db.JsonB
+  anchorDate DateTime @map("anchor_date") @db.Date
+  timeZone String @map("time_zone") @db.VarChar(100)
+  frequency OrderSeriesFrequency
+  weekdays Int[] @default([])
+  monthDay Int? @map("month_day")
+  startDate DateTime @map("start_date") @db.Date
+  endDate DateTime? @map("end_date") @db.Date
+  leadDays Int @default(1) @map("lead_days")
+  state OrderSeriesState @default(ACTIVE)
+  nextDate DateTime? @map("next_date") @db.Date
+  nextCheckAt DateTime? @map("next_check_at") @db.Timestamptz(6)
+  revision Int @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  author UserProfile @relation(fields: [authorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_series_author_fkey")
+  company Company? @relation(fields: [companyId, authorUserId], references: [id, ownerUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_series_company_fkey")
+  template ServiceOrderTemplate @relation(fields: [templateId, authorUserId, source], references: [id, authorUserId, source], onDelete: Restrict, onUpdate: Restrict, map: "service_order_series_template_fkey")
+  occurrences ServiceOrderOccurrence[]
+
+  @@unique([id, authorUserId, source], map: "service_order_series_scope_uidx")
+  @@index([authorUserId, source, createdAt, id], map: "service_order_series_page_idx")
+  @@index([state, nextCheckAt, id], map: "service_order_series_due_idx")
+  @@map("service_order_series")
+}
+
+model ServiceOrderOccurrence {
+  id String @id @default(uuid()) @db.Uuid
+  seriesId String @map("series_id") @db.Uuid
+  authorUserId String @map("author_user_id")
+  source OrderSource
+  occurrenceDate DateTime @map("occurrence_date") @db.Date
+  seriesRevision Int @map("series_revision")
+  state OrderOccurrenceState
+  reason String? @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  series ServiceOrderSeries @relation(fields: [seriesId, authorUserId, source], references: [id, authorUserId, source], onDelete: Restrict, onUpdate: Restrict, map: "service_order_occurrences_series_fkey")
+  orders ServiceOrder[]
+
+  @@unique([seriesId, occurrenceDate], map: "service_order_occurrences_date_uidx")
+  @@unique([id, authorUserId, source], map: "service_order_occurrences_scope_uidx")
+  @@map("service_order_occurrences")
+}
+
+model ServiceOrderHistory {
+  orderId     String       @map("order_id") @db.Uuid
+  revision    Int
+  kind        String       @db.VarChar(32)
+  actorUserId String       @map("actor_user_id")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  order       ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_order_history_order_fkey")
+  actor       UserProfile  @relation(fields: [actorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_history_actor_fkey")
+
+  @@id([orderId, revision], map: "service_order_history_pkey")
+  @@index([actorUserId], map: "service_order_history_actor_idx")
+  @@map("service_order_history")
+}
+
+model ServiceOrderNote {
+  id           String       @id @default(uuid()) @db.Uuid
+  orderId      String       @map("order_id") @db.Uuid
+  authorUserId String       @map("author_user_id")
+  requestId    String       @map("request_id") @db.Uuid
+  body         String       @db.VarChar(2000)
+  revision     Int          @default(0)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  editedAt     DateTime?    @map("edited_at") @db.Timestamptz(3)
+  deletedAt    DateTime?    @map("deleted_at") @db.Timestamptz(3)
+  order        ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_order_notes_order_fkey")
+  author       UserProfile  @relation(fields: [authorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_notes_author_fkey")
+
+  @@unique([orderId, authorUserId, requestId], map: "service_order_notes_request_uidx")
+  @@index([orderId, authorUserId, createdAt, id], map: "service_order_notes_page_idx")
+  @@index([authorUserId], map: "service_order_notes_author_idx")
+  @@map("service_order_notes")
+}
+
+model ServiceOrderLabel {
+  id           String      @id @default(uuid()) @db.Uuid
+  authorUserId String      @map("author_user_id")
+  name         String      @db.VarChar(48)
+  color        String      @db.VarChar(16)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  author       UserProfile @relation(fields: [authorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_labels_author_fkey")
+  orders       ServiceOrderLabelLink[]
+
+  @@unique([id, authorUserId], map: "service_order_labels_id_author_uidx")
+  @@unique([authorUserId, name], map: "service_order_labels_author_name_uidx")
+  @@map("service_order_labels")
+}
+
+model ServiceOrderLabelLink {
+  orderId      String            @map("order_id") @db.Uuid
+  labelId      String            @map("label_id") @db.Uuid
+  authorUserId String            @map("author_user_id")
+  order        ServiceOrder      @relation(fields: [orderId, authorUserId], references: [id, authorUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_label_links_order_fkey")
+  label        ServiceOrderLabel @relation(fields: [labelId, authorUserId], references: [id, authorUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_label_links_label_fkey")
+
+  @@id([orderId, labelId], map: "service_order_label_links_pkey")
+  @@index([labelId, authorUserId, orderId], map: "service_order_label_links_filter_idx")
+  @@map("service_order_label_links")
+}
+
+model ServiceOrderAttachment {
+  id                 String       @id @default(uuid()) @db.Uuid
+  orderId            String       @map("order_id") @db.Uuid
+  authorUserId       String       @map("author_user_id")
+  fileName           String       @map("file_name") @db.VarChar(200)
+  storageKey         String       @unique(map: "service_order_attachments_storage_key_uidx") @map("storage_key") @db.VarChar(100)
+  contentType        String       @map("content_type") @db.VarChar(50)
+  byteSize           Int          @map("byte_size")
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  readyAt            DateTime?    @map("ready_at") @db.Timestamptz(6)
+  removedAt          DateTime?    @map("removed_at") @db.Timestamptz(6)
+  cleanupAfter       DateTime     @default(dbgenerated("(now() + '00:10:00'::interval)")) @map("cleanup_after") @db.Timestamptz(6)
+  cleanupAttempts    Int          @default(0) @map("cleanup_attempts")
+  cleanupCompletedAt DateTime?    @map("cleanup_completed_at") @db.Timestamptz(6)
+  order              ServiceOrder @relation(fields: [orderId, authorUserId], references: [id, authorUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_attachments_order_fkey")
+
+  @@index([orderId, authorUserId, createdAt, id], map: "service_order_attachments_order_idx")
+  @@index([cleanupCompletedAt, cleanupAfter, id], map: "service_order_attachments_cleanup_idx")
+  @@map("service_order_attachments")
+}
+
+model ServiceOrderLine {
+  id              String          @id @default(uuid()) @db.Uuid
+  orderId         String          @map("order_id") @db.Uuid
+  position        Int
+  categoryId      String          @map("category_id") @db.Uuid
+  quantity        Int
+  startAt         DateTime        @map("start_at") @db.Timestamptz(6)
+  endAt           DateTime        @map("end_at") @db.Timestamptz(6)
+  timeZone        String          @map("time_zone") @db.VarChar(100)
+  unit            OrderTariffUnit
+  rateRub         Decimal         @map("rate_rub") @db.Decimal(12, 2)
+  minimumMinutes  Int?            @map("minimum_minutes")
+  shiftMinutes    Int?            @map("shift_minutes")
+  tripsPerUnit    Int?            @map("trips_per_unit")
+  deliveryRub     Decimal         @default(0) @map("delivery_rub") @db.Decimal(12, 2)
+  idleHourlyRub   Decimal?        @map("idle_hourly_rub") @db.Decimal(12, 2)
+  overtimeHourlyRub Decimal?      @map("overtime_hourly_rub") @db.Decimal(12, 2)
+  plannedTotalRub Decimal         @map("planned_total_rub") @db.Decimal(24, 2)
+  order           ServiceOrder    @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_order_lines_order_fkey")
+  category        EquipmentCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "service_order_lines_category_fkey")
+
+  @@unique([orderId, position], map: "service_order_lines_position_uidx")
+  @@index([categoryId], map: "service_order_lines_category_idx")
+  @@map("service_order_lines")
 }

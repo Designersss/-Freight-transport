@@ -247,19 +247,42 @@ export function reserveCompanyRequest(
   userId: string,
   write: boolean,
 ): Promise<number | null> {
+  return reserveBusinessRequest(pool, secret, userId, write, "company");
+}
+
+export function reserveOrderRequest(
+  pool: Pool,
+  secret: string,
+  userId: string,
+  write: boolean,
+): Promise<number | null> {
+  return reserveBusinessRequest(pool, secret, userId, write, "order");
+}
+
+function reserveBusinessRequest(
+  pool: Pool,
+  secret: string,
+  userId: string,
+  write: boolean,
+  scope: "company" | "order",
+): Promise<number | null> {
   const digest = createHmac("sha256", secret).update(userId).digest("hex");
   const action = write ? "write" : "read";
   return reserveBuckets(
     pool,
     [
-      { key: `company:${action}:global`, seconds: 60, max: write ? 200 : 1200 },
       {
-        key: `company:${action}:user:${digest}`,
+        key: `${scope}:${action}:global`,
+        seconds: 60,
+        max: write ? 200 : 1200,
+      },
+      {
+        key: `${scope}:${action}:user:${digest}`,
         seconds: 60,
         max: write ? 20 : 60,
       },
     ],
-    "company",
+    scope,
   );
 }
 
@@ -304,7 +327,8 @@ async function reserveBuckets(
     | "equipment-admin"
     | "equipment-public"
     | "company"
-    | "document",
+    | "document"
+    | "order",
 ): Promise<number | null> {
   const client = await pool.connect();
   try {
@@ -335,7 +359,7 @@ async function reserveBuckets(
     }
     // Global buckets serialize admitted requests, and expired state is bounded.
     await client.query(
-      "DELETE FROM auth_mail_rate_limits WHERE expires_at <= now() AND CASE WHEN key LIKE 'username:%' THEN 'username' WHEN key LIKE 'photo:%' THEN 'photo' WHEN key LIKE 'telegram:%' THEN 'telegram' WHEN key LIKE 'email-change:%' THEN 'email-change' WHEN key LIKE 'registration:%' THEN 'registration' WHEN key LIKE 'geography:%' THEN 'geography' WHEN key LIKE 'equipment-admin:%' THEN 'equipment-admin' WHEN key LIKE 'equipment-public:%' THEN 'equipment-public' WHEN key LIKE 'company:%' THEN 'company' WHEN key LIKE 'document:%' THEN 'document' ELSE 'mail' END = $1",
+      "DELETE FROM auth_mail_rate_limits WHERE expires_at <= now() AND CASE WHEN key LIKE 'username:%' THEN 'username' WHEN key LIKE 'photo:%' THEN 'photo' WHEN key LIKE 'telegram:%' THEN 'telegram' WHEN key LIKE 'email-change:%' THEN 'email-change' WHEN key LIKE 'registration:%' THEN 'registration' WHEN key LIKE 'geography:%' THEN 'geography' WHEN key LIKE 'equipment-admin:%' THEN 'equipment-admin' WHEN key LIKE 'equipment-public:%' THEN 'equipment-public' WHEN key LIKE 'company:%' THEN 'company' WHEN key LIKE 'document:%' THEN 'document' WHEN key LIKE 'order:%' THEN 'order' ELSE 'mail' END = $1",
       [scope],
     );
     await client.query("COMMIT");

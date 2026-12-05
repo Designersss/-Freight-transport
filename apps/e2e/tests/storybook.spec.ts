@@ -80,3 +80,55 @@ for (const locale of ["ru", "en"] as const) {
     });
   }
 }
+
+for (const locale of ["ru", "en"] as const) {
+  for (const theme of ["dark", "light"] as const) {
+    test(`Order attachment list: ${locale}/${theme}`, async ({ page }) => {
+      const base = `${storybook}/iframe.html?id=orvano-workspace-order-attachments`;
+      const globals = `viewMode=story&globals=locale:${locale};theme:${theme};${manualA11y}`;
+      const download = locale === "ru" ? "Скачать" : "Download";
+      const remove = locale === "ru" ? "Удалить файл" : "Delete file";
+      await page.goto(`${base}--empty&${globals}`);
+      await expect(
+        page.getByText(
+          locale === "ru" ? "Вложений пока нет." : "No attachments yet.",
+        ),
+      ).toBeVisible();
+      await expectAccessible(page);
+
+      await page.goto(`${base}--files&${globals}`);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.getByRole("listitem")).toHaveCount(2);
+      const downloads = page.getByRole("button", {
+        name: download,
+        exact: true,
+      });
+      const removals = page.getByRole("button", { name: remove, exact: true });
+      await expect(downloads).toHaveCount(2);
+      await expect(removals).toHaveCount(2);
+      await expect(downloads.first()).toBeEnabled();
+      await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
+
+      await page.goto(`${base}--read-only&${globals}`);
+      await expect(downloads).toHaveCount(2);
+      await expect(removals).toHaveCount(0);
+      await expect(downloads.first()).toBeEnabled();
+      await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
+
+      await page.goto(`${base}--pending&${globals}`);
+      await expect(downloads).toHaveCount(2);
+      await expect(removals).toHaveCount(2);
+      for (const button of [
+        ...(await downloads.all()),
+        ...(await removals.all()),
+      ]) {
+        await expect(button).toBeDisabled();
+      }
+      await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
+    });
+  }
+}

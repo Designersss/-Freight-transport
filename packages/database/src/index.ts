@@ -104,6 +104,26 @@ export {
   type MaintenanceRuleAction,
   nextMaintenanceDate,
 } from "./maintenance-rules.js";
+export {
+  claimOrderAttachmentCleanup,
+  completeOrderAttachmentCleanup,
+  deferOrderAttachmentCleanup,
+  type OrderAttachmentCleanupClaim,
+} from "./order-attachment-cleanup.js";
+export { prepareOrderOccurrence } from "./order-occurrence.js";
+export {
+  calculateOrderPlan,
+  type OrderPlanLine,
+  type OrderTariff,
+} from "./order-pricing.js";
+export {
+  evaluateOrderSeriesOccurrence,
+  nextOrderSeriesDate,
+  type OrderSeriesSchedule,
+  orderSeriesCheckAt,
+  orderSeriesDueDate,
+  prepareOrderSeriesSnapshot,
+} from "./order-series-schedule.js";
 export { appendOutboxEvent, relayOutboxBatch } from "./outbox.js";
 export {
   claimProfilePhotoCleanup,
@@ -116,6 +136,57 @@ export {
   recordProfilePhotoInventory,
 } from "./profile-photo-scan.js";
 export { deleteExpiredRegistrationProofs } from "./registration-proof-cleanup.js";
+export {
+  type OrderDraftPeriod,
+  type OrderDraftPosition,
+  type OrderDraftSnapshot,
+  validOrderDraftSnapshot,
+} from "./service-order-draft.js";
+export {
+  listServiceOrderAttachments,
+  listServiceOrderCategories,
+  listServiceOrderHistory,
+  listServiceOrderLabels,
+  listServiceOrderNotes,
+  listServiceOrders,
+  readServiceOrder,
+  readServiceOrderAttachmentFile,
+  readServiceOrderDraft,
+  type ServiceOrderListInput,
+} from "./service-order-read.js";
+export {
+  type ChangeOrderSeriesInput,
+  type CreateOrderSeriesInput,
+  changeServiceOrderSeries,
+  createServiceOrderSeries,
+  listServiceOrderOccurrences,
+  listServiceOrderSeries,
+  type OrderSeriesSettings,
+  previewServiceOrderSeriesTemplate,
+  processServiceOrderSeries,
+  scanServiceOrderSeries,
+} from "./service-order-series.js";
+export {
+  changeServiceOrderArchive,
+  changeServiceOrderLabel,
+  changeServiceOrderNote,
+  changeServiceOrderTemplate,
+  createServiceOrderDraft,
+  createServiceOrderFromTemplate,
+  createServiceOrderNote,
+  createServiceOrderTemplate,
+  duplicateServiceOrder,
+  listServiceOrderTemplates,
+  publishServiceOrderAttachment,
+  quoteServiceOrder,
+  removeServiceOrderAttachment,
+  reserveServiceOrderAttachment,
+  type SaveServiceOrderInput,
+  type ServiceOrderPositionInput,
+  saveServiceOrder,
+  saveServiceOrderDraft,
+  setServiceOrderLabel,
+} from "./service-orders.js";
 export {
   appendUserInvalidation,
   getUserEventHead,

@@ -17,3 +17,9 @@ description: Docker Compose, CI/CD, Pino, health/readiness, наблюдаемо
 - При инциденте: собрать безопасные логи, состояние процессов и ресурсов, локализовать причину, фиксировать действия и последствия. Не перезапускать всё или удалять volumes как первый шаг.
 
 Результат: воспроизводимые команды, отчёт CI/health, план релиза/rollback, ограничения и остаточные риски. Источники: https://docs.docker.com/compose/ ; https://docs.github.com/actions ; https://github.com/pinojs/pino ; https://github.com/wshobson/agents/tree/main/plugins/cicd-automation/skills/deployment-pipeline-design .
+
+## DevTools и staging (DEV-01)
+
+- Применять [docs/devtools.md](../../../docs/devtools.md): проверить общие PID/memory cgroup, доказать применение лимитов, изолировать тестовую сеть и данные. Тяжёлый build — выделенный executor; остановка общего Docker не является приемлемым способом тестирования.
+- Staging backup — логический архив с контрольной суммой и проверенным восстановлением в отключённом временном PostgreSQL. Отдельно проверять S3/объекты; не считать DB-only backup полным. При аварии демона проверять старые процессы и тома перед start/recreate. Не восстанавливать поверх существующего тома; не удалять оригинал.
+- Сборка маркируется точным SHA; выпуск только при доказанном качестве и совпадении образа/контракта. Schema-preserving rollout перезапускает только сервисы приложения; автоматический DB rollback запрещён. Миграции с изменением схемы требуют отдельного проверенного rehearsal. Не считать plan реальным deploy.
