@@ -2,14 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, type Route } from "@playwright/test";
 import { expectAccessible, expectNoHorizontalOverflow } from "../tests/helpers";
 
-export async function checkOrderReads(page: Page) {
-  const main = page.getByRole("main");
-  await page.goto("/orders");
-  await expect(
-    main.getByRole("heading", { name: "Заказы", exact: true }),
-  ).toBeVisible();
-  await expect(main.getByText("Заказов пока нет.")).toBeVisible();
-
+async function prepareOrderCompany(page: Page) {
   const company = await page.request.get("/api/auth/company");
   expect(company.status()).toBe(200);
   const companyData: unknown = await company.json();
@@ -44,6 +37,18 @@ export async function checkOrderReads(page: Page) {
     },
   });
   expect(machine.status()).toBe(200);
+  return { regionId, categoryId, headers };
+}
+
+export async function checkOrderReads(page: Page) {
+  const main = page.getByRole("main");
+  await page.goto("/orders");
+  await expect(
+    main.getByRole("heading", { name: "Заказы", exact: true }),
+  ).toBeVisible();
+  await expect(main.getByText("Заказов пока нет.")).toBeVisible();
+
+  const { regionId, categoryId, headers } = await prepareOrderCompany(page);
   async function save(submit: boolean, address: string) {
     const created = await page.request.post("/api/auth/orders", {
       headers,
@@ -230,9 +235,15 @@ export async function checkOrderReads(page: Page) {
   await page.goto(`/orders/${randomUUID()}`);
   await expect(main.getByText("Заказ не найден или недоступен.")).toBeVisible();
   await expect(main.getByText("Synthetic private contact")).toHaveCount(0);
+}
 
+export async function checkOrderDraftRecovery(page: Page) {
+  const main = page.getByRole("main");
+  const headers = { origin: "http://127.0.0.1:3110" };
   await page.goto("/orders");
   await main.getByRole("link", { name: "Создать заказ", exact: true }).click();
+  await expect(page).toHaveURL("/orders/new");
+  await expect(main.getByLabel("Адрес объекта", { exact: true })).toBeEnabled();
   await main.getByLabel("Адрес объекта", { exact: true }).fill("Partial draft");
   await main.getByLabel("Ставка, ₽", { exact: true }).fill("1000,");
   await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}\/edit$/);
@@ -361,11 +372,29 @@ export async function checkOrderReads(page: Page) {
   await expect(page).toHaveURL("/orders");
 
   await main.getByRole("link", { name: "Создать заказ", exact: true }).click();
+  await expect(page).toHaveURL("/orders/new");
+  await expect(main.getByLabel("Адрес объекта", { exact: true })).toBeEnabled();
   await main.getByLabel("Адрес объекта", { exact: true }).fill("Leave draft");
   await main.getByRole("link", { name: "Назад", exact: true }).click();
   await expect(leaveDialog).toBeVisible();
   await leaveDialog.getByRole("button", { name: "Выйти", exact: true }).click();
   await expect(page).toHaveURL("/orders");
+  await main.getByRole("link", { name: "Создать заказ", exact: true }).click();
+  await expect(page).toHaveURL("/orders/new");
+  await expect(
+    main.getByRole("heading", { name: "Создать заказ", exact: true }),
+  ).toBeVisible();
+  await expect(main.getByLabel("Адрес объекта", { exact: true })).toBeEnabled();
+  await expect(main.getByLabel("Адрес объекта", { exact: true })).toHaveValue(
+    "",
+  );
+}
+
+export async function checkOrderSubmission(page: Page) {
+  const main = page.getByRole("main");
+  const { regionId, headers } = await prepareOrderCompany(page);
+  const autosaveStatus = main.getByRole("status", { name: "Автосохранение" });
+  await page.goto("/orders");
   await main.getByRole("link", { name: "Создать заказ", exact: true }).click();
   await expect(page).toHaveURL("/orders/new");
   await expect(

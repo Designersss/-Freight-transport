@@ -15,7 +15,11 @@ import {
 import { ingressHeaders } from "./ingress-headers";
 import { checkOrderArchive } from "./order-archive-checks";
 import { checkOrderAttachments } from "./order-attachment-checks";
-import { checkOrderReads } from "./order-checks";
+import {
+  checkOrderDraftRecovery,
+  checkOrderReads,
+  checkOrderSubmission,
+} from "./order-checks";
 import { checkOrderDuplicate } from "./order-duplicate-checks";
 import { checkOrderLabels } from "./order-label-checks";
 import { checkWorkspaceMobile } from "./workspace-mobile";
@@ -975,6 +979,38 @@ test.describe("Independent order read screens", () => {
   }) => {
     await registerCompanyOwner(page, playwright.request, "Synthetic orders");
     await checkOrderReads(page);
+  });
+});
+
+test.describe("Independent order draft recovery", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.22") });
+
+  test("owner recovers autosave and leaves unsaved drafts", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(
+      page,
+      playwright.request,
+      "Synthetic order recovery",
+    );
+    await checkOrderDraftRecovery(page);
+  });
+});
+
+test.describe("Independent order submission", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.23") });
+
+  test("owner saves and submits a multi-line order", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(
+      page,
+      playwright.request,
+      "Synthetic order submission",
+    );
+    await checkOrderSubmission(page);
   });
 });
 
