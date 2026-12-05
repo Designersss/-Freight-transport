@@ -174,6 +174,9 @@ export async function checkOrderReads(page: Page) {
   await expect(history.getByRole("listitem")).toHaveCount(2);
   await expectNoHorizontalOverflow(page);
   await expect(page).toHaveTitle("Orvano");
+  await expect(
+    page.getByRole("button", { name: /Меню аккаунта/ }),
+  ).toHaveAccessibleName(/Test\s+Owner.*Меню аккаунта/);
   await expectAccessible(page);
 
   const viewport = page.viewportSize();

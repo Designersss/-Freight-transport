@@ -4,6 +4,9 @@ import { expect, type Page } from "@playwright/test";
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
 export async function expectAccessible(page: Page) {
+  // App Router may stream metadata after the route content. Require the title
+  // before auditing the settled document, without skipping the axe title rule.
+  await expect(page).toHaveTitle(/\S/);
   await page.addScriptTag({ path: axePath });
   const violations = await page.evaluate(async () => {
     const { axe } = window as Window & { axe?: typeof import("axe-core") };

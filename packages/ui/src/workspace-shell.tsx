@@ -122,33 +122,23 @@ export function WorkspaceShell({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           {mobile ? (
-            <Button
-              aria-label={`${t.profile} — ${t.accountMenu}`}
-              variant="ghost"
-              size="default"
-            >
+            <Button variant="ghost" size="default">
               <UserRound aria-hidden="true" size={18} />
               {t.profile}
+              <span className="sr-only"> — {t.accountMenu}</span>
             </Button>
           ) : (
-            <Button
-              aria-label={`${initials} ${userName} ${roleLabel} — ${t.accountMenu}`}
-              className="movaro-workspace-user"
-              variant="ghost"
-              size="sm"
-            >
+            <Button className="movaro-workspace-user" variant="ghost" size="sm">
               <span className="movaro-workspace-avatar" aria-hidden="true">
                 {avatar ?? initials}
               </span>
-              <span
-                className="movaro-workspace-user-details"
-                aria-hidden="true"
-              >
+              <span className="movaro-workspace-user-details">
                 <span className="truncate font-semibold">{userName}</span>
                 <span className="truncate text-muted-foreground text-xs">
                   {roleLabel}
                 </span>
               </span>
+              <span className="sr-only"> — {t.accountMenu}</span>
               <ChevronDown aria-hidden="true" size={14} />
             </Button>
           )}
