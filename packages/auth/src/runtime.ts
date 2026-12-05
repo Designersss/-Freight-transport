@@ -105,6 +105,7 @@ export function createAuthHttpRuntime(
         fleet,
         config.AUTH_TELEGRAM_BOT_USERNAME,
         equipment,
+        orders,
       ),
     async handle(request) {
       const url = new URL(request.url);

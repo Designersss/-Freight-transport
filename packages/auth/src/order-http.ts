@@ -42,7 +42,7 @@ import {
 import { readPublicPrincipal } from "./public-principal.js";
 import { readAuthSession } from "./verified-session.js";
 
-const failure = z.strictObject({
+export const orderFailureOutput = z.strictObject({
   outcome: z.enum([
     "invalid",
     "invalid-catalog",
@@ -52,7 +52,7 @@ const failure = z.strictObject({
   ]),
 });
 
-function successOutput(command: OrderCommand, result: unknown) {
+export function orderSuccessOutput(command: OrderCommand, result: unknown) {
   switch (command.action) {
     case "list": {
       const list = orderListOutput.parse(result);
@@ -282,7 +282,7 @@ export async function handleOrders(
       return fail(429, "RATE_LIMITED");
     }
     const result = await directory.executeOrder(principal, command);
-    const rejected = failure.safeParse(result);
+    const rejected = orderFailureOutput.safeParse(result);
     if (rejected.success) {
       switch (rejected.data.outcome) {
         case "invalid":
@@ -296,7 +296,7 @@ export async function handleOrders(
           return fail(409, "ORDER_CONFLICT");
       }
     }
-    return Response.json(successOutput(command, result), { headers });
+    return Response.json(orderSuccessOutput(command, result), { headers });
   } catch {
     return fail(503, "AUTH_REQUEST_FAILED");
   }

@@ -26,6 +26,7 @@ import {
   orderSaveInput,
   orderTariffInput,
 } from "@freight/auth/contracts";
+import { telegramBotCommandInput } from "@freight/auth/telegram-bot-internal";
 import { validOrderDraftSnapshot } from "@freight/database";
 import { describe, expect, it } from "vitest";
 import { openApiSchema } from "../openapi/zod-schema.js";
@@ -795,5 +796,32 @@ describe("Order command contract", () => {
   it("converts both wire schemas with the existing OpenAPI adapter", () => {
     expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(30);
     expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(26);
+  });
+});
+
+describe("Telegram order command boundary", () => {
+  const actor = { chatType: "private", chatId: "123", userId: "123" };
+  const base = { action: "order-command", actor, source: "COMPANY" };
+  it("only accepts matching private chat identities and a bounded allowlist", () => {
+    const valid = { ...base, input: { action: "create-draft", requestId: id } };
+    expect(telegramBotCommandInput.safeParse(valid).success).toBe(true);
+    for (const payload of [
+      { ...valid, actor: { ...actor, chatId: "456" } },
+      { ...valid, actor: { ...actor, chatType: "group" } },
+      { ...valid, actor: { ...actor, role: "COMPANY_OWNER" } },
+      { ...valid, source: "DRIVER" },
+      {
+        ...base,
+        input: { action: "archive-set", id, revision: 0, archived: true },
+      },
+      {
+        ...base,
+        input: {
+          action: "quote",
+          input: { sharedSchedule: true, lines: Array(11).fill(line) },
+        },
+      },
+    ])
+      expect(telegramBotCommandInput.safeParse(payload).success).toBe(false);
   });
 });

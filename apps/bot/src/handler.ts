@@ -48,6 +48,7 @@ import {
   parseMaintenancePeriod,
 } from "./maintenance.js";
 import { messages, roleLabel } from "./messages.js";
+import { createOrderFlow } from "./order-flow.js";
 import {
   accountStateResult,
   type Claim,
@@ -205,6 +206,8 @@ export function createBotHandler(
     });
     remember(actor, { kind: "text", messageId, navigation, run });
   }
+
+  const orders = createOrderFlow(config, api, { buttons, askText, say });
 
   async function askContact(
     actor: Actor,
@@ -2706,7 +2709,8 @@ export function createBotHandler(
     const account = await readCabinet(actor);
     if (!account) return accountNotice(actor, locale, "unavailable");
     const m = messages[locale];
-    const role = roleLabel(locale, account.role);
+    const accountRole = account.role;
+    const role = roleLabel(locale, accountRole);
     const name = `${account.firstName} ${account.lastName}`;
     const back = { label: m.back, run: () => cabinet(actor, locale) };
     if (screen === "settings") {
@@ -2796,6 +2800,24 @@ export function createBotHandler(
       ].join("\n"),
       [
         { label: m.profileMenu, run: () => cabinet(actor, locale, "profile") },
+        ...(accountRole === "COMPANY_OWNER" || accountRole === "DISPATCHER"
+          ? [
+              {
+                label:
+                  account.role === "COMPANY_OWNER"
+                    ? m.ordersMenu
+                    : m.requestsMenu,
+                run: () =>
+                  orders.menu({
+                    actor,
+                    locale,
+                    role: accountRole,
+                    timeZone: account.timeZone,
+                    back: back.run,
+                  }),
+              },
+            ]
+          : []),
         ...(account.role === "COMPANY_OWNER"
           ? [{ label: m.calendarMenu, run: () => calendarMenu(actor, locale) }]
           : account.role === "DRIVER"

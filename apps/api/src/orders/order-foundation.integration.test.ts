@@ -1,4 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
+import { orderDraftCreatedOutput } from "@freight/auth/contracts";
+import { createAuthHttpRuntime, parseAuthConfig } from "@freight/auth/runtime";
 import {
   changeServiceOrderArchive,
   changeServiceOrderLabel,
@@ -37,8 +39,14 @@ import {
   saveServiceOrderDraft,
   setServiceOrderLabel,
 } from "@freight/database";
+import Fastify from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  registerTelegramBotInternalRoute,
+  TELEGRAM_BOT_INTERNAL_PATH,
+} from "../auth/register-telegram-bot-internal-route.js";
 import { parseApiConfig } from "../config/api-config.js";
+import { executeOrderCommand } from "./order-service.js";
 
 const sqlError = (code: string) => ({ code: "P2010", meta: { code } });
 
@@ -2596,5 +2604,160 @@ describe("Order database foundation", () => {
     expect(await readServiceOrderDraft(client, owner, draft.id)).toEqual({
       outcome: "conflict",
     });
+  });
+
+  it("binds Telegram orders to live linked roles and the existing database service", async () => {
+    const driver = await profile("DRIVER");
+    const link = async (userId: string) => {
+      const telegramId = String(randomInt(1000000000, 9999999999));
+      await client.user.update({
+        where: { id: userId },
+        data: {
+          username: `t_${randomUUID().replaceAll("-", "").slice(0, 16)}`,
+        },
+      });
+      await client.account.create({
+        data: {
+          id: randomUUID(),
+          userId,
+          providerId: "telegram",
+          accountId: `bot:${telegramId}`,
+        },
+      });
+      return { chatType: "private", chatId: telegramId, userId: telegramId };
+    };
+    const ownerActor = await link(owner);
+    const dispatcherActor = await link(dispatcher);
+    const driverActor = await link(driver);
+    const databaseUrl = parseApiConfig({
+      NODE_ENV: "test",
+      LOG_LEVEL: "silent",
+      DATABASE_URL: process.env.TEST_DATABASE_URL,
+    }).DATABASE_URL;
+    const auth = createAuthHttpRuntime(
+      parseAuthConfig({
+        NODE_ENV: "test",
+        AUTH_BASE_URL: "http://127.0.0.1:4000",
+        AUTH_WEB_ORIGIN: "https://movaro.test",
+        AUTH_SECRET: "test-only-secret-0123456789-abcdefgh",
+        SMTP_HOST: "127.0.0.1",
+        SMTP_PORT: "1025",
+        SMTP_SECURITY: "local",
+        SMTP_FROM: "auth@movaro.test",
+        AUTH_TELEGRAM_BOT_USERNAME: "synthetic_movaro_bot",
+      }),
+      databaseUrl,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        executeOrder: (actor, command) =>
+          executeOrderCommand(client, actor, command),
+      },
+    );
+    const app = Fastify({ logger: false, trustProxy: false });
+    const secret = "a".repeat(64);
+    registerTelegramBotInternalRoute(app, auth, secret);
+    const send = async (
+      actor: typeof ownerActor,
+      source: string,
+      input: unknown,
+    ) => {
+      const response = await app.inject({
+        method: "POST",
+        url: TELEGRAM_BOT_INTERNAL_PATH,
+        remoteAddress: "127.0.0.1",
+        headers: {
+          authorization: `Bearer ${secret}`,
+          "content-type": "application/json",
+        },
+        payload: { action: "order-command", actor, source, input },
+      });
+      expect(response.statusCode).toBe(200);
+      return response.json().result;
+    };
+    try {
+      const request = { action: "create-draft", requestId: randomUUID() };
+      expect(await send(driverActor, "COMPANY", request)).toBeNull();
+      expect(await send(dispatcherActor, "COMPANY", request)).toBeNull();
+      const created = orderDraftCreatedOutput.parse(
+        await send(ownerActor, "COMPANY", request),
+      );
+      expect(created).toMatchObject({
+        source: "COMPANY",
+        status: "DRAFT",
+        revision: 0,
+      });
+      expect(await send(ownerActor, "COMPANY", request)).toEqual(created);
+      expect(
+        await send(dispatcherActor, "MARKETPLACE", {
+          action: "read",
+          id: created.id,
+        }),
+      ).toBeNull();
+      const period = {
+        startAt: "2030-01-15T08:00:00.000+03:00",
+        endAt: "2030-01-15T16:00:00.000+03:00",
+        timeZone: "Europe/Moscow",
+      };
+      const lines = [
+        {
+          categoryId,
+          quantity: 2,
+          period,
+          tariff: { unit: "HOUR", rateRub: "1000.50" },
+        },
+      ];
+      expect(
+        await send(ownerActor, "COMPANY", {
+          action: "quote",
+          input: { sharedSchedule: true, lines },
+        }),
+      ).toMatchObject({ outcome: "calculated", totalRub: "16008.00" });
+      const save = {
+        action: "save",
+        input: {
+          id: created.id,
+          source: "COMPANY",
+          revision: 0,
+          submit: true,
+          regionId,
+          address: "Synthetic Telegram site",
+          sharedSchedule: true,
+          lines,
+          contactName: "Synthetic contact",
+        },
+      };
+      expect(await send(ownerActor, "COMPANY", save)).toMatchObject({
+        outcome: "saved",
+        status: "SUBMITTED",
+        revision: 1,
+        plannedTotalRub: "16008.00",
+      });
+      expect(await send(ownerActor, "COMPANY", save)).toBeNull();
+      const detail = await send(ownerActor, "COMPANY", {
+        action: "read",
+        id: created.id,
+      });
+      expect(detail).toMatchObject({
+        outcome: "found",
+        order: { id: created.id, status: "SUBMITTED" },
+      });
+      expect(detail.order).not.toHaveProperty("contactName");
+      expect(detail.order).not.toHaveProperty("contactPhone");
+      expect(detail.order).not.toHaveProperty("contactComment");
+      await client.account.deleteMany({
+        where: { userId: owner, providerId: "telegram" },
+      });
+      expect(
+        await send(ownerActor, "COMPANY", { action: "read", id: created.id }),
+      ).toBeNull();
+    } finally {
+      await app.close();
+      await auth.close();
+    }
   });
 });
