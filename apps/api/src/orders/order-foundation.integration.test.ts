@@ -61,6 +61,7 @@ describe("Order database foundation", () => {
   let secondCategoryId: string;
   let unavailableCategoryId: string;
   const users: string[] = [];
+  const permanentlyLinkedUsers = new Set<string>();
   const source = `test-${randomUUID()}`;
 
   async function profile(role: "COMPANY_OWNER" | "DISPATCHER" | "DRIVER") {
@@ -168,8 +169,20 @@ describe("Order database foundation", () => {
         where: { nameRu: { startsWith: source } },
       });
       await client.region.deleteMany({ where: { source } });
-      await client.userProfile.deleteMany({ where: { userId: { in: users } } });
-      await client.user.deleteMany({ where: { id: { in: users } } });
+      // Telegram bindings are intentionally permanent. Keep only the isolated
+      // synthetic identities until the disposable test database is destroyed.
+      // Do not disable the production trigger or try to delete their accounts.
+      const linked = [...permanentlyLinkedUsers];
+      await client.userProfile.updateMany({
+        where: { userId: { in: linked } },
+        data: { status: "DEACTIVATED" },
+      });
+      await client.session.deleteMany({ where: { userId: { in: linked } } });
+      const deletable = users.filter((id) => !permanentlyLinkedUsers.has(id));
+      await client.userProfile.deleteMany({
+        where: { userId: { in: deletable } },
+      });
+      await client.user.deleteMany({ where: { id: { in: deletable } } });
     } finally {
       await Promise.all([client.$disconnect(), competitor.$disconnect()]);
     }
@@ -2607,27 +2620,74 @@ describe("Order database foundation", () => {
   });
 
   it("binds Telegram orders to live linked roles and the existing database service", async () => {
+    const linkedOwner = await profile("COMPANY_OWNER");
+    const linkedDispatcher = await profile("DISPATCHER");
     const driver = await profile("DRIVER");
+    const linkedCompany = await client.company.create({
+      data: { ownerUserId: linkedOwner, name: "Synthetic Telegram company" },
+    });
+    await client.companyRegion.create({
+      data: { companyId: linkedCompany.id, regionId },
+    });
+    await client.companyEquipment.create({
+      data: {
+        companyId: linkedCompany.id,
+        categoryId,
+        brand: "Test",
+        model: "Machine",
+        registrationNumber: "Synthetic Telegram",
+      },
+    });
     const link = async (userId: string) => {
       const telegramId = String(randomInt(1000000000, 9999999999));
-      await client.user.update({
-        where: { id: userId },
-        data: {
-          username: `t_${randomUUID().replaceAll("-", "").slice(0, 16)}`,
-        },
+      await client.$transaction(async (tx) => {
+        const user = await tx.user.update({
+          where: { id: userId },
+          data: {
+            username: `t_${randomUUID().replaceAll("-", "").slice(0, 16)}`,
+          },
+          select: {
+            telegramLinkRevision: true,
+            credentialRevision: true,
+            email: true,
+          },
+        });
+        await tx.account.create({
+          data: {
+            id: randomUUID(),
+            userId,
+            providerId: "credential",
+            accountId: userId,
+            password: "synthetic-hash",
+          },
+        });
+        const sessionId = randomUUID();
+        await tx.session.create({
+          data: {
+            id: sessionId,
+            userId,
+            token: randomUUID(),
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+            emailLoginProof: user.email,
+            emailLoginRevision: user.credentialRevision,
+          },
+        });
+        await tx.account.create({
+          data: {
+            id: randomUUID(),
+            userId,
+            providerId: "telegram",
+            accountId: `bot:${telegramId}`,
+            linkSessionId: sessionId,
+            linkRevision: user.telegramLinkRevision,
+          },
+        });
       });
-      await client.account.create({
-        data: {
-          id: randomUUID(),
-          userId,
-          providerId: "telegram",
-          accountId: `bot:${telegramId}`,
-        },
-      });
+      permanentlyLinkedUsers.add(userId);
       return { chatType: "private", chatId: telegramId, userId: telegramId };
     };
-    const ownerActor = await link(owner);
-    const dispatcherActor = await link(dispatcher);
+    const ownerActor = await link(linkedOwner);
+    const dispatcherActor = await link(linkedDispatcher);
     const driverActor = await link(driver);
     const databaseUrl = parseApiConfig({
       NODE_ENV: "test",
@@ -2683,6 +2743,21 @@ describe("Order database foundation", () => {
       const request = { action: "create-draft", requestId: randomUUID() };
       expect(await send(driverActor, "COMPANY", request)).toBeNull();
       expect(await send(dispatcherActor, "COMPANY", request)).toBeNull();
+      expect(await send(driverActor, "MARKETPLACE", request)).toBeNull();
+      const dispatcherDraft = orderDraftCreatedOutput.parse(
+        await send(dispatcherActor, "MARKETPLACE", request),
+      );
+      expect(dispatcherDraft).toMatchObject({
+        source: "MARKETPLACE",
+        status: "DRAFT",
+        revision: 0,
+      });
+      expect(
+        await send(ownerActor, "COMPANY", {
+          action: "read",
+          id: dispatcherDraft.id,
+        }),
+      ).toBeNull();
       const created = orderDraftCreatedOutput.parse(
         await send(ownerActor, "COMPANY", request),
       );
@@ -2749,8 +2824,9 @@ describe("Order database foundation", () => {
       expect(detail.order).not.toHaveProperty("contactName");
       expect(detail.order).not.toHaveProperty("contactPhone");
       expect(detail.order).not.toHaveProperty("contactComment");
-      await client.account.deleteMany({
-        where: { userId: owner, providerId: "telegram" },
+      await client.userProfile.update({
+        where: { userId: linkedOwner },
+        data: { status: "DEACTIVATED" },
       });
       expect(
         await send(ownerActor, "COMPANY", { action: "read", id: created.id }),
