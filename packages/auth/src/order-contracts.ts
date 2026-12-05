@@ -170,6 +170,11 @@ const noteBody = z
     );
   });
 
+const templateName = draftText(100).refine((value) => {
+  const name = value.normalize("NFC").trim();
+  return name.length > 0 && name.length <= 100;
+});
+
 export const orderCommandInput = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("list"),
@@ -249,6 +254,26 @@ export const orderCommandInput = z.discriminatedUnion("action", [
     revision: savedRevision,
     requestId: id,
   }),
+  z.strictObject({ action: z.literal("templates"), offset }),
+  z.strictObject({
+    action: z.literal("template-create"),
+    requestId: id,
+    name: templateName,
+    snapshot: orderDraftSnapshot,
+  }),
+  z.strictObject({
+    action: z.literal("template-rename"),
+    id,
+    revision,
+    name: templateName,
+  }),
+  z.strictObject({ action: z.literal("template-archive"), id, revision }),
+  z.strictObject({
+    action: z.literal("template-use"),
+    id,
+    revision: savedRevision,
+    requestId: id,
+  }),
   z.strictObject({ action: z.literal("read-draft"), id }),
   z.strictObject({
     action: z.literal("save-draft"),
@@ -280,6 +305,10 @@ export function orderCommandWrites(command: OrderCommand) {
     command.action === "save" ||
     command.action === "create-draft" ||
     command.action === "duplicate" ||
+    command.action === "template-create" ||
+    command.action === "template-rename" ||
+    command.action === "template-archive" ||
+    command.action === "template-use" ||
     command.action === "archive-set" ||
     command.action === "note-create" ||
     command.action === "note-edit" ||
@@ -500,7 +529,31 @@ export const orderDraftSavedOutput = orderSavedOutput.extend({
   status: z.literal("DRAFT"),
   plannedTotalRub: z.null(),
 });
+const templateSummary = z.strictObject({
+  id,
+  name: templateName,
+  revision: savedRevision,
+  createdAt: date,
+  updatedAt: date,
+});
+export const orderTemplatesOutput = z.strictObject({
+  outcome: z.literal("found"),
+  items: z.array(templateSummary).max(50),
+  hasMore: z.boolean(),
+});
+export const orderTemplateCreatedOutput = z.strictObject({
+  outcome: z.literal("created"),
+  template: templateSummary,
+});
+export const orderTemplateChangedOutput = z.strictObject({
+  outcome: z.literal("saved"),
+  id,
+  revision: savedRevision,
+});
 export const orderCommandOutput = z.union([
+  orderTemplatesOutput,
+  orderTemplateCreatedOutput,
+  orderTemplateChangedOutput,
   orderListOutput,
   orderCategoriesOutput,
   orderLabelsOutput,

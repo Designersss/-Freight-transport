@@ -222,6 +222,7 @@ model UserProfile {
   company     Company?
   driverMemberships CompanyDriver[]
   authoredOrders ServiceOrder[]
+  orderTemplates ServiceOrderTemplate[]
   orderHistory ServiceOrderHistory[]
   orderNotes ServiceOrderNote[]
   orderLabels ServiceOrderLabel[]
@@ -392,6 +393,7 @@ model Company {
   equipment   CompanyEquipment[]
   driverInvitations DriverInvitation[]
   serviceOrders ServiceOrder[]
+  orderTemplates ServiceOrderTemplate[]
 
   @@unique([id, ownerUserId], map: "companies_id_owner_uidx")
   @@index([status, name, id], map: "companies_status_name_idx")
@@ -729,6 +731,8 @@ model ServiceOrder {
   creationRequestId String    @map("creation_request_id") @db.Uuid
   duplicateSourceId String?   @map("duplicate_source_id") @db.Uuid
   duplicateSourceRevision Int? @map("duplicate_source_revision")
+  templateId String? @map("template_id") @db.Uuid
+  templateRevision Int? @map("template_revision")
   draftPayload    Json?       @map("draft_payload") @db.JsonB
   companyId       String?     @map("company_id") @db.Uuid
   regionId        String?     @map("region_id") @db.Uuid
@@ -753,8 +757,10 @@ model ServiceOrder {
   attachments     ServiceOrderAttachment[]
   duplicateSource ServiceOrder? @relation("ServiceOrderDuplicates", fields: [duplicateSourceId, authorUserId], references: [id, authorUserId], onDelete: NoAction, onUpdate: NoAction, map: "service_orders_duplicate_source_fkey")
   duplicates      ServiceOrder[] @relation("ServiceOrderDuplicates")
+  template ServiceOrderTemplate? @relation(fields: [templateId, authorUserId, source], references: [id, authorUserId, source], onDelete: NoAction, onUpdate: NoAction, map: "service_orders_template_fkey")
 
   @@index([duplicateSourceId, authorUserId], map: "service_orders_duplicate_source_idx")
+  @@index([templateId, authorUserId, source], map: "service_orders_template_idx")
   @@unique([id, authorUserId], map: "service_orders_id_author_uidx")
   @@unique([authorUserId, creationRequestId], map: "service_orders_creation_request_uidx")
   @@index([authorUserId, status, createdAt, id], map: "service_orders_author_status_idx")
@@ -762,6 +768,27 @@ model ServiceOrder {
   @@index([companyId, status, createdAt, id], map: "service_orders_company_status_idx")
   @@index([source, status, regionId, createdAt, id], map: "service_orders_marketplace_idx")
   @@map("service_orders")
+}
+
+// Templates contain editable input, not a reservation or financial commitment.
+model ServiceOrderTemplate {
+  id           String      @id @default(uuid()) @db.Uuid
+  authorUserId String      @map("author_user_id")
+  source       OrderSource
+  companyId    String?     @map("company_id") @db.Uuid
+  name         String      @db.VarChar(100)
+  snapshot     Json        @db.JsonB
+  revision     Int         @default(0)
+  archivedAt   DateTime?   @map("archived_at") @db.Timestamptz(6)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  author       UserProfile @relation(fields: [authorUserId], references: [userId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_templates_author_fkey")
+  company      Company?    @relation(fields: [companyId, authorUserId], references: [id, ownerUserId], onDelete: Restrict, onUpdate: Restrict, map: "service_order_templates_company_fkey")
+  orders       ServiceOrder[]
+
+  @@unique([id, authorUserId, source], map: "service_order_templates_scope_uidx")
+  @@index([authorUserId, source, archivedAt, createdAt, id], map: "service_order_templates_page_idx")
+  @@map("service_order_templates")
 }
 
 model ServiceOrderHistory {

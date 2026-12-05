@@ -1504,6 +1504,73 @@ test("fleet HTTP uses real sessions and isolates owners and drivers", async () =
     );
     assert.equal(copySnapshot.status, 200);
     assert.deepEqual((await copySnapshot.json()).snapshot, partial);
+
+    const templateCreate = {
+      action: "template-create",
+      requestId: randomUUID(),
+      name: "Synthetic template",
+      snapshot: partial,
+    };
+    assert.equal((await orders(templateCreate)).status, 401);
+    assert.equal((await orders(templateCreate, driver)).status, 403);
+    const templateResponse = await orders(templateCreate, duplicateOwner);
+    assert.equal(templateResponse.status, 200);
+    const template = await templateResponse.json();
+    assert.equal(template.template.id, templateCreate.requestId);
+    assert.deepEqual(
+      await (await orders(templateCreate, duplicateOwner)).json(),
+      template,
+    );
+    const templateList = await orders(
+      { action: "templates", offset: 0 },
+      duplicateOwner,
+    );
+    assert.equal(templateList.status, 200);
+    assert.deepEqual(await templateList.json(), {
+      outcome: "found",
+      items: [template.template],
+      hasMore: false,
+    });
+    const useTemplate = {
+      action: "template-use",
+      id: template.template.id,
+      revision: 0,
+      requestId: randomUUID(),
+    };
+    assert.equal((await orders(useTemplate, dispatcher)).status, 404);
+    const materialized = await orders(useTemplate, duplicateOwner);
+    assert.equal(materialized.status, 200);
+    const templateOrder = await materialized.json();
+    assert.equal(templateOrder.status, "DRAFT");
+    assert.equal(templateOrder.revision, 0);
+    assert.deepEqual(
+      await (await orders(useTemplate, duplicateOwner)).json(),
+      templateOrder,
+    );
+    const templateDraft = await orders(
+      { action: "read-draft", id: templateOrder.id },
+      duplicateOwner,
+    );
+    assert.equal(templateDraft.status, 200);
+    assert.deepEqual((await templateDraft.json()).snapshot, partial);
+    const archiveTemplate = await orders(
+      { action: "template-archive", id: template.template.id, revision: 0 },
+      duplicateOwner,
+    );
+    assert.equal(archiveTemplate.status, 200);
+    assert.equal(
+      (
+        await orders(
+          { ...useTemplate, requestId: randomUUID(), revision: 1 },
+          duplicateOwner,
+        )
+      ).status,
+      404,
+    );
+    assert.deepEqual(
+      await (await orders(useTemplate, duplicateOwner)).json(),
+      templateOrder,
+    );
   } finally {
     try {
       // Only remove this test's server-generated keys from the local bucket.

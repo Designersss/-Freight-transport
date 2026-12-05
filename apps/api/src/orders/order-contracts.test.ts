@@ -712,8 +712,35 @@ describe("Order command contract", () => {
     ).toBe(false);
   });
 
+  it("scopes template commands to owners and dispatchers and preserves write classification", () => {
+    const id = "71e20ac0-0732-4c80-8c00-000000000002";
+    const list = orderCommandInput.parse({ action: "templates", offset: 0 });
+    const use = orderCommandInput.parse({
+      action: "template-use",
+      id,
+      revision: 0,
+      requestId: id,
+    });
+    expect(orderCommandWrites(list)).toBe(false);
+    expect(orderCommandWrites(use)).toBe(true);
+    expect(orderCommandAllowed({ role: "COMPANY_OWNER" }, use)).toBe(true);
+    expect(orderCommandAllowed({ role: "DISPATCHER" }, use)).toBe(true);
+    expect(orderCommandAllowed({ role: "DRIVER" }, use)).toBe(false);
+    expect(orderCommandInput.safeParse({ ...use, submit: true }).success).toBe(
+      false,
+    );
+    expect(
+      orderCommandInput.safeParse({
+        action: "template-rename",
+        id,
+        revision: 0,
+        name: "  ",
+      }).success,
+    ).toBe(false);
+  });
+
   it("converts both wire schemas with the existing OpenAPI adapter", () => {
-    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(20);
-    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(18);
+    expect(openApiSchema(orderCommandInput).oneOf).toHaveLength(25);
+    expect(openApiSchema(orderCommandOutput).anyOf).toHaveLength(21);
   });
 });

@@ -362,6 +362,29 @@ const ru = {
     orderArchiveEmpty: "Архив пока пуст.",
     orderArchivedAt: "Перенесён в архив",
     orderArchiveAction: "В архив",
+    orderTemplates: "Шаблоны заказов",
+    orderTemplatesEmpty:
+      "Шаблонов пока нет. Сохраните заказ или черновик как шаблон.",
+    orderTemplateSave: "Сохранить как шаблон",
+    orderTemplateName: "Название шаблона",
+    orderTemplateSaveHint:
+      "Сохраняются поля формы, позиции, тарифы и график. Заметки, метки и файлы не копируются.",
+    orderTemplateSaved: "Шаблон сохранён.",
+    orderTemplateUse: "Создать из шаблона",
+    orderTemplateUseHint:
+      "Будет создан отдельный черновик. Проверьте даты, каталог и цены перед подачей.",
+    orderTemplateRename: "Переименовать",
+    orderTemplateArchive: "Удалить шаблон",
+    orderTemplateArchiveHint:
+      "Шаблон исчезнет из списка. Уже созданные заказы не изменятся.",
+    orderTemplateConflict:
+      "Версия шаблона или запрос изменились. Обновите список перед повтором.",
+    orderTemplateUncertain:
+      "Результат не подтверждён. Повторите тот же запрос или проверьте список шаблонов.",
+    orderTemplateRefresh: "Обновить список",
+    orderTemplateOpen: "Открыть черновик",
+    orderTemplateListHint:
+      "Личные шаблоны для повторного создания заказов без автоматической подачи или бронирования.",
     orderDuplicateAction: "Дублировать",
     orderDuplicateConfirm: "Создать копию заказа?",
     orderDuplicateHint:
@@ -1331,6 +1354,29 @@ const en: typeof ru = {
     orderArchiveEmpty: "The archive is empty.",
     orderArchivedAt: "Archived on",
     orderArchiveAction: "Archive",
+    orderTemplates: "Order templates",
+    orderTemplatesEmpty:
+      "No templates yet. Save an order or draft as a template.",
+    orderTemplateSave: "Save as template",
+    orderTemplateName: "Template name",
+    orderTemplateSaveHint:
+      "Form fields, positions, tariffs and schedule are saved. Notes, labels and files are not copied.",
+    orderTemplateSaved: "Template saved.",
+    orderTemplateUse: "Create from template",
+    orderTemplateUseHint:
+      "A separate draft will be created. Review dates, catalog and prices before submission.",
+    orderTemplateRename: "Rename",
+    orderTemplateArchive: "Delete template",
+    orderTemplateArchiveHint:
+      "The template will disappear from the list. Existing orders will not change.",
+    orderTemplateConflict:
+      "The template version or request has changed. Refresh the list before retrying.",
+    orderTemplateUncertain:
+      "The result is not confirmed. Repeat the same request or check the template list.",
+    orderTemplateRefresh: "Refresh list",
+    orderTemplateOpen: "Open draft",
+    orderTemplateListHint:
+      "Private templates for creating orders again without automatic submission or booking.",
     orderDuplicateAction: "Duplicate",
     orderDuplicateConfirm: "Create a copy of this order?",
     orderDuplicateHint:

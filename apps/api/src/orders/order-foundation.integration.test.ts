@@ -3,11 +3,14 @@ import {
   changeServiceOrderArchive,
   changeServiceOrderLabel,
   changeServiceOrderNote,
+  changeServiceOrderTemplate,
   claimOrderAttachmentCleanup,
   completeOrderAttachmentCleanup,
   createDatabaseClient,
   createServiceOrderDraft,
+  createServiceOrderFromTemplate,
   createServiceOrderNote,
+  createServiceOrderTemplate,
   deferOrderAttachmentCleanup,
   duplicateServiceOrder,
   listServiceOrderAttachments,
@@ -16,6 +19,7 @@ import {
   listServiceOrderLabels,
   listServiceOrderNotes,
   listServiceOrders,
+  listServiceOrderTemplates,
   type OrderDraftSnapshot,
   publishServiceOrderAttachment,
   readServiceOrder,
@@ -135,6 +139,7 @@ describe("Order database foundation", () => {
       });
       await client.serviceOrderLine.deleteMany({ where: { order: authors } });
       await client.serviceOrder.deleteMany({ where: authors });
+      await client.serviceOrderTemplate.deleteMany({ where: authors });
       await client.companyEquipment.deleteMany({
         where: { company: { ownerUserId: { in: users } } },
       });
@@ -2128,6 +2133,158 @@ describe("Order database foundation", () => {
     expect(
       await client.serviceOrderLabelLink.count({ where: { orderId: copy.id } }),
     ).toBe(0);
+  });
+
+  it("creates private templates and resolves a new draft exactly once", async () => {
+    const snapshot = incompleteSnapshot();
+    const input = {
+      requestId: randomUUID(),
+      name: " Synthetic template ",
+      snapshot,
+    };
+    const [created, replay] = await Promise.all([
+      createServiceOrderTemplate(client, owner, input),
+      createServiceOrderTemplate(competitor, owner, input),
+    ]);
+    if (created.outcome !== "created") throw new Error("Missing template");
+    const template = created.template;
+    expect(template).toMatchObject({
+      id: input.requestId,
+      name: "Synthetic template",
+      revision: 0,
+    });
+    expect(replay).toEqual(created);
+    expect(
+      await createServiceOrderTemplate(client, owner, {
+        ...input,
+        name: "Different template",
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await createServiceOrderTemplate(client, dispatcher, {
+        ...input,
+        requestId: randomUUID(),
+      }),
+    ).toEqual({ outcome: "invalid" });
+    expect(await listServiceOrderTemplates(client, dispatcher, 0)).toEqual({
+      outcome: "found",
+      items: [],
+      hasMore: false,
+    });
+    const list = await listServiceOrderTemplates(client, owner, 0);
+    expect(list).toMatchObject({
+      outcome: "found",
+      items: [template],
+      hasMore: false,
+    });
+    expect(JSON.stringify(list)).not.toContain(snapshot.contactName);
+    const use = { id: template.id, revision: 0, requestId: randomUUID() };
+    expect(
+      await createServiceOrderFromTemplate(client, dispatcher, use),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await createServiceOrderFromTemplate(client, owner, {
+        ...use,
+        revision: 1,
+      }),
+    ).toEqual({ outcome: "conflict" });
+    const [draft, again] = await Promise.all([
+      createServiceOrderFromTemplate(client, owner, use),
+      createServiceOrderFromTemplate(competitor, owner, use),
+    ]);
+    if (draft.outcome !== "resolved")
+      throw new Error("Missing draft from template");
+    expect(again).toEqual(draft);
+    expect(draft).toMatchObject({
+      source: "COMPANY",
+      status: "DRAFT",
+      revision: 0,
+    });
+    expect(await createServiceOrderDraft(client, owner, use.requestId)).toEqual(
+      { outcome: "conflict" },
+    );
+    expect(
+      await duplicateServiceOrder(client, owner, {
+        id: draft.id,
+        revision: 0,
+        requestId: use.requestId,
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(await readServiceOrderDraft(client, owner, draft.id)).toMatchObject({
+      outcome: "found",
+      revision: 0,
+      snapshot,
+    });
+    expect(
+      await client.serviceOrder.findUniqueOrThrow({
+        where: { id: draft.id },
+        include: { lines: true, history: true },
+      }),
+    ).toMatchObject({
+      templateId: template.id,
+      templateRevision: 0,
+      plannedTotalRub: null,
+      submittedAt: null,
+      lines: [],
+      history: [{ kind: "CREATED", revision: 0 }],
+    });
+    expect(
+      await changeServiceOrderTemplate(client, dispatcher, {
+        action: "archive",
+        id: template.id,
+        revision: 0,
+      }),
+    ).toEqual({ outcome: "not-found" });
+    expect(
+      await changeServiceOrderTemplate(client, owner, {
+        action: "rename",
+        id: template.id,
+        revision: 0,
+        name: "Renamed",
+      }),
+    ).toEqual({ outcome: "saved", id: template.id, revision: 1 });
+    expect(await createServiceOrderFromTemplate(client, owner, use)).toEqual(
+      draft,
+    );
+    expect(
+      await createServiceOrderFromTemplate(client, owner, {
+        ...use,
+        requestId: randomUUID(),
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await changeServiceOrderTemplate(client, owner, {
+        action: "archive",
+        id: template.id,
+        revision: 0,
+      }),
+    ).toEqual({ outcome: "conflict" });
+    expect(
+      await changeServiceOrderTemplate(client, owner, {
+        action: "archive",
+        id: template.id,
+        revision: 1,
+      }),
+    ).toEqual({ outcome: "saved", id: template.id, revision: 2 });
+    expect(await listServiceOrderTemplates(client, owner, 0)).toEqual({
+      outcome: "found",
+      items: [],
+      hasMore: false,
+    });
+    expect(
+      await createServiceOrderFromTemplate(client, owner, {
+        id: template.id,
+        revision: 2,
+        requestId: randomUUID(),
+      }),
+    ).toEqual({ outcome: "not-found" });
+    expect(await createServiceOrderFromTemplate(client, owner, use)).toEqual(
+      draft,
+    );
+    expect(await readServiceOrderDraft(client, owner, draft.id)).toMatchObject({
+      outcome: "found",
+      snapshot,
+    });
   });
 
   it("duplicates an archived incomplete draft without changing its snapshot", async () => {

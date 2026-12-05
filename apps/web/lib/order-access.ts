@@ -12,6 +12,7 @@ import {
   orderListOutput,
   orderNotesOutput,
   orderReadOutput,
+  orderTemplatesOutput,
 } from "@freight/auth/contracts";
 import type { z } from "zod";
 import { readCabinetResource } from "./cabinet-access";
@@ -25,7 +26,14 @@ async function readOrderResource<T extends z.ZodType>(
   command: Extract<
     OrderCommand,
     {
-      action: "list" | "read" | "read-draft" | "history" | "notes" | "labels";
+      action:
+        | "list"
+        | "read"
+        | "read-draft"
+        | "history"
+        | "notes"
+        | "labels"
+        | "templates";
     }
   >,
   output: T,
@@ -64,6 +72,13 @@ export function readWorkspaceOrders(
       ...(labelId === undefined ? {} : { labelId }),
     },
     orderListOutput,
+  );
+}
+
+export function readWorkspaceOrderTemplates(offset: number) {
+  return readOrderResource(
+    { action: "templates", offset },
+    orderTemplatesOutput,
   );
 }
 

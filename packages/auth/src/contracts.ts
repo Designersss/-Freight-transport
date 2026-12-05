@@ -489,4 +489,7 @@ export {
   orderSavedOutput,
   orderSaveInput,
   orderTariffInput,
+  orderTemplateChangedOutput,
+  orderTemplateCreatedOutput,
+  orderTemplatesOutput,
 } from "./order-contracts.js";

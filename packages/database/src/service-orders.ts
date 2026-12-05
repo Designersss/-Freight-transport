@@ -717,10 +717,13 @@ export async function createServiceOrderDraft(
         } satisfies Prisma.ServiceOrderSelect;
         const existing = await tx.serviceOrder.findFirst({
           where: scope,
-          select: { ...select, duplicateSourceId: true },
+          select: { ...select, duplicateSourceId: true, templateId: true },
         });
         if (existing) {
-          if (existing.duplicateSourceId !== null)
+          if (
+            existing.duplicateSourceId !== null ||
+            existing.templateId !== null
+          )
             return { outcome: "conflict" as const };
           return {
             outcome: "resolved" as const,
@@ -882,6 +885,254 @@ export async function duplicateServiceOrder(
           companyId: owned.companyId,
           actorUserId,
           revision: draft.revision,
+          kind: "CREATED",
+        });
+        return { outcome: "resolved" as const, ...draft };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
+}
+
+function templateDto(template: {
+  id: string;
+  name: string;
+  revision: number;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return {
+    ...template,
+    createdAt: template.createdAt.toISOString(),
+    updatedAt: template.updatedAt.toISOString(),
+  };
+}
+
+const templateSelect = {
+  id: true,
+  name: true,
+  revision: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.ServiceOrderTemplateSelect;
+
+function templateName(value: string) {
+  const name = value.normalize("NFC").trim();
+  return name.length > 0 && name.length <= 100 && !/[\p{Cc}\p{Cs}]/u.test(name)
+    ? name
+    : null;
+}
+
+export async function listServiceOrderTemplates(
+  database: DatabaseClient,
+  actorUserId: string,
+  offset: number,
+) {
+  if (!integerInRange(offset, 0, 10000) || offset % 50 !== 0)
+    return { outcome: "invalid" as const };
+  return database.$transaction(async (tx) => {
+    const owned = await lockOrderScope(tx, actorUserId);
+    if (!owned) return { outcome: "denied" as const };
+    const items = await tx.serviceOrderTemplate.findMany({
+      where: { ...owned, archivedAt: null },
+      select: templateSelect,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: offset,
+      take: 51,
+    });
+    return {
+      outcome: "found" as const,
+      items: items.slice(0, 50).map(templateDto),
+      hasMore: items.length > 50,
+    };
+  });
+}
+
+// The client-generated ID identifies a creation intent, scoped to its author.
+export async function createServiceOrderTemplate(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: { requestId: string; name: string; snapshot: unknown },
+) {
+  const name = templateName(input.name);
+  if (!name || !uuidPattern.test(input.requestId))
+    return { outcome: "invalid" as const };
+  try {
+    return await database.$transaction(
+      async (tx) => {
+        const owned = await lockOrderScope(tx, actorUserId);
+        if (!owned) return { outcome: "denied" as const };
+        if (!validOrderDraftSnapshot(input.snapshot, owned.source))
+          return { outcome: "invalid" as const };
+        const id = input.requestId.toLowerCase();
+        const scope = { ...owned, id };
+        const existing = await tx.serviceOrderTemplate.findFirst({
+          where: scope,
+          select: { id: true },
+        });
+        if (existing) {
+          const same = await tx.serviceOrderTemplate.findFirst({
+            where: {
+              ...scope,
+              name,
+              revision: 0,
+              archivedAt: null,
+              snapshot: { equals: input.snapshot },
+            },
+            select: templateSelect,
+          });
+          return same
+            ? { outcome: "created" as const, template: templateDto(same) }
+            : { outcome: "conflict" as const };
+        }
+        const template = await tx.serviceOrderTemplate.create({
+          data: { ...scope, name, snapshot: input.snapshot },
+          select: templateSelect,
+        });
+        await appendUserInvalidation(tx, actorUserId);
+        return { outcome: "created" as const, template: templateDto(template) };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
+}
+
+export async function changeServiceOrderTemplate(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: { id: string; revision: number } & (
+    | { action: "rename"; name: string }
+    | { action: "archive" }
+  ),
+) {
+  const name = input.action === "rename" ? templateName(input.name) : null;
+  if (
+    !uuidPattern.test(input.id) ||
+    !integerInRange(input.revision, 0, 2_147_483_646) ||
+    (input.action === "rename" && !name)
+  )
+    return { outcome: "invalid" as const };
+  try {
+    return await database.$transaction(
+      async (tx) => {
+        const owned = await lockOrderScope(tx, actorUserId);
+        if (!owned) return { outcome: "denied" as const };
+        const scope = { ...owned, id: input.id.toLowerCase() };
+        const existing = await tx.serviceOrderTemplate.findFirst({
+          where: scope,
+          select: { ...templateSelect, archivedAt: true },
+        });
+        if (!existing) return { outcome: "not-found" as const };
+        if (existing.revision !== input.revision || existing.archivedAt)
+          return { outcome: "conflict" as const };
+        const revision = input.revision + 1;
+        const updated = await tx.serviceOrderTemplate.updateMany({
+          where: { ...scope, revision: input.revision, archivedAt: null },
+          data:
+            input.action === "rename" && name
+              ? { name, revision }
+              : { archivedAt: new Date(), revision },
+        });
+        if (updated.count !== 1) return { outcome: "conflict" as const };
+        await appendUserInvalidation(tx, actorUserId);
+        return { outcome: "saved" as const, id: scope.id, revision };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  } catch (error) {
+    if (isConflict(error)) return { outcome: "conflict" as const };
+    throw error;
+  }
+}
+
+// A template can only materialize a new incomplete draft, never a submission.
+export async function createServiceOrderFromTemplate(
+  database: DatabaseClient,
+  actorUserId: string,
+  input: { id: string; revision: number; requestId: string },
+) {
+  if (
+    !uuidPattern.test(input.id) ||
+    !uuidPattern.test(input.requestId) ||
+    !integerInRange(input.revision, 0, 2_147_483_647)
+  )
+    return { outcome: "invalid" as const };
+  const templateId = input.id.toLowerCase();
+  try {
+    return await database.$transaction(
+      async (tx) => {
+        const owned = await lockOrderScope(tx, actorUserId);
+        if (!owned) return { outcome: "denied" as const };
+        const scope = {
+          ...owned,
+          creationRequestId: input.requestId.toLowerCase(),
+        };
+        const select = {
+          id: true,
+          source: true,
+          revision: true,
+          status: true,
+        } satisfies Prisma.ServiceOrderSelect;
+        const existing = await tx.serviceOrder.findFirst({
+          where: scope,
+          select: { ...select, templateId: true, templateRevision: true },
+        });
+        if (existing) {
+          if (
+            existing.templateId !== templateId ||
+            existing.templateRevision !== input.revision
+          )
+            return { outcome: "conflict" as const };
+          return {
+            outcome: "resolved" as const,
+            id: existing.id,
+            source: existing.source,
+            revision: existing.revision,
+            status: existing.status,
+          };
+        }
+        const template = await tx.serviceOrderTemplate.findFirst({
+          where: { ...owned, id: templateId, archivedAt: null },
+          select: { revision: true, snapshot: true },
+        });
+        if (!template) return { outcome: "not-found" as const };
+        if (template.revision !== input.revision)
+          return { outcome: "conflict" as const };
+        const snapshot = template.snapshot;
+        if (!validOrderDraftSnapshot(snapshot, owned.source))
+          throw new Error("Invalid stored order template");
+        const selectedRegion = snapshot.regionIds[0];
+        const region = selectedRegion
+          ? await tx.region.findFirst({
+              where: { id: selectedRegion, countryCode: "RU" },
+              select: { id: true },
+            })
+          : null;
+        const draft = await tx.serviceOrder.create({
+          data: {
+            ...scope,
+            id: randomUUID(),
+            templateId,
+            templateRevision: input.revision,
+            draftPayload: snapshot,
+            address: snapshot.address.trim() || null,
+            regionId: region?.id ?? null,
+            sharedSchedule: snapshot.sharedSchedule,
+          },
+          select,
+        });
+        await appendOrderChange(tx, {
+          orderId: draft.id,
+          source: owned.source,
+          companyId: owned.companyId,
+          actorUserId,
+          revision: 0,
           kind: "CREATED",
         });
         return { outcome: "resolved" as const, ...draft };

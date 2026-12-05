@@ -63,11 +63,18 @@ export default async function Page({
                 : t.orderListDescription}
           </p>
           {!archived && (
-            <Button asChild className="self-start">
-              <Link href="/orders/new" prefetch={false}>
-                {dispatcher ? t.requestCreate : t.orderCreate}
-              </Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild>
+                <Link href="/orders/new" prefetch={false}>
+                  {dispatcher ? t.requestCreate : t.orderCreate}
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/orders/templates" prefetch={false}>
+                  {t.orderTemplates}
+                </Link>
+              </Button>
+            </div>
           )}
           <OrderList
             locale={locale}

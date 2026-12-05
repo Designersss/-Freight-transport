@@ -6,8 +6,11 @@ import {
   changeServiceOrderArchive,
   changeServiceOrderLabel,
   changeServiceOrderNote,
+  changeServiceOrderTemplate,
   createServiceOrderDraft,
+  createServiceOrderFromTemplate,
   createServiceOrderNote,
+  createServiceOrderTemplate,
   type DatabaseClient,
   duplicateServiceOrder,
   listServiceOrderCategories,
@@ -15,6 +18,7 @@ import {
   listServiceOrderLabels,
   listServiceOrderNotes,
   listServiceOrders,
+  listServiceOrderTemplates,
   type OrderTariff,
   quoteServiceOrder,
   readServiceOrder,
@@ -191,6 +195,22 @@ export async function executeOrderCommand(
         revision: command.revision,
         requestId: command.requestId,
       });
+    case "templates":
+      return listServiceOrderTemplates(database, user, command.offset);
+    case "template-create":
+      return createServiceOrderTemplate(database, user, command);
+    case "template-rename":
+      return changeServiceOrderTemplate(database, user, {
+        ...command,
+        action: "rename",
+      });
+    case "template-archive":
+      return changeServiceOrderTemplate(database, user, {
+        ...command,
+        action: "archive",
+      });
+    case "template-use":
+      return createServiceOrderFromTemplate(database, user, command);
     case "read-draft":
       return readServiceOrderDraft(database, user, command.id);
     case "save-draft":

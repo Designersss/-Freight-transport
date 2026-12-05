@@ -21,12 +21,14 @@ import { OrderHistory } from "../../../../../components/cabinet/order-history";
 import { OrderLabelBadges } from "../../../../../components/cabinet/order-label-badges";
 import { OrderLabels } from "../../../../../components/cabinet/order-labels";
 import { OrderNotes } from "../../../../../components/cabinet/order-notes";
+import { OrderTemplateSaveAction } from "../../../../../components/cabinet/order-template-save-action";
 import {
   readWorkspaceOrder,
   readWorkspaceOrderAttachments,
   readWorkspaceOrderHistory,
   readWorkspaceOrderNotes,
 } from "../../../../../lib/order-access";
+import { orderFormValues } from "../../../../../lib/order-form-values";
 import { readWorkspaceAccess } from "../../../../../lib/workspace-access";
 
 export default async function Page({
@@ -108,6 +110,15 @@ export default async function Page({
                 archived={archived}
               />
             </>
+          )}
+          {!partial && (
+            <OrderTemplateSaveAction
+              locale={locale}
+              snapshot={{
+                ...orderFormValues(order.updatedAt, zone, order),
+                version: 1,
+              }}
+            />
           )}
           <OrderDuplicateAction
             key={`${order.id}:${locale}`}

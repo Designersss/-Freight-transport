@@ -1195,3 +1195,38 @@ Validated response navigates to copy edit for DRAFT, detail otherwise;
 archived replay is redirected by existing edit guard. No new dependencies.
 Browser and integration tests not yet run; cross-tab retries are separate
 intentions and do not share sessionStorage. Local toolchain unavailable.
+
+## RD-08.11 — приватные шаблоны заказов
+
+Шаблон — отдельный ресурс автора, не заказ и не клиентская база. Хранит
+название до 100 UTF-16 единиц, version-1 editable snapshot, source,
+company scope, revision и даты. COMPANY/MARKETPLACE и активность автора
+проверяются существующим scope lock; составной FK защищает принадлежность
+нового заказа шаблону и его источнику. Для MARKETPLACE контакты пустые.
+Snapshot ограничен существующим контрактом; его не добавляем в список
+или событие. Новый черновик получает собственный ID, revision=0, только
+CREATED event и raw snapshot. Даты и тарифы копируются без сдвига; перед
+подачей применяется существующая валидация, расчёт и каталог. Без резерва,
+публикации, заметок, меток, вложений и истории оригинала. Отдельная миграция
+20261205110000, readiness проверяет новые столбцы, индексы и ограничения.
+
+Команды: templates (50 метаданных на страницу), template-create (stable
+client requestId, повтор того же неизменённого шаблона безопасен),
+template-rename / template-archive (optimistic revision), template-use
+(stable requestId, template id/revision, replay возвращает текущую identity
+созданного заказа даже после архива шаблона). Повтор ключа создания заказа
+с другой операцией/версией конфликтует. Архив скрывает шаблон, не удаляет
+существующие заказы. Изменение состава выполняется через новый черновик и
+сохранение нового шаблона, отдельный редактор шаблона не вводим.
+
+Web: /orders/templates, список и диалоги создания/переименования/удаления,
+создание черновика из шаблона. Сохранение из карточки нормализованного
+заказа или формы существующего черновика. Для создания шаблона повтор
+сохраняется в памяти открытого компонента (не храним приватные поля в
+browser storage); после перезагрузки пользователь проверяет список.
+Для template-use храним только ID/revision/requestId в sessionStorage,
+как при дублировании. Нет новых зависимостей. Даты не меняются автоматически;
+правила регулярности остаются отдельным срезом. Реальные интеграционные и
+браузерные проверки новой миграции ещё необходимы; staging не изменялся.
+
+Источники: Prisma ORM 6.19 — https://www.prisma.io/docs/orm/v6/prisma-schema/data-model/relations/one-to-many-relations ; PostgreSQL 17 — https://www.postgresql.org/docs/17/ddl-constraints.html .

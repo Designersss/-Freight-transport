@@ -22,6 +22,7 @@ import {
 } from "./order-checks";
 import { checkOrderDuplicate } from "./order-duplicate-checks";
 import { checkOrderLabels } from "./order-label-checks";
+import { checkOrderTemplates } from "./order-template-checks";
 import { checkWorkspaceMobile } from "./workspace-mobile";
 
 test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.10") });
@@ -1059,5 +1060,20 @@ test.describe("Independent order duplicate screens", () => {
   }) => {
     await registerCompanyOwner(page, playwright.request, "Synthetic duplicate");
     await checkOrderDuplicate(page);
+  });
+});
+
+test.describe("Independent order template screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.24") });
+  test("owner creates, renames, uses and deletes a private template", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(
+      page,
+      playwright.request,
+      "Synthetic order templates",
+    );
+    await checkOrderTemplates(page);
   });
 });

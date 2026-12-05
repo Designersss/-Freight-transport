@@ -30,6 +30,9 @@ import {
   orderQuoteOutput,
   orderReadOutput,
   orderSavedOutput,
+  orderTemplateChangedOutput,
+  orderTemplateCreatedOutput,
+  orderTemplatesOutput,
 } from "./order-contracts.js";
 import { readPublicPrincipal } from "./public-principal.js";
 import { readAuthSession } from "./verified-session.js";
@@ -145,6 +148,29 @@ function successOutput(command: OrderCommand, result: unknown) {
       }
       return copy;
     }
+    case "templates":
+      return orderTemplatesOutput.parse(result);
+    case "template-create": {
+      const created = orderTemplateCreatedOutput.parse(result);
+      if (
+        created.template.id !== command.requestId.toLowerCase() ||
+        created.template.revision !== 0
+      )
+        throw new Error("Unexpected template identity");
+      return created;
+    }
+    case "template-rename":
+    case "template-archive": {
+      const saved = orderTemplateChangedOutput.parse(result);
+      if (
+        saved.id !== command.id.toLowerCase() ||
+        saved.revision !== command.revision + 1
+      )
+        throw new Error("Unexpected template revision");
+      return saved;
+    }
+    case "template-use":
+      return orderDraftCreatedOutput.parse(result);
     case "read-draft":
       return orderDraftReadOutput.parse(result);
     case "save-draft":

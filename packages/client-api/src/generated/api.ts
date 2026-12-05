@@ -1547,6 +1547,110 @@ export type ExecuteOrderCommandBody = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   requestId: string;
 } | {
+  action: 'templates';
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+} | {
+  action: 'template-create';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  requestId: string;
+  /** @maxLength 100 */
+  name: string;
+  snapshot: {
+  version: 1;
+  /**
+     * @maxItems 1
+     * @items.pattern ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+     */
+  regionIds: string[];
+  /** @maxLength 500 */
+  address: string;
+  /** @maxLength 200 */
+  contactName: string;
+  /** @maxLength 40 */
+  contactPhone: string;
+  /** @maxLength 1000 */
+  contactComment: string;
+  sharedSchedule: boolean;
+  period: {
+  /** @maxLength 32 */
+  start: string;
+  /** @maxLength 32 */
+  end: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  /** @maxItems 50 */
+  lines: ({
+  categoryId: '' | string;
+  /** @maxLength 4 */
+  quantity: string;
+  period: {
+  /** @maxLength 32 */
+  start: string;
+  /** @maxLength 32 */
+  end: string;
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z][A-Za-z0-9_+/-]*$
+     */
+  timeZone: string;
+};
+  unit: 'HOUR' | 'DAY' | 'SHIFT' | 'TRIP' | 'FIXED';
+  /** @maxLength 13 */
+  rateRub: string;
+  /** @maxLength 13 */
+  deliveryRub: string;
+  /** @maxLength 13 */
+  idleHourlyRub: string;
+  /** @maxLength 13 */
+  overtimeHourlyRub: string;
+  /** @maxLength 6 */
+  minimumMinutes: string;
+  /** @maxLength 4 */
+  shiftMinutes: string;
+  /** @maxLength 6 */
+  tripsPerUnit: string;
+})[];
+};
+} | {
+  action: 'template-rename';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+  /** @maxLength 100 */
+  name: string;
+} | {
+  action: 'template-archive';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+} | {
+  action: 'template-use';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  requestId: string;
+} | {
   action: 'read-draft';
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
@@ -1861,6 +1965,51 @@ export type ExecuteOrderCommandBody = {
 };
 
 export type ExecuteOrderCommand200 = {
+  outcome: 'found';
+  /** @maxItems 50 */
+  items: ({
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @maxLength 100 */
+  name: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  updatedAt: string;
+})[];
+  hasMore: boolean;
+} | {
+  outcome: 'created';
+  template: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @maxLength 100 */
+  name: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  updatedAt: string;
+};
+} | {
+  outcome: 'saved';
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  revision: number;
+} | {
   outcome: 'found';
   /** @maxItems 50 */
   items: ({
@@ -4855,7 +5004,7 @@ export const getExecuteOrderCommandUrl = () => {
 }
 
 /**
- * Live owner or dispatcher session and configured Web Origin required. List/read/read-draft/history/labels are author-scoped. List supports optional labelId and archived boolean filters (default false). Summaries and detail include nullable archivedAt in UTC and up to 10 assigned labels. Archive-set takes id, revision and explicit archived boolean; only private drafts can transition. Conflicts return 409, an immediate matching replay is safe. Archive preserves ready files and history, blocks editing and fences pending uploads. Read-draft conflicts on an archived order. Labels returns up to 100 private labels, with assignedIds when an order ID is supplied. Label-create accepts a normalized non-empty name up to 48 UTF-16 units and one of GRAY, RED, AMBER, GREEN, BLUE or PURPLE. Repeated create with the same normalized name and color returns the existing label; a different color conflicts. Label-edit and label-delete require expectedName and expectedColor; stale values return 409. Label-set takes order ID, label ID and explicit assigned boolean; repeated identical assignment is safe. A label may be assigned to at most 10 labels on each order and each author may create at most 100 labels. Deleting a label atomically removes its assignments unless linked to an archived order; order revision, status and price remain unchanged. History returns up to 50 actions in descending revision order with current actor names and UTC timestamps; use nextBeforeRevision as beforeRevision for older entries. No private draft payload or actor ID in history. Notes lists up to 50 private author-scoped notes by descending creation time and ID; use nextBeforeId as beforeId. Note-create accepts a requestId and text up to 2000 UTF-16 units, replays the same normalized text or returns 409 for a different text. Notes include their own revision and nullable editedAt. Note-edit and note-delete require order ID, note ID and current note revision; edit also requires body. A stale revision returns 409. Repeated deletion with the original revision confirms the same result; deleted notes are excluded from lists. Notes never alter the order revision or enter marketplace data. Create-draft resolves a server-generated ID from an author-scoped requestId, replay returns current revision and status. Duplicate accepts a private source order ID, saved revision and requestId; creates a new draft with copied composition, schedule and company contacts, without copying notes, labels, attachments, history or submitted status. Original remains unchanged. Repeating the same request returns the current identity of the copy; reusing the key for another operation, source or source revision conflicts. Catalog and prices must be checked on save. Save-draft replaces a bounded version-1 editing snapshot on a matching draft revision, with no business reservations or calculated totals. Read-draft returns the private snapshot only for a draft. Categories reflect active fleet in the selected scope, not availability. Save replaces a complete existing draft or submits it; server-issued ID and numeric revision required, conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.
+ * Live owner or dispatcher session and configured Web Origin required. List/read/read-draft/history/labels are author-scoped. List supports optional labelId and archived boolean filters (default false). Summaries and detail include nullable archivedAt in UTC and up to 10 assigned labels. Archive-set takes id, revision and explicit archived boolean; only private drafts can transition. Conflicts return 409, an immediate matching replay is safe. Archive preserves ready files and history, blocks editing and fences pending uploads. Read-draft conflicts on an archived order. Labels returns up to 100 private labels, with assignedIds when an order ID is supplied. Label-create accepts a normalized non-empty name up to 48 UTF-16 units and one of GRAY, RED, AMBER, GREEN, BLUE or PURPLE. Repeated create with the same normalized name and color returns the existing label; a different color conflicts. Label-edit and label-delete require expectedName and expectedColor; stale values return 409. Label-set takes order ID, label ID and explicit assigned boolean; repeated identical assignment is safe. A label may be assigned to at most 10 labels on each order and each author may create at most 100 labels. Deleting a label atomically removes its assignments unless linked to an archived order; order revision, status and price remain unchanged. History returns up to 50 actions in descending revision order with current actor names and UTC timestamps; use nextBeforeRevision as beforeRevision for older entries. No private draft payload or actor ID in history. Notes lists up to 50 private author-scoped notes by descending creation time and ID; use nextBeforeId as beforeId. Note-create accepts a requestId and text up to 2000 UTF-16 units, replays the same normalized text or returns 409 for a different text. Notes include their own revision and nullable editedAt. Note-edit and note-delete require order ID, note ID and current note revision; edit also requires body. A stale revision returns 409. Repeated deletion with the original revision confirms the same result; deleted notes are excluded from lists. Notes never alter the order revision or enter marketplace data. Create-draft resolves a server-generated ID from an author-scoped requestId, replay returns current revision and status. Duplicate accepts a private source order ID, saved revision and requestId; creates a new draft with copied composition, schedule and company contacts, without copying notes, labels, attachments, history or submitted status. Original remains unchanged. Repeating the same request returns the current identity of the copy; reusing the key for another operation, source or source revision conflicts. Catalog and prices must be checked on save. Templates are private to the author; templates lists up to 50 metadata entries, template-create takes requestId, name and version-1 snapshot, template-rename and template-archive require revision, template-use creates a new independent draft from the specified template version with a retry requestId. Archived templates are excluded from lists and cannot create new drafts. No automatic publication or reservation. Save-draft replaces a bounded version-1 editing snapshot on a matching draft revision, with no business reservations or calculated totals. Read-draft returns the private snapshot only for a draft. Categories reflect active fleet in the selected scope, not availability. Save replaces a complete existing draft or submits it; server-issued ID and numeric revision required, conflicts return 409. Quote calculates exact position and total prices without creating orders, checking catalog availability or reserving equipment. Costs are computed on the server. No marketplace publication or reservation. Private contacts only in company orders. Maximum request body 64 KiB.
  * @summary Manage own service orders
  */
 export const executeOrderCommand = async (executeOrderCommandBody: ExecuteOrderCommandBody, options?: RequestInit, fetchFn?: typeof globalThis.fetch): Promise<executeOrderCommandResponse> => {

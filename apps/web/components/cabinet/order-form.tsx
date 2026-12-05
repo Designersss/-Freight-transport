@@ -56,6 +56,7 @@ import { RegionPicker } from "../auth/region-field";
 import { DetailSection } from "./detail-page";
 import { OrderCategoryPicker, useOrderCatalog } from "./order-catalog";
 import { type OrderDetail, orderMoney } from "./order-display";
+import { OrderTemplateSaveAction } from "./order-template-save-action";
 
 const subscribeHydration = () => () => undefined;
 const units = ["HOUR", "SHIFT", "DAY", "TRIP", "FIXED"] as const;
@@ -930,6 +931,15 @@ export function OrderForm({
         >
           {t.orderSaveDraft}
         </Button>
+        {order && (
+          <OrderTemplateSaveAction
+            locale={locale}
+            snapshot={{ ...values, version: 1 }}
+            disabled={
+              disabled || checkCurrent || autoPending || currentKey === null
+            }
+          />
+        )}
         {autoPaused && !checkCurrent && (
           <Button
             type="button"
