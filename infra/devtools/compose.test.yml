@@ -1,0 +1,24 @@
+# Disposable test network namespace. No host ports, bridge, staging credentials or volumes.
+services:
+  postgres:
+    network_mode: none
+    ports: !reset []
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 48
+    cpus: 0.75
+  seaweedfs:
+    network_mode: service:postgres
+    networks: !reset []
+    ports: !reset []
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 32
+    cpus: 0.5
+  mailpit:
+    network_mode: service:postgres
+    ports: !reset []
+    mem_limit: 96m
+    memswap_limit: 96m
+    pids_limit: 24
+    cpus: 0.25

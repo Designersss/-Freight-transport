@@ -16,6 +16,7 @@ import { ingressHeaders } from "./ingress-headers";
 import { checkOrderArchive } from "./order-archive-checks";
 import { checkOrderAttachments } from "./order-attachment-checks";
 import { checkOrderReads } from "./order-checks";
+import { checkOrderDuplicate } from "./order-duplicate-checks";
 import { checkOrderLabels } from "./order-label-checks";
 import { checkWorkspaceMobile } from "./workspace-mobile";
 
@@ -1010,5 +1011,17 @@ test.describe("Independent order archive screens", () => {
   }) => {
     await registerCompanyOwner(page, playwright.request, "Synthetic archive");
     await checkOrderArchive(page);
+  });
+});
+
+test.describe("Independent order duplicate screens", () => {
+  test.use({ extraHTTPHeaders: ingressHeaders("198.51.100.21") });
+
+  test("owner duplicates a draft and recovers a committed lost response", async ({
+    page,
+    playwright,
+  }) => {
+    await registerCompanyOwner(page, playwright.request, "Synthetic duplicate");
+    await checkOrderDuplicate(page);
   });
 });

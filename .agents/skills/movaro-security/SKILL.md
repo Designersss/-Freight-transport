@@ -17,3 +17,7 @@ description: Better Auth, защита API, управление сессиям�
 - Dependency/license review, принцип минимальных прав, безопасные env и redaction. Риски с высокой тяжестью блокируют приёмку; сообщать findings с безопасным воспроизведением в тестовом окружении.
 
 Результат: модель угроз, матрица доступа, подтверждённые негативные тесты, остаточные риски. Источники: https://github.com/better-auth/skills ; https://better-auth.com/llms.txt ; https://owasp.org/projects/api-security-project/ ; https://owasp.org/www-project-application-security-verification-standard/ ; https://github.com/openai/skills/tree/main/skills/.curated/security-threat-model .
+
+## Граница тестового окружения DEV-01
+
+Тестовые контейнеры не получают staging env, реальный SMTP/Telegram, пользовательские данные, Docker socket или доступ к staging loopback; отдельные сети и тома обязательны. DB restore-check — специальная изолированная диагностическая операция с защищённым дампом и без сетевого доступа, не обычный тестовый fixture. Не повышать привилегии MCP ради обхода лимитов. См. [docs/devtools.md](../../../docs/devtools.md).
